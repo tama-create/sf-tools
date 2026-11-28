@@ -1591,6 +1591,15 @@ test_bash32_compat() {
         skip "bin/*.sh の実行権限（git のリポジトリではないためスキップ）"
     fi
 
+    # templates/ の直下に、sf-*.sh がないこと（templates/ は、force-* にそのまま置く物だけ。CLAUDE.md 4.2）。
+    #   Phase 3 は templates/ を cp -r で丸ごとコピーするため、手元の残り（git の管理外）も、新しい force-* に入る。
+    #   そのため、git の記録ではなく、ファイルシステムで見る（2026-11-29: 昔の入口 sf-start.sh・sf-restart.sh が残っていて、
+    #   sf-restart.sh が、改名のコミットに紛れ込んだ）
+    local tmpl_sh
+    tmpl_sh=$(cd "$SF_TOOLS_DIR" && find templates -maxdepth 1 -name 'sf-*.sh' | tr '\n' ' ')  # VAR=$(cmd) のため run 不使用
+    [[ -z "$tmpl_sh" ]] && pass "templates/ の直下に、sf-*.sh がない" \
+        || fail "templates/ の直下に、sf-*.sh がない" "ある: ${tmpl_sh}（force-* に置く物ではない。消す）"
+
     # 共通ライブラリが、3.2 を拒否しないこと（バージョンの下限が、3.2 であること）
     grep -q 'BASH_VERSINFO\[0\] == 3 && BASH_VERSINFO\[1\] < 2' "$SF_TOOLS_DIR/lib/common.sh" \
         && pass "common.sh: Bash の下限は 3.2" || fail "common.sh: Bash の下限は 3.2" "バージョンの確認が、3.2 を下限にしていない"

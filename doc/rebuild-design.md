@@ -370,7 +370,8 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 - `run(cmd, args, options)` 1 つにまとめる: 終了コードで成否を決める・出力をログに残す・`--verbose` で画面にも出す・時間の上限（今の `run_with_timeout`）・**非同期だけ**（6.3）
 - **Windows の `.cmd`**: Node は、安全のための修正（2024-04。CVE-2024-27980）以降、`.cmd` を、シェルの指定なしでは起動できない。シェル（cmd.exe）を通すと、引数はつなぐだけでエスケープされず（Node 24 は DEP0190 の警告を出す）、`%` などは確実にはエスケープできない
-- **対策（推奨）**: npm が作った起動ファイル（`sf.cmd`・`npm.cmd` など）は、中の JavaScript の入口（例: Salesforce CLI の `bin/run.js`）を探して、`process.execPath`（今の Node）で直接起動する。cmd.exe を通らないので安全で、起動も速い。探し方は、`PATH` から `sf.cmd` のあるフォルダを見つけ、その下の `node_modules/@salesforce/cli/bin/run.js` を見る（npm の起動ファイル自体も、自分のフォルダから同じ場所を見ている。`npm prefix -g` を呼ぶと、`npm.cmd` の起動が要るので使わない）。見つからないときは、事実を出して止まる
+- **対策（推奨）**: npm が作った起動ファイル（`sf.cmd`・`npm.cmd` など）は、中の JavaScript の入口（例: Salesforce CLI の `bin/run.js`）を探して、`process.execPath`（今の Node）で直接起動する。cmd.exe を通らないので安全（起動の時間は、cmd 経由と同じ。15 章の 1）。探し方は、`PATH` から `sf.cmd` のあるフォルダを見つけ、その下の `node_modules/@salesforce/cli/bin/run.js` を見る（npm の起動ファイル自体も、自分のフォルダから同じ場所を見ている。`npm prefix -g` を呼ぶと、`npm.cmd` の起動が要るので使わない）。**`.cmd` に書いてある Node の旗（`sf.cmd` は `--no-deprecation`）も、同じく渡す**（`.cmd` を読んで取り出す）。見つからないときは、事実を出して止まる
+- **npm だけは、形が違う**: `npm.cmd` は、同じフォルダの `node_modules/npm/bin/npm-prefix.js` を Node で動かして全体の場所を聞き、その下に `node_modules/npm/bin/npm-cli.js` があれば、そちらを優先する（利用者が npm を別に上げていると、こちらが動く）。sft も、同じ順で探す（どちらも Node の直接の起動で、cmd.exe は通らない）
 - 例外: npm のものでない `.cmd`（VS Code の `code.cmd` など）だけは、cmd.exe を通す。引数は、sf-tools が作った決まった値だけにする（利用者の入力を、そのまま渡さない）
 - sf の呼び出しは、まず今と同じく、`sf` を外から呼ぶ。Salesforce の部品（`@salesforce/core`）を直接使う形は、sf のプラグインにするときに考える（13 章）
 
@@ -514,13 +515,19 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 ## 15. 未確認の事項（段階 0 で確かめる）
 
-1. Windows での、npm の起動ファイルから中の JS を探して、Node で直接起動するやり方（7.1）。Salesforce CLI・npm・gh（gh は `.exe`）
-2. mintty・Windows Terminal・VS Code の端末での、キー 1 つの読み取り（6.2）
-3. npm の trusted publishing の条件と、最初の 1 回の公開の方法（4.5）
-4. `@tama-create` の名前の範囲が取れるか（4.1）
-5. 全体の `sft` から中の版への受け渡し（`import(pathToFileURL(...))`）の、Windows での動き（4.2）
-6. yml の中のシェルを `sft ci` に移したときの、軽いジョブの時間の増え方（4.6）
-7. npm の trusted publishing が、GitHub の environment を確かめるか（4.5）
+2026-11-29 に、段階 0 の前に、Windows 11 の手元（Node 24.14・npm 11.14・sf 2.159.7）の使い捨ての試しと、npm の公式文書で調べた。
+
+| # | 事項 | 状態 | 結果 |
+|---|---|---|---|
+| 1 | Windows での、npm の起動ファイルから中の JS を探して、Node で直接起動するやり方（7.1）。Salesforce CLI・npm・gh | **確認済み** | `sf.cmd` は cmd-shim の形（`"%_prog%" --no-deprecation "%dp0%\node_modules\@salesforce\cli\bin\run.js" %*`）。**`.cmd` に書いてある Node の旗（`--no-deprecation`）も、同じく渡す**。直接起動で、空白・`"`・`&`・`%`・`^`・`!`・日本語・空の引数・`\` で終わる引数・`\|`・`<>` の 11 個が、そのまま届いた。`cmd` を通すと、`"` で切れ、`<in>` が読み込みの記号になって失敗した。起動の時間は、直接起動と `cmd` 経由で同じ（約 2.8〜3 秒）。**npm は形が違う**: `npm.cmd` は、`npm-prefix.js` で全体の場所を聞き、そこに npm があれば優先する（この手元は、`AppData\Roaming\npm` の npm が動いていた）。同じ順で探す。gh・git は `.exe` を、シェルなしで、そのまま起動できた |
+| 2 | mintty・Windows Terminal・VS Code の端末での、キー 1 つの読み取り（6.2） | 一部確認 | Claude のアプリの端末（ConPTY）: stdin は端末・raw モードで、`y`・Enter（`0d`）・↑（`1b5b41`）・数字・Ctrl+C（`03`）が Enter なしで届き、抜けたあと端末が元に戻った。**Esc が届かなかった**（アプリが先に受け取る可能性。要再確認）。mintty（Git Bash の窓）・Windows Terminal・VS Code・macOS の端末は未確認 |
+| 3 | npm の trusted publishing の条件と、最初の 1 回の公開の方法（4.5） | **文書で確認** | 条件: npm 11.5.1 以上・Node 22.14 以上・GitHub が用意するランナー・ワークフローに `id-token: write`。登録は**パッケージの設定**で、ワークフローのファイル名（`.github/workflows/` の中・拡張子つき）を書く。**登録には、先にパッケージがあることが要る**ため、最初の 1 回は、TAMAさんが手元から公開する（下の staged publishing なら、`0.0.0-stage` の仮の版が先にできる）。登録から **2 日以内**に最初の公開を成功させないと、登録が無効になる。1 つのパッケージに、登録は 10 個まで（`next`・`latest` を分けられる。D17）。公開元の証明（provenance）は、公開リポジトリ・公開パッケージなら自動で付く。登録のあと、パッケージの「Publishing access」を「2FA を必須にし、トークンを禁止」にするのが推奨 |
+| 4 | `@tama-create` の名前の範囲が取れるか（4.1） | **済み** | 2026-11-29 に、npm のユーザー `tama-create` を作った（2 段階の認証つき） |
+| 5 | 全体の `sft` から中の版への受け渡し（`import(pathToFileURL(...))`）の、Windows での動き（4.2） | **確認済み** | フォルダ名に空白・日本語・`#`・`%`・それらの混在がある 5 か所で、`pathToFileURL(...).href` の `import()` が動き、`main(argv)` の引数と戻り値（終了コード）が渡った。素の絶対パスの `import()` は、5 か所すべてで失敗した（`C:` が URL のスキームに見える） |
+| 6 | yml の中のシェルを `sft ci` に移したときの、軽いジョブの時間の増え方（4.6） | 未確認 | 段階 2 で測る |
+| 7 | npm の trusted publishing が、GitHub の environment を確かめるか（4.5） | 一部確認 | npm の登録に「Environment name」の欄がある（任意）。合わない environment からの公開を断るかは、文書に書いていない。最初の公開のときに、わざと合わない形で試して確かめる |
+
+**新しく分かったこと（決定の見直しの候補・未決）:** npm に **staged publishing** がある（npm 11.15.0 以上）。`npm stage publish` は公開の待ちに置くだけで、メンテナーが npm の画面か CLI で、**2 段階の認証で承認したときに、はじめて公開される**。trusted publishing の登録ごとに、「待ちに置くだけ」か「直接の公開も許す」かを選べる。`latest` を、GitHub の environment の承認ではなく、こちらにすると、GitHub 側のトークンや設定が破られても、TAMAさんの承認なしには公開されない（D14・D17 の見直しの候補）。
 
 （Type Stripping は、Node 24.14 で実機確認済み。22.18 で既定で有効・警告なしになったことは、リリースノートで確認した。最低の版を 24 にしたので、未確認の事項から外した）
 

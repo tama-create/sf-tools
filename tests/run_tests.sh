@@ -6,7 +6,9 @@
 #   引数なし → 全テストを実行（既定は並列。--serial で 1 つずつ）
 #   引数あり → 指定したテストのみ実行（例: bash run_tests.sh test_sf-hook.sh）
 #   --changed           : 変更したファイル（git の差分と、まだ git add していない新しいファイル。.gitignore の対象は除く）に対応する
-#                         テストだけを実行する（対応は、下の case 文）。git の差分を読めなければ、終了コード 1（全件に倒れない）
+#                         テストだけを実行する（対応は、下の case 文）。git の差分を読めなければ、終了コード 1（全件に倒れない）。
+#                         テストのファイル（tests/test_*.sh）を変えたときは、そのテスト自身も選ぶ。雛形（templates/。ワークフロー以外）を
+#                         変えたときは、雛形を確かめるテスト（test_common・test_sf-refresh・test_sf-project）を選ぶ
 #   --jobs N / --serial : 同時に動かすテストファイルの数（既定: CPU の数。環境変数 SF_TEST_JOBS でも指定できる。
 #                         --serial は 1 = 1 つずつ）。時間のかかるファイルから先に起動する（全体の時間を短くするため）
 #   --shard I/N         : テストファイルを N 組に分け、I 番目（1 始まり）の組だけを実行する（GitHub Actions で、複数のジョブに分けて、並列に動かすため。
@@ -345,6 +347,15 @@ if [[ "${1:-}" == "--changed" ]]; then
                 _changed_tests+=("test_security.sh")
                 ;;
         esac
+        # 雛形（force-* に置くもの。ワークフローは下の case 文で個別に選ぶ）: sf-project の Phase 3 が丸ごとコピーし、
+        #   sf-refresh が置き方を確かめ、test_common.sh が templates/ の決まり（sf-*.sh を置かない）を確かめる
+        #   （以前は何も選ばれず、雛形だけの変更で、関係するテストが動かなかった。2026-11-29）
+        case "$_file" in
+            templates/.github/workflows/*) ;;
+            templates/*)
+                _changed_tests+=("test_common.sh" "test_sf-refresh.sh" "test_sf-project.sh" "test_sf-project2.sh" "test_sf-project3.sh")
+                ;;
+        esac
         case "$_file" in
             bin/sf-*.sh)
                 # bin/sf-foo.sh → test_sf-foo.sh
@@ -446,6 +457,11 @@ if [[ "${1:-}" == "--changed" ]]; then
                 # 共通ヘルパー変更は全テストに影響するため全件実行
                 _run_all=1
                 break
+                ;;
+            tests/test_*.sh)
+                # 上で個別に決めていないテストのファイル自身を変えたとき: そのテストを動かす（消したテストは、動かせないので選ばない）
+                #   （以前は選ばれず、test_common.sh だけの変更で、test_common.sh が動かなかった。2026-11-29）
+                [[ -f "$TESTS_DIR/$(basename "$_file")" ]] && _changed_tests+=("$(basename "$_file")")
                 ;;
         esac
     # 対象のファイル: 最後のコミットからの差分（変更・削除・git add 済みの新しいファイル）と、まだ git add していない新しいファイル

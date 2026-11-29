@@ -15,7 +15,9 @@
 #   7. SF_TEST_SKIP_INTEGRATION=1 と組み合わせても、結合テストは、外れたまま
 #   8. --changed は、まだ git add していない新しいファイルに対応するテストも選ぶ。.gitignore の対象は数えない。
 #      配布物のコード（bin/・phases/・lib/・hooks/）の変更では、セキュリティの静的な検査（test_security.sh）も選ぶ。
-#      git のリポジトリとして読めないときは、全件に倒れず、終了コード 1
+#      git のリポジトリとして読めないときは、全件に倒れず、終了コード 1。
+#      テストのファイル自身を変えたら、そのテストを選ぶ（消したテストは選ばない）。雛形（templates/。ワークフロー以外）を変えたら、
+#      雛形を確かめるテストを選ぶ
 #   9. tests/wsl-gitfile.sh（WSL の写しの .git を、WSL から読めるパスに直す）: ふつうの .git フォルダは触らない・
 #      Windows のドライブ（C:/…・D:\…・大文字）→ /mnt/<小文字>/…・相対のパス → 写し元を基準にした絶対のパス・
 #      / で始まるパスはそのまま・本体の .git がなければ書かない・CR を除く・引数の誤り → 終了コード 2
@@ -106,6 +108,34 @@ test_changed_untracked() {
     git -C "$repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -am ignore
     out=$(SF_TEST_SKIP_INTEGRATION="" SF_TEST_NO_WSL=1 SF_TEST_LIST_ONLY=1 bash "$repo/tests/run_tests.sh" --changed 2>/dev/null)
     assert_output_contains "$out" "変更ファイルに対応するテストなし" ".gitignore の対象のファイルは、追跡していないファイルに数えない"
+
+    # テストのファイル自身を変えたら、そのテストを選ぶ（個別に決めていないもの。例: test_common.sh）
+    echo "x" > "$repo/tests/test_common.sh"
+    out=$(SF_TEST_SKIP_INTEGRATION="" SF_TEST_NO_WSL=1 SF_TEST_LIST_ONLY=1 bash "$repo/tests/run_tests.sh" --changed 2>/dev/null)
+    assert_output_contains "$out" "対象テスト: test_common.sh" "テストのファイル自身を変えたら、そのテストを選ぶ"
+    git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m t
+
+    # 消したテストは、動かせないので選ばない（対応するテストなし → 全件）
+    git -C "$repo" rm -q tests/test_common.sh
+    out=$(SF_TEST_SKIP_INTEGRATION="" SF_TEST_NO_WSL=1 SF_TEST_LIST_ONLY=1 bash "$repo/tests/run_tests.sh" --changed 2>/dev/null)
+    assert_output_not_contains "$out" "対象テスト: test_common.sh" "消したテストは、選ばない"
+    git -C "$repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m rm
+
+    # 雛形（ワークフロー以外）を変えたら、雛形を確かめるテストを選ぶ
+    mkdir -p "$repo/templates/.github/workflows" && echo "x" > "$repo/templates/.gitignore"
+    out=$(SF_TEST_SKIP_INTEGRATION="" SF_TEST_NO_WSL=1 SF_TEST_LIST_ONLY=1 bash "$repo/tests/run_tests.sh" --changed 2>/dev/null)
+    local t   # 並びは sort のロケールで変わりうるため、1 つずつ確かめる
+    for t in test_common.sh test_sf-refresh.sh test_sf-project.sh test_sf-project2.sh test_sf-project3.sh; do
+        assert_output_contains "$out" "$t" "雛形（templates/.gitignore）を変えたら、${t} を選ぶ"
+    done
+    rm -f "$repo/templates/.gitignore"
+
+    # 雛形のワークフローは、個別の対応だけ（雛形のテストを、まとめて選ばない）
+    echo "x" > "$repo/templates/.github/workflows/wf-sequence.yml"
+    out=$(SF_TEST_SKIP_INTEGRATION="" SF_TEST_NO_WSL=1 SF_TEST_LIST_ONLY=1 bash "$repo/tests/run_tests.sh" --changed 2>/dev/null)
+    assert_output_contains "$out" "test_wf-sequence.sh" "雛形のワークフロー → 個別に決めたテストを選ぶ"
+    assert_output_not_contains "$out" "test_sf-refresh.sh" "雛形のワークフロー → 雛形のテストを、まとめて選ばない"
+    rm -rf "$repo/templates"
 
     # git のリポジトリとして読めない（worktree の写しで、.git が読めないパスを指す）→ 全件に倒れず、止める
     rm -rf "$repo/.git" && printf 'gitdir: %s\n' "$repo/no-such-dir" > "$repo/.git"

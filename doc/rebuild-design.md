@@ -224,16 +224,17 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
      - タグのコミットのツリーのハッシュ（`git rev-parse <sha>^{tree}`）が、e2e で緑だった試しの版のコミットのツリーと一致する（e2e のあとに development へ足されたコミットがあれば、一致しないので止まる）
      - 2 つの `npm pack` の中身が、`package.json` の版の行のほかは同じ
   4. タグの作成を守る Ruleset（TAMAさんだけが作れる）
-  5. GitHub の environment の承認（公開の直前に、TAMAさんが承認する）
-- **公開のワークフローは 2 つに分ける**: `publish-next.yml`（development から自動）と `publish-latest.yml`（タグから・承認つき）。npm の trusted publishing の公開元の設定も、それぞれ別に登録する
-  - `latest` 側の設定には、GitHub の environment（承認者は TAMAさん・使えるのはタグだけ）を指定する（npm が environment を確かめるかは未確認。段階 0 で確かめる）
+  5. **npm の staged publishing の承認**: 公開のワークフローは、1〜4 を確かめたあと、`npm stage publish --tag latest` で**公開の待ちに置くだけ**にする。TAMAさんが、npmjs.com の「Staged Packages」で、版・札（`latest`）・公開元（`publish-latest.yml`）・中身のハッシュを見て、**npm の 2 段階認証で承認したときに、はじめて公開される**（2026-11-29 決定。GitHub の environment の承認より強い: GitHub のトークンや設定が破られても、TAMAさんの npm の承認なしには `latest` が出ない）
+- **公開のワークフローは 2 つに分ける**: `publish-next.yml`（development から自動）と `publish-latest.yml`（タグから・待ちに置くだけ）。npm の trusted publishing の公開元の設定も、それぞれ別に登録する
+  - `latest` 側の公開元の設定は、許す操作を **`npm stage publish` だけ**にする（直接の `npm publish` と `npm dist-tag` は許さない）。`next` 側だけ、直接の `npm publish` を許す（mm のたびに承認が要らないように）
+  - staged publishing は npm 11.15.0 以上が要る。公開のワークフローで、npm の版を確かめる（古ければ、上げてから動かす）
   - npm のパッケージの設定を「2 段階認証を必須・トークンでの公開を禁止」にする
-  - **残る穴**: npm の trusted publishing は、公開してよい札（dist-tag）を制限しない。`publish-next.yml` を development で書き換えれば、`latest` で公開できてしまう。mm は development へ直接 push する（PR を通らない）ので、CODEOWNERS のレビューでは止まらない。守りは次の 2 段（14 章）:
+  - **残る穴**: npm の trusted publishing は、公開してよい札（dist-tag）を制限しない。`next` 側は直接の公開を許すので、`publish-next.yml` を development で書き換えれば、`latest` で直接公開できてしまう。mm は development へ直接 push する（PR を通らない）ので、CODEOWNERS のレビューでは止まらない。`next` も待ちに置くだけにすれば、この穴は完全に閉じるが、mm のたびに TAMAさんの承認が要るので、今は採らない（段階 0 で、`next` を出す回数を見て、もう一度考える）。守りは次の 2 段（14 章）:
     - (a) `.github/workflows/publish-*.yml` を変える push を、development でも止め、PR と TAMAさんのレビューを必須にする（Ruleset で、ファイルの場所を指定して止められるかは、段階 0 で確かめる。できなければ (b) だけ）
-    - (b) 穴が残ることを前提にした守り（いつも行う）: development へ push できるのは TAMAさんだけ（2 段階認証）・`latest` の版に、対応するタグと、承認された `publish-latest.yml` の実行があるかを、毎日、確かめるワークフローを置く（なければ、TAMAさんに分かる形で失敗する）・force-* は版を固定しているので、害が届くのは、新しく入れる人と `project create` だけ
+    - (b) 穴が残ることを前提にした守り（いつも行う）: development へ push できるのは TAMAさんだけ（2 段階認証）・`latest` の版に、対応するタグと、`publish-latest.yml` の実行（待ちに置いた記録）があり、公開元が `publish-latest.yml` であるかを、毎日、確かめるワークフローを置く（なければ、TAMAさんに分かる形で失敗する）・force-* は版を固定しているので、害が届くのは、新しく入れる人と `project create` だけ
 - 公開は、npm のトークンを置かずに、GitHub から直接公開する仕組み（trusted publishing）を使う。条件（2026-11 のレビューで調べた。段階 0 で確かめる）:
   - npm 11.5.1 以上・Node 22.14 以上・GitHub が用意するランナー
-  - 公開元の設定は、npm のパッケージの設定の画面で行う。最初の 1 回は、別の方法（手元から、2 段階認証つき）で公開する必要がありそう（未確認）
+  - 公開元の設定は、npm のパッケージの設定の画面で行うので、先にパッケージが要る。**最初の 1 回は、TAMAさんが手元から、2 段階認証つきで、試しの版（例: `0.0.0-dev.0`）を `next` で公開する**。そのあと公開元を登録し、2 日以内に、ワークフローからの最初の公開を成功させる（しないと、登録が無効になる。15 章の 3）
   - 出どころの証明（provenance）は、公開リポジトリなら自動で付く
 
 ### 4.6 force-* の GitHub Actions のワークフロー
@@ -484,10 +485,10 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | D11 | sf-tools の版の上げ方 | **`sft project upgrade` で、feature として一方通行に上げる。Dependabot は使わない**（4.3） | 一方通行の決まりに乗る。版とワークフローが一緒に変わる |
 | D12 | 版の更新の PR の、一方通行の規則 | **リリースの対象が空でも、sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、前の段階の印を求める。`sf-tools/config/` は含めない**（4.3） | 今は対象が空の PR を確かめないので、main に直接入れられる。`branches.txt` を含めると、段階の増減の手順が成り立たない |
 | D13 | 検証用のプロジェクト | **`force-test-ts` を新しく作る**（11.1） | 毎日使う force-test-win・mac を、シェルのまま確かめ続けられる |
-| D14 | 正式の版の公開の守り | **4.5 の 5 つをすべて必須**（main に入っている・CI と e2e が緑・タグの Ruleset・TAMAさんの承認） | 配布は全員に届く。今の main の守りと同じ強さにする |
+| D14 | 正式の版の公開の守り | **4.5 の 5 つをすべて必須**（main に入っている・CI と e2e が緑・タグの Ruleset・**npm の staged publishing での TAMAさんの承認**。承認の方法は 2026-11-29 に、GitHub の environment から変更） | 配布は全員に届く。今の main の守りと同じ強さにする。承認を npm の 2 段階認証にすると、GitHub 側が破られても `latest` が出ない |
 | D15 | 版をまたぐ互換 | **同じメジャー版の間は 4.7 の形を変えない。同じメジャー版のどの版との間でも、両方の向きに読める。形を変えるときは、全段階が新しい版になるまで、古い形でも書き続ける**（4.7） | 版の更新は develop が先なので、古い staging・main が、新しい develop の書いたものを読む |
 | D16 | Salesforce CLI などの自動の更新 | **しない（決定済み。2026-11-29）** | 何が更新されたかを、人が単独で動かして見る |
-| D17 | 公開のワークフロー | **`publish-next.yml` と `publish-latest.yml` に分け、npm の公開元の設定も別にする。`latest` は environment の承認つき**（4.5） | `next` の自動の公開の経路から、`latest` を出しにくくする |
+| D17 | 公開のワークフロー | **`publish-next.yml` と `publish-latest.yml` に分け、npm の公開元の設定も別にする。`latest` 側は `npm stage publish` だけを許し、TAMAさんが npm で承認する**（4.5。2026-11-29 に変更） | `next` の自動の公開の経路から、`latest` を出しにくくする |
 
 ## 13. 将来
 
@@ -506,7 +507,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 版の更新が、一方通行を飛ばす | `sft project upgrade` と、D12 の規則（4.3） |
 | npm の公開の手違い（秘密情報の混入など） | `files` で許すものだけ・公開物のファイルの一覧の完全一致の検査（8 章） |
 | 開発中の版が、全員に届く | 試しの版は `next` の札だけ。`latest` は 4.5 の 5 つの守りを通ったときだけ。公開のワークフローを 2 つに分ける（D17） |
-| `next` の公開の経路から、`latest` が出る（npm の trusted publishing は、札を制限しない） | 4.5 の (a)（`publish-*.yml` を変える push を development でも止め、PR とレビューを必須に。できるかは段階 0 で確かめる）と (b)（push できるのは TAMAさんだけ・`latest` の版に、タグと承認された公開の実行があるかを毎日確かめる・害が届く範囲は、新しく入れる人と `project create` だけ）。mm は PR を通らないので、CODEOWNERS だけでは止まらない |
+| `next` の公開の経路から、`latest` が出る（npm の trusted publishing は、札を制限しない） | 4.5 の (a)（`publish-*.yml` を変える push を development でも止め、PR とレビューを必須に。できるかは段階 0 で確かめる）と (b)（push できるのは TAMAさんだけ・`latest` の版に、タグと `publish-latest.yml` の実行があるかを毎日確かめる・害が届く範囲は、新しく入れる人と `project create` だけ）。mm は PR を通らないので、CODEOWNERS だけでは止まらない |
 | e2e で確かめた物と、公開する物が違う | ツリーのハッシュと `npm pack` の中身の比べ（4.5 の守り 3） |
 | npm のアカウントの乗っ取り | 2 段階認証を必須にする。trusted publishing で、npm のトークンを置かない |
 | 端末でないときに、秘密の入力が画面に出る | 受け付けない（5.5） |
@@ -520,14 +521,14 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | # | 事項 | 状態 | 結果 |
 |---|---|---|---|
 | 1 | Windows での、npm の起動ファイルから中の JS を探して、Node で直接起動するやり方（7.1）。Salesforce CLI・npm・gh | **確認済み** | `sf.cmd` は cmd-shim の形（`"%_prog%" --no-deprecation "%dp0%\node_modules\@salesforce\cli\bin\run.js" %*`）。**`.cmd` に書いてある Node の旗（`--no-deprecation`）も、同じく渡す**。直接起動で、空白・`"`・`&`・`%`・`^`・`!`・日本語・空の引数・`\` で終わる引数・`\|`・`<>` の 11 個が、そのまま届いた。`cmd` を通すと、`"` で切れ、`<in>` が読み込みの記号になって失敗した。起動の時間は、直接起動と `cmd` 経由で同じ（約 2.8〜3 秒）。**npm は形が違う**: `npm.cmd` は、`npm-prefix.js` で全体の場所を聞き、そこに npm があれば優先する（この手元は、`AppData\Roaming\npm` の npm が動いていた）。同じ順で探す。gh・git は `.exe` を、シェルなしで、そのまま起動できた |
-| 2 | mintty・Windows Terminal・VS Code の端末での、キー 1 つの読み取り（6.2） | 一部確認 | **mintty（Git Bash の窓・UCRT64。今の sf-start が動く端末）: 確認済み**。stdin は端末・raw モードで、`y`・Enter（`0d`）・Esc（`1b`）・↑（`1b5b41`）・数字・Ctrl+C（`03`）の 6 つすべてが Enter なしで届き、抜けたあと端末が元に戻った（以前の Node は mintty で stdin が端末にならなかったが、今は問題ない）。**VS Code の端末（PowerShell）: 確認済み**（6 つすべて、Esc も届いた）。**Windows Terminal（コマンドプロンプト）: 確認済み**（`y`・Enter・Esc・数字・`q` が届いた。↑・Ctrl+C は押していない）。ただし、Windows 11 の既定の端末として開いたときは、環境変数 `WT_SESSION` が無かった（端末の種類を、環境変数で見分けることに頼らない）。Claude のアプリの端末（ConPTY）: Esc 以外は同じく届いた。**Esc だけ届かなかった**（アプリが先に受け取ると見られる。Esc を、戻る操作の唯一の手段にしない）。macOS の端末は未確認 |
+| 2 | mintty・Windows Terminal・VS Code の端末での、キー 1 つの読み取り（6.2） | 一部確認 | **mintty（Git Bash の窓・UCRT64。今の sf-start が動く端末）: 確認済み**。stdin は端末・raw モードで、`y`・Enter（`0d`）・Esc（`1b`）・↑（`1b5b41`）・数字・Ctrl+C（`03`）の 6 つすべてが Enter なしで届き、抜けたあと端末が元に戻った（以前の Node は mintty で stdin が端末にならなかったが、今は問題ない）。**VS Code の端末（PowerShell）: 確認済み**（6 つすべて、Esc も届いた）。**Windows Terminal（コマンドプロンプト）: 確認済み**（`y`・Enter・Esc・数字・`q` が届いた。↑・Ctrl+C は押していない）。ただし、Windows 11 の既定の端末として開いたときは、環境変数 `WT_SESSION` が無かった（端末の種類を、環境変数で見分けることに頼らない）。Claude のアプリの端末（ConPTY）: 確認済み（6 つすべて。1 回目は Esc が出なかったが、2 回目に届いた＝押し漏れだった）。macOS の端末は未確認 |
 | 3 | npm の trusted publishing の条件と、最初の 1 回の公開の方法（4.5） | **文書で確認** | 条件: npm 11.5.1 以上・Node 22.14 以上・GitHub が用意するランナー・ワークフローに `id-token: write`。登録は**パッケージの設定**で、ワークフローのファイル名（`.github/workflows/` の中・拡張子つき）を書く。**登録には、先にパッケージがあることが要る**ため、最初の 1 回は、TAMAさんが手元から公開する（下の staged publishing なら、`0.0.0-stage` の仮の版が先にできる）。登録から **2 日以内**に最初の公開を成功させないと、登録が無効になる。1 つのパッケージに、登録は 10 個まで（`next`・`latest` を分けられる。D17）。公開元の証明（provenance）は、公開リポジトリ・公開パッケージなら自動で付く。登録のあと、パッケージの「Publishing access」を「2FA を必須にし、トークンを禁止」にするのが推奨 |
 | 4 | `@tama-create` の名前の範囲が取れるか（4.1） | **済み** | 2026-11-29 に、npm のユーザー `tama-create` を作った（2 段階の認証つき） |
-| 5 | 全体の `sft` から中の版への受け渡し（`import(pathToFileURL(...))`）の、Windows での動き（4.2） | **確認済み** | フォルダ名に空白・日本語・`#`・`%`・それらの混在がある 5 か所で、`pathToFileURL(...).href` の `import()` が動き、`main(argv)` の引数と戻り値（終了コード）が渡った。素の絶対パスの `import()` は、5 か所すべてで失敗した（`C:` が URL のスキームに見える） |
+| 5 | 全体の `sft` から中の版への受け渡し（`import(pathToFileURL(...))`）の、Windows での動き（4.2） | **確認済み** | フォルダ名に空白・日本語・`#`・`%`・それらの混在がある 5 か所で、`pathToFileURL(...).href` の `import()` が動き、`main(argv)` の引数と戻り値（終了コード）が渡った。素の絶対パスの `import()` は、5 か所すべてで失敗した（`C:` が URL のスキームに見える）。**骨組みでも確認**: `npm pack` した包みを、`npm install -g --prefix` で全体に、`npm install --prefix sf-tools` で中に入れ（ネットにつながない）、全体の `sft.cmd` を、プロジェクト（名前に日本語・`#`）の 2 段下から動かすと、中の版が動き、終了コードもそのまま返った。凍結した入口は、渡した先でもう一度探さない印（環境変数）を付ける。`node_modules` の中の `.ts` は、型を外す機能が効かない（`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`）ので、公開物は組み立てが必須（3.3・4.6 のとおり） |
 | 6 | yml の中のシェルを `sft ci` に移したときの、軽いジョブの時間の増え方（4.6） | 未確認 | 段階 2 で測る |
-| 7 | npm の trusted publishing が、GitHub の environment を確かめるか（4.5） | 一部確認 | npm の登録に「Environment name」の欄がある（任意）。合わない environment からの公開を断るかは、文書に書いていない。最初の公開のときに、わざと合わない形で試して確かめる |
+| 7 | npm の trusted publishing が、GitHub の environment を確かめるか（4.5） | **不要になった** | npm の登録に「Environment name」の欄がある（任意）。合わない environment からの公開を断るかは、文書に書いていない。`latest` の承認を staged publishing に変えたので、守りの条件ではなくなった（下） |
 
-**新しく分かったこと（決定の見直しの候補・未決）:** npm に **staged publishing** がある（npm 11.15.0 以上）。`npm stage publish` は公開の待ちに置くだけで、メンテナーが npm の画面か CLI で、**2 段階の認証で承認したときに、はじめて公開される**。trusted publishing の登録ごとに、「待ちに置くだけ」か「直接の公開も許す」かを選べる。`latest` を、GitHub の environment の承認ではなく、こちらにすると、GitHub 側のトークンや設定が破られても、TAMAさんの承認なしには公開されない（D14・D17 の見直しの候補）。
+**新しく分かったこと（2026-11-29 に採用）:** npm に **staged publishing** がある（npm 11.15.0 以上）。`npm stage publish` は公開の待ちに置くだけで、メンテナーが npm の画面か CLI で、**2 段階の認証で承認したときに、はじめて公開される**。trusted publishing の登録ごとに、「待ちに置くだけ」か「直接の公開も許す」かを選べる。`latest` の承認を、GitHub の environment からこちらに変えた（4.5・D14・D17）。そのため、7（npm が environment を確かめるか）は、守りの条件ではなくなった（確かめなくてよい）。
 
 （Type Stripping は、Node 24.14 で実機確認済み。22.18 で既定で有効・警告なしになったことは、リリースノートで確認した。最低の版を 24 にしたので、未確認の事項から外した）
 

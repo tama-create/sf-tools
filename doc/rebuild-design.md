@@ -528,6 +528,11 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 6 | yml の中のシェルを `sft ci` に移したときの、軽いジョブの時間の増え方（4.6） | 未確認 | 段階 2 で測る |
 | 7 | npm の trusted publishing が、GitHub の environment を確かめるか（4.5） | **不要になった** | npm の登録に「Environment name」の欄がある（任意）。合わない environment からの公開を断るかは、文書に書いていない。`latest` の承認を staged publishing に変えたので、守りの条件ではなくなった（下） |
 
+**開発の道具の試し（D5。2026-11-29・Windows）:** TypeScript 7.0.2（ネイティブ版）・Biome 2.6.7・`@types/node` 24.19.2 を、試しの場所にだけ入れて確かめた（`--ignore-scripts`）。
+- `tsc --noEmit` は、型の誤り（TS2322）と、`enum`（TS1294。`erasableSyntaxOnly`）を見つけ、終了コード 1。変換は約 1 秒で、`import` の `.ts` を `.js` に書き換えた（`rewriteRelativeImportExtensions`）。変換した `dist` で、上の 5 の受け渡しも通った。`npm pack` の中身は、`bin/sft.js`・`dist/`・`package.json` だけ
+- Biome の推奨の規則は、`any`・`==`・`debugger` を見つけ、終了コード 1（5 ファイルで約 40 ms）。**`biome migrate` は、`"recommended": true` を `"preset": "none"`（規則なし）に書き換えた**。設定を作ったら、わざと誤りを入れたファイルで、規則が効いているかを確かめる（CI の検査にも入れる）
+- 大きさ: TypeScript 7 は Windows の実行ファイルを含み、`node_modules` は 144 MB になった（開発と CI だけ。利用者の手元には入らない）
+
 **新しく分かったこと（2026-11-29 に採用）:** npm に **staged publishing** がある（npm 11.15.0 以上）。`npm stage publish` は公開の待ちに置くだけで、メンテナーが npm の画面か CLI で、**2 段階の認証で承認したときに、はじめて公開される**。trusted publishing の登録ごとに、「待ちに置くだけ」か「直接の公開も許す」かを選べる。`latest` の承認を、GitHub の environment からこちらに変えた（4.5・D14・D17）。そのため、7（npm が environment を確かめるか）は、守りの条件ではなくなった（確かめなくてよい）。
 
 （Type Stripping は、Node 24.14 で実機確認済み。22.18 で既定で有効・警告なしになったことは、リリースノートで確認した。最低の版を 24 にしたので、未確認の事項から外した）

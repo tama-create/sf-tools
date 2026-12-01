@@ -216,6 +216,8 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 **Windows**: npm が `sft.cmd` と `sft.ps1` を作るので、PowerShell・コマンドプロンプト・Git Bash のどれからでも打てる。ただし、Windows の既定の実行ポリシー（Restricted）では、`sft.ps1` が「スクリプトの実行が無効」で止まる。文書サイトに、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` の案内と、`sft.cmd` で呼ぶ案内を書く
 
+**受け渡しの約束（段階 0 の 4 回目で作った形。凍結する）**: 渡す側は、中の版の入口を同じプロセスで読み込む。読み込まれた入口は、`process.argv` の引数で動き、終了コードを `process.exitCode` に入れてから、読み込みを終える。渡す側は、環境変数 `SFT_DELEGATED` に渡す先の入口を入れ、受けた側は、もう一度は探さずに、この環境変数をすぐ消す（子のプロセスが版の確認を飛ばさないように）。`npm ci` には、`--ignore-scripts`（インストール時のスクリプトを動かさない）を付ける
+
 ### 4.3 更新（`sft project upgrade`）
 
 - **force-* の sf-tools の版は、管理者が `sft project upgrade <版>` で上げる。** 今の `sf-update-workflows.sh` と同じ道を通す:
@@ -600,6 +602,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 9 | DX MCP Server の許可の一覧で、組織を本当に絞れるか（6.6） | 未確認（段階 7 で確かめる） | 一部の文書では、DX MCP Server はベータの扱い |
 | 10 | VS Code の Marketplace の公開者のアカウントと、Open VSX（Cursor などが使う拡張機能の置き場）（6.5） | 未確認（段階 7 で確かめる） | |
 | 11 | npm の公開物に入らないファイル名（4.1・8 章） | **分かった（段階 2 で直す）** | npm は、`.gitignore` という名前のファイルを公開物に入れない（2026-12-01 に `npm pack` で確認。`templates/` と `config/` で抜けるのは `templates/.gitignore` だけ）。このままでは、新しい版で作った force-* に `.gitignore` が入らない。雛形は別の名前で持ち、置くときに `.gitignore` にする |
+| 12 | Node の `fs.cpSync`（雛形を置く処理で使う場合） | **分かった（使わない）** | Node 24.14 の Windows では、日本語を含む場所へのフォルダのコピーが、**エラーを出さずに何もコピーしない**（2026-12-01 に確認。テストの中では、プロセスごと落ちた）。ファイルが黙って欠けるので、本体では `fs.cpSync`・`fs.cp` を使わず、自分で 1 つずつコピーする。静的な検査で確かめる（Node の版を上げるときに、もう一度確かめる） |
 
 **開発の道具の試し（D5。2026-11-29・Windows）:** TypeScript 7.0.2（ネイティブ版）・Biome 2.6.7・`@types/node` 24.19.2 を、試しの場所にだけ入れて確かめた（`--ignore-scripts`）。
 - `tsc --noEmit` は、型の誤り（TS2322）と、`enum`（TS1294。`erasableSyntaxOnly`）を見つけ、終了コード 1。変換は約 1 秒で、`import` の `.ts` を `.js` に書き換えた（`rewriteRelativeImportExtensions`）。変換した `dist` で、上の 5 の受け渡しも通った。`npm pack` の中身は、`bin/sft.js`・`dist/`・`package.json` だけ

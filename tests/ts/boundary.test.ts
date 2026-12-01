@@ -2,6 +2,7 @@
 //   - src/core/ は、Node 専用の機能や外のパッケージを読み込まない（Cloudflare でも動かせるようにする）
 //   - 外のコマンドの起動（node:child_process）は、src/io/ の中だけ
 //   - 同期の起動を使わない
+//   - fs.cpSync（と fs.cp）を使わない
 //   - 雛形・フック・本体に、npx sft を書かない
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -44,6 +45,12 @@ test("雛形・フック・本体に、npx sft を書かない（npm の sft は
   targets.push(join(root, "bin", "sft.js"));
   assert.ok(targets.length > 10);
   for (const file of targets) assert.doesNotMatch(readFileSync(file, "utf8"), /\bnpx\s+(--?\S+\s+)*sft\b/, file);
+});
+
+test("fs.cpSync は使わない（Windows の日本語のパスで、黙ってコピーしない: 15 章の 12）", () => {
+  // コメントに名前を書くことはあるので、呼び出し・読み込みの形だけを見る
+  const uses = /\bcpSync\s*\(|\bfs\.cp\s*\(|\{[^}]*\bcp(Sync)?\b[^}]*\}\s*from\s*["']node:fs/;
+  for (const f of files) assert.doesNotMatch(f.text, uses, f.path);
 });
 
 test("child_process を読み込むのは、src/io/ だけ", () => {

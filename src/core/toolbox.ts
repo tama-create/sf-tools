@@ -53,9 +53,18 @@ export type Clock = {
   now: () => Date;
 };
 
+export type Input = {
+  /**
+   * 問いを出して、次の 1 回分の入力を返す（端末はキー 1 つ・端末でなければ 1 行）。入力が終わっていれば null。
+   * Ctrl+C は、文字コード 3 の 1 文字
+   */
+  readKey: (prompt: string) => Promise<string | null>;
+};
+
 export type Toolbox = {
   run: Runner;
   files: Files;
   clock: Clock;
   output: Output;
+  input: Input;
 };

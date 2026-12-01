@@ -9,7 +9,9 @@ export function result(partial: Partial<RunResult> = {}): RunResult {
   return { code: 0, timedOut: false, aborted: false, output: stdout + stderr, ...partial, stdout, stderr };
 }
 
-export function fakeToolbox(respond: (call: Call) => RunResult = () => result()) {
+/** keys: 順に返す入力。なくなったら null（入力の終わり） */
+export function fakeToolbox(respond: (call: Call) => RunResult = () => result(), keys: string[] = []) {
+  const prompts: string[] = [];
   const calls: Call[] = [];
   const files = new Map<string, string>();
   const out: string[] = [];
@@ -39,6 +41,12 @@ export function fakeToolbox(respond: (call: Call) => RunResult = () => result())
     },
     clock: { now: () => new Date(2026, 11, 1, 9, 5, 7) },
     output: { out: (line) => out.push(line), err: (line) => err.push(line) },
+    input: {
+      readKey: async (prompt) => {
+        prompts.push(prompt);
+        return keys.shift() ?? null;
+      },
+    },
   };
-  return { box, calls, files, out, err };
+  return { box, calls, files, out, err, prompts };
 }

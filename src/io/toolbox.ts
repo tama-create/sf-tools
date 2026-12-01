@@ -1,6 +1,7 @@
 // 本物の道具の箱（doc/rebuild-design.md 7.2）
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Toolbox } from "../core/toolbox.ts";
+import { terminalInput } from "./keys.ts";
 import { run } from "./run.ts";
 
 export function realToolbox(): Toolbox {
@@ -21,5 +22,6 @@ export function realToolbox(): Toolbox {
       out: (line) => console.log(line),
       err: (line) => console.error(line),
     },
+    input: terminalInput(),
   };
 }

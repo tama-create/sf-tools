@@ -1,0 +1,66 @@
+// サブコマンドの定義の形と、--help の文を作る関数（doc/rebuild-design.md 3.1・3.3）。
+// 定義は 1 つの表にまとめ、--help・ランチャーのメニュー・文書のコマンド一覧を、そこから作る。
+// core は Node 専用の機能を使わない（3.4）
+
+/** 使い手（3.2） */
+export type User = "human" | "ai" | "actions";
+
+export type Option = {
+  /** 例: "--check" */
+  flag: string;
+  summary: string;
+};
+
+export type ExitCodeNote = {
+  code: number;
+  summary: string;
+};
+
+/** コマンドが画面に出すための出口。テストでは、集めて確かめる */
+export type Output = {
+  out: (line: string) => void;
+  err: (line: string) => void;
+};
+
+export type Command = {
+  /** sft のあとに打つ名前 */
+  name: string;
+  /** --help に出す 1 行の説明 */
+  summary: string;
+  options: readonly Option[];
+  users: readonly User[];
+  /** 共通の 0・1・20・130 のほかに、意味のあるコード */
+  exitCodes: readonly ExitCodeNote[];
+  /** AI 操作で答える、確認の質問の名前 */
+  questions: readonly string[];
+  /** 画面（ランチャー・VS Code の拡張機能）に出すときの名前と順番。出さないコマンドは省く（11.2） */
+  menu?: { label: string; order: number };
+  run: (args: readonly string[], output: Output) => Promise<number>;
+};
+
+/** 全体の --help */
+export function helpText(version: string, commands: readonly Command[]): string {
+  const width = Math.max(...commands.map((c) => c.name.length));
+  return [
+    `sft ${version}`,
+    "",
+    "使い方: sft <サブコマンド> [引数]",
+    "",
+    ...commands.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`),
+    "",
+    "  -h, --help     使い方を表示する",
+    "  -v, --version  版を表示する",
+  ].join("\n");
+}
+
+/** サブコマンドの --help */
+export function commandHelpText(command: Command): string {
+  const lines = [`使い方: sft ${command.name}`, "", command.summary];
+  if (command.options.length > 0) {
+    lines.push("", "オプション:", ...command.options.map((o) => `  ${o.flag}  ${o.summary}`));
+  }
+  if (command.exitCodes.length > 0) {
+    lines.push("", "終了コード（0 成功・1 失敗のほか）:", ...command.exitCodes.map((e) => `  ${e.code}  ${e.summary}`));
+  }
+  return lines.join("\n");
+}

@@ -2,3 +2,7 @@ logs/
 .sfdx/
 .claude/
 doc/blog-draft-*.md
+
+# TypeScript 版（作り直し）
+node_modules/
+dist/

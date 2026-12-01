@@ -1,0 +1,33 @@
+{
+  "name": "@tama-create/sf-tools",
+  "version": "0.0.0-dev.0",
+  "description": "Salesforce 開発の環境構築と毎日の作業を自動化する（TypeScript 版・開発中）",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "sft": "bin/sft.js"
+  },
+  "files": [
+    "bin/sft.js",
+    "dist/",
+    "templates/",
+    "config/",
+    "doc/ai-dev-loop.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check --error-on-warnings",
+    "format": "biome check --write",
+    "test": "node --test \"tests/ts/**/*.test.ts\"",
+    "check": "npm run typecheck && npm run lint && npm run build && npm run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.7",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}

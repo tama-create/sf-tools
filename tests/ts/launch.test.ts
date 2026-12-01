@@ -333,6 +333,56 @@ test("入れ直した回に、入った版の入口が自分でも、自分の�
   assert.match(c.fake.err.at(-1) ?? "", /入れ直す前の版/);
 });
 
+test("版がそろっていれば、中の入口をジャンクション越しの書き方で起動しても、自分と分かって渡し直さない", async () => {
+  // 凍結する入口の realpath と、本体の実際の場所の調べ方が違っても、同じ場所と分かること
+  const made = makeProject("そろった直接");
+  const link = join(base, "そろった近道");
+  symlinkSync(made.project, link, "junction");
+  links.push(link);
+  const c = context(made.deep, [], {}, ["--version"], join(link, "sf-tools", "node_modules", ...PACKAGE_NAME.split("/"), "bin", "sft.js"));
+  assert.equal(await launch(c.value), 0);
+  assert.deepEqual(c.loaded, []);
+  assert.deepEqual(c.fake.out, [readVersion()]);
+});
+
+/** このプロセスの環境変数を一時的に変えて確かめる */
+async function withEnv(name: string, value: string, work: () => Promise<void>) {
+  const before = process.env[name];
+  process.env[name] = value;
+  try {
+    await work();
+  } finally {
+    if (before === undefined) delete process.env[name];
+    else process.env[name] = before;
+  }
+}
+
+test("探す: git の環境変数（GIT_DIR・GIT_CEILING_DIRECTORIES）があっても、正しい固定が見つかる", async () => {
+  const made = makeProject("環境変数");
+  const other = join(base, "別のリポジトリ");
+  gitInit(other);
+  const settings: [string, string][] = [
+    ["GIT_DIR", join(other, ".git")],
+    ["GIT_WORK_TREE", other],
+    ["GIT_CEILING_DIRECTORIES", made.project],
+  ];
+  for (const [name, value] of settings) {
+    await withEnv(name, value, async () => {
+      assert.equal((await findPinnedProject(made.deep))?.folder, made.tools, name);
+    });
+  }
+});
+
+test("探す: git が教える一番上が、今の場所の上になければ、止まる（上の階層の固定を使わない）", async () => {
+  const outer = makeProject("外側の固定");
+  const inner = join(outer.project, "中の別リポジトリ");
+  gitInit(inner);
+  const elsewhere = join(base, "よその場所");
+  mkdirSync(elsewhere, { recursive: true });
+  execFileSync("git", ["-C", inner, "config", "core.worktree", elsewhere], { stdio: "pipe" });
+  await assert.rejects(findPinnedProject(inner), /今の場所の上にありません/);
+});
+
 test("版が違うとき、人が N・q・入力なしなら 1、Ctrl+C なら 130。入れない", async () => {
   const made = makeProject("断る", { installed: null });
   for (const [keys, code] of [

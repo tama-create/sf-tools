@@ -26,8 +26,9 @@ const rules: readonly [RegExp, string][] = [
   [/(authorization\s*:\s*(?:basic|bearer|token)\s+)[^\s"']+/gi, `$1${MASK}`],
   // 長さの上限は、記号の多い長い文で時間がかからないようにするため
   [/\b([a-z][a-z0-9+.-]{0,30}:\/\/)(?!\*\*\*)[^/\s"'@]{1,1000}@/gi, `$1${MASK}@`],
-  // 並びの途中から探し直さない（長い文で、時間が長さの 2 乗にならないように）
-  [/(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g, MASK],
+  // JWT。直前に英数字や _ - が続いていても（URL の %3D の直後など）、その並びの最初の eyJ から伏せる。
+  // 並びの途中から探し直さないので、長い文でも、時間は長さに比例する
+  [/(?<![A-Za-z0-9_-])((?:(?!eyJ)[A-Za-z0-9_-])*)eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g, `$1${MASK}`],
 ];
 
 export function maskSecrets(text: string): string {

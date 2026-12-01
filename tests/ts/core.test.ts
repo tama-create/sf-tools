@@ -97,10 +97,23 @@ test("伏せ字: そのほかの秘密の形も伏せる", () => {
   // ドットで区切られていないものは、JWT と見なさない
   const noDots = `eyJ${body}-eyJ${body}-${body}`;
   assert.equal(maskSecrets(noDots), noDots);
+  // 直前に英数字や _ - が続いていても、JWT は伏せる
+  const jwt = `eyJ${body}.eyJ${body}.${body}`;
+  for (const before of ["assertion%3D", "line\\n", "x_", "y-", "abc"]) {
+    assert.equal(maskSecrets(`${before}${jwt} 後`), `${before}***masked*** 後`, before);
+  }
+  assert.equal(maskSecrets(`a.b.${jwt}`), "a.b.***masked***");
 });
 
 test("伏せ字: 記号の多い長い文でも、時間がかからない", () => {
-  const long = ["a.".repeat(100_000), "a+".repeat(100_000), `x://${"b".repeat(200_000)}`, "eyJ".repeat(30_000)];
+  const long = [
+    "a.".repeat(100_000),
+    "a+".repeat(100_000),
+    `x://${"b".repeat(200_000)}`,
+    "eyJ".repeat(30_000),
+    "abc".repeat(70_000),
+    `${"eyJabcdefgh.".repeat(15_000)}`,
+  ];
   const begin = Date.now();
   for (const text of long) maskSecrets(text);
   assert.ok(Date.now() - begin < 3_000, `${Date.now() - begin}ms`);

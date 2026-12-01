@@ -6,7 +6,7 @@
 //   上のどこにも固定の指定がなければ、git は呼ばない（上の階層のファイルは、指定があるかを見るだけで、使わない）
 // 今のシェル版の force-* は sf-tools/ に package.json がないので、固定なしになる
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { type Declared, PACKAGE_NAME, type PinFacts } from "../core/delegate.ts";
 import type { Runner } from "../core/toolbox.ts";
 import { run } from "./run.ts";
@@ -77,7 +77,8 @@ async function workTreeTop(start: string, runGit: Runner): Promise<string | null
     cwd: start,
     timeoutMs: 30_000,
     // 呼び出し元（git のフックなど）の指定に引きずられないように消す。失敗の理由を読めるように、英語の文にする
-    env: { GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, LC_ALL: "C" },
+    // （GIT_CEILING_DIRECTORIES が残ると、固定のあるプロジェクトが「Git の外」に見えて、固定が黙って無視される）
+    env: { GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, GIT_CEILING_DIRECTORIES: undefined, LC_ALL: "C" },
   });
   if (result.code === 0) {
     const top = result.stdout.replace(/\r?\n$/, "");
@@ -89,12 +90,20 @@ async function workTreeTop(start: string, runGit: Runner): Promise<string | null
 
 const sameFolder = (a: string, b: string) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
 
+/** folder が、place と同じか、その上のフォルダか */
+function isSameOrAbove(folder: string, place: string): boolean {
+  const way = relative(folder, place);
+  return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+}
+
 export async function findPinnedProject(start: string, runGit: Runner = run): Promise<PinFacts | null> {
   // ジャンクションやシンボリックリンクを通った場所は、実際の場所にしてから比べる
   const real = realpathSync.native(start);
   if (!mayBePinnedAbove(real)) return null;
   const top = await workTreeTop(real, runGit);
   if (top === null) return null;
+  // core.worktree が別の場所を指すと、一番上に行き当たらず、ドライブの一番上まで探してしまう
+  if (!isSameOrAbove(top, real)) throw new Error(`git が教える作業ツリーの一番上が、今の場所の上にありません: ${top}`);
   for (let current = real; ; current = dirname(current)) {
     const folder = join(current, "sf-tools");
     const declared = declaredIn(readJson(join(folder, "package.json")));

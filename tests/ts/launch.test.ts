@@ -17,8 +17,9 @@ import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const globalEntry = realpathSync(join(root, "bin", "sft.js"));
-const base = realpathSync(mkdtempSync(join(tmpdir(), "sft-launch-")));
+const globalEntry = realpathSync.native(join(root, "bin", "sft.js"));
+// CI の Windows の一時フォルダは、短い形の名前（RUNNER~1）で渡されるので、本体と同じ方法で実際の名前にする
+const base = realpathSync.native(mkdtempSync(join(tmpdir(), "sft-launch-")));
 const links: string[] = [];
 after(() => {
   // 中身ごと消さないように、つないだ所を先に外す

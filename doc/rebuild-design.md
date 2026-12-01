@@ -599,6 +599,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 8 | VS Code の MCP の登録の API（`registerMcpServerDefinitionProvider`）が、提案の段階か正式か（6.6） | 未確認（段階 7 で確かめる） | 対象にする VS Code の版で確かめる。Cursor は別の API（`vscode.cursor.mcp.registerServer`）を持つ |
 | 9 | DX MCP Server の許可の一覧で、組織を本当に絞れるか（6.6） | 未確認（段階 7 で確かめる） | 一部の文書では、DX MCP Server はベータの扱い |
 | 10 | VS Code の Marketplace の公開者のアカウントと、Open VSX（Cursor などが使う拡張機能の置き場）（6.5） | 未確認（段階 7 で確かめる） | |
+| 11 | npm の公開物に入らないファイル名（4.1・8 章） | **分かった（段階 2 で直す）** | npm は、`.gitignore` という名前のファイルを公開物に入れない（2026-12-01 に `npm pack` で確認。`templates/` と `config/` で抜けるのは `templates/.gitignore` だけ）。このままでは、新しい版で作った force-* に `.gitignore` が入らない。雛形は別の名前で持ち、置くときに `.gitignore` にする |
 
 **開発の道具の試し（D5。2026-11-29・Windows）:** TypeScript 7.0.2（ネイティブ版）・Biome 2.6.7・`@types/node` 24.19.2 を、試しの場所にだけ入れて確かめた（`--ignore-scripts`）。
 - `tsc --noEmit` は、型の誤り（TS2322）と、`enum`（TS1294。`erasableSyntaxOnly`）を見つけ、終了コード 1。変換は約 1 秒で、`import` の `.ts` を `.js` に書き換えた（`rewriteRelativeImportExtensions`）。変換した `dist` で、上の 5 の受け渡しも通った。`npm pack` の中身は、`bin/sft.js`・`dist/`・`package.json` だけ

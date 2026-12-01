@@ -1,6 +1,7 @@
 // サブコマンドの定義の形と、--help の文を作る関数（doc/rebuild-design.md 3.1・3.3）。
 // 定義は 1 つの表にまとめ、--help・ランチャーのメニュー・文書のコマンド一覧を、そこから作る。
 // core は Node 専用の機能を使わない（3.4）
+import type { Toolbox } from "./toolbox.ts";
 
 /** 使い手（3.2） */
 export type User = "human" | "ai" | "actions";
@@ -16,12 +17,6 @@ export type ExitCodeNote = {
   summary: string;
 };
 
-/** コマンドが画面に出すための出口。テストでは、集めて確かめる */
-export type Output = {
-  out: (line: string) => void;
-  err: (line: string) => void;
-};
-
 export type Command = {
   /** sft のあとに打つ名前 */
   name: string;
@@ -35,7 +30,8 @@ export type Command = {
   questions: readonly string[];
   /** 画面（ランチャー・VS Code の拡張機能）に出すときの名前と順番。出さないコマンドは省く（11.2） */
   menu?: { label: string; order: number };
-  run: (args: readonly string[], output: Output) => Promise<number>;
+  /** 外との出入りは、渡された道具の箱だけを使う（7.2） */
+  run: (args: readonly string[], box: Toolbox) => Promise<number>;
 };
 
 /** 全体の --help */

@@ -5,11 +5,11 @@ import { main } from "../../src/cli.ts";
 import { commands } from "../../src/commands/index.ts";
 import { EXIT } from "../../src/core/exit-codes.ts";
 import { readVersion } from "../../src/io/package-version.ts";
+import { fakeToolbox } from "./fake-toolbox.ts";
 
 async function run(...argv: string[]) {
-  const out: string[] = [];
-  const err: string[] = [];
-  const code = await main(argv, { out: (l) => out.push(l), err: (l) => err.push(l) });
+  const { box, out, err } = fakeToolbox();
+  const code = await main(argv, box);
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 

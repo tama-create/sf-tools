@@ -10,7 +10,7 @@ export const versionCommand: Command = {
   users: ["human", "ai", "actions"],
   exitCodes: [],
   questions: [],
-  run: async (args, output) => {
+  run: async (args, { output }) => {
     if (args.length > 0) {
       output.err(`[ERROR] 知らない引数: ${args.join(" ")}`);
       return EXIT.failure;

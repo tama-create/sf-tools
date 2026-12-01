@@ -16,7 +16,16 @@ dist/commands/index.js
 dist/commands/version.js
 dist/core/command.js
 dist/core/exit-codes.js
+dist/core/log-format.js
+dist/core/logger.js
+dist/core/mask.js
+dist/core/toolbox.js
+dist/core/windows-shim.js
 dist/io/package-version.js
+dist/io/resolve.js
+dist/io/run.js
+dist/io/tool-versions.js
+dist/io/toolbox.js
 doc/ai-dev-loop.md
 package.json
 templates/.forceignore

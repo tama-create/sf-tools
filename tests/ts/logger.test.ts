@@ -89,3 +89,45 @@ test("mode: append は、前のログを残す", () => {
   createLogger(fake.box, { file, name: "sft x", mode: "append" }).log("INFO", "次");
   assert.equal(fake.files.get(file), `前の行\n${ts} [INFO] 次\n`);
 });
+
+test("--verbose: 標準出力と標準エラーが入り混じって届いても、秘密は割れずに伏せる", async () => {
+  const token = `ghp_${"q7".repeat(10)}`;
+  const fake = fakeToolbox();
+  fake.box.run = async (_command, _args, options) => {
+    options?.onChunk?.(`a ${token.slice(0, 9)}`, "stdout");
+    options?.onChunk?.("割り込み\n", "stderr");
+    options?.onChunk?.(`${token.slice(9)} b\n`, "stdout");
+    return result({ stdout: `a ${token} b\n` });
+  };
+  const logger = createLogger(fake.box, { file, name: "sft x", mode: "new", verbose: true });
+  await logger.run("x", []);
+  assert.deepEqual(fake.err.slice(1), ["割り込み", "a ghp_***masked*** b"]);
+});
+
+test("logOutput: false なら、--verbose でも画面に出さない", async () => {
+  const fake = fakeToolbox(() => result({ stdout: "秘密を含む応答\n" }));
+  const logger = createLogger(fake.box, { file, name: "sft x", mode: "new", verbose: true });
+  await logger.run("sf", ["org", "display"], { logOutput: false });
+  assert.deepEqual(fake.err, ["> Command: [sft x] sf org display"]);
+});
+
+test("起動できないときの例外の文は、ログと画面では伏せる", async () => {
+  const token = `ghp_${"k3".repeat(10)}`;
+  const fake = fakeToolbox(() => {
+    throw new Error(`渡せない値: ${token}`);
+  });
+  const logger = createLogger(fake.box, { file, name: "sft x", mode: "new" });
+  await assert.rejects(logger.run("x", []));
+  assert.ok(![...fake.files.values(), ...fake.err].join("\n").includes(token));
+});
+
+test("時間切れ・中断は、「変更なし」の印があっても失敗", async () => {
+  for (const stopped of [
+    { timedOut: true, code: 124 },
+    { aborted: true, code: 130 },
+  ]) {
+    const fake = fakeToolbox(() => result({ ...stopped, stderr: "NothingToDeploy" }));
+    const logger = createLogger(fake.box, { file, name: "sft x", mode: "new" });
+    assert.equal((await logger.run("sf", [])).status, "failed");
+  }
+});

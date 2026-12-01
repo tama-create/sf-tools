@@ -1,6 +1,7 @@
 // src/core/ の判定のテスト: 伏せ字・ログの形・Windows の起動ファイルの読み取り
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createLineWriter } from "../../src/core/lines.ts";
 import { fileLine, prefixLines, screenLines, stripTermCodes, timestamp } from "../../src/core/log-format.ts";
 import { maskSecrets } from "../../src/core/mask.ts";
 import { isUnsafeForCmd, parseNodeShim } from "../../src/core/windows-shim.ts";
@@ -47,11 +48,15 @@ test("npm の起動ファイル: Node への旗と、中の JavaScript の場所
   const sf = [
     "@ECHO off",
     "CALL :find_dp0",
+    '  SET "_prog=node"',
     'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%" --no-deprecation "%dp0%\\node_modules\\@salesforce\\cli\\bin\\run.js" %*',
   ].join("\r\n");
   assert.deepEqual(parseNodeShim(sf), { nodeFlags: ["--no-deprecation"], script: "node_modules\\@salesforce\\cli\\bin\\run.js" });
-  const plain = '"%_prog%"  "%~dp0\\node_modules\\x\\cli.js" %*';
+  const plain = 'SET "_prog=node"\r\n"%_prog%"  "%~dp0\\node_modules\\x\\cli.js" %*';
   assert.deepEqual(parseNodeShim(plain), { nodeFlags: [], script: "node_modules\\x\\cli.js" });
+  // npm が sh 用に作る起動ファイル（_prog が node でない）は、Node の起動ファイルと見なさない
+  const shell = 'SET "_prog=sh"\r\n"%_prog%"  "%dp0%\\node_modules\\x\\run.sh" %*';
+  assert.equal(parseNodeShim(shell), null);
 });
 
 test("npm の形でない .cmd は、起動ファイルと見なさない", () => {
@@ -60,6 +65,44 @@ test("npm の形でない .cmd は、起動ファイルと見なさない", () =
 });
 
 test("cmd.exe に渡せない文字を見分ける", () => {
-  for (const bad of ["a&b", "a|b", "<x", ">x", "a^b", "%PATH%", "!x!", 'a"b', "a\nb"]) assert.ok(isUnsafeForCmd(bad), bad);
+  for (const bad of ["a&b", "a|b", "<x", ">x", "a^b", "%PATH%", "!x!", 'a"b', "a\nb", "C:\\", "folder\\"]) {
+    assert.ok(isUnsafeForCmd(bad), bad);
+  }
   for (const good of [".", "--new-window", "C:\\work\\force-x", "日本語 の フォルダ #1"]) assert.ok(!isUnsafeForCmd(good), good);
+});
+
+test("伏せ字: そのほかの秘密の形も伏せる", () => {
+  // 偽物の値は、秘密の検査に本物と見なされないように、組み立てて作る
+  const body = "Ab12".repeat(10);
+  const cases = [
+    `force://PlatformCLI::${body}@example.my.salesforce.com`,
+    `{"refreshToken": "${body}"}`,
+    `{"accessToken":"${body}"}`,
+    `https://x-access-token:${body}@github.com/o/r.git`,
+    `https://${body}@github.com/o/r.git`,
+    `AUTHORIZATION: basic ${body}`,
+    `Authorization: Bearer ${body}`,
+    `https://hooks.slack.com/services/T000/B000/${body}`,
+    `xapp-1-${body}`,
+    `npm_${body}`,
+    `eyJ${body}.eyJ${body}.${body}`,
+    `-----BEGIN ${"RSA PRIVATE"} KEY-----\n${body}\n-----END ${"RSA PRIVATE"} KEY-----`,
+  ];
+  for (const text of cases) {
+    const masked = maskSecrets(`前 ${text} 後`);
+    assert.ok(!masked.includes(body), masked);
+    assert.ok(masked.startsWith("前 ") && masked.endsWith(" 後"), masked);
+  }
+  assert.equal(maskSecrets("https://github.com/o/r.git a@example.com"), "https://github.com/o/r.git a@example.com");
+});
+
+test("行ごとの出力: 分かれて届いた秘密も伏せる。何行もある秘密鍵は、終わりの行まで出さない", () => {
+  const body = "Cd34".repeat(10);
+  const lines: string[] = [];
+  const writer = createLineWriter((line) => lines.push(line));
+  writer.push(`token ghp_${body.slice(0, 8)}`);
+  writer.push(`${body.slice(8)}\r\n-----BEGIN ${"PRIVATE"} KEY-----\n${body}\n`);
+  writer.push(`${body}\n-----END ${"PRIVATE"} KEY-----\nおわり`);
+  writer.flush();
+  assert.deepEqual(lines, ["token ghp_***masked***", "***masked***", "おわり"]);
 });

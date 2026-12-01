@@ -26,7 +26,7 @@ test("検査の対象のファイルがある", () => {
 
 test("src/core/ は、src/core/ の中だけを読み込む", () => {
   for (const f of files.filter((f) => f.path.startsWith("core/"))) {
-    const bad = specifiers(f.text).filter((s) => !s.startsWith("./"));
+    const bad = specifiers(f.text).filter((s) => !s.startsWith("./") || s.includes(".."));
     assert.deepEqual(bad, [], f.path);
   }
 });

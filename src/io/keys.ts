@@ -43,7 +43,7 @@ export function terminalInput(source: Source = process.stdin, sink: Sink = proce
       const finish = (value: string | null) => {
         source.off("data", onData);
         source.off("end", onEnd);
-        source.off("error", onEnd);
+        source.off("error", onError);
         if (raw) source.setRawMode?.(false);
         source.pause();
         source.unref?.();
@@ -63,9 +63,15 @@ export function terminalInput(source: Source = process.stdin, sink: Sink = proce
         buffered = "";
         finish(rest === "" ? null : rest);
       };
+      // 入力の流れの失敗は、読み残しを答えにしない
+      const onError = () => {
+        ended = true;
+        buffered = "";
+        finish(null);
+      };
       source.on("data", onData);
       source.on("end", onEnd);
-      source.on("error", onEnd);
+      source.on("error", onError);
       if (raw) source.setRawMode?.(true);
       source.ref?.();
       source.resume();

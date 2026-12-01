@@ -3,6 +3,7 @@
 //   - コマンドの出力は [OUT] の行でログに残す。失敗は、同じフォルダの error.log にも追記し、道具の版を 1 回だけ書く
 //   - 伏せ字は、コマンドの行にも出力にもかける（今のシェル版はコマンドの行だけ。漏れを減らすために広げた）
 // 出入りは道具の箱を使う（core は Node 専用の機能を使わない）
+import { createLineWriter } from "./lines.ts";
 import { fileLine, type LogLevel, prefixLines, screenLines, stripTermCodes, timestamp } from "./log-format.ts";
 import { maskSecrets } from "./mask.ts";
 import type { RunOptions, RunResult, Toolbox } from "./toolbox.ts";
@@ -61,25 +62,28 @@ export function createLogger(box: Toolbox, options: LoggerOptions): Logger {
     const shown = maskSecrets([command, ...args].join(" "));
     log("CMD", `[${options.name}] ${shown}`);
 
-    // 画面へは、行がそろってから出す（届く単位は、行の途中で切れる）
-    let pending = "";
-    const show = (text: string) => {
-      const lines = (pending + text).split("\n");
-      pending = lines.pop() ?? "";
-      for (const line of lines) box.output.err(maskSecrets(line.replace(/\r$/, "")));
+    // 画面へは、行がそろってから、伏せ字にして出す。標準出力と標準エラーは別々にまとめる。
+    // 出力をログに残さない指定（秘密を含む応答）は、--verbose でも画面に出さない
+    const screen = options.verbose && logOutput;
+    const writers = {
+      stdout: createLineWriter((line) => box.output.err(line)),
+      stderr: createLineWriter((line) => box.output.err(line)),
     };
 
     let result: RunResult;
     try {
-      result = await box.run(command, args, options.verbose ? { ...rest, onChunk: show } : rest);
+      result = await box.run(command, args, screen ? { ...rest, onChunk: (text, stream) => writers[stream].push(text) } : rest);
     } catch (error) {
       log("ERROR", error instanceof Error ? error.message : String(error));
       await writeVersions();
       throw error;
     }
-    if (pending !== "") show("\n");
+    writers.stdout.flush();
+    writers.stderr.flush();
 
-    const noChange = noChangeMarks.some((mark) => result.output.includes(mark));
+    // 時間切れ・中断は、出力に「変更なし」の印があっても、失敗
+    const stopped = result.timedOut || result.aborted;
+    const noChange = !stopped && noChangeMarks.some((mark) => result.output.includes(mark));
     const status: CommandStatus = noChange ? "noChange" : result.code === 0 ? "ok" : "failed";
     if (noChange) log("WARNING", "組織との差分が検出されませんでした (NothingToDeploy)。ローカルのソースはすでに組織と一致しています。");
 

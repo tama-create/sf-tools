@@ -1,8 +1,10 @@
 // 外のコマンドを動かす、ただ 1 つの場所（doc/rebuild-design.md 7.1）。
 // 非同期だけを使う（ほかのコマンドの実行中も、デバッグログの取得の繰り返しが動くように: 6.3）。シェルは通さない
-//   - 時間切れは終了コード 124、中断は 130。子の子も、できる範囲で止める
-//     （Windows は taskkill で木ごと、ほかは直接の子まで。今のシェル版の run_with_timeout と同じ範囲）
+//   - 時間切れは終了コード 124、中断は 130
+//   - 止めるときは、子の子も止める（Windows は taskkill で木ごと。ほかは ps で子孫を調べて、TERM のあと KILL）。
+//     プロセスのグループは分けない（端末の Ctrl+C が、子にもそのまま届くように）
 //   - 子の子が出力の口を持ったままでも、本体が終われば、少し待って戻る
+//   - まとめた出力（output）は、標準出力と標準エラーを行の単位でつなぐ（行の途中に割り込ませない）
 import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { EXIT } from "../core/exit-codes.ts";
@@ -26,33 +28,81 @@ export function mergeEnv(base: NodeJS.ProcessEnv, extra: RunOptions["env"], plat
   return env;
 }
 
+const systemFile = (env: NodeJS.ProcessEnv, name: string) => join(envValue(env, "SystemRoot") ?? "C:\\Windows", "System32", name);
+
 function start(resolved: Resolved, args: readonly string[], cwd: string, env: NodeJS.ProcessEnv): ChildProcess {
   if (!resolved.viaCmd) return spawn(resolved.file, [...resolved.prefixArgs, ...args], { cwd, env, windowsHide: true });
 
   const unsafe = [resolved.file, ...args].find(isUnsafeForCmd);
-  if (unsafe !== undefined) throw new Error(`cmd.exe を通す起動に、渡せない文字があります: ${unsafe}`);
+  if (unsafe !== undefined) throw new Error(`cmd.exe を通す起動に、渡せない値があります: ${unsafe}`);
   const line = [resolved.file, ...args].map((a) => `"${a}"`).join(" ");
-  const shell = envValue(env, "ComSpec") ?? "cmd.exe";
-  return spawn(shell, ["/d", "/s", "/c", `"${line}"`], { cwd, env, windowsHide: true, windowsVerbatimArguments: true });
+  // cmd.exe は、環境変数（ComSpec）に頼らず、Windows の中のものを完全な場所で指す。
+  // NoDefaultCurrentDirectoryInExePath: .cmd の中で名前だけで呼ぶコマンドも、今のフォルダから動かさない
+  return spawn(systemFile(env, "cmd.exe"), ["/d", "/s", "/c", `"${line}"`], {
+    cwd,
+    env: mergeEnv(env, { NoDefaultCurrentDirectoryInExePath: "1" }, "win32"),
+    windowsHide: true,
+    windowsVerbatimArguments: true,
+  });
 }
 
-function stopTree(child: ChildProcess, env: NodeJS.ProcessEnv): NodeJS.Timeout | undefined {
-  const pid = child.pid;
-  if (pid === undefined) return undefined;
-  if (process.platform === "win32") {
-    const taskkill = join(envValue(env, "SystemRoot") ?? "C:\\Windows", "System32", "taskkill.exe");
-    spawn(taskkill, ["/T", "/F", "/PID", String(pid)], { windowsHide: true, stdio: "ignore" }).on("error", () => child.kill("SIGKILL"));
-    return undefined;
+/** macOS・Linux: root の子孫の番号。調べられないときは、空 */
+function descendants(root: number): Promise<number[]> {
+  return new Promise((done) => {
+    const ps = spawn("ps", ["-A", "-o", "pid=,ppid="], { stdio: ["ignore", "pipe", "ignore"] });
+    let text = "";
+    ps.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      text += chunk;
+    });
+    ps.on("error", () => done([]));
+    ps.on("close", () => {
+      const rows = text
+        .trim()
+        .split("\n")
+        .map((row) => row.trim().split(/\s+/).map(Number));
+      const found: number[] = [];
+      for (let parents = [root]; parents.length > 0; ) {
+        parents = rows.filter(([, parent]) => parent !== undefined && parents.includes(parent)).map(([pid]) => pid as number);
+        found.push(...parents);
+      }
+      done(found);
+    });
+  });
+}
+
+function signalAll(pids: readonly number[], signal: NodeJS.Signals) {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, signal);
+    } catch {
+      // もう終わっている
+    }
   }
-  // 直接の子を先に止める（親が先に終わると、子を親の番号で探せなくなる）。pkill がなくても、本体は止める
-  const stop = (signal: "TERM" | "KILL") => {
-    const own = () => child.kill(`SIG${signal}`);
-    const killer = spawn("pkill", [`-${signal}`, "-P", String(pid)], { stdio: "ignore" });
-    killer.on("error", own);
-    killer.on("close", own);
-  };
-  stop("TERM");
-  return setTimeout(() => stop("KILL"), KILL_AFTER_MS);
+}
+
+function stopTree(child: ChildProcess, env: NodeJS.ProcessEnv): void {
+  const pid = child.pid;
+  if (pid === undefined) return;
+  if (process.platform === "win32") {
+    const killer = spawn(systemFile(env, "taskkill.exe"), ["/T", "/F", "/PID", String(pid)], { windowsHide: true, stdio: "ignore" });
+    killer.on("error", () => child.kill("SIGKILL"));
+    killer.on("close", (code) => {
+      if (code !== 0) child.kill("SIGKILL");
+    });
+    return;
+  }
+  // 子孫の番号は、親を止める前に調べる（親が先に終わると、たどれなくなる）
+  void descendants(pid).then((found) => {
+    signalAll(found, "SIGTERM");
+    child.kill("SIGTERM");
+    // 本体が先に終わっても、残った子孫は KILL する
+    setTimeout(() => {
+      void descendants(pid).then((later) => {
+        signalAll([...found, ...later], "SIGKILL");
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      });
+    }, KILL_AFTER_MS);
+  });
 }
 
 export const run: Runner = async (command, args, options = {}): Promise<RunResult> => {
@@ -74,18 +124,20 @@ export const run: Runner = async (command, args, options = {}): Promise<RunResul
   return new Promise<RunResult>((done, fail) => {
     const child = start(resolved, args, cwd, env);
     const result = { stdout: "", stderr: "", output: "" };
+    const partial = { stdout: "", stderr: "" };
     let timedOut = false;
     let aborted = false;
+    let stopping = false;
     let finished = false;
     let limit: NodeJS.Timeout | undefined;
-    let force: NodeJS.Timeout | undefined;
     let drain: NodeJS.Timeout | undefined;
+    let giveUp: NodeJS.Timeout | undefined;
 
     const cleanup = () => {
       finished = true;
       clearTimeout(limit);
-      clearTimeout(force);
       clearTimeout(drain);
+      clearTimeout(giveUp);
       options.signal?.removeEventListener("abort", onAbort);
     };
     const finish = (exitCode: number | null) => {
@@ -93,19 +145,40 @@ export const run: Runner = async (command, args, options = {}): Promise<RunResul
       cleanup();
       child.stdout?.destroy();
       child.stderr?.destroy();
+      for (const rest of [partial.stdout, partial.stderr]) {
+        if (rest === "") continue;
+        if (result.output !== "" && !result.output.endsWith("\n")) result.output += "\n";
+        result.output += rest;
+      }
       const code = timedOut ? TIMED_OUT : aborted ? EXIT.interrupted : (exitCode ?? EXIT.failure);
       done({ code, ...result, timedOut, aborted });
     };
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      stopTree(child, env);
+      // 止める手段が失敗しても、呼び出し元は必ず戻す
+      giveUp = setTimeout(
+        () => {
+          child.kill("SIGKILL");
+          finish(null);
+        },
+        KILL_AFTER_MS + DRAIN_MS * 2,
+      );
+    };
     const onAbort = () => {
       aborted = true;
-      force = stopTree(child, env);
+      stop();
     };
 
     for (const stream of ["stdout", "stderr"] as const) {
       // 文字の途中で切れないように、ストリームの側で UTF-8 にする
       child[stream]?.setEncoding("utf8").on("data", (text: string) => {
         result[stream] += text;
-        result.output += text;
+        const joined = partial[stream] + text;
+        const end = joined.lastIndexOf("\n") + 1;
+        result.output += joined.slice(0, end);
+        partial[stream] = joined.slice(end);
         options.onChunk?.(text, stream);
       });
     }
@@ -126,7 +199,7 @@ export const run: Runner = async (command, args, options = {}): Promise<RunResul
     if (options.timeoutMs !== undefined) {
       limit = setTimeout(() => {
         timedOut = true;
-        force = stopTree(child, env);
+        stop();
       }, options.timeoutMs);
     }
     options.signal?.addEventListener("abort", onAbort);

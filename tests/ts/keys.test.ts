@@ -74,3 +74,25 @@ test("確認: y・n・q・Ctrl+C・入力の終わり。ほかのキーは聞き
     assert.equal(fake.prompts[0], "  入れますか？ [Y/N/q]: ");
   }
 });
+
+test("入力の流れが失敗したら null。改行のない読み残しは、答えにしない", async () => {
+  const source = new PassThrough();
+  const input = terminalInput(source, sink());
+  const waiting = input.readKey("? ");
+  source.write("y");
+  await new Promise((done) => setImmediate(done));
+  source.emit("error", new Error("壊れた"));
+  assert.equal(await waiting, null);
+  assert.equal(await input.readKey("? "), null);
+});
+
+test("入力が終わったことを覚えていて、次は待たずに null", async () => {
+  const source = new PassThrough();
+  // 終わったかを流れに聞けない場合でも、覚えていること
+  Object.defineProperty(source, "readableEnded", { value: false });
+  const input = terminalInput(source, sink());
+  const waiting = input.readKey("? ");
+  source.end();
+  assert.equal(await waiting, null);
+  assert.equal(await input.readKey("? "), null);
+});

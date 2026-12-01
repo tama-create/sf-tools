@@ -4,6 +4,7 @@
 //   2. 組み立てた dist/launch.js の launch() を呼び、戻り値を終了コードにする
 //      （プロジェクトの中の版への受け渡しは、launch の中でする。約束は src/launch.ts の冒頭）
 // 古い Node でも 1 の表示まで届くように、静的な import は書かない
+// （この形の await が読めない 14.8 より前の Node では、構文の誤りになる。await は受け渡しの約束に必要）
 const major = Number(process.versions.node.split(".")[0]);
 if (major < 24) {
   console.error(`[ERROR] Node ${process.versions.node} では動きません（24 以上が要ります）`);

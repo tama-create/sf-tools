@@ -131,6 +131,6 @@ test("Windows: npm の形でない .cmd は、許したときだけ動く。危�
   assert.equal(ok.code, 0, ok.stderr);
   assert.match(ok.stdout, /^got /);
   for (const bad of ["a&whoami", "%PATH%", 'a"b']) {
-    await assert.rejects(run("plain", [bad], { env: pathWith, allowCmdShell: true }), /渡せない文字/);
+    await assert.rejects(run("plain", [bad], { env: pathWith, allowCmdShell: true }), /渡せない値/);
   }
 });

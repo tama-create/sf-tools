@@ -1,14 +1,14 @@
 // 受け渡しのテスト（src/core/delegate.ts・src/io/pinned-project.ts・src/launch.ts。doc/rebuild-design.md 4.2）。
-// 最後の 2 つは本物の起動: 組み立てた結果を偽の「中の版」としてプロジェクトに置き、全体の入口から動かす（先に npm run build が要る）
+// 後ろの「本物の起動」は、組み立てた結果を偽の「中の版」としてプロジェクトに置き、本物の Node で動かす（先に npm run build が要る）
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { decidePlan, PACKAGE_NAME, type PinFacts } from "../../src/core/delegate.ts";
+import { decidePlan, PACKAGE_NAME, type PinFacts, REGISTRY_PREFIX } from "../../src/core/delegate.ts";
 import { CTRL_C } from "../../src/io/keys.ts";
 import { readVersion } from "../../src/io/package-version.ts";
 import { findPinnedProject } from "../../src/io/pinned-project.ts";
@@ -19,7 +19,16 @@ const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const globalEntry = realpathSync(join(root, "bin", "sft.js"));
 const base = realpathSync(mkdtempSync(join(tmpdir(), "sft-launch-")));
-after(() => rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+const links: string[] = [];
+after(() => {
+  // 中身ごと消さないように、つないだ所を先に外す
+  for (const link of links) unlinkSync(link);
+  rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
+
+const lockName = `node_modules/${PACKAGE_NAME}`;
+const lockText = (version: string) =>
+  JSON.stringify({ packages: { [lockName]: { version, resolved: `${REGISTRY_PREFIX}sf-tools-${version}.tgz`, integrity: "sha512-x" } } });
 
 /** フォルダのコピー。fs.cpSync は、Windows の日本語のパスで黙って失敗する・落ちるので使わない */
 function copyFolder(from: string, to: string) {
@@ -32,68 +41,124 @@ function copyFolder(from: string, to: string) {
 
 type ProjectShape = { wanted?: string; locked?: string | null; installed?: string | null };
 
-/** 版を固定したプロジェクトを作る。戻り値は、2 つ下のフォルダと、中の版の入口 */
+/** 版を固定した Git のプロジェクトを作る。戻り値は、2 つ下のフォルダと、中の版の入口 */
 function makeProject(name: string, { wanted = "9.9.9", locked = "9.9.9", installed = "9.9.9" }: ProjectShape = {}) {
   const project = join(base, name);
   const tools = join(project, "sf-tools");
   const deep = join(project, "force-app", "main");
   mkdirSync(deep, { recursive: true });
+  mkdirSync(join(project, ".git"), { recursive: true });
   mkdirSync(tools, { recursive: true });
   writeFileSync(join(tools, "package.json"), JSON.stringify({ dependencies: { [PACKAGE_NAME]: wanted } }));
-  if (locked !== null) {
-    writeFileSync(
-      join(tools, "package-lock.json"),
-      JSON.stringify({ packages: { [`node_modules/${PACKAGE_NAME}`]: { version: locked } } }),
-    );
-  }
+  if (locked !== null) writeFileSync(join(tools, "package-lock.json"), lockText(locked));
   const inner = join(tools, "node_modules", ...PACKAGE_NAME.split("/"));
   const install = (version: string) => {
     mkdirSync(join(inner, "bin"), { recursive: true });
     copyFileSync(join(root, "bin", "sft.js"), join(inner, "bin", "sft.js"));
     copyFolder(join(root, "dist"), join(inner, "dist"));
     writeFileSync(join(inner, "package.json"), JSON.stringify({ name: PACKAGE_NAME, version, type: "module" }));
+    writeFileSync(join(tools, "node_modules", ".package-lock.json"), lockText(version));
   };
   if (installed !== null) install(installed);
-  return { project, tools, deep, entry: join(inner, "bin", "sft.js"), install };
+  return { project, tools, deep, inner, entry: join(inner, "bin", "sft.js"), install };
 }
 
-const facts = (partial: Partial<PinFacts>): PinFacts => ({
+const goodLock = { version: "1.2.0", resolved: `${REGISTRY_PREFIX}sf-tools-1.2.0.tgz`, integrity: "sha512-x" };
+const facts = (partial: Partial<PinFacts> = {}): PinFacts => ({
   folder: "p/sf-tools",
-  wanted: "1.2.0",
-  locked: "1.2.0",
-  installed: "1.2.0",
+  declared: [{ section: "dependencies", value: "1.2.0" }],
+  lock: goodLock,
+  installed: { name: PACKAGE_NAME, version: "1.2.0" },
+  completed: "1.2.0",
   entry: "p/entry.js",
   ...partial,
 });
 
-test("判定: 固定がなければ自分・そろっていれば渡す・違えば入れる・壊れていれば止まる", () => {
+test("判定: 固定がなければ自分・そろっていれば渡す・足りなければ入れる", () => {
   assert.deepEqual(decidePlan(null), { kind: "self" });
-  assert.deepEqual(decidePlan(facts({})), { kind: "delegate", entry: "p/entry.js" });
-  for (const partial of [{ installed: null, entry: null }, { installed: "1.1.0" }, { entry: null }]) {
-    assert.equal(decidePlan(facts(partial)).kind, "install", JSON.stringify(partial));
+  assert.deepEqual(decidePlan(facts()), { kind: "delegate", folder: "p/sf-tools", entry: "p/entry.js" });
+  const dev = facts({ declared: [{ section: "devDependencies", value: "1.2.0" }] });
+  assert.equal(decidePlan(dev).kind, "delegate");
+  const needs: Partial<PinFacts>[] = [
+    { installed: null, entry: null },
+    { installed: { name: PACKAGE_NAME, version: "1.1.0" } },
+    { entry: null },
+    // npm が入れ終えていない（途中で切れた）
+    { completed: null },
+    { completed: "1.1.0" },
+  ];
+  for (const partial of needs) assert.equal(decidePlan(facts(partial)).kind, "install", JSON.stringify(partial));
+});
+
+test("判定: 固定の書き方が少しでもおかしければ、止まる（自分の版で動かない）", () => {
+  const one = (value: unknown, section = "dependencies") => ({ declared: [{ section, value }] });
+  const loose = ["^1.2.0", "~1.2.0", "=1.2.0", "v1.2.0", " 1.2.0", "1.2.0+build.1", ">=1", "latest", "*", ""];
+  const other = ["npm:other@1.2.0", "git+https://example.com/x.git", "file:../x.tgz", null, 120];
+  const bad: Partial<PinFacts>[] = [
+    ...[...loose, ...other].map((value) => one(value)),
+    one("1.2.0", "optionalDependencies"),
+    one("1.2.0", "peerDependencies"),
+    {
+      declared: [
+        { section: "dependencies", value: "1.2.0" },
+        { section: "devDependencies", value: "1.3.0" },
+      ],
+    },
+    one("1.3.0"),
+    { lock: null },
+    { lock: { ...goodLock, version: 1 } },
+    { lock: { ...goodLock, resolved: "https://evil.example.com/sf-tools-1.2.0.tgz" } },
+    { lock: { ...goodLock, resolved: "file:../x.tgz" } },
+    { lock: { ...goodLock, resolved: undefined } },
+    { lock: { ...goodLock, integrity: "" } },
+    { installed: { name: "別のパッケージ", version: "1.2.0" } },
+  ];
+  for (const partial of bad) assert.equal(decidePlan(facts(partial)).kind, "broken", JSON.stringify(partial));
+  // 指定と、ロックと、中の版が、同じ値でそろっていても、版の形でなければ止まる
+  for (const value of [...loose, "latest", "file:../x.tgz"]) {
+    const same = facts({
+      ...one(value),
+      lock: { ...goodLock, version: value },
+      installed: { name: PACKAGE_NAME, version: value },
+      completed: value,
+    });
+    assert.equal(decidePlan(same).kind, "broken", value);
   }
-  assert.equal(decidePlan(facts({ locked: null })).kind, "broken");
-  assert.equal(decidePlan(facts({ wanted: "1.3.0" })).kind, "broken");
-  assert.equal(decidePlan(facts({ wanted: "file:../x.tgz" })).kind, "delegate");
 });
 
 test("探す: 下のフォルダからも見つける。package.json のない sf-tools/（今の force-*）は、固定なし", () => {
   const made = makeProject("探す 日本語 #1 %25");
   const found = findPinnedProject(made.deep);
   assert.equal(found?.folder, made.tools);
-  assert.equal(found?.installed, "9.9.9");
+  assert.deepEqual(found?.installed, { name: PACKAGE_NAME, version: "9.9.9" });
+  assert.equal(found?.completed, "9.9.9");
   assert.equal(found?.entry, made.entry);
   const plain = join(base, "plain");
   mkdirSync(join(plain, "sf-tools", "release"), { recursive: true });
+  mkdirSync(join(plain, ".git"), { recursive: true });
   assert.equal(findPinnedProject(plain), null);
 });
 
-function context(cwd: string, keys: string[] = [], env: NodeJS.ProcessEnv = {}, argv: string[] = ["--version"]) {
+test("探す: Git の作業ツリーの外（上の階層）の固定は、使わない", () => {
+  const outer = makeProject("上の階層");
+  // 下にある別の Git のリポジトリ（.git がフォルダでも、worktree のファイルでも）
+  const nested = join(outer.project, "別の", "リポジトリ");
+  mkdirSync(join(nested, "src"), { recursive: true });
+  writeFileSync(join(nested, ".git"), "gitdir: elsewhere\n");
+  assert.equal(findPinnedProject(join(nested, "src")), null);
+  assert.equal(findPinnedProject(nested), null);
+  // Git の中でなければ、同じフォルダにあっても使わない
+  const noGit = makeProject("Git でない");
+  rmSync(join(noGit.project, ".git"), { recursive: true });
+  assert.equal(findPinnedProject(noGit.project), null);
+});
+
+function context(cwd: string, keys: string[] = [], env: NodeJS.ProcessEnv = {}, argv: string[] = ["--version"], selfEntry = globalEntry) {
   const fake = fakeToolbox(undefined, keys);
   const loaded: string[] = [];
   const value: LaunchContext = {
     argv,
-    selfEntry: globalEntry,
+    selfEntry,
     cwd,
     env,
     box: fake.box,
@@ -105,7 +170,7 @@ function context(cwd: string, keys: string[] = [], env: NodeJS.ProcessEnv = {}, 
   return { value, fake, loaded, env };
 }
 
-test("固定がなければ自分で動く。固定があれば渡して、中の版の終了コードを返し、印の環境変数を入れる", async () => {
+test("固定がなければ自分で動く。固定があれば渡して、中の版の終了コードを返し、約束の版つきの印を入れる", async () => {
   const self = context(base);
   assert.equal(await launch(self.value), 0);
   assert.deepEqual(self.fake.out, [readVersion()]);
@@ -115,27 +180,41 @@ test("固定がなければ自分で動く。固定があれば渡して、中�
   const handed = context(made.deep);
   assert.equal(await launch(handed.value), 7);
   assert.deepEqual(handed.loaded, [made.entry]);
-  assert.equal(handed.env[DELEGATED], made.entry);
+  assert.equal(handed.env[DELEGATED], `1|${made.entry}`);
 });
 
-test("渡された側は、もう一度探さない。印の環境変数はすぐ消す（子のプロセスに残さない）", async () => {
+test("渡された側は、もう一度は渡さない。印はすぐ消す。宛先が違う印は、止まる", async () => {
   const made = makeProject("受ける");
-  const c = context(made.deep, [], { [DELEGATED]: globalEntry });
-  assert.equal(await launch(c.value), 0);
-  assert.deepEqual(c.loaded, []);
-  assert.equal(DELEGATED in c.env, false);
-  // ほかの入口あての印（親のプロセスから残ったもの）は、無視して探す
-  const other = context(made.deep, [], { [DELEGATED]: "別の入口" });
-  assert.equal(await launch(other.value), 7);
+  // 約束の版が新しくても、宛先が自分なら受ける
+  for (const version of ["1", "2"]) {
+    const c = context(made.deep, [], { [DELEGATED]: `${version}|${globalEntry}` });
+    assert.equal(await launch(c.value), 0);
+    assert.deepEqual(c.loaded, []);
+    assert.equal(DELEGATED in c.env, false);
+  }
+  if (process.platform === "win32") {
+    const c = context(made.deep, [], { [DELEGATED]: `1|${globalEntry.toUpperCase()}` });
+    assert.equal(await launch(c.value), 0);
+    assert.deepEqual(c.loaded, []);
+  }
+  for (const marker of ["1|別の入口", "形が違う"]) {
+    const c = context(made.deep, [], { [DELEGATED]: marker });
+    assert.equal(await launch(c.value), 1, marker);
+    assert.deepEqual(c.loaded, []);
+    assert.deepEqual(c.fake.out, []);
+    assert.equal(DELEGATED in c.env, false);
+  }
 });
 
-test("壊れた固定（ロックがない・JSON でない）は、自分の版で動かずに止まる", async () => {
+test("壊れた固定（ロックがない・JSON でない・オブジェクトでない）は、自分の版で動かずに止まる", async () => {
   const noLock = makeProject("ロックなし", { locked: null });
   const badJson = makeProject("壊れ");
   writeFileSync(join(badJson.tools, "package.json"), "{ broken");
-  for (const made of [noLock, badJson]) {
+  const nullJson = makeProject("null");
+  writeFileSync(join(nullJson.tools, "package.json"), "null");
+  for (const made of [noLock, badJson, nullJson]) {
     const c = context(made.deep);
-    assert.equal(await launch(c.value), 1);
+    assert.equal(await launch(c.value), 1, made.project);
     assert.deepEqual(c.fake.out, []);
     assert.match(c.fake.err[0] ?? "", /^\[ERROR\] /);
   }
@@ -155,6 +234,16 @@ test("版が違うとき: AI は 20・Actions は 1。どちらも聞かず、�
     assert.equal(c.fake.calls.length, 0);
     assert.deepEqual(c.loaded, []);
   }
+});
+
+test("中の版を直接起動して版が違うときは、聞かず・入れずに止まる（読み込み済みの古いコードを動かさない）", async () => {
+  const made = makeProject("直接", { installed: "9.9.8" });
+  const c = context(made.deep, ["y"], {}, ["--version"], made.entry);
+  assert.equal(await launch(c.value), 1);
+  assert.equal(c.fake.prompts.length, 0);
+  assert.equal(c.fake.calls.length, 0);
+  assert.deepEqual(c.loaded, []);
+  assert.deepEqual(c.fake.out, []);
 });
 
 test("版が違うとき、人が N・q・入力なしなら 1、Ctrl+C なら 130。入れない", async () => {
@@ -194,7 +283,30 @@ test("Y なら npm ci で入れて、そろったら渡す。そろわなけれ�
   }
 });
 
-/** CI や AI の端末の印を引き継がずに、本物の Node で全体の入口を動かす */
+test("npm ci の出力と、失敗の例外の文は、伏せ字にする。分かれて届いても漏れない", async () => {
+  const token = `npm_${"a1".repeat(18)}`;
+  const chatty = makeProject("出力", { installed: null });
+  const c = context(chatty.deep, ["y"]);
+  c.fake.box.run = async (_command, _args, options) => {
+    options?.onChunk?.(`auth ${token.slice(0, 10)}`, "stdout");
+    options?.onChunk?.("警告の行\n", "stderr");
+    options?.onChunk?.(`${token.slice(10)}\n`, "stdout");
+    return result({ code: 1 });
+  };
+  assert.equal(await launch(c.value), 1);
+  assert.ok(!c.fake.err.join("\n").includes(token.slice(10)));
+  assert.ok(c.fake.err.includes("auth npm_***masked***"));
+
+  const failing = makeProject("例外", { installed: null });
+  const thrown = context(failing.deep, ["y"]);
+  thrown.fake.box.run = async () => {
+    throw new Error(`起動できません: ${token}`);
+  };
+  assert.equal(await launch(thrown.value), 1);
+  assert.equal(thrown.fake.err.at(-1), "[ERROR] 起動できません: npm_***masked***");
+});
+
+/** CI や AI の端末の印を引き継がずに、本物の Node で動かす */
 const quietEnv = { ...process.env, GITHUB_ACTIONS: "", SF_TOOLS_AI: "", [DELEGATED]: "" };
 
 test("本物の起動: プロジェクトの下から動かすと、中の版が動き、終了コードも返る", async () => {
@@ -204,6 +316,17 @@ test("本物の起動: プロジェクトの下から動かすと、中の版が
   assert.equal(stdout.trim(), "9.9.9");
   assert.equal(stderr.split("[受け渡し]").length, 2, "受け渡しは 1 回だけ");
   await assert.rejects(exec(process.execPath, [globalEntry, "nosuch"], options), { code: 1 });
+});
+
+test("本物の起動: 中の入口を、つないだ場所（別の書き方のパス）から直接起動しても、自分と分かる", async () => {
+  const made = makeProject("つなぐ", { installed: "9.9.9" });
+  const link = join(base, "link-inner");
+  symlinkSync(made.inner, link, "junction");
+  links.push(link);
+  const options = { cwd: made.deep, env: { ...quietEnv, SFT_DEBUG: "1" } };
+  const { stdout, stderr } = await exec(process.execPath, ["--preserve-symlinks-main", join(link, "bin", "sft.js"), "--version"], options);
+  assert.equal(stdout.trim(), "9.9.9");
+  assert.ok(!stderr.includes("[受け渡し]"), stderr);
 });
 
 test("本物の起動: 固定のない場所では全体の版が動く。版が違えば、入力なしでは入れずに 1", async () => {

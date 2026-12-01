@@ -119,6 +119,17 @@ test("伏せ字: 記号の多い長い文でも、時間がかからない", () 
   assert.ok(Date.now() - begin < 3_000, `${Date.now() - begin}ms`);
 });
 
+test("伏せ字: とても長い 1 つの並び（大きな base64 など）でも、例外にならない", () => {
+  const size = 16 * 1024 * 1024;
+  for (const text of ["A".repeat(size), `${"A".repeat(size)}.eyJ${"b".repeat(20)}`, "eyJ.".repeat(size / 16)]) {
+    assert.equal(maskSecrets(text).length, text.length);
+  }
+  // 長い並びの後ろの JWT も伏せる
+  const body = "Ab12".repeat(10);
+  const masked = maskSecrets(`${"A".repeat(size)}eyJ${body}.eyJ${body}.${body} 後`);
+  assert.ok(masked.endsWith("A***masked*** 後"));
+});
+
 test("行ごとの出力: 分かれて届いた秘密も伏せる。何行もある秘密鍵は、終わりの行まで出さない", () => {
   const body = "Cd34".repeat(10);
   const lines: string[] = [];

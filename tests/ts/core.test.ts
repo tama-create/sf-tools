@@ -94,6 +94,16 @@ test("伏せ字: そのほかの秘密の形も伏せる", () => {
     assert.ok(masked.startsWith("前 ") && masked.endsWith(" 後"), masked);
   }
   assert.equal(maskSecrets("https://github.com/o/r.git a@example.com"), "https://github.com/o/r.git a@example.com");
+  // ドットで区切られていないものは、JWT と見なさない
+  const noDots = `eyJ${body}-eyJ${body}-${body}`;
+  assert.equal(maskSecrets(noDots), noDots);
+});
+
+test("伏せ字: 記号の多い長い文でも、時間がかからない", () => {
+  const long = ["a.".repeat(100_000), "a+".repeat(100_000), `x://${"b".repeat(200_000)}`, "eyJ".repeat(30_000)];
+  const begin = Date.now();
+  for (const text of long) maskSecrets(text);
+  assert.ok(Date.now() - begin < 3_000, `${Date.now() - begin}ms`);
 });
 
 test("行ごとの出力: 分かれて届いた秘密も伏せる。何行もある秘密鍵は、終わりの行まで出さない", () => {

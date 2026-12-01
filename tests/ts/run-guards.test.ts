@@ -95,6 +95,18 @@ test("Windows: ComSpec が違う値でも、Windows の中の cmd.exe を使う�
   }
 });
 
+test("Windows: cmd.exe を通すとき、.cmd の中で名前だけで呼ぶものも、今のフォルダから動かさない", { skip: !windows }, async () => {
+  const tools = folder("呼ぶ側");
+  const here = folder("呼ばれる所");
+  writeFileSync(join(tools, "caller.cmd"), "@echo off\r\nsft-bare\r\n");
+  writeFileSync(join(here, "sft-bare.cmd"), "@echo off\r\necho planted\r\n");
+  // この守りの変数が元から入っている環境でも確かめられるように、消してから動かす
+  const env = { PATH: `${tools}${delimiter}${envValue(process.env, "PATH") ?? ""}`, NoDefaultCurrentDirectoryInExePath: undefined };
+  const r = await run("caller", [], { cwd: here, env, allowCmdShell: true });
+  assert.ok(!r.output.includes("planted"), r.output);
+  assert.notEqual(r.code, 0);
+});
+
 test("Windows: npm は、npm-prefix が教える場所の npm を優先し、なければ自分の隣を使う", { skip: !windows }, async () => {
   const own = folder("npm-own");
   const prefix = folder("npm-prefix 先");

@@ -4,7 +4,7 @@
 // 少しでも固定の書き方がおかしいときは、自分の版で動かずに止まる
 
 export const PACKAGE_NAME = "@tama-create/sf-tools";
-/** 受け入れる入手元（package-lock.json の resolved の先頭） */
+/** 受け入れる入手元（package-lock.json の resolved は、この後ろに sf-tools-版.tgz を付けた形だけ） */
 export const REGISTRY_PREFIX = `https://registry.npmjs.org/${PACKAGE_NAME}/-/`;
 
 /** sf-tools/package.json の、依存の欄に書かれていた 1 件 */
@@ -57,7 +57,7 @@ export function decidePlan(facts: PinFacts | null): Plan {
   if (!lock || typeof lock.version !== "string") return broken(`package-lock.json に、${PACKAGE_NAME} の版がありません`);
   const locked = lock.version;
   if (wanted !== locked) return broken(`package.json（${wanted}）と package-lock.json（${locked}）の版が違います`);
-  if (typeof lock.resolved !== "string" || !lock.resolved.startsWith(REGISTRY_PREFIX)) {
+  if (lock.resolved !== `${REGISTRY_PREFIX}sf-tools-${locked}.tgz`) {
     return broken(`package-lock.json の入手元が、npm の公式の置き場ではありません（${JSON.stringify(lock.resolved)}）`);
   }
   if (typeof lock.integrity !== "string" || lock.integrity === "")

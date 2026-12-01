@@ -10,6 +10,7 @@
 //
 // 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
 // 入れ直しても、読み込み済みの古いコードが動き続けるため
+import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { main } from "./cli.ts";
@@ -43,21 +44,31 @@ async function loadEntry(entry: string): Promise<number> {
   return Number(process.exitCode ?? EXIT.ok);
 }
 
+/** 実際の場所（ジャンクションやリンクをたどる）。なければ、そのまま */
+function realPathOf(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
+}
+
 /** 同じファイルを指すか。Windows は、パスの大文字・小文字を区別しない */
 function samePath(a: string, b: string): boolean {
-  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+  const [x, y] = [realPathOf(a), realPathOf(b)];
+  return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
 }
 
 function isInside(folder: string, file: string): boolean {
-  const way = relative(folder, file);
+  const way = relative(realPathOf(folder), realPathOf(file));
   return way !== "" && !way.startsWith("..") && !isAbsolute(way);
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function planAt(cwd: string): Plan {
+async function planAt(cwd: string): Promise<Plan> {
   try {
-    return decidePlan(findPinnedProject(cwd));
+    return decidePlan(await findPinnedProject(cwd));
   } catch (error) {
     return { kind: "broken", reason: messageOf(error) };
   }
@@ -107,11 +118,13 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
     return EXIT.failure;
   }
 
-  let plan = planAt(context.cwd);
+  let plan = await planAt(context.cwd);
+  let installedNow = false;
   if (plan.kind === "install") {
     const stopped = await install(plan, context, box);
     if (stopped !== null) return stopped;
-    plan = planAt(context.cwd);
+    installedNow = true;
+    plan = await planAt(context.cwd);
     if (plan.kind === "install") {
       box.output.err("[ERROR] 入れたあとも、固定した版がそろいません");
       return EXIT.failure;
@@ -121,7 +134,13 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
     box.output.err(`[ERROR] ${maskSecrets(plan.reason)}`);
     return EXIT.failure;
   }
-  if (plan.kind === "self" || samePath(plan.entry, context.selfEntry)) return main(context.argv, box);
+  if (plan.kind === "self") return main(context.argv, box);
+  if (samePath(plan.entry, context.selfEntry)) {
+    if (!installedNow) return main(context.argv, box);
+    // どう呼ばれても、入れ直した回に、読み込み済みの古いコードは動かさない
+    box.output.err("[ERROR] 固定した版を入れ直しました。動いている sft は入れ直す前の版なので、ここで止まります");
+    return EXIT.failure;
+  }
 
   if (context.env.SFT_DEBUG === "1") box.output.err(`[受け渡し] ${context.selfEntry} → ${plan.entry}`);
   context.env[DELEGATED] = `${CONTRACT}|${plan.entry}`;

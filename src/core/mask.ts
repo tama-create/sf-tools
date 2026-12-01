@@ -24,8 +24,10 @@ const rules: readonly [RegExp, string][] = [
   ],
   // HTTP の認証の見出し・URL の中の認証情報・JWT
   [/(authorization\s*:\s*(?:basic|bearer|token)\s+)[^\s"']+/gi, `$1${MASK}`],
-  [/\b([a-z][a-z0-9+.-]*:\/\/)(?!\*\*\*)[^/\s"'@]+@/gi, `$1${MASK}@`],
-  [/eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g, MASK],
+  // 長さの上限は、記号の多い長い文で時間がかからないようにするため
+  [/\b([a-z][a-z0-9+.-]{0,30}:\/\/)(?!\*\*\*)[^/\s"'@]{1,1000}@/gi, `$1${MASK}@`],
+  // 並びの途中から探し直さない（長い文で、時間が長さの 2 乗にならないように）
+  [/(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g, MASK],
 ];
 
 export function maskSecrets(text: string): string {

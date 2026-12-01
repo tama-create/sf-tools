@@ -1,11 +1,15 @@
 // 今いる場所の Git の作業ツリーの中で、sf-tools の版を固定したプロジェクトを探して、事実を集める（doc/rebuild-design.md 4.2）。
 // 版を固定したプロジェクト = sf-tools/package.json の依存の欄に @tama-create/sf-tools がある。
-// 探すのは、今いる場所から、作業ツリーの一番上（.git のある所）まで。それより上は見ない
-//   （上の階層に置かれたファイルを、確認なしで実行しないため。Git の中でなければ、固定なし）。
+// 探すのは、今いる場所から、作業ツリーの一番上まで。それより上は見ない（上の階層に置かれたファイルを、確認なしで実行しないため）。
+//   一番上は git に聞く（.git という名前があるだけでは信じない。ほかの利用者が持つリポジトリは、git の safe.directory の確認で
+//   失敗する）。git の中でなければ固定なし。git に聞けない・ほかの理由で失敗するときは、例外にして止める。
+//   上のどこにも固定の指定がなければ、git は呼ばない（上の階層のファイルは、指定があるかを見るだけで、使わない）
 // 今のシェル版の force-* は sf-tools/ に package.json がないので、固定なしになる
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type Declared, PACKAGE_NAME, type PinFacts } from "../core/delegate.ts";
+import type { Runner } from "../core/toolbox.ts";
+import { run } from "./run.ts";
 
 type Json = Record<string, unknown>;
 
@@ -51,25 +55,50 @@ function factsIn(folder: string, declared: Declared[]): PinFacts {
     lock: locked && { version: locked.version, resolved: locked.resolved, integrity: locked.integrity },
     installed: installed && { name: installed.name, version: installed.version },
     completed: typeof completed === "string" ? completed : null,
-    entry: existsSync(entry) ? realpathSync(entry) : null,
+    entry: existsSync(entry) ? realpathSync.native(entry) : null,
   };
 }
 
-/** .git（フォルダか、worktree のファイル）がある、いちばん近い上のフォルダ。なければ null */
-function workTreeTop(start: string): string | null {
+/** 上のどこかに、固定の指定がありそうな sf-tools/package.json があるか（読めないものも、あるとみなす） */
+function mayBePinnedAbove(start: string): boolean {
   for (let current = start; ; current = dirname(current)) {
-    if (existsSync(join(current, ".git"))) return current;
-    if (dirname(current) === current) return null;
+    try {
+      if (declaredIn(readJson(join(current, "sf-tools", "package.json"))).length > 0) return true;
+    } catch {
+      return true;
+    }
+    if (dirname(current) === current) return false;
   }
 }
 
-export function findPinnedProject(start: string): PinFacts | null {
-  const top = workTreeTop(start);
+/** git が考える、作業ツリーの一番上。git の作業ツリーの中でなければ null */
+async function workTreeTop(start: string, runGit: Runner): Promise<string | null> {
+  const result = await runGit("git", ["rev-parse", "--show-toplevel"], {
+    cwd: start,
+    timeoutMs: 30_000,
+    // 呼び出し元（git のフックなど）の指定に引きずられないように消す。失敗の理由を読めるように、英語の文にする
+    env: { GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, LC_ALL: "C" },
+  });
+  if (result.code === 0) {
+    const top = result.stdout.replace(/\r?\n$/, "");
+    return top === "" ? null : realpathSync.native(top);
+  }
+  if (/not a git repository \(or any/i.test(result.stderr)) return null;
+  throw new Error(`git で作業ツリーの一番上を確かめられません: ${result.stderr.trim() || `終了コード ${result.code}`}`);
+}
+
+const sameFolder = (a: string, b: string) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+
+export async function findPinnedProject(start: string, runGit: Runner = run): Promise<PinFacts | null> {
+  // ジャンクションやシンボリックリンクを通った場所は、実際の場所にしてから比べる
+  const real = realpathSync.native(start);
+  if (!mayBePinnedAbove(real)) return null;
+  const top = await workTreeTop(real, runGit);
   if (top === null) return null;
-  for (let current = start; ; current = dirname(current)) {
+  for (let current = real; ; current = dirname(current)) {
     const folder = join(current, "sf-tools");
     const declared = declaredIn(readJson(join(folder, "package.json")));
     if (declared.length > 0) return factsIn(folder, declared);
-    if (current === top) return null;
+    if (sameFolder(current, top) || dirname(current) === current) return null;
   }
 }

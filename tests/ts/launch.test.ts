@@ -1,7 +1,7 @@
 // 受け渡しのテスト（src/core/delegate.ts・src/io/pinned-project.ts・src/launch.ts。doc/rebuild-design.md 4.2）。
 // 後ろの「本物の起動」は、組み立てた結果を偽の「中の版」としてプロジェクトに置き、本物の Node で動かす（先に npm run build が要る）
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,6 +39,11 @@ function copyFolder(from: string, to: string) {
   }
 }
 
+/** テスト用の本物の git のリポジトリを作る */
+function gitInit(folder: string) {
+  execFileSync("git", ["init", "-q", folder], { stdio: "pipe" });
+}
+
 type ProjectShape = { wanted?: string; locked?: string | null; installed?: string | null };
 
 /** 版を固定した Git のプロジェクトを作る。戻り値は、2 つ下のフォルダと、中の版の入口 */
@@ -47,8 +52,8 @@ function makeProject(name: string, { wanted = "9.9.9", locked = "9.9.9", install
   const tools = join(project, "sf-tools");
   const deep = join(project, "force-app", "main");
   mkdirSync(deep, { recursive: true });
-  mkdirSync(join(project, ".git"), { recursive: true });
   mkdirSync(tools, { recursive: true });
+  gitInit(project);
   writeFileSync(join(tools, "package.json"), JSON.stringify({ dependencies: { [PACKAGE_NAME]: wanted } }));
   if (locked !== null) writeFileSync(join(tools, "package-lock.json"), lockText(locked));
   const inner = join(tools, "node_modules", ...PACKAGE_NAME.split("/"));
@@ -109,6 +114,8 @@ test("判定: 固定の書き方が少しでもおかしければ、止まる（
     { lock: { ...goodLock, version: 1 } },
     { lock: { ...goodLock, resolved: "https://evil.example.com/sf-tools-1.2.0.tgz" } },
     { lock: { ...goodLock, resolved: "file:../x.tgz" } },
+    { lock: { ...goodLock, resolved: `${REGISTRY_PREFIX}../../../other/-/other-1.2.0.tgz` } },
+    { lock: { ...goodLock, resolved: `${REGISTRY_PREFIX}sf-tools-1.1.0.tgz` } },
     { lock: { ...goodLock, resolved: undefined } },
     { lock: { ...goodLock, integrity: "" } },
     { installed: { name: "別のパッケージ", version: "1.2.0" } },
@@ -126,31 +133,72 @@ test("判定: 固定の書き方が少しでもおかしければ、止まる（
   }
 });
 
-test("探す: 下のフォルダからも見つける。package.json のない sf-tools/（今の force-*）は、固定なし", () => {
+test("探す: 下のフォルダからも見つける。package.json のない sf-tools/（今の force-*）は、固定なし", async () => {
   const made = makeProject("探す 日本語 #1 %25");
-  const found = findPinnedProject(made.deep);
+  const found = await findPinnedProject(made.deep);
   assert.equal(found?.folder, made.tools);
   assert.deepEqual(found?.installed, { name: PACKAGE_NAME, version: "9.9.9" });
   assert.equal(found?.completed, "9.9.9");
   assert.equal(found?.entry, made.entry);
   const plain = join(base, "plain");
   mkdirSync(join(plain, "sf-tools", "release"), { recursive: true });
-  mkdirSync(join(plain, ".git"), { recursive: true });
-  assert.equal(findPinnedProject(plain), null);
+  gitInit(plain);
+  assert.equal(await findPinnedProject(plain), null);
 });
 
-test("探す: Git の作業ツリーの外（上の階層）の固定は、使わない", () => {
+test("探す: Git の作業ツリーの外（上の階層）の固定は、使わない", async () => {
   const outer = makeProject("上の階層");
   // 下にある別の Git のリポジトリ（.git がフォルダでも、worktree のファイルでも）
   const nested = join(outer.project, "別の", "リポジトリ");
   mkdirSync(join(nested, "src"), { recursive: true });
-  writeFileSync(join(nested, ".git"), "gitdir: elsewhere\n");
-  assert.equal(findPinnedProject(join(nested, "src")), null);
-  assert.equal(findPinnedProject(nested), null);
+  gitInit(nested);
+  assert.equal(await findPinnedProject(join(nested, "src")), null);
+  assert.equal(await findPinnedProject(nested), null);
   // Git の中でなければ、同じフォルダにあっても使わない
   const noGit = makeProject("Git でない");
-  rmSync(join(noGit.project, ".git"), { recursive: true });
-  assert.equal(findPinnedProject(noGit.project), null);
+  rmSync(join(noGit.project, ".git"), { recursive: true, force: true, maxRetries: 5 });
+  assert.equal(await findPinnedProject(noGit.project), null);
+});
+
+test("探す: 空の .git のファイルは、作業ツリーの一番上と認めない（上の階層への植え込み）", async () => {
+  // 版を固定した形のフォルダと空の .git を置き、その下の、Git でないフォルダから探す
+  const planted = makeProject("植え込み");
+  rmSync(join(planted.project, ".git"), { recursive: true, force: true, maxRetries: 5 });
+  writeFileSync(join(planted.project, ".git"), "");
+  const c = context(planted.deep);
+  assert.equal(await launch(c.value), 1);
+  assert.deepEqual(c.loaded, []);
+  assert.deepEqual(c.fake.out, []);
+});
+
+test("探す: 固定の指定がなければ git を呼ばない。git が失敗したら止まる", async () => {
+  const none = join(base, "git を呼ばない");
+  mkdirSync(none, { recursive: true });
+  let called = 0;
+  const failing = async () => {
+    called += 1;
+    return result({ code: 128, stderr: "fatal: detected dubious ownership in repository" });
+  };
+  assert.equal(await findPinnedProject(none, failing), null);
+  assert.equal(called, 0);
+  const made = makeProject("持ち主が違う");
+  await assert.rejects(findPinnedProject(made.deep, failing), /dubious ownership/);
+});
+
+test("探す: ジャンクション越しの場所からでも、実際の場所で見つける。中の版がリンクなら、先の場所を入口にする", async () => {
+  const made = makeProject("リンク先", { installed: null });
+  const outside = join(base, "中の版の実体");
+  made.install("9.9.9");
+  copyFolder(made.inner, outside);
+  rmSync(made.inner, { recursive: true, force: true, maxRetries: 5 });
+  symlinkSync(outside, made.inner, "junction");
+  links.push(made.inner);
+  const link = join(base, "プロジェクトへの近道");
+  symlinkSync(made.project, link, "junction");
+  links.push(link);
+  const found = await findPinnedProject(join(link, "force-app", "main"));
+  assert.equal(found?.folder, made.tools);
+  assert.equal(found?.entry, join(outside, "bin", "sft.js"));
 });
 
 function context(cwd: string, keys: string[] = [], env: NodeJS.ProcessEnv = {}, argv: string[] = ["--version"], selfEntry = globalEntry) {
@@ -244,6 +292,44 @@ test("中の版を直接起動して版が違うときは、聞かず・入れ�
   assert.equal(c.fake.calls.length, 0);
   assert.deepEqual(c.loaded, []);
   assert.deepEqual(c.fake.out, []);
+});
+
+test("中の版の直接起動は、ジャンクション越しの場所からでも、入れずに止まる", async () => {
+  const made = makeProject("直接 近道", { installed: "9.9.8" });
+  const link = join(base, "直接の近道");
+  symlinkSync(made.project, link, "junction");
+  links.push(link);
+  for (const [cwd, selfEntry] of [
+    [join(link, "force-app"), made.entry],
+    [made.deep, join(link, "sf-tools", "node_modules", ...PACKAGE_NAME.split("/"), "bin", "sft.js")],
+  ] as const) {
+    const c = context(cwd, ["y"], {}, ["--version"], selfEntry);
+    assert.equal(await launch(c.value), 1);
+    assert.equal(c.fake.prompts.length, 0);
+    assert.equal(c.fake.calls.length, 0);
+    assert.deepEqual(c.fake.out, []);
+  }
+});
+
+test("入れ直した回に、入った版の入口が自分でも、自分の（古い）コードは動かさない", async () => {
+  // 中の版がリンクで、実体がプロジェクトの外にある場合（自分が「中にいる」と分からない形）
+  const made = makeProject("実体が外", { installed: "9.9.8" });
+  const outside = join(base, "外の実体");
+  copyFolder(made.inner, outside);
+  const c = context(made.deep, ["y"], {}, ["--version"], join(outside, "bin", "sft.js"));
+  c.fake.box.run = async () => {
+    rmSync(made.inner, { recursive: true, force: true, maxRetries: 5 });
+    made.install("9.9.9");
+    copyFolder(made.inner, outside);
+    rmSync(made.inner, { recursive: true, force: true, maxRetries: 5 });
+    symlinkSync(outside, made.inner, "junction");
+    links.push(made.inner);
+    return result();
+  };
+  assert.equal(await launch(c.value), 1);
+  assert.deepEqual(c.fake.out, []);
+  assert.deepEqual(c.loaded, []);
+  assert.match(c.fake.err.at(-1) ?? "", /入れ直す前の版/);
 });
 
 test("版が違うとき、人が N・q・入力なしなら 1、Ctrl+C なら 130。入れない", async () => {

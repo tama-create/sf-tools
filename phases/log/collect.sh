@@ -40,16 +40,27 @@ has_pull_request() {
     return 1
 }
 
-# 待っている pull に応答する（9.3）。引数: ok / error
-respond_pulls() {
-    local f id
+# 今 届いている pull の依頼の ID を、空白で区切って出力する。ID の形でない依頼は、ここで消す
+pull_request_ids() {
+    local f id ids=""
     for f in "${REQ_DIR}"/pull.*; do
         [[ -e "$f" ]] || continue
         id="${f##*/pull.}"
-        if [[ "$id" =~ ^[0-9]+_[0-9]+_[0-9]+$ ]]; then
-            printf 'RESULT=%s\n' "$1" > "${REQ_DIR}/.done.${id}.tmp" && mv -f "${REQ_DIR}/.done.${id}.tmp" "${REQ_DIR}/done.${id}"
-        fi
-        rm -f "$f"
+        if [[ "$id" =~ ^[0-9]+_[0-9]+_[0-9]+$ ]]; then ids="${ids} ${id}"; else rm -f "$f"; fi
+    done
+    printf '%s' "$ids"
+}
+
+# pull の依頼に応答する（9.3）。引数: ok / error、依頼の ID...
+# ID は、取得を始める前に pull_request_ids で集めたものを渡す。取得の最中に届いた依頼は、今回の取得が、依頼の直前の
+# ログを含むとは限らないため、応えずに残し、次の取得のあとで応える。待つのをやめて消された依頼には、応えない
+respond_pulls() {
+    local result="$1" id
+    shift
+    for id in "$@"; do
+        [[ -e "${REQ_DIR}/pull.${id}" ]] || continue
+        printf 'RESULT=%s\n' "$result" > "${REQ_DIR}/.done.${id}.tmp" && mv -f "${REQ_DIR}/.done.${id}.tmp" "${REQ_DIR}/done.${id}"
+        rm -f "${REQ_DIR}/pull.${id}"
     done
 }
 
@@ -127,7 +138,7 @@ collector_check_flag() {
 }
 
 cmd_collect() {
-    local org user started pid corg i now next=0 backoff rc n first=1 today cnt soon
+    local org user started pid corg i now next=0 backoff rc n pulls first=1 today cnt soon
     trap '' INT   # Ctrl+C を無視する（止めるのは、持ち主の見張りと、stop・leave）
     org=$(kv_get "$STATE_F" ORG); user=$(kv_get "$STATE_F" USER_ID)  # VAR=$(cmd) のため run 不使用
     [[ -n "$org" && "$user" =~ $ID_RE ]] || { note_log "取得役: .state に組織・ユーザーがありません"; exit 1; }
@@ -178,17 +189,18 @@ cmd_collect() {
         # sf の更新（sf-update-cli.sh）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない）
         if { [[ $now -ge $next ]] || has_pull_request; } && ! upgrade_running; then
             if lock_take "$FETCH_LOCK" 1; then
+                pulls=$(pull_request_ids)  # VAR=$(cmd) のため run 不使用。取得の前に集める（9.3）
                 rc=0; fetch_round || rc=$?
                 LATE_WARN=""
                 [[ $rc -eq 0 ]] && late_recheck   # 追いついた回だけ。目録に書き終えてから、下で pull に応える（9.3）
                 lock_drop "$FETCH_LOCK"
                 cnt=$(count_today)  # VAR=$(cmd) のため run 不使用
                 case "$rc" in
-                    0) respond_pulls ok; backoff=$INTERVAL; next=$(( $(date +%s) + INTERVAL ))
+                    0) respond_pulls ok $pulls; backoff=$INTERVAL; next=$(( $(date +%s) + INTERVAL ))
                        state_set "$STATUS_F" "STATE=collecting" "LAST_FETCH=$(date '+%H:%M')" "COUNT_TODAY=${cnt}" "BACKLOG=0" "WARNING=${LATE_WARN}" "LATE_WARNING=${LATE_WARN}" || true ;;
                     2) next=0
                        state_set "$STATUS_F" "LAST_FETCH=$(date '+%H:%M')" "COUNT_TODAY=${cnt}" "BACKLOG=50 本以上" || true ;;
-                    *) respond_pulls error; backoff=$(( backoff * 2 > 600 ? 600 : backoff * 2 )); next=$(( $(date +%s) + backoff ))
+                    *) respond_pulls error $pulls; backoff=$(( backoff * 2 > 600 ? 600 : backoff * 2 )); next=$(( $(date +%s) + backoff ))
                        state_set "$STATUS_F" "WARNING=取得に失敗しました（${backoff} 秒後にやり直します）" || true ;;
                 esac
                 # c2. 自分の TraceFlag が、まだ自分のものかを確かめる（取得のあと。引き継がれる前のログは、取り終えている）

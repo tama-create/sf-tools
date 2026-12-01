@@ -4,11 +4,11 @@
 # ==============================================================================
 # 開発物を、開発環境 → develop → staging → main の順に、同じコミットのまま上げる大原則（doc/one-way-promotion-design.md）を、
 # 確かめる。破っていれば、終了コード 1（ワークフローが、マージ・組織へのリリースを止める）。判定の本体は、ここ 1 か所
-# （wf-sequence・wf-validate・wf-release・sf-next が呼ぶ）。読み取りのみ（組織・GitHub を変えない）。
+# （wf-sequence・wf-validate・wf-release・sf-pr が呼ぶ）。読み取りのみ（組織・GitHub を変えない）。
 #
 # 【使い方】
 #   sf-promote-check.sh --pr <PR 番号> [--only sequence|stack] [--json]   # ワークフロー用（PR の情報は GitHub から読む）
-#   sf-promote-check.sh --plan [--json]                                    # sf-next 用（手元のブランチの、次の出し先）
+#   sf-promote-check.sh --plan [--json]                                    # sf-pr 用（手元のブランチの、次の出し先）
 #
 # 【オプション】
 #   --pr <番号>      : その PR（ブランチ B の先端のコミット H を、段階 T へ出す）を確かめる。H・B・T・フォークかは、
@@ -56,7 +56,7 @@
 #   - --json の形: {"mode":"pr|plan","ok":true|false,"skipped":true|false,"branch":"B","head":"H","target":"T",
 #     "next_tier":"develop|staging|main|none","pr_open":"<番号>","tiers":["develop","staging","main"]（下の段階から。構成にあるものだけ）,
 #     "violations":[{"rule":"R1","detail":"..."}],"error":"..."}
-#   - 管理者向けのコマンドではない（読み取りのみ）。手元でも動かせる（sf-next.sh が --plan で呼ぶ）
+#   - 管理者向けのコマンドではない（読み取りのみ）。手元でも動かせる（sf-pr.sh が --plan で呼ぶ）
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -70,16 +70,9 @@ readonly LOG_MODE="NEW"
 # 2. 共通ライブラリの読み込み
 # ------------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-COMMON_LIB="${SCRIPT_DIR}/../lib/common.sh"
-if [[ ! -f "$COMMON_LIB" ]]; then
-    echo "[FATAL ERROR] Library not found: $COMMON_LIB" >&2
-    exit 1
-fi
-if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-    awk '/^# ==/{f++; next} f==2{sub(/^# ?/,""); print} f==3{exit}' "${BASH_SOURCE[0]}"
-    exit 0
-fi
-source "$COMMON_LIB"
+# 共通ライブラリ（第 1 引数の -h / --help も、ここで処理する: lib/common.sh の 0 章）
+source "${SCRIPT_DIR}/../lib/common.sh" \
+    || { echo "[FATAL ERROR] Library not found: ${SCRIPT_DIR}/../lib/common.sh" >&2; exit 1; }  # run 不使用: run の定義前
 source "${SCRIPT_DIR}/../lib/manifest.sh"   # manifest_parse_list・manifest_build（R2 の部品）
 
 readonly RET_CANNOT_JUDGE=2
@@ -164,9 +157,12 @@ command -v git >/dev/null 2>&1 || _cannot_judge "git がありません。"  # �
 command -v gh  >/dev/null 2>&1 || _cannot_judge "gh がありません。"   # 存在確認のため run 不使用
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || _cannot_judge "Git リポジトリの中ではありません。"  # 条件チェック
 
-ORIGIN_URL=$(git remote get-url origin 2>/dev/null) || _cannot_judge "origin の URL を取得できません。"  # VAR=$(cmd) のため run 不使用
-OWNER_REPO=$(parse_github_remote "$ORIGIN_URL") || _cannot_judge "origin が GitHub のリポジトリではありません。"  # VAR=$(cmd) のため run 不使用
-REPO="${OWNER_REPO% *}/${OWNER_REPO#* }"
+_or_rc=0; origin_repo REPO || _or_rc=$?   # origin から「owner/repo」（lib/project.sh。1 = origin なし / 2 = GitHub 以外）
+case $_or_rc in
+    0) ;;
+    1) _cannot_judge "origin の URL を取得できません。" ;;
+    *) _cannot_judge "origin が GitHub のリポジトリではありません。" ;;
+esac
 REPO_LC=$(printf "%s" "$REPO" | tr "[:upper:]" "[:lower:]")  # VAR=$(cmd) のため run 不使用（GitHub の名前は、大文字・小文字を区別しない）
 _lc() { printf "%s" "$1" | tr "[:upper:]" "[:lower:]"; }
 

@@ -24,12 +24,12 @@
 | 変更中 | `run` ラッパー必須・日本語コメント・UTF-8/LF 維持 |
 | 変更後 | **変えた箇所のコメント（冒頭コメント・コード本体の中のコメント）を見直す（2.5）。** 手元は `bash tests/run_tests.sh --changed`（変えたファイルのテスト）だけ → PASS したら mm を依頼。**全件は手元で回さない（CI が正）** |
 | mm 後 | push で、GitHub Actions が全件（Windows・macOS・Linux）と shellcheck を自動で動かす。**Claude が結果を確認して報告する。赤なら直して、もう一度 mm を依頼する**（目安 約 11 分。実績 7〜20 分。ランナーの空き待ちで延びる） |
-| 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使うため）。**rr の最初の手順として、Claude が `development` に対して手動で動かす**（e2e の対象のパスが `main` との差分にあるときだけ。判定は `bash tests/e2e/needs-e2e.sh`。1.3.2）。目安: Windows の全部 25〜50 分 → macOS のクライアント側 5〜6 分。**Claude が結果を確認して報告する。手元では動かさない**（同じ 3 つの組織を取り合う。確認の内容は `doc/dev-reference.md` 9.6）。重い変更（リリース・削除の流れ・sf-init）を、rr の前に早めに確かめたいときも、同じ手動の実行を使う。ユーザーに手動の確認を頼むのは、e2e で見えないことだけ |
+| 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使うため）。**rr の最初の手順として、Claude が `development` に対して手動で動かす**（e2e の対象のパスが `main` との差分にあるときだけ。判定は `bash tests/e2e/needs-e2e.sh`。1.3.2）。目安: Windows の全部 25〜50 分 → macOS のクライアント側 5〜6 分。**Claude が結果を確認して報告する。手元では動かさない**（同じ 3 つの組織を取り合う。確認の内容は `doc/dev-reference.md` 9.6）。重い変更（リリース・削除の流れ・sf-project）を、rr の前に早めに確かめたいときも、同じ手動の実行を使う。ユーザーに手動の確認を頼むのは、e2e で見えないことだけ |
 | リリース | CI 全緑の報告後に rr を依頼。rr の中で、必要なら e2e を動かし、緑を確認してから、PR・マージに進む（1.3.2） |
 
 > **mm の前に、`--changed` の PASS は必須。PASS 確認なしの mm 依頼は禁止。全件は、mm 後の CI の結果が正（手元の Windows は遅く、全件は 2 時間以上かかることもある。手元で全件が必要なときだけ、WSL で `run_tests.sh`）。CI が赤のまま、PR・rr を進めない。**
 > **レビュー（`/code-review` など）は、全指摘に「修正した」か「修正しない理由の申告」を行い、レビュアー（独立したエージェントかユーザー）が承認して、はじめて「通った」とする。自分の判断だけで見送って、通ったことにしない（無承認での「レビュー OK」の報告は禁止）。**
-> **rr の前に、CI の全件が緑（`development` の最新のコミットで）が必須。さらに、`main` との差分に **e2e の対象のパス**が含まれるとき（`bash tests/e2e/needs-e2e.sh` の戻り値が 0）は、e2e（Actions の `e2e.yml`）が、その対象のパスを最後に変えたコミット（`bash tests/e2e/needs-e2e.sh --last-change`）以降で成功していることも必須**（成功がなければ、rr の最初の手順として、Claude が動かす。1.3.2）。**対象のパスの定義の正本は `tests/e2e/needs-e2e.sh`**（配布物の `bin/` `lib/` `phases/` `hooks/` `templates/` `config/` と、e2e 自体の `tests/e2e/` `e2e.yml` のうち、リリース・削除に関係しない 6 ファイル `bin/sf-metasync.sh` `bin/sf-upgrade.sh` `lib/metasync.js` `config/metasync-detect.txt` `config/metasync-fingerprint.txt` `config/metasync-extra.txt` を除いたもの。詳細は `doc/dev-reference.md` 9.3）。戻り値が 1（`tests/`（e2e 以外）`doc/` `.github/workflows/test.yml` や、上の 6 ファイルなどだけの変更）なら、e2e は不要。**e2e は、1 回で、Actions の無料枠（テスト用の組織の月 2,000 分）を約 40 分ぶん使う。mm では動かさず、rr の前の 1 回にする。リリース・削除に関係する変更は、まとめて 1 回の rr にする。** CI が赤のままの rr 依頼・e2e が赤の rr は、進めない（直して、もう一度 mm → rr）。
+> **rr の前に、CI の全件が緑（`development` の最新のコミットで）が必須。さらに、`main` との差分に **e2e の対象のパス**が含まれるとき（`bash tests/e2e/needs-e2e.sh` の戻り値が 0）は、e2e（Actions の `e2e.yml`）が、その対象のパスを最後に変えたコミット（`bash tests/e2e/needs-e2e.sh --last-change`）以降で成功していることも必須**（成功がなければ、rr の最初の手順として、Claude が動かす。1.3.2）。**対象のパスの定義の正本は `tests/e2e/needs-e2e.sh`**（配布物の `bin/` `lib/` `phases/` `hooks/` `templates/` `config/` と、e2e 自体の `tests/e2e/` `e2e.yml` のうち、リリース・削除に関係しない 6 ファイル `bin/sf-metasync.sh` `bin/sf-update-cli.sh` `lib/metasync.js` `config/metasync-detect.txt` `config/metasync-fingerprint.txt` `config/metasync-extra.txt` と、sf-metasync.sh の部品のフォルダ `phases/metasync` を除いたもの。詳細は `doc/dev-reference.md` 9.3）。戻り値が 1（`tests/`（e2e 以外）`doc/` `.github/workflows/test.yml` や、上の 6 ファイルなどだけの変更）なら、e2e は不要。**e2e は、1 回で、Actions の無料枠（テスト用の組織の月 2,000 分）を約 40 分ぶん使う。mm では動かさず、rr の前の 1 回にする。リリース・削除に関係する変更は、まとめて 1 回の rr にする。** CI が赤のままの rr 依頼・e2e が赤の rr は、進めない（直して、もう一度 mm → rr）。
 > **変更に e2e の確認が足りないときは、e2e のほうを広げる**（手動の検証を、ユーザーに頼まない）。
 > **無言の時間を作らない（止まって見えるのは、サボりとみなす）。** ユーザーの画面には、ツールの中身も裏の処理も見えない。作業の開始時・調査や待ちに入る前に、今していること・待っていること・次にすることを 1〜2 行で書く。30 秒以上の処理は、ターミナルのタブでログの流れを見せ、途中経過をこまめに伝える。判断を求めているときは「指示待ち」とはっきり書き、完了したらすぐ結果を伝える（先に状況を聞かれたら失敗）。
 
@@ -103,6 +103,20 @@ git pull origin main                     # main の最新を取り込む
 
 > CLAUDE.md が重くなると Claude のパフォーマンスと回答精度が低下する。ルールや判断基準は簡潔に、詳細は必ず dev-reference に書くこと。
 
+### 1.7 Mac と Windows を切り替えて開発する
+
+sf-tools は、Mac と Windows のどちらでも開発する（2026-11-28 から）。合図の言葉を言われたら、次を行う。
+
+| 合図 | やること |
+|---|---|
+| 「作業開始」 | 現在のブランチと未コミットを確認し、`git fetch`。`development` にいて、追跡しているファイルに未コミットの変更がなく、早送りできるときだけ、`git pull --ff-only origin development`（この合図は、この取り込みの指示を含む）。できないときは、**上書き・退避・破棄をせず**、状況を報告して指示を待つ。最後に、直近の変更と、残っている作業（コミットと `doc/` から分かるもの）を報告する |
+| 「作業終了」 | 未コミット・未プッシュ・`development` の CI の結果を確認し、次の PC への引き継ぎ（済んだこと・残り・注意）を報告する。**mm / rr は、指示がなければ実行しない** |
+
+- **引き継ぐ内容は、コミットか `doc/` に残す。** 会話の流れ・Claude のメモリ・未コミットの変更は、もう一方の PC に届かない。会話にしかない引き継ぎがあれば、「作業終了」で知らせて、残すことを提案する
+- **同じ変更を、2 台で同時に進めない。** 区切れない作業は、同じ PC で終える
+- どちらの PC でも、`~/sf-tools` は開発する場所であり、使う場所でもある（**編集中の変更も、その PC の `sf-start.sh` などで使われる**）
+- **Mac では WSL を使わない。** テストは、標準の Bash（3.2）でそのまま動かし、改行の変換（2.2）は不要。ウィンドウを閉じる・PC の再起動など、Windows の実機でしか分からない動きは、Windows で確認する
+
 ---
 
 ## 2. コーディング規約
@@ -127,7 +141,7 @@ git pull origin main                     # main の最新を取り込む
 
 - すべてのテキストファイルは UTF-8 / LF で統一すること
   - **新規ファイル作成後は必ず LF 変換すること**（Write ツールは CRLF を生成するため）
-  - 変換コマンド: `wsl bash -c "sed -i 's/\r//' <file>"`
+  - 変換コマンド（Windows。Mac では不要）: `wsl bash -c "sed -i 's/\r//' <file>"`
 - `jq` など追加依存は原則追加しないこと（`awk` / `sed` / `grep` など標準コマンドを使う）。**JSON の読み取り**: GitHub の情報は `gh --jq`、sf CLI の出力などは `json_get`（`lib/common.sh`。Node の標準機能のみ）。シェルの `grep` / `sed` で JSON を読まない
 - **クロスプラットフォーム（Windows の Git Bash・macOS・Linux で、同じように動くこと。絶対条件）**: GNU 固有の書き方を使わない。`sed -i` は使わず `sed_inplace`（`lib/platform.sh`）、`base64 -w 0` は使わず `base64_oneline`、sed の `\x1b` / `\t` は使わず `$'\033'` / `$'\t'` で展開してから渡す（`_strip_ansi`・`_strip_term_codes`）、`date -d` / `readlink -f` / `grep -P` / `stat -c`（`_get_mtime` を使う）・`touch -d`・`timeout` などは避ける。`wc -l` の結果を文字列として使うときは `tr -d ' '` を付ける（BSD は先頭に空白が付く）。CI（`test-macos` / `test-windows`）で、macOS 標準の Bash 3.2・BSD の sed のまま確認する
 - **言語の方針**: 新機能は、基本的にシェルで書く。JSON / XML の処理や、状態・分岐が多い処理など、シェルだけでは重いと判断した場合に限り、
@@ -154,7 +168,7 @@ git pull origin main                     # main の最新を取り込む
 | `need_answer 名前 "質問"` | AI 操作（`SF_TOOLS_AI=1`）の確認待ち（終了コード 20）。入力の関数は `$( )` の中で呼ばない |
 | `read_secret VAR PROMPT` | 秘密情報（Token など）の入力（`*` で表示。値は画面・ログに出さない） |
 
-> `sf-launcher.sh` は `common.sh` を source しない standalone 設計のため例外。`read -rsn1` 直書き時は `|| { printf "\n"; exit 0; }` で EOF 対応を必ず付けること。
+> `phases/start/launcher.sh`（`sf-start.sh` が開くメニュー）は `common.sh` を source しない standalone 設計のため例外。`read -rsn1` 直書き時は `|| { printf "\n"; exit 0; }` で EOF 対応を必ず付けること。
 
 ### 2.4 安全ガード（管理者向け警告）
 
@@ -163,21 +177,21 @@ git pull origin main                     # main の最新を取り込む
 | ルール | 内容 |
 |---|---|
 | 警告ボックス表示 | `print_admin_warning`（`lib/common.sh`。赤 = `CLR_ERR` の枠）で表示する。`echo` で直書きしない（使い方は `doc/dev-reference.md` 3.4.1） |
-| `ask_yn \|\| die` | N/q で必ず中断すること（`|| die` 必須）。`lib/wizard.sh` の `wizard_confirm`（Enter / Y で進み、N / q は die）も、同等として扱う（sf-init の開始画面）|
+| `ask_yn \|\| die` | N/q で必ず中断すること（`|| die` 必須）。`lib/wizard.sh` の `wizard_confirm`（Enter / Y で進み、N / q は die）も、同等として扱う（sf-project の開始画面）|
 | `check_gh_owner "$OWNER"` | gh 認証ユーザーがリポジトリオーナーと一致するか確認（不一致は `die`。ただしオーナーが組織で、ユーザーがその有効な admin なら通過）|
-| GITHUB_ACTIONS スキップ | `GITHUB_ACTIONS=true` の場合は警告・確認をスキップして自動実行（**例外**: `sf-sync-wf.sh`・`sf-init.sh`（`--add-tier`・`--remove-tier`・`--reconnect` を含む）は省略しない。`sf-typecheck.sh` と `sf-init.sh --verify` は、Actions 上では実行を拒否する）|
+| GITHUB_ACTIONS スキップ | `GITHUB_ACTIONS=true` の場合は警告・確認をスキップして自動実行（**例外**: `sf-update-workflows.sh`・`sf-project.sh`（`--add-tier`・`--remove-tier`・`--reconnect` を含む）は省略しない。`sf-test-types.sh` と `sf-project.sh --verify` は、Actions 上では実行を拒否する）|
 | 二重確認の防止 | `SF_DEPLOY_CONFIRMED=1` を export して呼び出し先の確認をスキップ |
 
 **管理者向けコマンド一覧（警告必須）:**
 
 | スクリプト | 状態 |
 |---|---|
-| `sf-init.sh`（`--add-tier`・`--remove-tier`・`--reconnect` の `phases/init/add_tier.sh`・`remove_tier.sh`・`reconnect.sh` を含む） | ✅ 実装済み |
+| `sf-project.sh`（`--add-tier`・`--remove-tier`・`--reconnect` の `phases/init/add_tier.sh`・`remove_tier.sh`・`reconnect.sh` を含む） | ✅ 実装済み |
 | `sf-metasync.sh` | ✅ 実装済み |
 | `sf-update-secret.sh` | ✅ 実装済み |
-| `sf-sync-wf.sh` | ✅ 実装済み |
-| `sf-init.sh --verify`（`phases/init/verify.sh`） | ✅ 実装済み（警告ボックス + 実行内容の表示 + `wizard_confirm`（Enter。入力を最小に）。本番を含むときは、文面で明示） |
-| `sf-typecheck.sh` | ✅ 実装済み（警告ボックス + `ask_yn \|\| die`（`-y` で省略可）。GitHub Actions 上・予約名のエイリアス・本番は拒否。作成・削除は `SfToolsE2eMin` を含むものだけ（LWC は名前が小文字で始まる決まりのため、`sfToolsE2eMin` の綴りも可）。**この安全ガードを緩めないこと**） |
+| `sf-update-workflows.sh` | ✅ 実装済み |
+| `sf-project.sh --verify`（`phases/init/verify.sh`） | ✅ 実装済み（警告ボックス + 実行内容の表示 + `wizard_confirm`（Enter。入力を最小に）。本番を含むときは、文面で明示） |
+| `sf-test-types.sh` | ✅ 実装済み（警告ボックス + `ask_yn \|\| die`（`-y` で省略可）。GitHub Actions 上・予約名のエイリアス・本番は拒否。作成・削除は `SfToolsE2eMin` を含むものだけ（LWC は名前が小文字で始まる決まりのため、`sfToolsE2eMin` の綴りも可）。**この安全ガードを緩めないこと**） |
 
 > **警告は、必ず、確認（`ask_yn || die` / `wizard_confirm`）とセットにする。** 警告を出しただけで、先へ進まない（表示だけで流れると、意味がない）。読み取りのみのモード（`--list` など）も、同じ（`-y` で省略できるようにする）
 > `sf-hook.sh` / `sf-unhook.sh`（手元のフックの入れ替え）・`sf-release.sh`（単独では、まず打たない。確認のみ）・`sf-deploy.sh`（開発者向けのラッパー）は、管理者向けではないため、警告ボックスは不要
@@ -199,9 +213,9 @@ git pull origin main                     # main の最新を取り込む
 ### 3.1 実行方法
 
 ```bash
-bash tests/run_tests.sh                        # 全テスト実行（手元では通常は不要。mm 後に CI が全件を実行する。手元で必要なときは WSL で）
+bash tests/run_tests.sh                        # 全テスト実行（手元では通常は不要。mm 後に CI が全件を実行する。手元で必要なとき、Windows は WSL で）
 bash tests/run_tests.sh --shard 2/6            # 全ファイルを 6 組に分けた 2 番目だけ実行（CI の Windows が、6 つのジョブで並列に動かす）
-bash tests/run_tests.sh test_sf-metasync.sh   # 単体実行
+bash tests/run_tests.sh test_sf-metasync.sh   # 単体実行（端末から 1 本だけ動かすと、確認の入力待ちで止まることがある。末尾に < /dev/null を付ける）
 bash tests/run_tests.sh --changed             # 変更ファイルに対応するテストのみ実行
 bash tests/run_tests.sh --jobs 4 / --serial   # 同時に動かすファイル数（既定: CPU の数。--serial は 1 つずつ）
 bash tests/test_integration.sh                # 結合テスト L1（実 git ＋ fake。run_tests.sh の全件にも含まれる。手元の Windows は約 10 分、CI は 1〜3 分）
@@ -237,6 +251,7 @@ Salesforce 開発の環境構築と日々の作業を自動化するシェルス
 - 実行場所は各 Salesforce プロジェクト (`force-*`) 側
 - `sf-hook.sh` は `hooks/pre-commit`・`hooks/pre-push` をコピーする設計
 - husky が設定されている場合は `core.hooksPath` を削除する設計
+- **force-* の対象は Windows（Git Bash）と macOS だけ。WSL は対象外で、sf-tools の開発（テストを速く動かす）に使う**（2026-11-27 の決定。テストが WSL で動くため、コードが WSL で動くことは保つ。WSL 向けの処理を消すかは未決定）
 - **動作環境（Windows の Git Bash・macOS・Linux・WSL）の「検証済み」は、実際に動かした環境だけを書く**（README・文書サイト（`site/guide/install.html`）の表と、`doc/dev-reference.md` 9.7 の記録を、実際の確認と一致させる。未検証は「未検証」と書く。目標は、すべての OS で動くこと）。新しい環境は、`bash tests/e2e/doctor.sh` で確認してから `bash tests/e2e/run.sh`
 - Salesforce CLI（`sf`）は **npm 版が前提**（`check_sf_cli`）。Windows の Git Bash で公式インストーラー版を使うと、成功しても終了コード 1 になるため非対応（`run` は終了コードのみで判定する。詳細は `doc/dev-reference.md` 3.3）
 
@@ -247,19 +262,19 @@ Salesforce 開発の環境構築と日々の作業を自動化するシェルス
 | パス | 役割 |
 |---|---|
 | `bin/sf-*.sh` | 各種自動化スクリプト本体 |
-| `lib/` | 共通ライブラリ。`common.sh` が窓口（`log` / `run` / `die` など。`input.sh`・`platform.sh`・`project.sh` を読み込む）。`org.sh`・`wizard.sh`・`diag.sh`・`verify-common.sh` などは、使うスクリプトが個別に読み込む（`doc/dev-reference.md` 3） |
-| `phases/init/` | sf-init.sh のサブスクリプト（Phase 01〜10・`init-common.sh`・`--add-tier` / `--remove-tier` / `--reconnect` / `--status` / `--verify` の `add_tier.sh` / `remove_tier.sh` / `reconnect.sh` / `status.sh` / `verify.sh`） |
-| `config/changeset-types.txt` | 変更セットで扱える種類の一覧（公式の Metadata Coverage Report。「全種類を対象にする」目標の一覧。`sf-typecheck.sh --coverage` で、確認の進み具合を見る） |
-| `config/metadata-capability.txt` | メタデータの種類ごとの「リリース・削除」の可否の表（`sf-typecheck.sh` が実機で確認した結果。`sf-check.sh` が読む） |
+| `lib/` | 共通ライブラリ。`common.sh` が窓口（`log` / `run` / `die` など。`input.sh`・`platform.sh`・`project.sh` を読み込む。`project.sh` は、テーマごとの `identity.sh`・`branches.sh`・`sftools-update.sh`・`admin-clone.sh`・`package-xml.sh` を読み込む）。`org.sh`・`wizard.sh`・`diag.sh`・`verify-common.sh` などは、使うスクリプトが個別に読み込む（`doc/dev-reference.md` 3） |
+| `phases/init/` | sf-project.sh のサブスクリプト（Phase 01〜10・`init-common.sh`・`--add-tier` / `--remove-tier` / `--reconnect` / `--status` / `--verify` の `add_tier.sh` / `remove_tier.sh` / `reconnect.sh` / `status.sh` / `verify.sh`） |
+| `config/changeset-types.txt` | 変更セットで扱える種類の一覧（公式の Metadata Coverage Report。「全種類を対象にする」目標の一覧。`sf-test-types.sh --coverage` で、確認の進み具合を見る） |
+| `config/metadata-capability.txt` | メタデータの種類ごとの「リリース・削除」の可否の表（`sf-test-types.sh` が実機で確認した結果。`sf-check.sh` が読む） |
 | `hooks/` | git フック（`pre-commit`・`pre-push`）の実体。`bin/` のスクリプトを呼ぶだけのラッパー |
-| `templates/` | force-* へ配布する雛形。**force-* にそのまま置くもの（同じ名前・同じ場所）だけを入れる**（Phase 3 が丸ごとコピーするため）。**参照は sf-init（Phase 3・sf-init から実行中の `sf-install.sh`）と `sf-sync-wf.sh`（ワークフロー）だけ** |
-| `config/install/` | `sf-install.sh` が名前や場所を変えて force-* に置く雛形（`release/` の deploy-target.txt・remove-target.txt と `gitmessage`）。`templates/` に置かない。日常運用で参照してよいのは、`sf-install.sh` の `phase_setup_release_dir`（release の雛形）のみ |
+| `templates/` | force-* へ配布する雛形。**force-* にそのまま置くもの（同じ名前・同じ場所）だけを入れる**（Phase 3 が丸ごとコピーするため）。**参照は sf-project（Phase 3・sf-project から実行中の `sf-refresh.sh`）と `sf-update-workflows.sh`（ワークフロー）だけ** |
+| `config/install/` | `sf-refresh.sh` が名前や場所を変えて force-* に置く雛形（`release/` の deploy-target.txt・remove-target.txt と `gitmessage`）。`templates/` に置かない。日常運用で参照してよいのは、`sf-refresh.sh` の `phase_setup_release_dir`（release の雛形）のみ |
 | `tests/` | モックベースの単体テスト一式と、結合テスト L1（`test_integration*.sh`・`tests/integration/`） |
-| `tests/e2e/` | 実環境での `sf-init` の通し検証（自動実行。作ったものは既定で残し、次回の前掃除で削除）。通常のテストには含めない |
+| `tests/e2e/` | 実環境での `sf-project` の通し検証（自動実行。作ったものは既定で残し、次回の前掃除で削除）。通常のテストには含めない |
 | `site/` | 利用者向けの文書サイト（HTML。GitHub Pages で公開。`doc/dev-reference.md` 9.8） |
 | `doc/` | 設計思想・戦略・開発リファレンス |
 
-**サブスクリプトのフォルダ構成ルール:** メインスクリプトからフェーズ単位で呼ばれるサブスクリプトは **`phases/<script名>/`** に配置すること（`lib/` はライブラリ専用）。
+**サブスクリプトのフォルダ構成ルール:** メインスクリプトからフェーズ単位で呼ばれるサブスクリプト・部品は **`phases/<script名>/`** に配置すること（`lib/` はライブラリ専用）。**`bin/` の `sf-*.sh` は、人が単独で起動するコマンドだけ**（部品の例: `phases/start/launcher.sh`・`phases/hook/`・`phases/log/`。2026-11-28）。
 
 ### 4.3 ブランチ運用（sf-tools リポジトリ）
 

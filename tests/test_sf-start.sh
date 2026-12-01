@@ -10,9 +10,9 @@ test_connected_org() {
     local td mb mh
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\necho "sf-launcher called" >> "%s"\n' "$MOCK_CALL_LOG" > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\necho "launcher called" >> "%s"\n' "$MOCK_CALL_LOG" > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
 
     # 接続済みを示す設定ファイルを用意
     echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
@@ -34,9 +34,9 @@ test_alias_prompt_eof_aborts() {
     local td mb mh
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
     rm -f "$td/.sf/config.json"    # 初回起動（未接続）→ エイリアスの入力になる
     source "$SF_TOOLS_DIR/lib/platform.sh"   # run_with_timeout（時間の上限つき実行）
 
@@ -54,9 +54,9 @@ test_config_files_written() {
     local td mb mh
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
 
     echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
     export MOCK_SF_ORG_JSON='{"result":{"alias":"testorg","id":"00D000000000001AAA"}}'
@@ -75,9 +75,9 @@ test_force_relogin() {
     local td mb mh
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
 
     echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
     export MOCK_SF_ORG_JSON='{"result":{"alias":"testorg","id":"00D000000000001AAA"}}'
@@ -99,12 +99,12 @@ test_login_failure_aborts() {
     local td mb mh out ec
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
     printf '#!/bin/bash
 echo LAUNCHER-RAN >> "%s/launcher.log"
 exit 0
-' "$mb" > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+' "$mb" > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
     rm -f "$td/.sf/config.json" "$td/.sfdx/sfdx-config.json"
 
     out=$(cd "$td" && HOME="$mh" PATH="$mb:$PATH" MOCK_SF_LOGIN_WEB_FAIL=1         bash "$SF_TOOLS_DIR/bin/sf-start.sh" <<< $'failorg
@@ -125,9 +125,9 @@ test_login_url_not_by_alias() {
     local td mb mh
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
     echo '{"target-org":"x"}' > "$td/.sf/config.json"
     export MOCK_SF_ORG_JSON='{"result":{"alias":"x","id":"00D000000000001AAA"}}'
 
@@ -147,14 +147,14 @@ test_login_url_not_by_alias() {
     teardown "$td" "$mb" "$mh"
 }
 
-# sf-start.sh → sf-launcher.sh が呼ばれる
+# sf-start.sh → メニュー（phases/start/launcher.sh）が呼ばれる
 # AI 向けの案内（CLAUDE.md・AGENTS.md の、手順書を指す行）がなければ、WARNING で知らせる（書き換えない）
 test_ai_guide_check() {
     local td mb mh out
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"; chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"; chmod +x "$mh/sf-tools/phases/start/launcher.sh"
     rm -f "$mh/sf-tools/bin/sf-log.sh"
     echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
     export MOCK_SF_ORG_JSON='{"result":{"alias":"testorg","id":"00D000000000001AAA"}}'
@@ -179,16 +179,16 @@ test_launcher_called() {
     local td mb mh
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\necho "sf-launcher called" >> "%s"\n' "$MOCK_CALL_LOG" > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\necho "launcher called ARGS=$#" >> "%s"\n' "$MOCK_CALL_LOG" > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
 
     echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
     export MOCK_SF_ORG_JSON='{"result":{"alias":"testorg","id":"00D000000000001AAA"}}'
 
     cd "$td" && HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-start.sh" 2>&1 >/dev/null
 
-    assert_file_contains "$MOCK_CALL_LOG" "sf-launcher called" "sf-launcher.sh が呼び出された"
+    assert_file_contains "$MOCK_CALL_LOG" "launcher called ARGS=0" "メニュー（phases/start/launcher.sh）を、引数なしで開く"
     unset MOCK_SF_ORG_JSON
     teardown "$td" "$mb" "$mh"
 }
@@ -198,9 +198,9 @@ test_outside_force_dir() {
     local rd mb mh
     rd=$(setup_regular_dir); mb=$(setup_mock_bin); export MOCK_CALL_LOG="$mb/calls.log"; mh=$(setup_mock_home)
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
 
     local out; out=$(cd "$rd" && HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-start.sh" 2>&1)
     local ec=$?
@@ -220,9 +220,9 @@ test_sf_cli_abort() {
     local td mb mh
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"
-    chmod +x "$mh/sf-tools/bin/sf-launcher.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    chmod +x "$mh/sf-tools/phases/start/launcher.sh"
     echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
     export MOCK_SF_ORG_JSON='{"result":{"alias":"testorg","id":"00D000000000001AAA"}}'
 
@@ -238,20 +238,51 @@ test_sf_cli_abort() {
 
 # デバッグログ（sf-log.sh）とのつなぎ: begin に印を渡し、登録したときだけ、終了時に同じ印で leave する（doc/sf-log-design.md 5 章）
 #   sf-log.sh は、呼ばれた引数を記録するだけの偽物にする（終了コードは SFLOG_RC）
+test_expired_auth() {
+    echo ""; echo -e "${CLR_HEAD}[TEST] 接続の確認: 認証の期限切れ（sf org display は成功し、connectedStatus に内容が入る）${CLR_RST}"
+    local td mb mh out ec st
+    setup_std_env td mb mh
+    create_all_mocks "$mb"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
+
+    # 期限切れ → 接続済みとみなさず、ログインし直しへ（エイリアスの質問で q → 中断）
+    export MOCK_SF_ORG_JSON='{"result":{"alias":"testorg","id":"00D000000000001AAA","connectedStatus":"Unable to refresh session due to: Error authenticating with the refresh token due to: expired access/refresh token"}}'
+    out=$(cd "$td" && echo "q" | HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-start.sh" 2>&1); ec=$?
+    assert_output_contains "$out" "認証が切れています" "期限切れ → 知らせる"
+    assert_output_not_contains "$out" "に接続済みです" "期限切れ → 接続済みとしない"
+    # エイリアスの質問文は、標準入力が端末でないと表示されないため、質問の q で中断したことで確かめる
+    assert_output_contains "$out" "中断しました" "期限切れ → ログインし直し（エイリアスの質問）へ進み、q で中断する"
+    assert_exit_fail "$ec" "期限切れで q → 中断する"
+    assert_file_not_contains "$MOCK_CALL_LOG" "sf org login web" "期限切れで q → ログインは始めない"
+
+    # 通信の失敗・正常 → これまでどおり接続済み
+    for st in "getaddrinfo ENOTFOUND login.salesforce.com" "Unable to refresh session due to: getaddrinfo ENOTFOUND" "Connected"; do
+        export MOCK_SF_ORG_JSON="{\"result\":{\"alias\":\"testorg\",\"id\":\"00D000000000001AAA\",\"connectedStatus\":\"${st}\"}}"
+        out=$(cd "$td" && HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-start.sh" 2>&1 < /dev/null); ec=$?
+        assert_exit_ok "$ec" "connectedStatus = ${st} → 終了コード 0"
+        assert_output_contains "$out" "に接続済みです" "connectedStatus = ${st} → 接続済み"
+    done
+    unset MOCK_SF_ORG_JSON
+    teardown "$td" "$mb" "$mh"
+}
+
 test_sf_log_begin_and_leave() {
     echo ""; echo -e "${CLR_HEAD}[TEST] デバッグログ（sf-log.sh begin / leave）${CLR_RST}"
     local td mb mh out owner
     setup_std_env td mb mh
     create_all_mocks "$mb"
-    mkdir -p "$mh/sf-tools/bin"
-    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/bin/sf-launcher.sh"
-    printf '#!/bin/bash\necho "sflog $*" >> "%s"\nexit "${SFLOG_RC:-0}"\n' "$MOCK_CALL_LOG" > "$mh/sf-tools/bin/sf-log.sh"
+    mkdir -p "$mh/sf-tools/bin" "$mh/sf-tools/phases/start"
+    printf '#!/bin/bash\nexit 0\n' > "$mh/sf-tools/phases/start/launcher.sh"
+    printf '#!/bin/bash\necho "sflog $*" >> "%s"\n[ "$1" = leave ] && echo "LEAVE-RESULT-FROM-SFLOG"\nexit "${SFLOG_RC:-0}"\n' "$MOCK_CALL_LOG" > "$mh/sf-tools/bin/sf-log.sh"
     echo '{"target-org":"testorg"}' > "$td/.sf/config.json"
     export MOCK_SF_ORG_JSON='{"result":{"alias":"testorg","id":"00D000000000001AAA"}}'
 
     # 0（始めた）→ begin に印を渡し、終了時に同じ印で leave
     : > "$MOCK_CALL_LOG"
-    (cd "$td" && unset SF_LOG_OWNER && HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-start.sh" >/dev/null 2>&1)
+    out=$(cd "$td" && unset SF_LOG_OWNER && HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-start.sh" 2>&1)
+    assert_output_contains "$out" "LEAVE-RESULT-FROM-SFLOG" "終了時の leave の結果を表示する（残った・消せなかったことに気づけるように）"
     owner=$(grep "^sflog begin" "$MOCK_CALL_LOG" | sed 's/.*--owner //')
     [[ "$owner" =~ ^[0-9]+:[0-9]+:(gitbash|wsl|macos|linux|unknown)[0-9]+$ ]] && pass "begin に、自分の印（PID:時刻:環境の名前と乱数）を渡す" || fail "begin に、自分の印（PID:時刻:環境の名前と乱数）を渡す" "$(cat "$MOCK_CALL_LOG")"
     local rt; rt=$(bash -c "readonly SCRIPT_NAME=t LOG_FILE=/dev/null LOG_MODE=NEW; export SF_INIT_MODE=1; source '$SF_TOOLS_DIR/lib/common.sh'; detect_runtime" 2>/dev/null)
@@ -294,5 +325,6 @@ test_ai_guide_check
 test_sf_cli_abort
 test_outside_force_dir
 test_sf_log_begin_and_leave
+test_expired_auth
 
 print_summary

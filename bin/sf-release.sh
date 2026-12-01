@@ -84,7 +84,7 @@
 #   - 存在しない削除対象を許す指示（# @ignore-missing）: remove-target.txt に、`# @ignore-missing` で始まる
 #     コメント行（行頭・# の後の空白は可）があるときだけ、sf project deploy start に --ignore-warnings を付ける。
 #     削除対象が組織に存在しなくても、エラーにしない（「No ApexClass named: X found」を、警告として扱う）。
-#     後始末（sf-init.sh --verify --cleanup）のように、どこまで消えているか分からない削除を、何度でも実行できる
+#     後始末（sf-project.sh --verify --cleanup）のように、どこまで消えているか分からない削除を、何度でも実行できる
 #     ようにするための指示。--ignore-warnings はデプロイ全体に付くため、削除以外の警告も、エラーにならない。
 #     指示があるときは、上の「組織にない削除の対象」の確認をせず、Salesforce に任せる（従来どおり）。指示がなければ、
 #     組織にない対象は、上の確認で外れる（確かめられなかったものは、Salesforce のエラーになる）。通常のリリース・削除には、
@@ -113,17 +113,9 @@ readonly LOG_MODE="NEW"
 # ------------------------------------------------------------------------------
 SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 [[ "$SCRIPT_DIR/" == /* && "$SCRIPT_DIR/" != *//* && "$SCRIPT_DIR/" != */./* && "$SCRIPT_DIR/" != */../* ]] || SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-COMMON_LIB="${SCRIPT_DIR}/../lib/common.sh"
-
-if [[ ! -f "$COMMON_LIB" ]]; then
-    echo "[FATAL ERROR] Library not found: $COMMON_LIB" >&2
-    exit 1
-fi
-if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-    awk '/^# ==/{f++; next} f==2{sub(/^# ?/,""); print} f==3{exit}' "${BASH_SOURCE[0]}"
-    exit 0
-fi
-source "$COMMON_LIB"
+# 共通ライブラリ（第 1 引数の -h / --help も、ここで処理する: lib/common.sh の 0 章）
+source "${SCRIPT_DIR}/../lib/common.sh" \
+    || { echo "[FATAL ERROR] Library not found: ${SCRIPT_DIR}/../lib/common.sh" >&2; exit 1; }  # run 不使用: run の定義前
 source "${SCRIPT_DIR}/../lib/org.sh"   # org_local_release_check（組織の種類の確認）
 source "${SCRIPT_DIR}/../lib/manifest.sh"   # manifest_build（マニフェストの生成。sf-promote-check.sh と共有）
 

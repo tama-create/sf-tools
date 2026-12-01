@@ -2,7 +2,7 @@
 # ==============================================================================
 # common.sh - sf-tools 共通関数ライブラリ
 # ==============================================================================
-# sf-tools のスクリプト（bin/ の sf-*.sh。lib/common.sh を読み込まない sf-launcher.sh を除く）・phases/ のサブスクリプトが
+# sf-tools のスクリプト（bin/ の sf-*.sh）・phases/ のサブスクリプト（lib/common.sh を読み込まない phases/start/launcher.sh を除く）が
 # source して使用する共通ライブラリです。
 #
 # 【source 前に定義する変数】（各スクリプトは readonly で定義している）
@@ -12,6 +12,9 @@
 #   ※ SILENT_EXEC は source 後に自動設定されます（--verbose / -v オプションで制御）
 #
 # 【source 時の動作】
+#   - bin/ の sf-*.sh から読み込まれ、その第 1 引数が -h / --help なら、そのスクリプトの冒頭コメント（2 つ目と 3 つ目の
+#     === の間）を表示して exit 0（ログを作る前・force-* の確認より前。2026-11-28 に、20 本のコマンドが読み込みの前に
+#     書いていた同じ処理を、ここにまとめた。引数なしの source は、呼び出し元の "$@" がそのまま見える）
 #   - Bash 3.2 未満なら、エラーを表示して exit 1
 #   - カレントディレクトリ名が force- で始まらなければ、エラーを表示して exit 1（SF_INIT_MODE=1 のときは確認しない）
 #   - LOG_FILE のフォルダを作り（chmod 700）、LOG_MODE=NEW ならログファイルを空にする
@@ -56,6 +59,15 @@
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
+# 0. --help / -h（bin/ のコマンドの第 1 引数のとき。ログ・force-* の確認より前に処理する）
+# ------------------------------------------------------------------------------
+# phases/ の部品・テストなど、bin/ の sf-*.sh 以外から読み込まれたときは、何もしない（第 1 引数に -h が来ても、ヘルプにしない）
+if [[ "${BASH_SOURCE[1]:-}" == */bin/sf-*.sh ]] && [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    awk '/^# ==/{f++; next} f==2{sub(/^# ?/,""); print} f==3{exit}' "${BASH_SOURCE[1]}"  # run 不使用: run の定義前（ヘルプの表示。ログに残さない）
+    exit 0
+fi
+
+# ------------------------------------------------------------------------------
 # 1. Bash バージョンチェック
 # ------------------------------------------------------------------------------
 # macOS 標準の Bash（/bin/bash）は 3.2。追加のインストールなしで動くように、3.2 を下限にする。
@@ -82,8 +94,8 @@ if [[ -z "${LOG_FILE:-}" ]]; then
 fi
 
 # force-* ディレクトリ内でのみ実行を許可（mkdir-p より前に実行）
-# SF_INIT_MODE=1 の場合はチェックをスキップする（force-* の外で動く sf-init.sh とその phases/init/・sf-job.sh・
-# sf-typecheck.sh・tests/e2e/ が export する）
+# SF_INIT_MODE=1 の場合はチェックをスキップする（force-* の外で動く sf-project.sh とその phases/init/・sf-job.sh・
+# sf-test-types.sh・tests/e2e/ が export する）
 if [[ "${SF_INIT_MODE:-0}" != "1" ]]; then
     [[ "${PWD##*/}" =~ ^force- ]] \
         || { echo "[ERROR] このスクリプトは 'force-*' ディレクトリ内で実行してください。" >&2; exit 1; }  # 条件チェックのため run 不使用（run の定義前）
@@ -150,7 +162,7 @@ show_help() {
 # 【使い方】
 #   reject_unknown_args "$@"
 #     -v / --verbose 以外の引数があれば、「不明なオプションです」で中断する（die）。
-#     第 1 引数の -h / --help は、各スクリプトが common.sh を読み込む前に処理済みのため、ここには届かない。
+#     第 1 引数の -h / --help は、common.sh を読み込んだとき（0 章）に処理済みのため、ここには届かない。
 #     2 番目以降の -h / --help も、不明なオプションとして扱う。
 #   引数を受け付けないコマンド（-v / --verbose だけ受け付けるもの）の、解析の代わりに使う。
 #   以前は、これらのコマンドが、不明な引数を黙って無視していた（綴りの誤りに気づけない）。
@@ -292,7 +304,7 @@ fi
 # sf-tools と、近い環境を用意して、再現できるようにする。書くのは、バージョンなどの番号だけ（パス・ユーザー名・Token は含めない）。
 #   source 時（_log_env_header）: sf-tools のコミット・OS・bash の版を、ログファイルに 1 行書く（[ENV] の行）。
 #                                 外部のプログラムを起動しない（ファイルの読み取りと組み込みの変数だけ。起動のたびに走るため）。
-#                                 親のプロセスが、同じログファイルに書いたあと（sf-init の Phase など）は、重ねて書かない
+#                                 親のプロセスが、同じログファイルに書いたあと（sf-project の Phase など）は、重ねて書かない
 #                                 （export した SF_TOOLS_ENV_LOGGED が、同じログファイルのパスのとき。LOG_MODE=NEW は、ログが空になるため、書き直す）
 #   die のとき（_log_env_tools）: git・node・sf の版を、ログファイルに 1 行書く。git・node は外部のプログラムを起動する（約 60ms ずつ）ため、
 #                                 die のときだけ。sf は起動が遅い（数秒）ため、起動せず、npm の package.json の version を読む
@@ -332,7 +344,7 @@ _sf_tools_commit_var() {
 
 # ログファイルに、sf-tools のコミット・OS・bash の版・スクリプト名を、1 行書く（追記のログでは、実行の区切りにもなる）。
 #   親のプロセスが、同じログファイルに、すでに書いているとき（export した SF_TOOLS_ENV_LOGGED が、LOG_FILE と同じ）は、書かない
-#   （sf-init.log は、各 Phase のサブスクリプトも追記する。source のたびに増えないように）。LOG_MODE=NEW は、source でログが空になるため、書き直す
+#   （sf-project.log は、各 Phase のサブスクリプトも追記する。source のたびに増えないように）。LOG_MODE=NEW は、source でログが空になるため、書き直す
 _log_env_header() {
     if [[ "${SF_TOOLS_ENV_LOGGED:-}" == "$LOG_FILE" && "${LOG_MODE:-}" != "NEW" ]]; then return 0; fi
     local _leh_ts _leh_commit
@@ -481,11 +493,11 @@ _prefix_lines() {
 #     恐れがあるため削除した（2026-03-24）。
 #   ※ Salesforce CLI が、成功しても終了コード 1 を返す環境（Windows の Git Bash で、公式インストーラー版を
 #     自動更新した場合）では、終了コードに頼る処理が失敗扱いになる。そのため sf-tools は Salesforce CLI の
-#     npm 版を前提とし、sf-init.sh / sf-start.sh / sf-release.sh / sf-metasync.sh / sf-update-secret.sh / sf-typecheck.sh の
-#     最初に check_sf_cli で確認する（NG なら中断。sf-install.sh だけは警告のみ）。sf の成否は、すべて終了コードで判定する。
+#     npm 版を前提とし、sf-project.sh / sf-start.sh / sf-release.sh / sf-metasync.sh / sf-update-secret.sh / sf-test-types.sh の
+#     最初に check_sf_cli で確認する（NG なら中断。sf-refresh.sh だけは警告のみ）。sf の成否は、すべて終了コードで判定する。
 #
 # 【使用例】
-#   run bash "./sf-install.sh"                      || die "失敗"
+#   run bash "./sf-refresh.sh"                      || die "失敗"
 #   run mkdir -p "release/${BRANCH_NAME}"           || return $RET_NG
 #   run sf org login web --set-default --alias "$A" || die "失敗"
 #   printf '{"target-org": "%s"}\n' "$A" | run tee .sf/config.json

@@ -553,6 +553,25 @@ _csc_run() {
         echo RET=\$?" 2>&1
 }
 
+test_check_sf_cli_broken_mark() {
+    echo ""
+    echo -e "${CLR_HEAD}[TEST] check_sf_cli: 入れ替えの跡の印があれば、跡の場所と直し方を WARNING で出す（止めない）${CLR_RST}"
+    local mb out mk
+    mb=$(setup_mock_bin); create_mock_sf "$mb"
+    mk=$(mktemp -d)/broken
+    printf '/x/node_modules/@salesforce/.cli-AAAA\n/x/node_modules/@salesforce/cli\n' > "$mk"
+    out=$(SF_TOOLS_SF_BROKEN_MARK="$mk" _csc_run "$mb:$PATH" "")
+    assert_output_contains "$out" "入れ替えが、途中で切れています" "印がある → WARNING を出す"
+    assert_output_contains "$out" "/x/node_modules/@salesforce/.cli-AAAA" "印にある跡の場所を出す"
+    assert_output_contains "$out" "直し方:" "直し方を出す"
+    assert_output_contains "$out" "RET=0" "印があっても止めない（sf が動けば 0）"
+    rm -f "$mk"
+    out=$(SF_TOOLS_SF_BROKEN_MARK="$mk" _csc_run "$mb:$PATH" "")
+    assert_output_not_contains "$out" "途中で切れています" "印がない → 何も出さない"
+    teardown "$mb" "${mk%/*}"
+}
+test_check_sf_cli_broken_mark
+
 test_check_sf_cli() {
     echo ""
     echo -e "${CLR_HEAD}[TEST] check_sf_cli: sf の終了コードが 0 以外なら案内して中断する${CLR_RST}"
@@ -759,7 +778,7 @@ test_check_java_cli() {
     teardown "$mb"
 }
 
-# check_vscode_extension のテスト（sf-init の Phase 1。VS Code に Salesforce 拡張が入っているか）
+# check_vscode_extension のテスト（sf-project の Phase 1。VS Code に Salesforce 拡張が入っているか）
 _cve_run() {   # 引数: 1=PATH, 2=check_vscode_extension の引数
     PATH="$1" bash -c "
         readonly SCRIPT_NAME=test; readonly LOG_FILE=/dev/null; readonly LOG_MODE=NEW; export SF_INIT_MODE=1
@@ -1214,8 +1233,8 @@ test_ai_mode_input() {
     out=$(SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="deploy.force=y deploy.force=n" _ai sf-deploy 'echo NEVER'); rc=$?
     assert_equals "$rc" "1" "AI: 同じ名前が 2 つ → 中断"
     assert_output_contains "$out" "同じ名前が 2 つあります" "AI: 同じ名前が 2 つ → 理由"
-    out=$(SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="deploy.force=y next.pr=n update.sftools=y release.x=n" _ai sf-deploy 'echo "REST=[$SF_TOOLS_ANSWERS]"'); rc=$?
-    assert_output_contains "$out" "REST=\[next.pr=n release.x=n\]" "AI: 自分（deploy）と update の答えを受け取り、残りだけを子に渡す"
+    out=$(SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="deploy.force=y pr.create=n update.sftools=y release.x=n" _ai sf-deploy 'echo "REST=[$SF_TOOLS_ANSWERS]"'); rc=$?
+    assert_output_contains "$out" "REST=\[pr.create=n release.x=n\]" "AI: 自分（deploy）と update の答えを受け取り、残りだけを子に渡す"
     out=$(SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="deploy.force=y" _ai sf-deploy 'bash -c "echo CHILD=[\$SF_TOOLS_ANSWERS]"'); rc=$?
     assert_output_contains "$out" "CHILD=\[\]" "AI: 子のプロセスには、親が受け取った答えが渡らない"
     out=$(SF_TOOLS_ANSWERS="deploy.force=yes" _ai sf-deploy 'echo OK'); rc=$?
@@ -1231,13 +1250,13 @@ test_ai_mode_input() {
 }
 
 # 入力の関数を $( ) の中で呼ばない（サブシェルの exit 20 が、外に伝わらないため。doc/ai-operation-design.md 4.3）。
-# 例外は sf-log.sh の「自動で取りますか？」の 1 か所だけ（端末でないときは、聞かずに返るため、AI のときは届かない）
+# 例外は sf-log.sh（の部品 phases/log/start.sh。2026-11-28 に分けた）の「自動で取りますか？」の 1 か所だけ（端末でないときは、聞かずに返るため、AI のときは届かない）
 test_no_input_in_command_substitution() {
     echo ""; echo -e "${CLR_HEAD}[TEST] 入力の関数を \$( ) の中で呼ばない${CLR_RST}"
     local hits
     hits=$(grep -rnE '\$\((read_key|read_input|read_secret|read_or_quit|press_enter|ask_yn|wizard_confirm|need_answer)\b' \
         "$SF_TOOLS_DIR/bin" "$SF_TOOLS_DIR/lib" "$SF_TOOLS_DIR/phases" 2>/dev/null \
-        | grep -v 'bin/sf-log.sh:.*自動で取りますか' || true)
+        | grep -v 'phases/log/start.sh:.*自動で取りますか' || true)
     assert_equals "$hits" "" "bin/・lib/・phases/ に、\$( ) の中の入力の関数がない（sf-log.sh の 1 か所を除く）"
 }
 
@@ -1572,6 +1591,15 @@ test_bash32_compat() {
         skip "bin/*.sh の実行権限（git のリポジトリではないためスキップ）"
     fi
 
+    # templates/ の直下に、sf-*.sh がないこと（templates/ は、force-* にそのまま置く物だけ。CLAUDE.md 4.2）。
+    #   Phase 3 は templates/ を cp -r で丸ごとコピーするため、手元の残り（git の管理外）も、新しい force-* に入る。
+    #   そのため、git の記録ではなく、ファイルシステムで見る（2026-11-29: 昔の入口 sf-start.sh・sf-restart.sh が残っていて、
+    #   sf-restart.sh が、改名のコミットに紛れ込んだ）
+    local tmpl_sh
+    tmpl_sh=$(cd "$SF_TOOLS_DIR" && find templates -maxdepth 1 -name 'sf-*.sh' | tr '\n' ' ')  # VAR=$(cmd) のため run 不使用
+    [[ -z "$tmpl_sh" ]] && pass "templates/ の直下に、sf-*.sh がない" \
+        || fail "templates/ の直下に、sf-*.sh がない" "ある: ${tmpl_sh}（force-* に置く物ではない。消す）"
+
     # 共通ライブラリが、3.2 を拒否しないこと（バージョンの下限が、3.2 であること）
     grep -q 'BASH_VERSINFO\[0\] == 3 && BASH_VERSINFO\[1\] < 2' "$SF_TOOLS_DIR/lib/common.sh" \
         && pass "common.sh: Bash の下限は 3.2" || fail "common.sh: Bash の下限は 3.2" "バージョンの確認が、3.2 を下限にしていない"
@@ -1582,7 +1610,7 @@ test_bash32_compat() {
 # ------------------------------------------------------------------------------
 # テストの保護: 実際の Git for Windows の更新・npm のグローバル更新・sf update を、テストが実行しない
 #   （run_tests.sh が、保護用の代理コマンドを PATH の先頭に置く。2026-10-14: Windows の Actions で、モックが消えたあとの
-#    バックグラウンドの sf-upgrade.sh が、本物の git update-git-for-windows を実行し、Git Bash 自体が壊れた）
+#    バックグラウンドの sf-update-cli.sh が、本物の git update-git-for-windows を実行し、Git Bash 自体が壊れた）
 # ------------------------------------------------------------------------------
 test_runner_guard() {
     echo ""; echo -e "${CLR_HEAD}[TEST] テストの保護: 実際の Git / npm / sf の更新を実行しない${CLR_RST}"
@@ -1862,7 +1890,7 @@ test_env_log() {
     done
     assert_equals "$(grep -c '\[ENV\] sf-tools' "$log" | tr -d ' ')" "2" "追記のログでは、実行のたびに [ENV] の行が 1 行ずつ増える"
 
-    # 3b. 親のプロセスが、同じログファイルに書いたあとは、子のプロセスの source で重ねて書かない（sf-init の Phase など）
+    # 3b. 親のプロセスが、同じログファイルに書いたあとは、子のプロセスの source で重ねて書かない（sf-project の Phase など）
     log="$td/f2.log"
     ( export SF_INIT_MODE=1 SCRIPT_NAME=parent LOG_FILE="$log"
       source "$SF_TOOLS_DIR/lib/common.sh"

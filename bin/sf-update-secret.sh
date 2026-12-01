@@ -73,17 +73,9 @@ readonly LOG_MODE="NEW"
 # ------------------------------------------------------------------------------
 SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 [[ "$SCRIPT_DIR/" == /* && "$SCRIPT_DIR/" != *//* && "$SCRIPT_DIR/" != */./* && "$SCRIPT_DIR/" != */../* ]] || SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-COMMON_LIB="${SCRIPT_DIR}/../lib/common.sh"
-
-if [[ ! -f "$COMMON_LIB" ]]; then
-    echo "[FATAL ERROR] Library not found: $COMMON_LIB" >&2
-    exit 1
-fi
-if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-    awk '/^# ==/{f++; next} f==2{sub(/^# ?/,""); print} f==3{exit}' "${BASH_SOURCE[0]}"
-    exit 0
-fi
-source "$COMMON_LIB"
+# 共通ライブラリ（第 1 引数の -h / --help も、ここで処理する: lib/common.sh の 0 章）
+source "${SCRIPT_DIR}/../lib/common.sh" \
+    || { echo "[FATAL ERROR] Library not found: ${SCRIPT_DIR}/../lib/common.sh" >&2; exit 1; }  # run 不使用: run の定義前
 reject_unknown_args "$@"   # -v / --verbose 以外の引数は、不明なオプションとして中断する
 source "${SCRIPT_DIR}/../lib/org.sh"   # ログイン先の選択（種類ではなく URL）・本番は main のみの確認
 
@@ -108,16 +100,10 @@ fi
 # ------------------------------------------------------------------------------
 # 5. git remote からリポジトリ名を取得
 # ------------------------------------------------------------------------------
-# 以下の REMOTE_URL・REPO_FULL_NAME・REPO_NAME は、VAR=$(cmd) のため run 不使用
-REMOTE_URL=$(git remote get-url origin 2>/dev/null) \
-    || die "git remote（origin）の URL を取得できませんでした。"
-
-# GitHub の URL から「owner repo」を取り出す（parse_github_remote。GitHub 以外の URL・形が違う URL は、ここで中断する。
-# URL に認証情報が入っていることがあるため、メッセージには URL を出さない）
-_remote_pair=$(parse_github_remote "$REMOTE_URL") \
-    || die "origin の URL から、リポジトリ名を取得できませんでした（GitHub のリポジトリではない、または形式が違います）。"
-REPO_FULL_NAME="${_remote_pair%% *}/${_remote_pair#* }"
-REPO_NAME="${_remote_pair#* }"
+# origin から「owner/repo」を取り出す（require_origin_repo: lib/project.sh。origin がない・GitHub 以外の URL・形が違う URL は、
+# ここで中断する。URL に認証情報が入っていることがあるため、メッセージの URL は伏せる）
+require_origin_repo REPO_FULL_NAME
+REPO_NAME="${REPO_FULL_NAME#*/}"
 
 JWT_DIR="$HOME/.sf-jwt/${REPO_NAME}"
 

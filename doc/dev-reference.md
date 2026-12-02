@@ -332,7 +332,7 @@ if [[ "${GITHUB_ACTIONS:-false}" != "true" && "$IS_VALIDATE_MODE" -eq 0 && "${SF
 fi
 ```
 
-> `sf-release.sh` / `sf-deploy.sh` の確認は、警告ボックスを出さない（開発者向けのため: CLAUDE.md 2.4）。共有環境の保護（予約名・`org_local_release_check`）は、`SF_DEPLOY_CONFIRMED` に関係なく、両方で行う（`GITHUB_ACTIONS=true` のときだけ省く）。
+> `sf-release.sh` / `sf-deploy.sh` の確認は、警告ボックスを出さない（開発者向けのため: CLAUDE.md 2.4）。共有環境の保護（予約名・`org_local_release_check`）は、`SF_DEPLOY_CONFIRMED` に関係なく、両方で行う。省くのは、**本物の GitHub Actions 上**（`is_real_github_actions`。`lib/platform.sh`）のときだけ: `GITHUB_ACTIONS=true` に加えて、ランナーが必ず設定する `GITHUB_RUN_ID`（数字）・`GITHUB_REPOSITORY`（owner/repo）・`GITHUB_WORKFLOW`・`RUNNER_OS` がそろうこと（`GITHUB_ACTIONS=true` を 1 つ設定しただけでは、拒否も確認も外れない。2026-12-01）。
 
 **スキップ条件まとめ:**
 
@@ -403,11 +403,11 @@ check_gh_owner "$GITHUB_OWNER"   # 認証ユーザーの一致確認
 
 主なオプション: `--release`（`-r`）/ `--validate`・`--dry-run`（既定と同じ）/ `--no-open`（`-n`）/ `--force`（`-f`。`--ignore-conflicts` を付ける）/ `--target`（`-t`）/ `--json`（`-j`）/ `--verbose`（`-v`）
 
-**共有環境の保護（5.1）:** 接続先のエイリアスが予約名（`prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`）なら、ローカル（`GITHUB_ACTIONS` が `true` 以外）からは `die` する（dry-run を含む）。共有環境へのリリースは、GitHub Actions だけ。
+**共有環境の保護（5.1）:** 接続先のエイリアスが予約名（`prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`）なら、ローカル（本物の Actions 上でない。`is_real_github_actions`）からは `die` する（dry-run を含む）。共有環境へのリリースは、GitHub Actions だけ。
 **組織の種類の確認:** 予約名以外の名前を付けた本番組織は、名前では止められない。そのため、ローカルでは、予約名でなくても、組織の種類を調べる（`org_local_release_check`、`lib/org.sh`。`sf data query` で Organization を読み取り、`org_kind` で判定する）。本番（`production`）なら `die`、種類を確認できない（読み取れない・判定不能）ときも `die` する（本番でないと推測しない）。Sandbox / Developer Edition / Trial は通る。GitHub Actions 上では調べない。`sf-deploy.sh` も、同じ関数で、確認（Y/N）の前に判定する。
 
 **安全ガード（セクション 3.4）:**
-ローカル実行 + `--release` + `SF_DEPLOY_CONFIRMED!=1` の条件をすべて満たす場合のみ、確認（`ask_yn ... || die`。赤い警告ボックスは、なし）を実行する。`-f` も指定されていれば、確認の前に上書きの警告（`log "WARNING"`）を出す。`GITHUB_ACTIONS=true` / validate モード / `SF_DEPLOY_CONFIRMED=1`（sf-deploy.sh 経由）の場合はスキップ。
+ローカル実行 + `--release` + `SF_DEPLOY_CONFIRMED!=1` の条件をすべて満たす場合のみ、確認（`ask_yn ... || die`。赤い警告ボックスは、なし）を実行する。`-f` も指定されていれば、確認の前に上書きの警告（`log "WARNING"`）を出す。本物の GitHub Actions 上 / validate モード / `SF_DEPLOY_CONFIRMED=1`（sf-deploy.sh 経由）の場合はスキップ。
 
 `@isTest` 自動検出フロー:
 1. `phase_generate_manifest` 内で `deploy_args` を走査し、`--source-dir` に続く `.cls` ファイルを `grep -qi "@isTest"` で検査
@@ -542,8 +542,8 @@ check_gh_owner "$GITHUB_OWNER"   # 認証ユーザーの一致確認
 - 不明なオプション・引数（2 番目以降の `-h` / `--help` を含む）は、確認の前に「不明なオプションです」で中断する（`-f` / `--force` / `-r` / `--release` は、常に付くため、受け付けるだけ）
 - **安全ガード:** `log "WARNING"` で `--force` の意味を表示 → `ask_yn || die` で続行確認（**GitHub Actions 上でも、確認は省かない**。**赤い警告ボックスなし**。赤いボックスは、管理者向けの sf-project / sf-metasync / sf-update-secret / sf-update-workflows / sf-test-types のみ（print_admin_warning））
 - `export SF_DEPLOY_CONFIRMED=1` で sf-release.sh 側の二重確認を抑制
-- **共有環境には、ローカルからリリースできない。** 用途は、個人用の Sandbox / Developer Edition / Scratch Org への強制リリース。共有環境（本番・staging・develop）は、GitHub にコミットし、レビューを通して、GitHub Actions で行う。そのため、接続先のエイリアスが予約名（`SF_RESERVED_ORG_ALIASES` = `prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`、`lib/common.sh`）なら、**確認の前に** `die` する（`-t` / `--target` の指定、なければ `SF_TARGET_ORG`、接続中の組織の順で特定。`GITHUB_ACTIONS=true` ではスキップ）。`sf-release.sh` の 5.1 も、同じ関数で判定する
-- `-t` / `--target` の解析規則は、`sf-deploy.sh`（事前判定）と `sf-release.sh` で同じ: 値（エイリアス）が無い、または `-` で始まる値（次のオプションを取り込む指定）は `die`。`--target=ALIAS` 形式は、どちらも未対応（`sf-deploy.sh` は確認の前に `die`、`sf-release.sh` は「不明なオプション」）。`GITHUB_ACTIONS=true` による解除は、ローカルで設定すれば誰でも解除できるが、これは誤操作を防ぐための設計（悪意ある回避は対象外。共有環境への実際の認証情報は、GitHub Secrets にあり、手元にはない）
+- **共有環境には、ローカルからリリースできない。** 用途は、個人用の Sandbox / Developer Edition / Scratch Org への強制リリース。共有環境（本番・staging・develop）は、GitHub にコミットし、レビューを通して、GitHub Actions で行う。そのため、接続先のエイリアスが予約名（`SF_RESERVED_ORG_ALIASES` = `prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`、`lib/common.sh`）なら、**確認の前に** `die` する（`-t` / `--target` の指定、なければ `SF_TARGET_ORG`、接続中の組織の順で特定。本物の Actions 上ではスキップ）。`sf-release.sh` の 5.1 も、同じ関数で判定する
+- `-t` / `--target` の解析規則は、`sf-deploy.sh`（事前判定）と `sf-release.sh` で同じ: 値（エイリアス）が無い、または `-` で始まる値（次のオプションを取り込む指定）は `die`。`--target=ALIAS` 形式は、どちらも未対応（`sf-deploy.sh` は確認の前に `die`、`sf-release.sh` は「不明なオプション」）。Actions 上の判定（`is_real_github_actions`）は、ローカルで環境変数をそろえれば、意図すれば偽装できるが、これは誤操作・うっかりの迂回（`GITHUB_ACTIONS=true` だけの設定など）を防ぐための設計（悪意ある回避は対象外。共有環境への実際の認証情報は、GitHub Secrets にあり、手元にはない）
 - 名前と、組織の種類の両方で判断する。`prod` / `staging` / `develop` は、sf-tools が共有環境の組織に使う予約名（GitHub Actions のワークフローが、JWT ログインで、この名前の組織を作る）。`sf-project` は、この PC の `sf` には、エイリアスを残さない。`sf-start.sh` のログイン先は、エイリアスの名前ではなく、URL の選択（Enter = `https://test.salesforce.com`。`[1]` で `https://login.salesforce.com`）で決まるため、予約名以外のエイリアスで本番組織に接続することもできる。名前だけでは止められないため、予約名でなくても、組織の種類を調べて（`org_local_release_check`）、本番、または種類を確認できない組織は、`die` する（2026-10-25 に追加。それ以前は、名前だけで判断していたため、名前を付け替えた本番組織は止められなかった。2026-10-05 には、予約名に `prod` が含まれていなかった不具合を修正）
 - 確認の `N` / `q` は、`ask_yn ... || die` で中断する（2026-10-05 に修正。以前は `|| die` が無く、`N` でも実行されていた）
 

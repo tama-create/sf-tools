@@ -240,6 +240,22 @@ test_target_invalid_forms_rejected() {
     done
 }
 
+# GITHUB_ACTIONS=true だけを手元で設定しても、共有環境（予約名）の拒否は外れない（2026-12-01 に、抜け道として直した）
+test_reserved_alias_blocked_with_fake_actions() {
+    local td mb mh out ec
+    setup_std_env td mb mh
+    create_all_mocks "$mb"
+    setup_release_dir "$td" "feature/deploy-test"
+    export MOCK_GIT_BRANCH="feature/deploy-test"
+    out=$( echo "Y" | ( cd "$td" && env GITHUB_ACTIONS=true HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-deploy.sh" --no-open -t prod ) 2>&1 )
+    ec=$?
+    assert_exit_fail $ec "共有環境(prod) + GITHUB_ACTIONS=true だけ → 拒否"
+    assert_output_contains "$out" "共有環境（予約名）のため、ローカルから強制リリースできません" "共有環境(prod) + GITHUB_ACTIONS=true だけ → 拒否の旨が表示される"
+    assert_file_not_contains "$MOCK_CALL_LOG" "project deploy" "共有環境(prod) + GITHUB_ACTIONS=true だけ → 強制デプロイは実行されない"
+    unset MOCK_GIT_BRANCH
+    teardown "$td" "$mb"
+}
+
 # 名前を付け替えた本番組織（予約名ではない）も、確認の前に拒否する。種類を確認できない組織も拒否する
 test_renamed_production_org_denied() {
     local td mb mh out ec
@@ -324,6 +340,7 @@ test_ai_mode() {
 test_feature_branch
 test_ai_mode
 test_reserved_alias_blocked
+test_reserved_alias_blocked_with_fake_actions
 test_target_invalid_forms_rejected
 test_branch_unavailable_blocked
 test_protected_branch_message

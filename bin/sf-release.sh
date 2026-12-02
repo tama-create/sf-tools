@@ -25,10 +25,10 @@
 #   1. sf の終了コードを check_sf_cli --cache で確認する（【前提条件】参照）。
 #   2. 接続先組織を決める。優先順位: -t の値 > 環境変数 SF_TARGET_ORG > sf org display の alias
 #      （sf org display は既定で最大 3 回試行）。決まらなければ中断する。
-#   3. GitHub Actions 外（GITHUB_ACTIONS が true 以外）で、接続先が予約名（prod / staging / develop / main）なら、
+#   3. GitHub Actions 外（本物の Actions 上でない。is_real_github_actions: GITHUB_ACTIONS=true と、ランナーが設定する値がそろう）で、接続先が予約名（prod / staging / develop / main）なら、
 #      または、本番の組織（sf data query で組織の種類を読み取る）なら、検証モードでも中断する。種類を確認できないときも、
 #      中断する（【補足】の「共有環境の保護」参照）。
-#   4. GitHub Actions 外・--release 指定・SF_DEPLOY_CONFIRMED が 1 以外のとき、確認（Y/N/q）を表示する。
+#   4. GitHub Actions 外（3 と同じ判定）・--release 指定・SF_DEPLOY_CONFIRMED が 1 以外のとき、確認（Y/N/q）を表示する。
 #      N / q なら中断する。-f も指定されていれば、確認の前に上書きの警告を表示する。
 #   5. sf-tools/release/branch_name.txt からブランチ名を読み、sf-tools/release/<ブランチ名>/ を対象にする。
 #   6. deploy-target.txt / remove-target.txt の存在を確認し、sf-check.sh で構文を検査する。エラーなら中断する。
@@ -175,7 +175,7 @@ log "INFO" "接続先組織: ${TARGET_ORG}"
 # 5.1 保護組織へのローカル直接実行を禁止
 # ------------------------------------------------------------------------------
 # 共有環境（予約名: prod / staging / develop / main。is_reserved_org_alias）と、本番の組織（名前は問わない）は、GitHub Actions 専用。ローカルからは実行不可。
-if [[ "${GITHUB_ACTIONS:-false}" != "true" ]]; then
+if ! is_real_github_actions; then
     if is_reserved_org_alias "$TARGET_ORG"; then
         die "${TARGET_ORG} は共有環境（予約名）のため、ローカルから実行できません。"
     fi
@@ -191,8 +191,8 @@ fi
 # ------------------------------------------------------------------------------
 # 5.2 ローカル実行時のリリース確認
 # ------------------------------------------------------------------------------
-# GITHUB_ACTIONS=true の場合、または validate モード、または sf-deploy.sh 経由（確認済み）はスキップ
-if [[ "${GITHUB_ACTIONS:-false}" != "true" && "$IS_VALIDATE_MODE" -eq 0 && "${SF_DEPLOY_CONFIRMED:-0}" != "1" ]]; then
+# 本物の GitHub Actions 上の場合、または validate モード、または sf-deploy.sh 経由（確認済み）はスキップ
+if ! is_real_github_actions && [[ "$IS_VALIDATE_MODE" -eq 0 && "${SF_DEPLOY_CONFIRMED:-0}" != "1" ]]; then
     if [[ "$IGNORE_CONFLICTS" -eq 1 ]]; then
         log "WARNING" "--force（--ignore-conflicts）が指定されています。コンフリクトは強制上書きされます。"
     fi

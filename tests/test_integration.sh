@@ -149,7 +149,7 @@ test_X6_2() {
 }
 
 # ------------------------------------------------------------------------------
-# X6-1: 管理者向けコマンドの、GitHub Actions 上（GITHUB_ACTIONS=true）での挙動
+# X6-1: 管理者向けコマンドの、GitHub Actions 上（GITHUB_ACTIONS=true と、ランナーの値。REAL_GHA_ENV）での挙動
 # ------------------------------------------------------------------------------
 # 実装の仕様どおりの表（コマンドごとに違う）。確認（続行しますか）を、省くか・省かないか、拒否するか
 #   sf-test-types  : 確認の後に「GitHub Actions 上では、実行できません」で拒否する（-y で確認を省いても、拒否される）
@@ -165,7 +165,7 @@ test_X6_1() {
         [[ -n "$spec" ]] || continue
         it_calls_clear
         read -ra _sp <<< "$spec"
-        it_run "$CL" -i '' env GITHUB_ACTIONS=true bash "$IT_HOME/sf-tools/bin/${_sp[0]}" "${_sp[@]:1}"
+        it_run "$CL" -i '' env $REAL_GHA_ENV bash "$IT_HOME/sf-tools/bin/${_sp[0]}" "${_sp[@]:1}"
         if [[ "$want_prompt" == "1" ]]; then
             it_out_has "続行しますか" && pass "X6-1: ${spec} は、Actions 上でも、確認を出す" || fail "X6-1: ${spec} は、Actions 上でも、確認を出す"
         else

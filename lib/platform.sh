@@ -7,6 +7,7 @@
 #
 # 【提供する関数】
 #   is_gitbash                     ... Windows の Git Bash か判定（$OSTYPE が msys / mingw / cygwin）
+#   is_real_github_actions         ... 本物の GitHub Actions 上か判定（GITHUB_ACTIONS=true だけでは足りない。本番・共有環境の拒否と確認の省略に使う）
 #   detect_runtime                 ... 動いている環境の名前を出す（gitbash / wsl / macos / linux / unknown）
 #   set_var VARNAME VALUE          ... 指定した名前の変数に代入する（nameref の代わり。Bash 3.2 で動く）
 #   sed_inplace SCRIPT FILE        ... ファイルを、その場で置換する（GNU / BSD の sed 共通）
@@ -27,6 +28,24 @@
 # 【使い方】  if is_gitbash; then ...
 # ------------------------------------------------------------------------------
 is_gitbash() { [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "mingw"* || "$OSTYPE" == "cygwin"* ]]; }
+
+# is_real_github_actions - 本物の GitHub Actions 上か（0 = Actions 上）
+# ------------------------------------------------------------------------------
+# GITHUB_ACTIONS=true は、手元で 1 つ設定すれば誰でも通れる。本番・共有環境の拒否と確認の省略（sf-release.sh・sf-deploy.sh）が、
+# その 1 つだけで外れると、手元の誤操作や、AI が確認を迂回する手段になる（2026-12-01 に見つけて直した）。
+# そのため、ランナーが GITHUB_ACTIONS と一緒に必ず設定する値も、そろっているときだけ、Actions 上とみなす:
+#   GITHUB_RUN_ID（数字）・GITHUB_REPOSITORY（owner/repo の形）・GITHUB_WORKFLOW・RUNNER_OS
+# 守れるのは、手元の誤操作と、うっかりの迂回まで。環境変数は、だれでも設定できるので、意図した偽装は防げない
+# （本当の守りは、本番・共有環境の認証情報が GitHub Secrets にだけあり、手元にないこと。doc/dev-reference.md 4.8）。
+# 【使い方】  if is_real_github_actions; then ...
+# ------------------------------------------------------------------------------
+is_real_github_actions() {
+    [[ "${GITHUB_ACTIONS:-}" == "true" ]] || return 1
+    [[ "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]] || return 1
+    [[ "${GITHUB_REPOSITORY:-}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || return 1
+    [[ -n "${GITHUB_WORKFLOW:-}" && -n "${RUNNER_OS:-}" ]] || return 1
+    return 0
+}
 
 # detect_runtime - 動いている環境の名前を、標準出力に 1 行で出す
 # ------------------------------------------------------------------------------

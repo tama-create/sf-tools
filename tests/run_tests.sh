@@ -82,7 +82,7 @@ CLR_RST='\033[0m'
 # テストは、実行する環境に左右されないこと。GitHub Actions 上では GITHUB_ACTIONS=true が設定されており、
 # sf-tools のスクリプトは、これを見て動作を変える（確認・警告を飛ばす・e2e を拒否するなど）。
 # そのため、ここで外す（GITHUB_ACTIONS=true の動作を確認するテストは、そのテストの中で、明示的に設定する）
-unset GITHUB_ACTIONS CI
+unset GITHUB_ACTIONS CI GITHUB_RUN_ID GITHUB_WORKFLOW RUNNER_OS GITHUB_REPOSITORY   # 後ろの 4 つは、is_real_github_actions（lib/platform.sh）が見る値
 
 # 実際の Git・npm・sf の「更新」を、テストが実行しないための保護。
 #   sf-refresh.sh は、sf-update-cli.sh をバックグラウンドで起動する。テストは、短い待ちのあとに、モック（偽の npm / sf / git）の

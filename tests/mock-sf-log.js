@@ -12,6 +12,8 @@
 // 失敗の注入: org.json の fail に「操作:オブジェクト」（例: "create:TraceFlag"・"query:ApexLog"・"getlog"）→ name を書く。
 //   failOnce に書くと、1 回だけ失敗する。"query:Organization" は、org.failMessage を、応答の message にする
 // 取得の競合の注入: org.json の injectOnGetLog（ログの配列）を、最初の apex get log -n の直前に、ログに足す
+// 取得の最中の pull の注入: org.json の duringLogQuery（{ log, request }）があれば、通常の一覧の結果を決めたあとで、
+//   log を足し、request のファイル（pull の依頼）を作る（1 回だけ。取得中に届いた依頼の扱いを確かめる）
 // 遅れて現れるログ: ログに visibleAt（ミリ秒）があれば、その時刻までは一覧・本文に出ない（処理が終わってから一覧に現れる。
 //   2026-11-24 に開発組織で確かめた。doc/sf-log-design.md 8.3）。拾い直しの検索（LogUserId と StartTime の範囲・新しい順）も解釈する。
 //   拾い直しの検索だけを失敗させるには、fail / failOnce に "query:ApexLogLate"
@@ -120,8 +122,14 @@ if (cmd === 'data query') {
         ls.sort((a, b) => (parse(a.StartTime) - parse(b.StartTime)) || (a.Id < b.Id ? -1 : a.Id > b.Id ? 1 : 0));
         const lim = /LIMIT (\d+)/.exec(q);
         if (lim) ls = ls.slice(0, +lim[1]);
-        ok({ records: ls.map(l => ({ attributes: { type: 'ApexLog' }, Id: l.Id, LogUserId: l.LogUserId, StartTime: sfTime(parse(l.StartTime)), Operation: l.Operation,
-            Request: 'Api', Status: l.Status, LogLength: l.LogLength, DurationMilliseconds: l.DurationMilliseconds })), totalSize: ls.length, done: true });
+        const records = ls.map(l => ({ attributes: { type: 'ApexLog' }, Id: l.Id, LogUserId: l.LogUserId, StartTime: sfTime(parse(l.StartTime)), Operation: l.Operation,
+            Request: 'Api', Status: l.Status, LogLength: l.LogLength, DurationMilliseconds: l.DurationMilliseconds }));
+        if (org.duringLogQuery) {   // 一覧の結果が決まったあとで、ログと pull の依頼を足す（1 回だけ）
+            org.logs.push(org.duringLogQuery.log);
+            fs.writeFileSync(org.duringLogQuery.request, '');
+            delete org.duringLogQuery;
+        }
+        ok({ records, totalSize: ls.length, done: true });
     }
     err('MALFORMED_QUERY', 'unknown query: ' + q);
 }

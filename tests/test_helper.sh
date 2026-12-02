@@ -103,6 +103,9 @@ setup_std_env() {
     export MOCK_CALL_LOG="$_sse_mb/calls.log"
 }
 
+# 本物の GitHub Actions 上を再現する環境変数の一式（lib/platform.sh の is_real_github_actions を通す）。使い方: env $REAL_GHA_ENV コマンド
+REAL_GHA_ENV="GITHUB_ACTIONS=true GITHUB_RUN_ID=123456 GITHUB_REPOSITORY=owner/repo GITHUB_WORKFLOW=wf-release RUNNER_OS=Linux"
+
 # HOME 用の仮ディレクトリを作成し、sf-tools 一式をコピー
 setup_mock_home() {
     local dir

@@ -1,0 +1,11 @@
+// 公開用の組み立ての設定（npm run build）。src だけを JavaScript にして dist に出す。
+// node_modules の中の .ts は Node が動かせないため、公開物は JavaScript にする
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}

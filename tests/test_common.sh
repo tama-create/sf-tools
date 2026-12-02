@@ -370,6 +370,32 @@ test_is_gitbash() {
     done
 }
 
+# is_real_github_actions: GITHUB_ACTIONS=true だけでは足りず、ランナーが設定する値もそろったときだけ、本物の Actions 上とみなす
+_gha_run() {  # 引数: 設定する環境変数（K=V）...。ほかの Actions の値は、外してから実行する
+    env -u GITHUB_ACTIONS -u GITHUB_RUN_ID -u GITHUB_REPOSITORY -u GITHUB_WORKFLOW -u RUNNER_OS "$@" bash -c "
+        readonly SCRIPT_NAME=test; readonly LOG_FILE=/dev/null; readonly LOG_MODE=NEW; export SF_INIT_MODE=1
+        source '${SF_TOOLS_DIR}/lib/common.sh'
+        is_real_github_actions && echo YES || echo NO" 2>&1
+}
+
+test_is_real_github_actions() {
+    echo ""
+    echo -e "${CLR_HEAD}[TEST] is_real_github_actions: GITHUB_ACTIONS=true と、ランナーが設定する値がそろったときだけ Actions 上と判定する${CLR_RST}"
+    local all="GITHUB_ACTIONS=true GITHUB_RUN_ID=123456 GITHUB_REPOSITORY=owner/repo GITHUB_WORKFLOW=wf-release RUNNER_OS=Linux" out kv v
+    out=$(_gha_run $all)
+    [[ "$out" == "YES" ]] && pass "ランナーの値がそろっている → Actions 上" || fail "ランナーの値がそろっている → Actions 上" "$out"
+    out=$(_gha_run GITHUB_ACTIONS=true)
+    [[ "$out" == "NO" ]] && pass "GITHUB_ACTIONS=true だけ → Actions 上と判定しない" || fail "GITHUB_ACTIONS=true だけ → Actions 上と判定しない" "$out"
+    for v in GITHUB_ACTIONS GITHUB_RUN_ID GITHUB_REPOSITORY GITHUB_WORKFLOW RUNNER_OS; do
+        out=$(_gha_run $(for kv in $all; do [[ "${kv%%=*}" == "$v" ]] || printf '%s ' "$kv"; done))
+        [[ "$out" == "NO" ]] && pass "${v} がない → Actions 上と判定しない" || fail "${v} がない → Actions 上と判定しない" "$out"
+    done
+    for kv in GITHUB_ACTIONS=false GITHUB_ACTIONS=1 GITHUB_RUN_ID=abc GITHUB_RUN_ID=12a GITHUB_REPOSITORY=norepo GITHUB_REPOSITORY=a/b/c "GITHUB_REPOSITORY=a b/c"; do
+        out=$(_gha_run $all "$kv")
+        [[ "$out" == "NO" ]] && pass "不正な値（${kv}）→ Actions 上と判定しない" || fail "不正な値（${kv}）→ Actions 上と判定しない" "$out"
+    done
+}
+
 test_detect_runtime() {
     echo ""
     echo -e "${CLR_HEAD}[TEST] detect_runtime: 環境の名前（gitbash / macos / wsl / linux / unknown）${CLR_RST}"
@@ -1970,6 +1996,7 @@ test_startup_fast_paths
 test_env_log
 test_is_gitbash
 test_detect_runtime
+test_is_real_github_actions
 test_is_reserved_org_alias
 test_open_browser_gitbash
 test_open_browser_wsl_quote

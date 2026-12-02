@@ -140,13 +140,28 @@ test_protected_org_github_actions_allowed() {
     setup_std_env td mb mh
     create_all_mocks "$mb"
     setup_release_dir "$td"
-    export GITHUB_ACTIONS="true"
+    export GITHUB_ACTIONS="true" GITHUB_RUN_ID=123456 GITHUB_REPOSITORY=owner/repo GITHUB_WORKFLOW=wf-release RUNNER_OS=Linux
 
     cd "$td" && PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-release.sh" --target main --no-open 2>&1 >/dev/null
     local ec=$?
 
-    assert_exit_ok $ec "保護組織(main) + GITHUB_ACTIONS=true → 通過"
-    unset GITHUB_ACTIONS
+    assert_exit_ok $ec "保護組織(main) + 本物の Actions 上（GITHUB_ACTIONS=true とランナーの値）→ 通過"
+    unset GITHUB_ACTIONS GITHUB_RUN_ID GITHUB_REPOSITORY GITHUB_WORKFLOW RUNNER_OS
+    teardown "$td" "$mb"
+}
+
+# GITHUB_ACTIONS=true だけを手元で設定しても、保護組織は拒否され、確認も省かれない（2026-12-01 に、抜け道として直した）
+test_protected_org_fake_github_actions_blocked() {
+    local td mb mh out ec
+    setup_std_env td mb mh
+    create_all_mocks "$mb"
+    setup_release_dir "$td"
+    unset GITHUB_RUN_ID GITHUB_REPOSITORY GITHUB_WORKFLOW RUNNER_OS
+
+    out=$(cd "$td" && GITHUB_ACTIONS=true PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-release.sh" --target main --no-open 2>&1 < /dev/null)
+    ec=$?
+    assert_exit_fail $ec "保護組織(main) + GITHUB_ACTIONS=true だけ → 拒否"
+    assert_output_contains "$out" "共有環境（予約名）のため、ローカルから実行できません" "保護組織(main) + GITHUB_ACTIONS=true だけ → 拒否の旨が表示される"
     teardown "$td" "$mb"
 }
 
@@ -162,6 +177,21 @@ test_unprotected_org_local_allowed() {
     local ec=$?
 
     assert_exit_ok $ec "個人 Sandbox(mysandbox) + ローカル → 通過"
+    teardown "$td" "$mb"
+}
+
+# GITHUB_ACTIONS=true だけでは、リリースの確認も省かれない（本物の Actions 上では省かれる）
+test_release_confirm_not_skipped_by_fake_actions() {
+    local td mb mh out ec
+    setup_std_env td mb mh
+    create_all_mocks "$mb"
+    setup_release_dir "$td"
+    out=$(cd "$td" && env GITHUB_ACTIONS=true HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-release.sh" --release --target mysandbox --no-open 2>&1 < /dev/null)
+    ec=$?
+    assert_output_contains "$out" "続行しますか" "GITHUB_ACTIONS=true だけ → リリースの確認を出す"
+    assert_exit_fail $ec "GITHUB_ACTIONS=true だけ + 確認に答えない → 中断する"
+    out=$(cd "$td" && env $REAL_GHA_ENV HOME="$mh" PATH="$mb:$PATH" bash "$SF_TOOLS_DIR/bin/sf-release.sh" --release --target mysandbox --no-open 2>&1 < /dev/null)
+    echo "$out" | grep -q "続行しますか" && fail "本物の Actions 上 → リリースの確認を出さない" "確認が表示された" || pass "本物の Actions 上 → リリースの確認を出さない"
     teardown "$td" "$mb"
 }
 
@@ -247,9 +277,14 @@ test_renamed_production_org_denied() {
     assert_exit_fail $ec "組織の種類を確認できない + ローカル → エラー終了"
     assert_output_contains "$out" "組織の種類を確認できないため、ローカルから実行できません" "確認できない → 拒否の旨が表示される"
     # GitHub Actions 上では、組織の種類は調べない（共有環境へのリリースは、Actions の役目）
-    out=$(cd "$td" && GITHUB_ACTIONS=true PATH="$mb:$PATH" MOCK_SF_ORG_INFO='{"status":0,"result":{"records":[{"attributes":{"type":"Organization"},"Id":"00D000000000009AAA","Name":"Real Prod","IsSandbox":false,"OrganizationType":"Enterprise Edition","TrialExpirationDate":null}]}}' bash "$SF_TOOLS_DIR/bin/sf-release.sh" --release --target myprod 2>&1)
+    out=$(cd "$td" && env $REAL_GHA_ENV PATH="$mb:$PATH" MOCK_SF_ORG_INFO='{"status":0,"result":{"records":[{"attributes":{"type":"Organization"},"Id":"00D000000000009AAA","Name":"Real Prod","IsSandbox":false,"OrganizationType":"Enterprise Edition","TrialExpirationDate":null}]}}' bash "$SF_TOOLS_DIR/bin/sf-release.sh" --release --target myprod 2>&1)
     ec=$?
     assert_exit_ok $ec "GitHub Actions 上 → 組織の種類にかかわらず、実行できる"
+    # GITHUB_ACTIONS=true だけでは、本番組織の拒否は外れない
+    out=$(cd "$td" && env GITHUB_ACTIONS=true PATH="$mb:$PATH" MOCK_SF_ORG_INFO='{"status":0,"result":{"records":[{"attributes":{"type":"Organization"},"Id":"00D000000000009AAA","Name":"Real Prod","IsSandbox":false,"OrganizationType":"Enterprise Edition","TrialExpirationDate":null}]}}' bash "$SF_TOOLS_DIR/bin/sf-release.sh" --release --target myprod 2>&1 < /dev/null)
+    ec=$?
+    assert_exit_fail $ec "GITHUB_ACTIONS=true だけ + 本番組織 → 拒否"
+    assert_output_contains "$out" "本番組織のため、ローカルから実行できません" "GITHUB_ACTIONS=true だけ + 本番組織 → 拒否の旨が表示される"
     teardown "$td" "$mb"
 }
 
@@ -287,6 +322,8 @@ test_unknown_option
 test_outside_force_dir
 test_protected_org_local_blocked
 test_protected_org_github_actions_allowed
+test_protected_org_fake_github_actions_blocked
+test_release_confirm_not_skipped_by_fake_actions
 # sf の終了コードが 0 以外（インストーラー版の不具合）→ 案内を表示して中断する
 test_sf_cli_abort() {
     local td mb mh

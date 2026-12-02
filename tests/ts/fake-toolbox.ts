@@ -1,0 +1,52 @@
+// テスト用の偽物の道具の箱（doc/rebuild-design.md 7.2）: コマンドの応答を決めて、画面・ファイル・呼び出しを集める
+import type { RunOptions, RunResult, Toolbox } from "../../src/core/toolbox.ts";
+
+export type Call = { command: string; args: readonly string[]; options: RunOptions | undefined };
+
+export function result(partial: Partial<RunResult> = {}): RunResult {
+  const stdout = partial.stdout ?? "";
+  const stderr = partial.stderr ?? "";
+  return { code: 0, timedOut: false, aborted: false, output: stdout + stderr, ...partial, stdout, stderr };
+}
+
+/** keys: 順に返す入力。なくなったら null（入力の終わり） */
+export function fakeToolbox(respond: (call: Call) => RunResult = () => result(), keys: string[] = []) {
+  const prompts: string[] = [];
+  const calls: Call[] = [];
+  const files = new Map<string, string>();
+  const out: string[] = [];
+  const err: string[] = [];
+  const box: Toolbox = {
+    run: async (command, args, options) => {
+      const call = { command, args, options };
+      calls.push(call);
+      const response = respond(call);
+      if (response.output !== "") options?.onChunk?.(response.output, "stdout");
+      return response;
+    },
+    files: {
+      readText: (path) => {
+        const text = files.get(path);
+        if (text === undefined) throw new Error(`ファイルがない: ${path}`);
+        return text;
+      },
+      writeText: (path, text) => {
+        files.set(path, text);
+      },
+      appendText: (path, text) => {
+        files.set(path, (files.get(path) ?? "") + text);
+      },
+      exists: (path) => files.has(path),
+      makeDir: () => {},
+    },
+    clock: { now: () => new Date(2026, 11, 1, 9, 5, 7) },
+    output: { out: (line) => out.push(line), err: (line) => err.push(line) },
+    input: {
+      readKey: async (prompt) => {
+        prompts.push(prompt);
+        return keys.shift() ?? null;
+      },
+    },
+  };
+  return { box, calls, files, out, err, prompts };
+}

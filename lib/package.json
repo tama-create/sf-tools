@@ -1,0 +1,4 @@
+{
+  "//": "このフォルダの .js は、require を使う形（CommonJS）。直下の package.json の type: module（TypeScript 版）の影響を受けないようにする。シェル版と一緒に、切り替えで消す",
+  "type": "commonjs"
+}

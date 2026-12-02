@@ -1,0 +1,45 @@
+name: テスト（TypeScript 版）
+
+# 作り直し中の TypeScript 版の検査（doc/rebuild-design.md 8 章・11.2 の段階 0）。今のシェル版のテストは test.yml。
+# 3 つの OS で、型の確認・書き方の検査・組み立て・テスト（静的な検査と公開物の検査を含む）を動かす。中身は npm run check と同じ。
+# 実際の GitHub / Salesforce には触れない（Secrets は使わない）。
+# このワークフローのジョブは、main の必須チェックに、まだ入れていない（切り替えの前に入れる）。
+# paths で絞らない（公開物の一覧は、templates/・config/ の変更でも変わるため）
+on:
+  pull_request:
+    branches: [main, development]
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-ts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: TypeScript（${{ matrix.os }}）
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: ソースコードを取得
+        uses: actions/checkout@v7
+
+      - name: Node を用意
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      # インストール時のスクリプトは、実行しない
+      - name: 開発の道具を入れる
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: 型・書き方・組み立て・テスト
+        run: npm run check

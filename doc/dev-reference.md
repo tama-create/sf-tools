@@ -332,7 +332,7 @@ if [[ "${GITHUB_ACTIONS:-false}" != "true" && "$IS_VALIDATE_MODE" -eq 0 && "${SF
 fi
 ```
 
-> `sf-release.sh` / `sf-deploy.sh` の確認は、警告ボックスを出さない（開発者向けのため: CLAUDE.md 2.4）。共有環境の保護（予約名・`org_local_release_check`）は、`SF_DEPLOY_CONFIRMED` に関係なく、両方で行う（`GITHUB_ACTIONS=true` のときだけ省く）。
+> `sf-release.sh` / `sf-deploy.sh` の確認は、警告ボックスを出さない（開発者向けのため: CLAUDE.md 2.4）。共有環境の保護（予約名・`org_local_release_check`）は、`SF_DEPLOY_CONFIRMED` に関係なく、両方で行う。省くのは、**本物の GitHub Actions 上**（`is_real_github_actions`。`lib/platform.sh`）のときだけ: `GITHUB_ACTIONS=true` に加えて、ランナーが必ず設定する `GITHUB_RUN_ID`（数字）・`GITHUB_REPOSITORY`（owner/repo）・`GITHUB_WORKFLOW`・`RUNNER_OS` がそろうこと（`GITHUB_ACTIONS=true` を 1 つ設定しただけでは、拒否も確認も外れない。2026-12-01）。
 
 **スキップ条件まとめ:**
 
@@ -403,11 +403,11 @@ check_gh_owner "$GITHUB_OWNER"   # 認証ユーザーの一致確認
 
 主なオプション: `--release`（`-r`）/ `--validate`・`--dry-run`（既定と同じ）/ `--no-open`（`-n`）/ `--force`（`-f`。`--ignore-conflicts` を付ける）/ `--target`（`-t`）/ `--json`（`-j`）/ `--verbose`（`-v`）
 
-**共有環境の保護（5.1）:** 接続先のエイリアスが予約名（`prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`）なら、ローカル（`GITHUB_ACTIONS` が `true` 以外）からは `die` する（dry-run を含む）。共有環境へのリリースは、GitHub Actions だけ。
+**共有環境の保護（5.1）:** 接続先のエイリアスが予約名（`prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`）なら、ローカル（本物の Actions 上でない。`is_real_github_actions`）からは `die` する（dry-run を含む）。共有環境へのリリースは、GitHub Actions だけ。
 **組織の種類の確認:** 予約名以外の名前を付けた本番組織は、名前では止められない。そのため、ローカルでは、予約名でなくても、組織の種類を調べる（`org_local_release_check`、`lib/org.sh`。`sf data query` で Organization を読み取り、`org_kind` で判定する）。本番（`production`）なら `die`、種類を確認できない（読み取れない・判定不能）ときも `die` する（本番でないと推測しない）。Sandbox / Developer Edition / Trial は通る。GitHub Actions 上では調べない。`sf-deploy.sh` も、同じ関数で、確認（Y/N）の前に判定する。
 
 **安全ガード（セクション 3.4）:**
-ローカル実行 + `--release` + `SF_DEPLOY_CONFIRMED!=1` の条件をすべて満たす場合のみ、確認（`ask_yn ... || die`。赤い警告ボックスは、なし）を実行する。`-f` も指定されていれば、確認の前に上書きの警告（`log "WARNING"`）を出す。`GITHUB_ACTIONS=true` / validate モード / `SF_DEPLOY_CONFIRMED=1`（sf-deploy.sh 経由）の場合はスキップ。
+ローカル実行 + `--release` + `SF_DEPLOY_CONFIRMED!=1` の条件をすべて満たす場合のみ、確認（`ask_yn ... || die`。赤い警告ボックスは、なし）を実行する。`-f` も指定されていれば、確認の前に上書きの警告（`log "WARNING"`）を出す。本物の GitHub Actions 上 / validate モード / `SF_DEPLOY_CONFIRMED=1`（sf-deploy.sh 経由）の場合はスキップ。
 
 `@isTest` 自動検出フロー:
 1. `phase_generate_manifest` 内で `deploy_args` を走査し、`--source-dir` に続く `.cls` ファイルを `grep -qi "@isTest"` で検査
@@ -542,8 +542,8 @@ check_gh_owner "$GITHUB_OWNER"   # 認証ユーザーの一致確認
 - 不明なオプション・引数（2 番目以降の `-h` / `--help` を含む）は、確認の前に「不明なオプションです」で中断する（`-f` / `--force` / `-r` / `--release` は、常に付くため、受け付けるだけ）
 - **安全ガード:** `log "WARNING"` で `--force` の意味を表示 → `ask_yn || die` で続行確認（**GitHub Actions 上でも、確認は省かない**。**赤い警告ボックスなし**。赤いボックスは、管理者向けの sf-project / sf-metasync / sf-update-secret / sf-update-workflows / sf-test-types のみ（print_admin_warning））
 - `export SF_DEPLOY_CONFIRMED=1` で sf-release.sh 側の二重確認を抑制
-- **共有環境には、ローカルからリリースできない。** 用途は、個人用の Sandbox / Developer Edition / Scratch Org への強制リリース。共有環境（本番・staging・develop）は、GitHub にコミットし、レビューを通して、GitHub Actions で行う。そのため、接続先のエイリアスが予約名（`SF_RESERVED_ORG_ALIASES` = `prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`、`lib/common.sh`）なら、**確認の前に** `die` する（`-t` / `--target` の指定、なければ `SF_TARGET_ORG`、接続中の組織の順で特定。`GITHUB_ACTIONS=true` ではスキップ）。`sf-release.sh` の 5.1 も、同じ関数で判定する
-- `-t` / `--target` の解析規則は、`sf-deploy.sh`（事前判定）と `sf-release.sh` で同じ: 値（エイリアス）が無い、または `-` で始まる値（次のオプションを取り込む指定）は `die`。`--target=ALIAS` 形式は、どちらも未対応（`sf-deploy.sh` は確認の前に `die`、`sf-release.sh` は「不明なオプション」）。`GITHUB_ACTIONS=true` による解除は、ローカルで設定すれば誰でも解除できるが、これは誤操作を防ぐための設計（悪意ある回避は対象外。共有環境への実際の認証情報は、GitHub Secrets にあり、手元にはない）
+- **共有環境には、ローカルからリリースできない。** 用途は、個人用の Sandbox / Developer Edition / Scratch Org への強制リリース。共有環境（本番・staging・develop）は、GitHub にコミットし、レビューを通して、GitHub Actions で行う。そのため、接続先のエイリアスが予約名（`SF_RESERVED_ORG_ALIASES` = `prod` / `staging` / `develop` / `main`。`is_reserved_org_alias`、`lib/common.sh`）なら、**確認の前に** `die` する（`-t` / `--target` の指定、なければ `SF_TARGET_ORG`、接続中の組織の順で特定。本物の Actions 上ではスキップ）。`sf-release.sh` の 5.1 も、同じ関数で判定する
+- `-t` / `--target` の解析規則は、`sf-deploy.sh`（事前判定）と `sf-release.sh` で同じ: 値（エイリアス）が無い、または `-` で始まる値（次のオプションを取り込む指定）は `die`。`--target=ALIAS` 形式は、どちらも未対応（`sf-deploy.sh` は確認の前に `die`、`sf-release.sh` は「不明なオプション」）。Actions 上の判定（`is_real_github_actions`）は、ローカルで環境変数をそろえれば、意図すれば偽装できるが、これは誤操作・うっかりの迂回（`GITHUB_ACTIONS=true` だけの設定など）を防ぐための設計（悪意ある回避は対象外。共有環境への実際の認証情報は、GitHub Secrets にあり、手元にはない）
 - 名前と、組織の種類の両方で判断する。`prod` / `staging` / `develop` は、sf-tools が共有環境の組織に使う予約名（GitHub Actions のワークフローが、JWT ログインで、この名前の組織を作る）。`sf-project` は、この PC の `sf` には、エイリアスを残さない。`sf-start.sh` のログイン先は、エイリアスの名前ではなく、URL の選択（Enter = `https://test.salesforce.com`。`[1]` で `https://login.salesforce.com`）で決まるため、予約名以外のエイリアスで本番組織に接続することもできる。名前だけでは止められないため、予約名でなくても、組織の種類を調べて（`org_local_release_check`）、本番、または種類を確認できない組織は、`die` する（2026-10-25 に追加。それ以前は、名前だけで判断していたため、名前を付け替えた本番組織は止められなかった。2026-10-05 には、予約名に `prod` が含まれていなかった不具合を修正）
 - 確認の `N` / `q` は、`ask_yn ... || die` で中断する（2026-10-05 に修正。以前は `|| die` が無く、`N` でも実行されていた）
 
@@ -937,7 +937,7 @@ AI の開発サイクル用のデバッグログ取得（開発者向け。管�
 - **取得（`fetch_round`）**: 全ユーザーの一覧は `run` を通さず受ける（他の人の見出しを `sf-log.log`・`error.log`・画面に出さない）。`aj list` で自分 / 他の人を見分ける。取りたいログより新しいログがすべて自分のものなら `sf apex get log -n`、それ以外は `-i`。`-n` の押し出しは `-i` で補う。`logs/apex/.fetch/` は取得のたびに空にし、`<ID>.log` 以外の名前があればその回を失敗にする。しおり（`LAST_FETCH`・`LAST_FETCH_ID`）は 1 本ごとに進める
 - **拾い直し（`late_recheck`。2026-11-24）**: ApexLog は処理が終わってから一覧に現れるため、長い処理のログは、しおり（開始時刻）の方式では取りこぼす（tama-dev で実証）。`fetch_round` が追いついた回（戻り値 0）に、取得のロックを持ったまま 1 回だけ呼ぶ。範囲は「今から `LATE_WINDOW`（30 分）前」と `.state` の `LATE_FROM` の早いほうから `LAST_FETCH` まで、`LogUserId` で自分のログだけ、新しい順に `LATE_PAGE`（200）本ずつ最大 `LATE_MAX_PAGES`（5）回。目録にない ID を `-i` で取る（`-n` は使わない）。失敗 → `LATE_FROM` に下限を残す。成功 → 消す。結果の知らせは `LATE_WARN`（取得役は `.status` の `WARNING`・`LATE_WARNING`、`pull` は要約の先頭）。取得役は、拾い直しのあとで `respond_pulls` する
 - **要約の選び方（2026-11-24 に変更）**: 要約のロック（`.read.lock`。`READ_TRIES`）を取ってから、しおり（`.state` の `LAST_READ_LINE`・`LAST_READ_ID`）を読む。目録は `index_snapshot`（改行で終わる行だけ）で 1 回だけ読み、`LAST_READ_LINE` 行目より後を選ぶ（開始時刻ではなく、目録に足された順）。行の ID が合わなければ ID で探し直す。使えなければ・ロックが取れなければ・`--since` なら、開始時刻で直近 30 分（N 分）。古い `LAST_READ`・`LAST_READ_IDS` は、最初の `pull` で移す。成功したら `index_mark` で進める（`--since`・ロックなしは進めない）。`--max` を超えたら新しいほう
-- **取得役（`cmd_collect`）**: `.collector`（PID・STARTED・ORG）。`TICK`（5 秒）ごとに、`owners_prune`（`kill -0`）→ 空なら `collector_finish`（CLOSING を書いて `do_cleanup … 1`）→ `MAX_RUN`（12 時間）→ `collector_should_quit`（`requests/stop`・CLOSING・印の入れ替わり）→ 間隔・`requests/pull.*`・取り残しで `fetch_round`（取得のロックが取れたときだけ）→ 追いついたら `respond_pulls`（`done.<ID>`）→ 残り 60 分未満なら `collector_extend`（`tflist` で ID・種類を確かめ、直前に `collector_should_quit`）。失敗は間隔を倍（最大 600）
+- **取得役（`cmd_collect`）**: `.collector`（PID・STARTED・ORG）。`TICK`（5 秒）ごとに、`owners_prune`（`kill -0`）→ 空なら `collector_finish`（CLOSING を書いて `do_cleanup … 1`）→ `MAX_RUN`（12 時間）→ `collector_should_quit`（`requests/stop`・CLOSING・印の入れ替わり）→ 間隔・`requests/pull.*`・取り残しで `fetch_round`（取得のロックが取れたときだけ）→ 追いついたら `respond_pulls`（`done.<ID>`。取得の前に `pull_request_ids` で集めた依頼だけに応える。取得中に届いた依頼は、次の回）→ 残り 60 分未満なら `collector_extend`（`tflist` で ID・種類を確かめ、直前に `collector_should_quit`）。失敗は間隔を倍（最大 600）
 - **後始末（`do_cleanup`）**: `stop`・`leave`・取得役が共有。`stop_collector`（`requests/stop` → `STOP_WAIT` 秒 → TERM → 10 秒）→ `.state` の TraceFlag を消す → `.status` を stopped。戻り値 1 = 取得役が止まらない（TraceFlag を残す）/ 2 = 消せない。`stop`・`leave` は `.owners` に CLOSING を書いてから行い、最後に `.owners` を消す。`leave` は失敗しても 0
 - **持ち主の登録（`register_owner`）**: `begin`（と `start --auto --owner`）が行う（ロックを 1 か所にまとめるため）。生きている CLOSING は `CLOSING_WAIT`（60 秒）まで待ち、死んだ CLOSING は消す。`leave` は、登録されていない印なら何もしない
 - **`begin`（sf-start の前面）**: sf を呼ばない（`start --auto` は実機で約 1 分かかったため）。予約名 → `consent_local`（`.consent` の `AUTO`・`ORG`（エイリアス）・`VERSION`。なければ、端末なら Y/N を聞く）→ `register_owner` → `.status` を starting → `nohup bash sf-log.sh start --auto --collect … & disown` → 0。裏の `start --auto` は `auto_consent`（尋ねない。`ORG_ID` が空なら書き、違えば答えを消して 10）のあと準備し、`--collect` なら `exec … collect`

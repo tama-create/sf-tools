@@ -29,7 +29,7 @@
 #   3. 引数を調べる（【オプション】のとおり。-t の値の不備・--target=ALIAS・不明なオプションは、ここで中断する）。
 #   4. 接続先組織を決める。優先順位: -t の値 > 環境変数 SF_TARGET_ORG > sf org display の alias
 #      （sf org display は既定で最大 3 回試行）。決まらなければ中断する。
-#   5. GitHub Actions 外（GITHUB_ACTIONS が true 以外）で、接続先が予約名（prod / staging / develop / main）なら、
+#   5. GitHub Actions 外（本物の Actions 上でない。is_real_github_actions: GITHUB_ACTIONS=true と、ランナーが設定する値がそろう）で、接続先が予約名（prod / staging / develop / main）なら、
 #      または、本番の組織（組織の種類を読み取る）なら、中断する。種類を確認できないときも、中断する
 #      （共有環境。確認（Y/N/q）より前に判定する）。
 #   6. 上書きの警告を表示し、確認（Y/N/q）を表示する。N / q なら中断する（GitHub Actions 上でも、確認は省かない）。
@@ -112,10 +112,10 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
     esac
 done
 TARGET_ORG=$(get_target_org "$TARGET_ARG") || die "接続先の組織エイリアスを特定できません。"
-if [[ "${GITHUB_ACTIONS:-false}" != "true" ]] && is_reserved_org_alias "$TARGET_ORG"; then
+if ! is_real_github_actions && is_reserved_org_alias "$TARGET_ORG"; then
     die "${TARGET_ORG} は共有環境（予約名）のため、ローカルから強制リリースできません。"
 fi
-if [[ "${GITHUB_ACTIONS:-false}" != "true" ]]; then
+if ! is_real_github_actions; then
     # 名前を付け替えた本番組織も止める（組織の種類を調べる。本番、または種類を確認できないときは、中断する）
     _org_rc=0
     org_local_release_check "$TARGET_ORG" || _org_rc=$?  # run 不使用: 戻り値で分岐する（run は、戻り値を変える）

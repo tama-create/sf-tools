@@ -655,6 +655,24 @@ test_collect_basic() {
     _done
 }
 
+test_collect_pull_during_fetch() {
+    echo ""; echo -e "${CLR_HEAD}[TEST] collect: 取得の最中に届いた pull には、次の取得のあとで応える${CLR_RST}"
+    _env
+    _run auto on -o dev
+    _live_mark
+    _run start -o dev --auto --owner "$MARK"
+    mkdir -p "$TD/logs/apex/requests"
+    local req; req="$TD/logs/apex/requests/pull.9_9_9"
+    req=$(cygpath -m "$req" 2>/dev/null || printf '%s' "$req")   # 偽の sf（Node）が作るため、Windows では Windows の形にする
+    # 1 回目の取得の一覧の結果が決まったあとで、ログが増え、pull の依頼が届く
+    _org_set "o.duringLogQuery={request:'$req',log:{Id:'07L000000000045AAA',LogUserId:'$ME',StartTime:new Date(Date.now()+60000).toISOString().replace(/\.\d{3}Z$/,'Z'),Operation:'/aura',Status:'成功',LogLength:100,DurationMilliseconds:5}}"
+    # 間隔を長くして、2 回目の取得を、依頼があるときだけにする
+    _collect_bg SF_LOG_INTERVAL=600
+    _wait_for 60 '[[ -e "$TD/logs/apex/requests/done.9_9_9" ]]' && pass "取得の最中に届いた依頼にも、応える" || fail "取得の最中に届いた依頼にも、応える"
+    assert_file_contains "$TD/logs/apex/.index" "07L000000000045AAA" "応えた時点で、依頼より前のログは目録にある"
+    _done
+}
+
 test_collect_stops() {
     echo ""; echo -e "${CLR_HEAD}[TEST] collect: 止まり方${CLR_RST}"
     # 持ち主が死んだ → 自分で後始末をして止まる
@@ -1282,6 +1300,7 @@ test_late_recheck_failure
 test_pull_read_marks
 test_stop_status
 test_collect_basic
+test_collect_pull_during_fetch
 test_collect_late
 test_collect_stops
 test_collect_extend

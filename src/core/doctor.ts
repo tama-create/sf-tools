@@ -168,10 +168,21 @@ export async function setupReleaseDir(box: Toolbox, deps: Pick<DoctorDeps, "rele
     return;
   }
   const { files } = box;
-  files.makeDir("sf-tools/release");
+  // 作れなくても、警告にして続ける（シェル版と同じ）
+  try {
+    files.makeDir("sf-tools/release");
+  } catch {
+    box.output.err("[WARNING] sf-tools/release を作れませんでした（続行します）");
+    return;
+  }
   if (branch === "main") return; // main はリリースの対象外
   const dir = `sf-tools/release/${branch}`;
-  files.makeDir(dir);
+  try {
+    files.makeDir(dir);
+  } catch {
+    box.output.err(`[WARNING] ${dir} を作れませんでした（続行します）`);
+    return;
+  }
   try {
     for (const name of ["deploy-target.txt", "remove-target.txt", "README.md"]) {
       // あるものは上書きしない（書いた内容を消さないため）

@@ -10,14 +10,16 @@ import type { UpdateCliDeps } from "../core/update-cli.ts";
 const STALE_MS = 2 * 60 * 60 * 1000;
 
 function holderAlive(path: string): string | null {
+  let pid: string | undefined;
   try {
-    const pid = /^PID=([0-9]+)$/m.exec(readFileSync(path, "utf8"))?.[1];
+    pid = /^PID=([0-9]+)$/m.exec(readFileSync(path, "utf8"))?.[1];
     if (pid === undefined || pid === String(process.pid)) return null;
     if (Date.now() - statSync(path).mtimeMs >= STALE_MS) return null;
     process.kill(Number(pid), 0);
     return pid;
-  } catch {
-    return null;
+  } catch (e) {
+    // EPERM は、別のユーザーの生きたプロセス（ロックを奪わない）
+    return (e as NodeJS.ErrnoException).code === "EPERM" && pid !== undefined ? pid : null;
   }
 }
 

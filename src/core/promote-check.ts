@@ -247,7 +247,13 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       const prs = listed
         .split("\n")
         .filter((l) => l.trim() !== "")
-        .map((l) => JSON.parse(l) as { number: number; oid: string; cross: boolean });
+        .map((l) => {
+          try {
+            return JSON.parse(l) as { number: number; oid: string; cross: boolean };
+          } catch {
+            throw new CannotJudge(`${branch} → ${tier} のマージ済みの PR の一覧を読めません。`);
+          }
+        });
       if (prs.length >= 1000) throw new CannotJudge(`${branch} → ${tier} のマージ済みの PR が 1000 件以上あり、すべてを確かめられません。`);
       const current = await deps.buildPairs(".", branch);
       if (!current || current.length === 0) throw new CannotJudge(`今回（${head.slice(0, 7)}）のマニフェストを作れません（または空）。`);

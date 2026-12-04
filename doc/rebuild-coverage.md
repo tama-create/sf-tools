@@ -188,3 +188,8 @@
 | `sft log stop -o <別の組織>` が、別の組織で TraceFlag の削除を試みる（NOT_FOUND の警告のあと、記録の ID を空にする） | 影響は小さい。シェル版と同じかの確認とあわせて直す |
 | `folderLock` の古いロックの除去に競合がある | 影響は `.state` の更新の競合だけ。除去の前に pid を読み直す |
 | `status`・`verify` の案内文が、シェル版のコマンド名（`sf-project.sh --reconnect` など）を指す | シェル版を外すときに、`sft project ...` へ直す |
+| `VerifyGh` の `latest` は、gh が 3 回続けて失敗しても 0（実行なし）を返す | 再試行で、一時的な失敗は防げる。続けて失敗するときは、検証全体が止まる状況なので、基準の取得の失敗を呼び出し側へ返す形は、テストと一緒に直す |
+| `ci-release-steps.ts` の `postSlack` が、Bot Token を curl の引数で渡す（`ps` で見える） | 移し元の wf-release.yml と同じ（退行ではない）。`metasync.ts` と同じく標準入力の設定（`-K -`）にそろえる |
+| `run.ts` の `stopTree` が、終わった子の PID へ SIGKILL を送りうる | PID の再利用が重なる場合だけ。子の生存を確かめてから送る |
+| `project add-tier` が、途中で失敗すると、元のブランチに戻らない | 冒頭コメントに、戻らないことを書く。シェル版の add_tier.sh と同じかを確かめて、直す |
+| `project create` の完了済みメニューの `verify` が、`project-verify.log` でなく `project-create.log` に記録される | 意図した動き。project-verify.ts の冒頭に、注記する |

@@ -49,6 +49,10 @@ export type Files = {
   makeDir: (path: string) => void;
   /** ファイルを消す。なくても、エラーにしない */
   removeFile: (path: string) => void;
+  /** フォルダか */
+  isDir: (path: string) => boolean;
+  /** root の下のファイルを、root からの相対パス（/ 区切り・並べ替え済み）で返す。.git と node_modules の中は見ない */
+  walkFiles: (root: string) => string[];
   /** フォルダの直下の名前の一覧（ファイルもフォルダも）。フォルダがなければ空 */
   listDir: (path: string) => string[];
 };

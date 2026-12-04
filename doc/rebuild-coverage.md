@@ -91,7 +91,16 @@
 
 - **雛形の yml は、まだ書き換えていない。** `sft ci` の呼び出しに替えるのは、試しの版（`next`）が npm に出て、`force-test-ts` で動かせるようになってから（npm への公開は、TAMAさんの操作）
 
-### 3.3 雛形
+### 3.3 リリースの前提の部品
+
+| 今（シェル） | 今のテスト | 新しい部品 | 新しいテスト |
+|---|---|---|---|
+| `bin/sf-check.sh`（ターゲットファイルの構文・パス・可否・テストクラス不足） | `tests/test_sf-check.sh` | `src/core/check-targets.ts` の `checkTargets`（`Files` に `isDir`・`walkFiles` を足した。**違い**: テストクラスの探索は `.git`・`node_modules` を見ない） | `tests/ts/check-targets.test.ts` |
+| `lib/org.sh` の `org_parse_info`・`org_read_info`・`org_kind`・`org_local_release_check` | `tests/test_org.sh` | `src/core/org.ts`（`parseOrgInfo`・`orgKind`・`readOrgInfo`・`orgLocalReleaseCheck`） | `tests/ts/org.test.ts` |
+| `lib/project.sh` の `get_target_org`・`lib/platform.sh` の `is_real_github_actions` | `tests/test_common.sh` | `getTargetOrg`・`isRealGithubActions`（`Clock` に `sleep`、`Toolbox` に `env` を足した） | 同上 |
+| `bin/sf-release.sh` の本体（引数・保護ガード・確認・マニフェスト・削除の整理・デプロイ） | `tests/test_sf-release.sh` | 未着手（次） | 段階 2 の残り |
+
+### 3.4 雛形
 
 | 今（シェル） | 新しい形 |
 |---|---|

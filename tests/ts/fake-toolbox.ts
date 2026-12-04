@@ -42,6 +42,14 @@ export function fakeToolbox(respond: (call: Call) => RunResult = () => result(),
       removeFile: (path) => {
         files.delete(path);
       },
+      isDir: (path) => [...files.keys()].some((k) => k.startsWith(`${path.replace(/\/$/, "")}/`)),
+      walkFiles: (root) =>
+        root === "."
+          ? [...files.keys()].sort()
+          : [...files.keys()]
+              .filter((k) => k.startsWith(`${root}/`))
+              .map((k) => k.slice(root.length + 1))
+              .sort(),
       listDir: (path) => {
         const prefix = `${path}/`;
         const names = new Set<string>();

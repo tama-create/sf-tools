@@ -1,5 +1,5 @@
 // 本物の道具の箱（doc/rebuild-design.md 7.2）
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { Toolbox } from "../core/toolbox.ts";
 import { terminalInput } from "./keys.ts";
 import { run } from "./run.ts";
@@ -16,6 +16,32 @@ export function realToolbox(): Toolbox {
       exists: (path) => existsSync(path),
       makeDir: (path) => {
         mkdirSync(path, { recursive: true });
+      },
+      isDir: (path) => {
+        try {
+          return statSync(path).isDirectory();
+        } catch {
+          return false;
+        }
+      },
+      walkFiles: (root) => {
+        const found: string[] = [];
+        const walk = (rel: string): void => {
+          let entries: import("node:fs").Dirent[];
+          try {
+            entries = readdirSync(rel === "" ? root : `${root}/${rel}`, { withFileTypes: true });
+          } catch {
+            return;
+          }
+          for (const e of entries) {
+            if (e.name === ".git" || e.name === "node_modules") continue;
+            const child = rel === "" ? e.name : `${rel}/${e.name}`;
+            if (e.isDirectory()) walk(child);
+            else found.push(child);
+          }
+        };
+        walk("");
+        return found.sort();
       },
       removeFile: (path) => {
         rmSync(path, { force: true });

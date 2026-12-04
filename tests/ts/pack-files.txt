@@ -18,6 +18,7 @@ dist/core/mask.js
 dist/core/metadata-types.js
 dist/core/origin.js
 dist/core/package-xml.js
+dist/core/promote.js
 dist/core/toolbox.js
 dist/core/windows-shim.js
 dist/io/keys.js

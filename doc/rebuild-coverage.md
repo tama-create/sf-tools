@@ -69,7 +69,25 @@
 - 表の中身（`config/*.txt`）は、そのまま使う（`doc/rebuild-design.md` 2.2）。`sf-test-types.sh --coverage` の突き合わせは、`admin test-types` を移す段階 5 で移す
 - `SF_CHECK_IGNORE_CAPABILITY` の環境変数は、`checkCapability` の `ignore` で受ける。環境変数を読むのは、コマンドの側（段階 2 以降）
 
-## 3. 外した決まり
+## 3. 段階 2（GitHub Actions で動くもの）の対応表
+
+### 3.1 一方通行の確認（`sf-promote-check.sh`）
+
+| 今（シェル） | 今のテスト | 新しい部品 | 新しいテスト |
+|---|---|---|---|
+| リリースの印（commit status）を信じる条件（`_has_mark`）のうち、判定の部分 | `tests/test_sf-promote-check.sh`・`test_wf-one-way.sh` | `src/core/promote.ts` の `selectMarkStatus`・`checkMarkRun`（事実は、呼ぶ側が集めて渡す） | `tests/ts/promote.test.ts` |
+| R2 の部品の読み取りと比べ（`_pairs_all`・欠けの判定） | 同上 | `pairsAll`・`missingParts` | 同上 |
+| 段階の 1 つ前・環境ブランチ（R3）・`--plan` の次の段階 | 同上 | `prevTier`・`envBranches`・`nextTier` | 同上 |
+| `--json` の形・終了コード（0・1・2） | 同上 | `promoteJson`・`PROMOTE_EXIT`（凍結: 4.7） | 同上 |
+| 事実を集める部分（`gh`・`git fetch`・作業ツリー・`manifest_build`）と、引数の読み取り・画面の表示 | 同上 | 未着手（`sft ci promote-check`。道具の箱を通す） | 段階 2 の残り |
+
+### 3.2 雛形
+
+| 今（シェル） | 新しい形 |
+|---|---|
+| `templates/.gitignore`（npm の公開物に入らない: 設計書 15 章の 11） | `templates/gitignore.template`。リポジトリ作成の Phase 3 が `.gitignore` に戻す（済み。force-* に置かれる結果は変わらない） |
+
+## 4. 外した決まり
 
 | 決まり | 理由 |
 |---|---|

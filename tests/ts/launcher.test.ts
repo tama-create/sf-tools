@@ -22,7 +22,7 @@ const HEAD = "a".repeat(40);
 const GIT = `# branch.oid ${HEAD}\n# branch.head JOB-1\n1 .M N... x\n? new.txt\n`;
 
 test("掃除・git の状況・組織・デバッグログの表示", () => {
-  assert.equal(cleanText(`a\u0007b​c‮d﻿e\u009bf`), "abcdef");
+  assert.equal(cleanText(`a\u0007b\u200bc\u202ed\ufeffe\u009bf`), "abcdef");
   assert.deepEqual(parseGitStatus(GIT), { branch: "JOB-1", head: HEAD, changes: 2 });
   assert.deepEqual(parseGitStatus("# branch.oid (initial)\n# branch.head (detached)\n"), { branch: "", head: "", changes: 0 });
   assert.equal(targetOrg('{"target-org":"dev\\u0007"}'), "dev");

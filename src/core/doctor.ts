@@ -36,8 +36,8 @@ export function javaMajor(output: string): number | null {
   return n ? Number(n[1]) : null;
 }
 
-function javaGuidance(box: Toolbox, min: number, platform: string): void {
-  const w = (s: string): void => box.output.err(`[WARNING] ${s}`);
+function javaGuidance(box: Toolbox, min: number, platform: string, level: "WARNING" | "ERROR"): void {
+  const w = (s: string): void => box.output.err(`[${level}] ${s}`);
   w("  このままだと、Apex の言語サーバーが起動せず、VS Code に「telemetry handler is null」などのエラーが出ます。");
   w(`  対処: JDK ${min} 以上（例: Microsoft OpenJDK ${min}）をインストールし、環境変数 JAVA_HOME に、そのフォルダを設定してください。`);
   if (platform === "win32") {
@@ -77,28 +77,39 @@ async function checkSf(box: Toolbox, deps: DoctorDeps): Promise<void> {
   box.output.err("[ERROR]   対処: インストーラー版をアンインストールし、npm install -g @salesforce/cli で入れ直してください。");
 }
 
-async function checkJava(box: Toolbox, deps: DoctorDeps): Promise<void> {
-  if (box.env("SF_TOOLS_SKIP_JAVA_CHECK") === "1") return;
+/** Java が min 以上か（SF_TOOLS_SKIP_JAVA_CHECK=1 で省く）。足りなければ、案内を level で出して false。sft project create は ERROR で使う */
+export async function checkJava(
+  box: Toolbox,
+  deps: Pick<DoctorDeps, "platform" | "isExecutable">,
+  level: "WARNING" | "ERROR" = "WARNING",
+): Promise<boolean> {
+  if (box.env("SF_TOOLS_SKIP_JAVA_CHECK") === "1") return true;
+  const e = (s: string): void => box.output.err(`[${level}] ${s}`);
   const min = Number.parseInt(box.env("SF_TOOLS_JAVA_MIN_MAJOR") ?? "17", 10) || 17;
   const home = box.env("JAVA_HOME") ?? "";
   const java = home !== "" && deps.isExecutable(`${home}/bin/java`) ? `${home}/bin/java` : "java";
   const r = await box.run(java, ["-version"]).catch(() => null);
   if (r === null) {
-    box.output.err(`[WARNING] Java が見つかりません。Salesforce の Apex 拡張（VS Code）は、Java ${min} 以上が必要です。`);
-    javaGuidance(box, min, deps.platform);
-    return;
+    e(`Java が見つかりません。Salesforce の Apex 拡張（VS Code）は、Java ${min} 以上が必要です。`);
+    javaGuidance(box, min, deps.platform, level);
+    return false;
   }
   const major = javaMajor(r.output);
   if (major === null) {
-    box.output.err(`[WARNING] Java のバージョンを判定できませんでした（${java}）。Apex 拡張は、Java ${min} 以上が必要です。`);
-    javaGuidance(box, min, deps.platform);
-  } else if (major < min) {
-    box.output.err(`[WARNING] Java ${major} が使われます（${java}）。Salesforce の Apex 拡張（VS Code）は、Java ${min} 以上が必要です。`);
-    javaGuidance(box, min, deps.platform);
+    e(`Java のバージョンを判定できませんでした（${java}）。Apex 拡張は、Java ${min} 以上が必要です。`);
+    javaGuidance(box, min, deps.platform, level);
+    return false;
   }
+  if (major < min) {
+    e(`Java ${major} が使われます（${java}）。Salesforce の Apex 拡張（VS Code）は、Java ${min} 以上が必要です。`);
+    javaGuidance(box, min, deps.platform, level);
+    return false;
+  }
+  return true;
 }
 
-async function setupHooks(box: Toolbox, deps: DoctorDeps): Promise<void> {
+/** フック: 入っているものが、この版のフックと違えば入れ直す（sft project create も使う） */
+export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath" | "makeExecutable">): Promise<void> {
   if (!box.files.exists(HOOK_ENTRY)) {
     box.output.err(`[INFO] sft の凍結した入口（${HOOK_ENTRY}）がないため、フックは入れ替えません。`);
     return;
@@ -111,7 +122,8 @@ async function setupHooks(box: Toolbox, deps: DoctorDeps): Promise<void> {
   if ((await runHookInstall(box, deps)) !== 0) box.output.err("[WARNING] Git フックのインストールに失敗しました（続行します）");
 }
 
-async function setupReleaseDir(box: Toolbox, deps: DoctorDeps): Promise<void> {
+/** release/ と release/<ブランチ>/ の準備（sft project create も使う） */
+export async function setupReleaseDir(box: Toolbox, deps: Pick<DoctorDeps, "releaseTemplateDir">): Promise<void> {
   const r = await box.run("git", ["symbolic-ref", "-q", "--short", "HEAD"]).catch(() => null);
   const branch = r !== null && r.code === 0 ? r.stdout.trim() : "";
   if (branch === "") {

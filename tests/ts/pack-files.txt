@@ -33,6 +33,8 @@ dist/core/ci-release-steps.js
 dist/core/ci-sequence-steps.js
 dist/core/ci-validate-steps.js
 dist/core/command.js
+dist/core/create-setup.js
+dist/core/create-state.js
 dist/core/delegate.js
 dist/core/deploy.js
 dist/core/diag.js
@@ -73,6 +75,7 @@ dist/core/promote-check.js
 dist/core/promote.js
 dist/core/push.js
 dist/core/release.js
+dist/core/scoped-box.js
 dist/core/start.js
 dist/core/switch-org.js
 dist/core/test-types.js

@@ -23,7 +23,7 @@
 //      ログに SfToolsE2eHello__c が出ていること）
 //   5b. 作業用ブランチを消す（名前が verify-(hello|comp)(-delete|-delete2)-HHMMSS で、開いている PR がないものだけ）。途中で止めたときは残す
 //   6. 確認の成功・失敗の件数。終了コード: 0 = すべて成功（--plan を含む）/ 1 = 失敗した確認がある・止めた / 20 = 確認待ち（AI 操作）
-// 未了: ログファイル（verify.log。シェル版は ~/sf-tools/logs/verify.log に書く）
+// ログファイルは、sft project の入口が sf-tools/logs/project-verify.log に書く（src/core/log-box.ts）
 import type { Ask } from "./ai-answers.ts";
 import { runDiag, tierSuffix } from "./diag.ts";
 import { stripTermCodes } from "./log-format.ts";

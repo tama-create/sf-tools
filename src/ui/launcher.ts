@@ -5,7 +5,7 @@
 // 変わった・裏の判定（sft pr --status）が終わったら、コマンドを動かさずに描き直す（待っている入力は、そのまま続ける）。
 // 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
 // なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
-// 未了: 組織への接続・doctor・デバッグログの取得を、開く前に行う（sf-start.sh の移し先）。Start の項目（sft 自身のため、今は出さない）
+// 組織への接続・doctor・デバッグログの取得は、開く前に src/core/start.ts が行う。未了: Start の項目（sft 自身のため、今は出さない）
 import { apexlogState, makePaint, parseGitStatus, statusLines, targetOrg } from "../core/launcher-status.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 

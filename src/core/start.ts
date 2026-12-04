@@ -14,7 +14,7 @@
 //      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
 // なくしたもの: sf-tools の git pull と、24 時間ごとの CLI の更新（版の固定・人が sft update-cli を動かす: 設計 1.2 の 5・2.4）。
 //   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 4.1）。
-// 未了: sf の確認の 24 時間の省略（doctor が毎回確かめる）
+// sf の確認は、シェル版の sf-refresh.sh と同じく、doctor が毎回確かめる（Java は 24 時間省く）
 
 import type { LogSession } from "./log-session.ts";
 import type { LoginUrlPrompts } from "./login-url.ts";

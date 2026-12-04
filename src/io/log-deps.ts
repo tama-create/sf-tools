@@ -8,6 +8,7 @@ import { type LogPullDeps, RUNTIME_SELF } from "../core/log-pull.ts";
 import type { SessionDeps } from "../core/log-session.ts";
 import type { LogSummarizeDeps } from "../core/log-summarize.ts";
 import type { Toolbox } from "../core/toolbox.ts";
+import { upgradeRunning } from "./update-cli-deps.ts";
 
 /** 別の環境のロックは、10 分で古いとみなす（シェル版の FOREIGN_LOCK_AGE と同じ） */
 const FOREIGN_LOCK_AGE = 600;
@@ -79,7 +80,7 @@ export function realLogPullDeps(box: Toolbox): LogPullDeps {
 
 /** 取得役（同じプロセスの中で動く）の部品 */
 export function realCollectorDeps(box: Toolbox): CollectorDeps {
-  return { ...realLogPullDeps(box), pid: process.pid, pidAlive };
+  return { ...realLogPullDeps(box), pid: process.pid, pidAlive, upgradeRunning: () => upgradeRunning(box) };
 }
 
 /** 自動の取り始め（sft の起動）の部品。待つあいだに中断されたら、すぐ戻る */

@@ -32,8 +32,16 @@ function tryCreate(path: string): boolean {
   }
 }
 
+/** sf の更新のロックの場所（sf-update-cli.sh と同じ） */
+export const upgradeLockPath = (box: Toolbox): string => box.env("SF_TOOLS_UPGRADE_LOCK") || join(homedir(), ".sf-tools-upgrade.lock");
+
+/** ほかのプロセスが、sf を更新しているか（ロックの PID が生きていて、古くない） */
+export function upgradeRunning(box: Toolbox): boolean {
+  return holderAlive(upgradeLockPath(box)) !== null;
+}
+
 export function realUpdateCliDeps(box: Toolbox): UpdateCliDeps {
-  const lock = box.env("SF_TOOLS_UPGRADE_LOCK") || join(homedir(), ".sf-tools-upgrade.lock");
+  const lock = upgradeLockPath(box);
   return {
     acquireLock: () => {
       if (tryCreate(lock)) return { kind: "ok" };

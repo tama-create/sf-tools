@@ -14,7 +14,7 @@
 //      （--since・ロックが取れないときは進めない）
 // ロックは「PID 環境 時刻」の印のフォルダ（シェル版と同じ形。環境は node。シェル版からは別の環境に見えるので、10 分で古いとみなされる）。
 // 古い .state（LAST_READ・LAST_READ_IDS）からの移し替えは、要約（log-summarize.ts の writeSummary）が行う。
-// 未了: sf の更新を待つこと
+// sf の更新は待たない（シェル版の pull と同じ。待つのは取得役と自動の取り始め）
 import { isReservedOrgAlias } from "./branches.ts";
 import { ID_RE, ISO_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select.ts";
 import { readOrgUser } from "./log-status.ts";

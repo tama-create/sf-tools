@@ -156,3 +156,18 @@ test("閉じる: ほかの sft が生きていれば止めない。同じエイ�
   assert.match(s.files.get("logs/apex/.consent") ?? "", /^AUTO=$/m);
   assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /別の組織に入り直したため/);
 });
+
+test("sf の更新が動いていれば、終わるまで待つ（.status に書く）。待つあいだに閉じたら、準備をしない", async () => {
+  const s = setup({}, ["y"]);
+  const session = await beginLog(s.box, { ...s.deps, upgradeRunning: () => true }, "dev");
+  assert.ok(session);
+  await settle(s.waits);
+  assert.deepEqual(s.waits, [5000]);
+  assert.match(s.files.get("logs/apex/.status") ?? "", /^WARNING=sf の更新が終わるのを待っています$/m);
+  assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /sf の更新が終わるのを待ちます/);
+  await session.leave();
+  assert.equal(
+    s.calls.some((c) => c.args.join(" ").includes("--sobject TraceFlag")),
+    false,
+  );
+});

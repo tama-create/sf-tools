@@ -12,14 +12,20 @@
 //         残りが 60 分未満なら、今から 2 時間に延ばす
 //      e. 5 分より古い依頼・応答（AT で判断）を消す
 //   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（TraceFlag は消さない。消すのは、ランチャーの終わり（leave））
-// 未了: 持ち主の一覧（.owners）・sf の更新を待つこと（sft は sf を自動で更新しないため、不要かもしれない）
+// sf の更新（sft update-cli・sf-update-cli.sh）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない。シェル版と同じ）。
+// 未了: 持ち主の一覧（.owners）
 import { fetchRound, fmtZ, type LogPullDeps, lateRecheck, note, parseTime, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
 import { ID_RE, ISO_RE, kvGet, kvSet } from "./log-select.ts";
 import { countToday } from "./log-start.ts";
 import { parseTraceFlags } from "./log-status.ts";
 import type { Toolbox } from "./toolbox.ts";
 
-export type CollectorDeps = LogPullDeps & { pid: number; pidAlive: (pid: number) => boolean };
+export type CollectorDeps = LogPullDeps & {
+  pid: number;
+  pidAlive: (pid: number) => boolean;
+  /** sf の更新（sft update-cli・sf-update-cli.sh。~/.sf-tools-upgrade.lock の PID が生きている）が動いているか。省くと、動いていないとみなす */
+  upgradeRunning?: () => boolean;
+};
 
 const APEX = "logs/apex";
 const STATE_F = `${APEX}/.state`;
@@ -290,7 +296,7 @@ export async function collectorStep(c: Collector): Promise<void> {
   if (c.quit !== "") return;
   const now = nowSec(box);
   const pulls = pullRequestIds(box); // 取得の前に集める（取得の最中に届いた依頼は、次の取得のあとで応える）
-  if (now >= c.next || pulls.length > 0) {
+  if ((now >= c.next || pulls.length > 0) && !(deps.upgradeRunning?.() ?? false)) {
     if (await deps.lock.take(FETCH_LOCK, 1)) {
       let rc: "done" | "more" | "fail" = "fail";
       let late = "";

@@ -172,3 +172,21 @@ test("pull: 生きている取得役（node）には依頼して、応答を待�
   assert.match(s.err.join("\n"), /90 秒で終わりませんでした/);
   assert.equal([...s.files.keys()].filter((k) => k.startsWith(`${REQ_DIR}/`)).length, 0);
 });
+
+test("sf の更新が動いているあいだは、取らずに次に回す（依頼にも、まだ応えない）", async () => {
+  const s = setup({ flags: [flag(TF, NOW - 60_000, NOW + 7000_000)] });
+  s.files.set("logs/apex/.status", `STATE=collecting\nEXPIRES=${fmtZ(NOW + 7000_000)}\n`);
+  let upgrading = true;
+  const c = await claimCollector(s.box, { ...s.deps, upgradeRunning: () => upgrading });
+  if (typeof c === "string") throw new Error(c);
+  s.files.set(`${REQ_DIR}/pull.1_2_5`, `AT=${SEC}\n`);
+  await collectorStep(c);
+  assert.equal(s.files.has(`${REQ_DIR}/pull.1_2_5`), true);
+  assert.equal(
+    s.calls.some((x) => String(x.args[x.args.indexOf("--query") + 1] ?? "").includes("FROM ApexLog")),
+    false,
+  );
+  upgrading = false;
+  await collectorStep(c);
+  assert.match(s.files.get(`${REQ_DIR}/done.1_2_5`) ?? "", /^RESULT=ok$/m);
+});

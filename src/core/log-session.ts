@@ -13,7 +13,9 @@
 // leave（ランチャーを閉じたあと）: 裏を止めて待ち、持ち主の一覧から自分を外す。生きている持ち主が残れば何もしない。
 //   誰もいなければ、CLOSING を書いて、TraceFlag を消し・.state の TRACE_FLAG_ID を空に・.status を stopped にし、印・名乗りを消す
 // 裏の表示は、画面に出さず、sf-tools/logs/sf-log.log に書く（ランチャーの画面を崩さない）
-// 未了: 組織の切り替え（sft switch-org）のときの入れ替え・sf の更新を待つこと
+// 裏の準備の前に、sf の更新（sft update-cli・sf-update-cli.sh）が動いていれば、終わるまで最大 10 分待つ（sf の入れ替えの途中に、sf を呼ばない。
+//   シェル版の wait_sf_upgrade と同じ。.status の WARNING に、待っていることを書く。待つあいだに中断されたら、準備をやめる）
+// 未了: 組織の切り替え（sft switch-org）のときの入れ替え
 import { isReservedOrgAlias } from "./branches.ts";
 import { CONSENT_VERSION } from "./log-auto.ts";
 import { type CollectorDeps, claimCollector, runCollector, TICK_MS } from "./log-collector.ts";
@@ -182,9 +184,34 @@ async function autoStart(box: Toolbox, deps: SessionDeps, org: string, ownerPres
   }
 }
 
-/** 裏: 準備（失敗は 1 回だけやり直す）→ 取得役。中断の合図で止まる */
+const UPGRADE_WAIT_MS = 600_000;
+
+/** sf の更新が終わるのを待つ（最大 10 分）。中断されたら false */
+async function waitSfUpgrade(box: Toolbox, deps: SessionDeps, org: string, signal: AbortSignal): Promise<boolean> {
+  const running = () => deps.upgradeRunning?.() ?? false;
+  if (!running()) return true;
+  note(box, "INFO", `sf の更新が終わるのを待ちます（最大 ${UPGRADE_WAIT_MS / 1000} 秒）...`);
+  await stateSet({ box, deps }, STATUS_F, { STATE: "starting", ORG: org, WARNING: "sf の更新が終わるのを待っています" });
+  let waited = 0;
+  while (running()) {
+    if (signal.aborted) return false;
+    if (waited >= UPGRADE_WAIT_MS) {
+      note(box, "WARNING", `sf の更新が ${UPGRADE_WAIT_MS / 1000} 秒たっても終わりません。待たずに進みます。`);
+      return true;
+    }
+    await deps.wait(TICK_MS, signal);
+    waited += TICK_MS;
+  }
+  if (signal.aborted) return false;
+  note(box, "INFO", `sf の更新が終わりました（${waited / 1000} 秒待ちました）。`);
+  await stateSet({ box, deps }, STATUS_F, { WARNING: "" });
+  return true;
+}
+
+/** 裏: sf の更新の待ち → 準備（失敗は 1 回だけやり直す）→ 取得役。中断の合図で止まる */
 async function background(box: Toolbox, deps: SessionDeps, org: string, signal: AbortSignal): Promise<void> {
   const present = () => !signal.aborted;
+  if (!(await waitSfUpgrade(box, deps, org, signal))) return;
   for (let attempt = 0; ; attempt++) {
     try {
       await autoStart(box, deps, org, present);

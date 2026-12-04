@@ -1,24 +1,32 @@
 // sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/update-workflows.ts）・
 // update-secret（src/core/update-secret.ts）・status（src/core/project-status.ts）・verify（src/core/project-verify.ts）・
-// reconnect（src/core/project-reconnect.ts）・add-tier・remove-tier（src/core/project-tier.ts）。create・upgrade は、シェル版（sf-project.sh）のまま
+// reconnect（src/core/project-reconnect.ts）・add-tier・remove-tier（src/core/project-tier.ts）・create（src/core/project-create.ts）。
+// upgrade は、シェル版（sf-project.sh）のまま
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAsk } from "../core/ai-answers.ts";
 import type { Command } from "../core/command.ts";
+import { runProjectCreate } from "../core/project-create.ts";
 import { runProjectReconnect } from "../core/project-reconnect.ts";
 import { runProjectStatus } from "../core/project-status.ts";
 import { runProjectAddTier, runProjectRemoveTier } from "../core/project-tier.ts";
 import { runProjectVerify } from "../core/project-verify.ts";
 import { runUpdateSecret } from "../core/update-secret.ts";
 import { runUpdateWorkflows } from "../core/update-workflows.ts";
+import { realCreateDeps } from "../io/create-deps.ts";
 import { realUpdateSecretDeps } from "../io/update-secret-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 export const projectCommand: Command = {
   name: "project",
   summary:
-    "プロジェクトの保守（管理者向け）。いまは update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）だけ",
+    "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）",
   options: [
+    {
+      flag: "create [--owner OWNER] [--project XXXX] [--resume N | --only N]",
+      summary:
+        "新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる）",
+    },
     { flag: "update-workflows", summary: "違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない）" },
     { flag: "update-workflows --check", summary: "違いがあるかだけを調べる（警告・確認なし。違えば 1）" },
     { flag: "update-workflows --remove <ファイル名>", summary: "雛形から廃止されたワークフローを削除する" },
@@ -51,7 +59,7 @@ export const projectCommand: Command = {
   questions: [],
   run: async (args, box) => {
     const [sub, ...rest] = args;
-    const subs = ["update-workflows", "update-secret", "status", "verify", "reconnect", "add-tier", "remove-tier"];
+    const subs = ["create", "update-workflows", "update-secret", "status", "verify", "reconnect", "add-tier", "remove-tier"];
     if (sub === undefined || !subs.includes(sub)) {
       box.output.err(`[ERROR] サブコマンドを指定してください（${subs.join(" / ")}）: ${sub ?? ""}`);
       return 1;
@@ -67,6 +75,7 @@ export const projectCommand: Command = {
       box.output.err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
       return 1;
     }
+    if (sub === "create") return runProjectCreate(rest, box, realCreateDeps(box, templateDir), ask);
     if (sub === "verify") return runProjectVerify(rest, box, { folderName: basename(process.cwd()) }, ask);
     if (sub === "update-secret") return runUpdateSecret(rest, box, realUpdateSecretDeps(box), ask);
     if (sub === "reconnect")

@@ -68,6 +68,7 @@ dist/core/org.js
 dist/core/origin.js
 dist/core/package-xml.js
 dist/core/pr.js
+dist/core/project-create.js
 dist/core/project-reconnect.js
 dist/core/project-status.js
 dist/core/project-tier.js
@@ -88,6 +89,7 @@ dist/core/verify-gh.js
 dist/core/verify-samples.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
+dist/io/create-deps.js
 dist/io/doctor-deps.js
 dist/io/hook-install-deps.js
 dist/io/job-deps.js

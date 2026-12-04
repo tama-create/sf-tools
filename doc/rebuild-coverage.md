@@ -51,7 +51,7 @@
 | 同 `manifest_overlap` | `test_manifest_overlap` | `manifestOverlap` | 同上 |
 | 同 `manifest_missing_in_org` | `tests/test_sf-release.sh` の削除の流れ | `manifestMissingInOrg`（組織への問い合わせは、関数で渡す。`sf` を呼ぶ側は、段階 2 の `release`） | 同上（問い合わせは偽物） |
 | 同 `manifest_drop_pairs` | 同上 | `manifestDropPairs` | 同上 |
-| `lib/manifest.sh` の `manifest_parse_list`・`manifest_generate`・`manifest_build` | `tests/test_sf-release.sh`・`test_sf-check.sh` | 未着手（`sf project generate manifest` を呼ぶ。`release` と一緒に、段階 2 で移す） | 段階 2 |
+| `lib/manifest.sh` の `manifest_parse_list`・`manifest_generate`・`manifest_build` | `tests/test_sf-release.sh`・`test_sf-check.sh` | `src/core/manifest-build.ts` の `parseTargetList`・`buildManifest`（段階 2 で移した。`Files` に `removeFile` を足した） | `tests/ts/manifest-build.test.ts` |
 
 - 並び順は、シェルが `LC_ALL=C` の `sort -u`（UTF-8 のバイト順）。新しい部品は、`compareBytes` で同じ順にする（JS の既定は UTF-16 順で、日本語の名前で食い違う）。テストで固定した
 
@@ -79,7 +79,7 @@
 | R2 の部品の読み取りと比べ（`_pairs_all`・欠けの判定） | 同上 | `pairsAll`・`missingParts` | 同上 |
 | 段階の 1 つ前・環境ブランチ（R3）・`--plan` の次の段階 | 同上 | `prevTier`・`envBranches`・`nextTier` | 同上 |
 | `--json` の形・終了コード（0・1・2） | 同上 | `promoteJson`・`PROMOTE_EXIT`（凍結: 4.7） | 同上 |
-| 事実を集める部分（`gh`・`git fetch`・作業ツリー・`manifest_build`）と、引数の読み取り・画面の表示 | 同上 | 未着手（`sft ci promote-check`。道具の箱を通す） | 段階 2 の残り |
+| 事実を集める部分（`gh`・`git fetch`・作業ツリー）と、引数の読み取り・画面の表示・R0〜R3 の流れ | 同上 | `src/core/promote-check.ts` の `runPromoteCheck`（`sft ci promote-check`。道具の箱を通す。一時フォルダとマニフェストの作成は `PromoteDeps` で渡す） | `tests/ts/promote-check.test.ts`（偽物の `gh`・`git` で、PR・`--plan`・R1・R2・R3・スキップ・判断できない場合） |
 
 ### 3.2 雛形
 

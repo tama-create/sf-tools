@@ -38,6 +38,9 @@ export function fakeToolbox(respond: (call: Call) => RunResult = () => result(),
       },
       exists: (path) => files.has(path),
       makeDir: () => {},
+      removeFile: (path) => {
+        files.delete(path);
+      },
       listDir: (path) => {
         const prefix = `${path}/`;
         const names = new Set<string>();

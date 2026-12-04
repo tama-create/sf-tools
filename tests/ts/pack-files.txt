@@ -3,6 +3,7 @@ README.md
 bin/sft.js
 dist/cli.js
 dist/commands/index.js
+dist/commands/ci.js
 dist/commands/version.js
 dist/core/admin-clone.js
 dist/core/branches.js
@@ -14,6 +15,7 @@ dist/core/identity.js
 dist/core/lines.js
 dist/core/log-format.js
 dist/core/logger.js
+dist/core/manifest-build.js
 dist/core/mask.js
 dist/core/metadata-types.js
 dist/core/origin.js
@@ -26,6 +28,7 @@ dist/io/keys.js
 dist/io/package-version.js
 dist/io/pinned-project.js
 dist/io/resolve.js
+dist/io/promote-deps.js
 dist/io/run.js
 dist/io/tool-versions.js
 dist/io/toolbox.js

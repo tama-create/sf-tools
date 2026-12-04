@@ -4,6 +4,7 @@ bin/sft.js
 dist/cli.js
 dist/commands/index.js
 dist/commands/version.js
+dist/core/admin-clone.js
 dist/core/branches.js
 dist/core/command.js
 dist/core/delegate.js

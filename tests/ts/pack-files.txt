@@ -4,6 +4,7 @@ bin/sft.js
 dist/cli.js
 dist/commands/ci.js
 dist/commands/index.js
+dist/commands/release.js
 dist/commands/version.js
 dist/core/admin-clone.js
 dist/core/branches.js
@@ -25,8 +26,10 @@ dist/core/origin.js
 dist/core/package-xml.js
 dist/core/promote-check.js
 dist/core/promote.js
+dist/core/release.js
 dist/core/toolbox.js
 dist/core/windows-shim.js
+dist/io/capability-file.js
 dist/io/keys.js
 dist/io/package-version.js
 dist/io/pinned-project.js

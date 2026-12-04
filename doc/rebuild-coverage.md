@@ -98,7 +98,7 @@
 | `bin/sf-check.sh`（ターゲットファイルの構文・パス・可否・テストクラス不足） | `tests/test_sf-check.sh` | `src/core/check-targets.ts` の `checkTargets`（`Files` に `isDir`・`walkFiles` を足した。**違い**: テストクラスの探索は `.git`・`node_modules` を見ない） | `tests/ts/check-targets.test.ts` |
 | `lib/org.sh` の `org_parse_info`・`org_read_info`・`org_kind`・`org_local_release_check` | `tests/test_org.sh` | `src/core/org.ts`（`parseOrgInfo`・`orgKind`・`readOrgInfo`・`orgLocalReleaseCheck`） | `tests/ts/org.test.ts` |
 | `lib/project.sh` の `get_target_org`・`lib/platform.sh` の `is_real_github_actions` | `tests/test_common.sh` | `getTargetOrg`・`isRealGithubActions`（`Clock` に `sleep`、`Toolbox` に `env` を足した） | 同上 |
-| `bin/sf-release.sh` の本体（引数・保護ガード・確認・マニフェスト・削除の整理・デプロイ） | `tests/test_sf-release.sh` | 未着手（次） | 段階 2 の残り |
+| `bin/sf-release.sh` の本体（引数・保護ガード・確認・マニフェスト・削除の整理・デプロイ） | `tests/test_sf-release.sh` | `src/core/release.ts` の `runRelease`（`sft release`）。保護ガード（予約名・本番・種類を確認できない組織の拒否、リリースの確認）を、そのまま引き継いだ。**違い**: AI 操作（`SF_TOOLS_AI=1`）の確認は、答えを受け取る仕組み（5.4）ができるまで、聞かずに 20 で止まる。`sf` の確認のキャッシュ（24 時間）は、まだない | `tests/ts/release.test.ts`（偽物の `sf` で 16 本） |
 
 ### 3.4 雛形
 

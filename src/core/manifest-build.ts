@@ -102,7 +102,7 @@ export async function buildManifest(
   box.files.removeFile(`${out}/package.xml`);
   box.files.removeFile(`${out}/destructiveChanges.xml`);
   const read = (rel: string): string | null => {
-    const path = `${dir}/${rel}`;
+    const path = dir === "." ? rel : `${dir}/${rel}`;
     return box.files.exists(path) ? box.files.readText(path) : null;
   };
   const deployText = read(deployList);

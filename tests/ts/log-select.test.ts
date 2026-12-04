@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { indexMark, kvGet, kvSet, parseIndex, selectLogs } from "../../src/core/log-select.ts";
+import { indexMark, kvGet, kvSet, migrateOldMark, parseIndex, selectLogs } from "../../src/core/log-select.ts";
 
 const id = (n: number): string => `07L${String(n).padStart(12, "0")}`;
 const row = (n: number, start: string): string => `x\t${id(n)}\t${start}\top`;
@@ -71,4 +71,18 @@ test("--max を超えたら新しいほうを残して注意する", () => {
     [id(2), id(3)],
   );
   assert.match(s.notes[0] ?? "", /入れなかった古いログ: 1 本/);
+});
+
+test("migrateOldMark: 古い .state（LAST_READ・LAST_READ_IDS）を、目録の行のしおりに移す", () => {
+  const t = "2026-12-04T00:00:02Z";
+  const lines = idx(row(1, "2026-12-04T00:00:01Z"), row(2, t), row(3, t), row(4, "2026-12-04T00:00:03Z"));
+  // 同じ秒の 2 は読んだ・3 はまだ → 2 行目までを読んだ
+  assert.deepEqual(migrateOldMark(lines, t, `${id(2)}`), { line: 2, id: id(2) });
+  assert.deepEqual(migrateOldMark(lines, t, ""), { line: 1, id: id(1) });
+  assert.deepEqual(migrateOldMark(lines, "2026-12-04T00:00:00Z", ""), { line: 0, id: "" });
+  assert.deepEqual(migrateOldMark(lines, "2026-12-05T00:00:00Z", ""), { line: 4, id: id(4) });
+  assert.equal(migrateOldMark(lines, "", ""), null);
+  assert.equal(migrateOldMark(lines, "2026-12-04 00:00:00", ""), null);
+  const s = selectLogs({ lines, lastReadLine: "2", lastReadId: id(2), sinceMin: null, now, max: 50 });
+  assert.deepEqual(s.entries, [lines[2], lines[3]]);
 });

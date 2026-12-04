@@ -89,6 +89,25 @@ function minusSec(iso: string, sec: number): string {
   return new Date(Date.parse(iso) - sec * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
+const OLD_ISO_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/;
+
+/**
+ * 古い .state（LAST_READ = 最後に読んだログの開始時刻・LAST_READ_IDS = その秒に読んだ ID の並び）を、新しいしおり（目録の行）に移す
+ * （シェル版の phases/log/pull.sh の 9.2 と同じ）。開始が LAST_READ より前の行と、同じ秒で LAST_READ_IDS にある行を「見た」とし、
+ * 最初の見ていない行の手前までを読んだとする。LAST_READ の形が違えば null
+ */
+export function migrateOldMark(lines: readonly string[], lastRead: string, lastReadIds: string): { line: number; id: string } | null {
+  if (!OLD_ISO_RE.test(lastRead)) return null;
+  const ids = new Set(lastReadIds.split(",").filter((x) => x !== ""));
+  const seen = (l: string) => {
+    const start = col(l, 3);
+    return start < lastRead || (start === lastRead && ids.has(col(l, 2)));
+  };
+  const i = lines.findIndex((l) => !seen(l));
+  const line = i < 0 ? lines.length : i;
+  return { line, id: line > 0 ? col(lines[line - 1] as string, 2) : "" };
+}
+
 /** 要約に入れるログを選ぶ。開始時刻ではなく、目録に足された順（しおりの行より後）で選ぶ */
 export function selectLogs(input: SelectInput): Selection {
   const { lines, lastReadLine, lastReadId } = input;

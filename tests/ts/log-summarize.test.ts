@@ -31,3 +31,20 @@ test("不正な引数は 1", async () => {
   assert.equal(await runLogSummarize(["--max", "0"], t.box, { apexlogJs: "a" }), 1);
   assert.equal(await runLogSummarize(["--x"], t.box, { apexlogJs: "a" }), 1);
 });
+
+test("古い .state（LAST_READ・LAST_READ_IDS）は、新しいしおりに移して、読んだ分を除く", async () => {
+  let list = "";
+  const t = fakeToolbox((c) => {
+    if (c.command === "node") {
+      list = t.files.get("logs/apex/.summarize.list") ?? "";
+      return result({ stdout: "# 要約\n" });
+    }
+    return result();
+  });
+  const ID2 = "07L000000000002AAA";
+  t.files.set("logs/apex/.index", `x\t${ID}\t2026-12-04T00:00:01Z\top\nx\t${ID2}\t2026-12-04T00:00:01Z\top\n`);
+  t.files.set("logs/apex/.state", `LAST_READ=2026-12-04T00:00:01Z\nLAST_READ_IDS=${ID}\n`);
+  assert.equal(await runLogSummarize([], t.box, { apexlogJs: "apexlog.js" }), 0);
+  assert.match(t.err.join("\n"), /新しい形（目録の 1 行目）に移しました/);
+  assert.equal(list, `x\t${ID2}\t2026-12-04T00:00:01Z\top\n`);
+});

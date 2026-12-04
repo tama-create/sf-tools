@@ -2,7 +2,7 @@
 // sf-log.sh pull の後半（phases/log/pull.sh の 8 章の「要約のロックから、要約を書くまで」）の移し先。組織には触れない（読み取りのみ）。
 // 要約を書く部分（writeSummary）は、sft log pull（移植中）からも使えるように分けた。未了: 組織からの取得（fetch）と、取得役への依頼・要約のロック・拾い直しは、シェル版（sf-log.sh pull）のまま。
 // ロックを取らないため、しおり（LAST_READ_LINE・LAST_READ_ID）は進めない（ロックが取れないときのシェル版と同じ。同じ範囲を、もう一度要約できる）
-import { ID_RE, indexMark, kvGet, kvSet, parseIndex, selectLogs } from "./log-select.ts";
+import { ID_RE, indexMark, kvGet, kvSet, migrateOldMark, parseIndex, selectLogs } from "./log-select.ts";
 import type { Toolbox } from "./toolbox.ts";
 
 export type LogSummarizeDeps = {
@@ -60,10 +60,20 @@ export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: S
   const state = files.exists(statePath) ? files.readText(statePath) : "";
   const lines = parseIndex(files.exists(indexPath) ? files.readText(indexPath) : "");
   const now = nowZ(box);
-  const lastReadId = kvGet(state, "LAST_READ_ID");
+  let lastReadId = kvGet(state, "LAST_READ_ID");
+  let lastReadLine = kvGet(state, "LAST_READ_LINE");
+  if (opts.since === null && lastReadLine === "") {
+    // 古い .state（シェル版の前の形）からの移し替え。進めるときに、新しい形で書く
+    const old = migrateOldMark(lines, kvGet(state, "LAST_READ"), kvGet(state, "LAST_READ_IDS"));
+    if (old !== null) {
+      lastReadLine = String(old.line);
+      lastReadId = old.id;
+      box.output.err(`[INFO] 要約のしおりを、新しい形（目録の ${old.line} 行目）に移しました。`);
+    }
+  }
   const sel = selectLogs({
     lines,
-    lastReadLine: kvGet(state, "LAST_READ_LINE"),
+    lastReadLine,
     lastReadId: ID_RE.test(lastReadId) || lastReadId === "" ? lastReadId : "",
     sinceMin: opts.since,
     now,

@@ -13,7 +13,8 @@
 //   6. 要約のロック（.read.lock。最大 90 秒）を持って要約し（log-summarize.ts の writeSummary）、しおりを進める
 //      （--since・ロックが取れないときは進めない）
 // ロックは「PID 環境 時刻」の印のフォルダ（シェル版と同じ形。環境は node。シェル版からは別の環境に見えるので、10 分で古いとみなされる）。
-// 未了: 古い .state（LAST_READ・LAST_READ_IDS）からの移し替え・sf の更新を待つこと
+// 古い .state（LAST_READ・LAST_READ_IDS）からの移し替えは、要約（log-summarize.ts の writeSummary）が行う。
+// 未了: sf の更新を待つこと
 import { isReservedOrgAlias } from "./branches.ts";
 import { ID_RE, ISO_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select.ts";
 import { readOrgUser } from "./log-status.ts";

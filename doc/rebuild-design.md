@@ -459,7 +459,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | e2e | 本物の GitHub・Salesforce で、作成・リリース・削除を通す（今の `tests/e2e/` のシナリオ）。**npm の試しの版（`next`）を、作った force-* に固定して**動かす（4.5） | `e2e.yml` を書き直す |
 | 版をまたぐテスト | 4.7 の両方の向き: 古い版が書いたものを、新しい版が読める／新しい版が書いたものを、古い版が読める。古い版は、**1 つ前のマイナー版**と、**同じメジャー版のいちばん古い版**の 2 つで確かめる（版を飛ばす `upgrade` のため）。`sft project upgrade` の古い版から新しい版への受け渡しも、同じ 2 つの版から | 同上（古い版は、npm から入れて動かす） |
 | 静的な検査 | `tsc --noEmit`・Biome・雛形とフックと文書に `npx sft` がない・`node:child_process` が `src/io/` の外にない・`src/core/` が `node:` を読み込まない・同期の起動がない | CI |
-| 公開物の検査 | `npm pack` の中のファイルの一覧が、決めた一覧と**完全に一致**する（許したフォルダの中に紛れ込んだファイルも見つける） | CI |
+| 公開物の検査 | `npm pack` の中のファイルの一覧が、決めた一覧と**完全に一致**する（許したフォルダの中に紛れ込んだファイルも見つける）。`files` のフォルダの中で Git が追跡しているファイルが、すべて入る（npm が黙って外す `.gitignore` を見つける: 15 章の 11）。`README.md`（npm の画面に出る）のリンクが、すべて絶対の URL | CI |
 
 - CI は、今と同じく、Windows・macOS・Linux で、push ごとに全件
 - 必須チェック（Ruleset）の名前は、新しいジョブ名に合わせて更新する（`doc/dev-reference.md` 9.5）
@@ -613,7 +613,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 8 | VS Code の MCP の登録の API（`registerMcpServerDefinitionProvider`）が、提案の段階か正式か（6.6） | 未確認（段階 7 で確かめる） | 対象にする VS Code の版で確かめる。Cursor は別の API（`vscode.cursor.mcp.registerServer`）を持つ |
 | 9 | DX MCP Server の許可の一覧で、組織を本当に絞れるか（6.6） | 未確認（段階 7 で確かめる） | 一部の文書では、DX MCP Server はベータの扱い |
 | 10 | VS Code の Marketplace の公開者のアカウントと、Open VSX（Cursor などが使う拡張機能の置き場）（6.5） | 未確認（段階 7 で確かめる） | |
-| 11 | npm の公開物に入らないファイル名（4.1・8 章） | **済み（2026-12-04。雛形は `templates/gitignore.template`。`03_repo_create.sh` が `.gitignore` に戻す）** | npm は、`.gitignore` という名前のファイルを公開物に入れない（2026-12-01 に `npm pack` で確認。`templates/` と `config/` で抜けるのは `templates/.gitignore` だけ）。このままでは、新しい版で作った force-* に `.gitignore` が入らない。雛形は別の名前で持ち、置くときに `.gitignore` にする |
+| 11 | npm の公開物に入らないファイル名（4.1・8 章） | **済み（2026-12-04。雛形は `templates/gitignore.template`。`03_repo_create.sh` が `.gitignore` に戻す）** | npm は、`.gitignore` という名前のファイルを公開物に入れない（2026-12-01 に `npm pack` で確認。`templates/` と `config/` で抜けるのは `templates/.gitignore` だけ）。このままでは、新しい版で作った force-* に `.gitignore` が入らない。雛形は別の名前で持ち、置くときに `.gitignore` にする。**抜けの検査は先に入れた**（2026-12-04）: `tests/ts/pack.test.ts` が、`files` に書いたフォルダの中で Git が追跡しているファイルが、すべて `npm pack` に入ることを確かめる。`files` に `templates/` を足したとき、`templates/.gitignore` が残っていると赤くなる |
 | 12 | Node の `fs.cpSync`（雛形を置く処理で使う場合） | **分かった（使わない）** | Node 24.14 の Windows では、日本語を含む場所へのフォルダのコピーが、**エラーを出さずに何もコピーしない**（2026-12-01 に確認。テストの中では、プロセスごと落ちた）。ファイルが黙って欠けるので、本体では `fs.cpSync`・`fs.cp` を使わず、自分で 1 つずつコピーする。静的な検査で確かめる（Node の版を上げるときに、もう一度確かめる） |
 
 **開発の道具の試し（D5。2026-11-29・Windows）:** TypeScript 7.0.2（ネイティブ版）・Biome 2.6.7・`@types/node` 24.19.2 を、試しの場所にだけ入れて確かめた（`--ignore-scripts`）。

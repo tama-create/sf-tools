@@ -1,8 +1,8 @@
 # sf-tools — Salesforce 開発自動化ツールキット
 
 > ⚠️ **開発中です（Work in Progress）。** まだ、安定して使える状態ではありません。動作や仕様は、予告なく変わり、**動作の保証はありません**。
-> このツールは、**Salesforce の組織のメタデータを変更・削除できます**。試すときは、必ず **Sandbox か Developer Edition** で行い、本番の組織では使わないでください。利用は自己責任です（ライセンスは [The Unlicense](LICENSE)。無保証・現状のままの提供）。
-> 不具合や要望は Issues に書いていただけますが、対応は約束できません。セキュリティの報告は [SECURITY.md](SECURITY.md) を見てください。
+> このツールは、**Salesforce の組織のメタデータを変更・削除できます**。試すときは、必ず **Sandbox か Developer Edition** で行い、本番の組織では使わないでください。利用は自己責任です（ライセンスは [The Unlicense](https://github.com/tama-create/sf-tools/blob/main/LICENSE)。無保証・現状のままの提供）。
+> 不具合や要望は Issues に書いていただけますが、対応は約束できません。セキュリティの報告は [SECURITY.md](https://github.com/tama-create/sf-tools/blob/main/SECURITY.md) を見てください。
 
 > **この README は概要です。** 詳しい使い方・管理者向けの手順・コマンドの説明は、**[文書サイト](https://tama-create.github.io/sf-tools/)** にあります（手元では、`site/index.html` をブラウザで開いても読めます）。
 
@@ -148,7 +148,7 @@ export PATH="$HOME/sf-tools/bin:$PATH"
 | 開発者 | `sf-deploy.sh` | ⚠️ 自分用の組織へ、強制的に反映する（確認あり。共有環境・本番の組織には、使えません） |
 | 開発者 | `sf-switch-org.sh` | 接続先の組織を切り替える |
 | 開発者 | `sf-log.sh` | デバッグログを手元に取り、AI が読む要約を作る（個人用の開発組織だけ。`sf-start.sh` のときに裏で自動で取り、AI は `pull` するだけ） |
-| 開発者 | `sf-hook.sh` / `sf-unhook.sh` | 手元のクローンの検証フックを、有効にする / 削除する |
+| 開発者 | `sf-hook.sh` / `sf-unhook.sh` | 手元のクローンの検証フック（pre-commit・pre-push）を、有効にする / pre-push だけを削除する（pre-commit は残る） |
 | 管理者 | 🔑 `sf-project.sh` | 新しいプロジェクトを作る。段階の追加（`--add-tier`）・診断（`--status`）・接続先の付け替え（`--reconnect`）・動作の確認（`--verify`）も |
 | 管理者 | 🔑 `sf-update-secret.sh` | GitHub の認証情報（Secrets / Variables）を登録し直す |
 | 管理者 | 🔑 `sf-update-workflows.sh` | 作成済みのワークフローを、最新の雛形に合わせて更新する |

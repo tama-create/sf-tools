@@ -883,6 +883,23 @@ _sc_put() {
 }
 _sc_plan() { printf '%s\tforce-app/main/default/%s\t\n' "$1" "$2" >> "$_SD/plan.tsv"; }   # 引数: 操作（A・M）・パス
 _sc() { _OUT=$(node "$MJS" scan --plan "$_SD/plan.tsv" --repo "$_SD/repo" --fetched "$_SD/fetched" --out-report "$_SD/rep.tsv" "$@" 2>&1); _RC=$?; }
+# _sc と同じ検査を、CPU 時間を測りながら行う。結果: _OUT・_RC と、_CPU_MS（node が使った CPU 時間。ミリ秒。測れなければ空）
+#   「巨大な入力でも遅くならない」の判定に使う。壁時計（$SECONDS）は、並べて走らせて CPU を取り合うと延びて揺れたため（2026-12-02）
+_sc_cpu() {
+    rm -f "$_SD/cpu.txt"
+    local cpu_out; cpu_out=$(cygpath -m "$_SD/cpu.txt" 2>/dev/null || printf '%s' "$_SD/cpu.txt")   # Windows の Node が読める形にする（test_sf-log.sh と同じ。cygpath がない OS では、そのまま）
+    _OUT=$(CPU_TIME_OUT="$cpu_out" node --require "$SF_TOOLS_DIR/tests/cpu-time.js" "$MJS" scan --plan "$_SD/plan.tsv" --repo "$_SD/repo" --fetched "$_SD/fetched" --out-report "$_SD/rep.tsv" "$@" 2>&1); _RC=$?
+    _CPU_MS=$(tr -d '\r\n ' < "$_SD/cpu.txt" 2>/dev/null)   # 読めないときは空（下の _assert_cpu が失敗にする）
+}
+# _sc_cpu の CPU 時間が、上限（秒）未満かを確かめる。引数: 上限（秒）・名前
+#   ふだんは 1 秒未満。2 乗時間の退行は数十秒以上（例: CDATA を外す処理を素朴な正規表現に戻すと 約 90 秒）なので、上限で区別できる
+_assert_cpu() {
+    if [[ "$_CPU_MS" =~ ^[0-9]+$ ]] && [[ "$_CPU_MS" -lt $(( $1 * 1000 )) ]]; then
+        pass "$2"
+    else
+        fail "$2" "CPU 時間 ${_CPU_MS:-（測れなかった）} ミリ秒（上限 $1 秒）"
+    fi
+}
 
 test_scan() {
     echo ""; echo -e "${CLR_HEAD}[TEST] metasync.js: scan（秘密情報の検査）${CLR_RST}"
@@ -1065,16 +1082,15 @@ test_scan_rules2() {
     assert_output_contains "$_OUT" "code-hardcoded-secret force-app/main/default/classes/Contest.cls" "scan: Contest.cls は、テストクラスとして除外しない"
     assert_output_not_contains "$_OUT" "検査するファイルを読めません" "scan: UTF-16BE の奇数長のファイルで、検査全体が失敗しない"
     rm -rf "$_SD"
-    # 巨大で閉じタグのない入力でも、遅くならない（線形）。約 3 MB の閉じない <token>・<labels>・<field> を、10 秒以内に検査できる
+    # 巨大で閉じタグのない入力でも、遅くならない（線形）。約 3 MB の閉じない <token>・<labels>・<field> を、CPU 時間 10 秒未満で検査できる
     _sc_mk
     node -e 'const fs=require("fs");const d=process.argv[1]+"/fetched/force-app/main/default/";fs.mkdirSync(d+"authproviders",{recursive:true});fs.mkdirSync(d+"labels",{recursive:true});fs.mkdirSync(d+"customMetadata",{recursive:true});
       fs.writeFileSync(d+"authproviders/Big.authprovider-meta.xml","<token>x".repeat(300000));
       fs.writeFileSync(d+"labels/CustomLabels.labels-meta.xml","<labels><fullName>a</fullName>".repeat(100000));
       fs.writeFileSync(d+"customMetadata/Big.md-meta.xml","<field>a</field><value>".repeat(150000));' "$_SD"
     _sc_plan A authproviders/Big.authprovider-meta.xml; _sc_plan A labels/CustomLabels.labels-meta.xml; _sc_plan A customMetadata/Big.md-meta.xml
-    local t0=$SECONDS
-    _sc
-    [[ $((SECONDS - t0)) -lt 10 ]] && pass "scan: 閉じタグのない巨大な入力でも、遅くならない（線形）" || fail "scan: 閉じタグのない巨大な入力でも、遅くならない（線形）" "$((SECONDS - t0)) 秒かかった"
+    _sc_cpu
+    _assert_cpu 10 "scan: 閉じタグのない巨大な入力でも、遅くならない（線形）"
     rm -rf "$_SD"
     # 名前の除外は、末尾の「単語」で見る: 本物の鍵の名前（末尾が id・count・time・ms に当たるだけのもの）を、除外しない
     _sc_mk
@@ -1100,9 +1116,8 @@ test_scan_rules2() {
       fs.writeFileSync(d+"authproviders/Attr.authprovider-meta.xml","<token ".repeat(400000));
       fs.writeFileSync(d+"authproviders/Cd.authprovider-meta.xml","<![CDATA[".repeat(300000));' "$_SD"
     _sc_plan A classes/Jwt.cls; _sc_plan A authproviders/Attr.authprovider-meta.xml; _sc_plan A authproviders/Cd.authprovider-meta.xml
-    local t1=$SECONDS
-    _sc
-    [[ $((SECONDS - t1)) -lt 10 ]] && pass "scan: 2 乗時間になりやすい形（eyJ-・<token ・<![CDATA[）の巨大な入力でも、遅くならない" || fail "scan: 2 乗時間になりやすい形の巨大な入力でも、遅くならない" "$((SECONDS - t1)) 秒かかった"
+    _sc_cpu
+    _assert_cpu 10 "scan: 2 乗時間になりやすい形（eyJ-・<token ・<![CDATA[）の巨大な入力でも、遅くならない"
     rm -rf "$_SD"
     # Flow の定数・変数・入力パラメータの直書き／ 動的な値（{!…}）は除く／ base64 の秘密（/ で始まる）／ キーの制御文字
     _sc_mk
@@ -1131,9 +1146,8 @@ test_scan_rules2() {
       fs.writeFileSync(d+"flows/Big.flow-meta.xml","<name>a</name><a>b</a>".repeat(200000));
       fs.writeFileSync(d+"classes/Huge.cls","var u=\"https://x/y?token="+"a1".repeat(8000000)+"\"");' "$_SD"
     _sc_plan A flows/Big.flow-meta.xml; _sc_plan A classes/Huge.cls
-    local t2=$SECONDS
-    _sc
-    [[ $((SECONDS - t2)) -lt 20 ]] && pass "scan: Flow の <name> の繰り返しの巨大な入力でも、遅くならない" || fail "scan: Flow の <name> の繰り返しの巨大な入力でも、遅くならない" "$((SECONDS - t2)) 秒かかった"
+    _sc_cpu
+    _assert_cpu 20 "scan: Flow の <name> の繰り返しの巨大な入力でも、遅くならない"
     assert_output_not_contains "$_OUT" "RangeError" "scan: 数 MB の連続した文字列でも、スタック溢れで検査全体が落ちない"
     assert_equals "$_RC" "10" "scan: 規則が失敗したファイルは、「検査できなかった」疑いとして扱う（黙って通さない。終了コード 10）"
     assert_output_contains "$_OUT" "検査できなかった規則: url-secret force-app/main/default/classes/Huge.cls" "scan: 検査できなかった規則名が出る"

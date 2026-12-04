@@ -2,6 +2,7 @@ LICENSE
 README.md
 bin/sft.js
 dist/cli.js
+dist/commands/check.js
 dist/commands/ci.js
 dist/commands/index.js
 dist/commands/metasync.js

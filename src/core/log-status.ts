@@ -1,5 +1,7 @@
 // sft log status: デバッグログの状態を表示する（読み取りのみ）。sf-log.sh status（phases/log/status.sh 10 章）の移し先。
-// 未了: 取得役の行（生死の確認・別の環境の判断。5.6）はシェル版のまま。ここでは、手元の記録と、組織への問い合わせの結果だけを出す
+// 取得役の行（5.6）: 別の環境が扱っているか・記録が読めるかで、言い切らない（シェル版の status_collector_line と同じ判断。自分の環境は node）
+import { collectInterval } from "./log-collector.ts";
+import { RUNTIME_SELF } from "./log-pull.ts";
 import { ID_RE, kvGet, parseIndex } from "./log-select.ts";
 import { getTargetOrg } from "./org.ts";
 import type { Toolbox } from "./toolbox.ts";
@@ -84,7 +86,64 @@ export async function readOrgUser(box: Toolbox, org: string): Promise<{ userId: 
   return { userId, orgId };
 }
 
-export async function runLogStatus(args: readonly string[], box: Toolbox): Promise<number> {
+const MIX_STALE = 1800;
+const MAX_RUN = 43200;
+const agoText = (sec: number | null) => (sec === null ? "時刻が分からない" : `${sec} 秒前`);
+
+/** 別の環境が、このプロジェクトのログを扱っているか（シェル版の other_runtime_active と同じ順）。扱っていれば、環境の名前と出どころ */
+export function otherRuntime(collector: string, claim: string, nowSec: number): { rt: string; src: "claim" | "collector" } | null {
+  const recent = (at: string) => !/^[0-9]+$/.test(at) || Number(at) > nowSec || nowSec - Number(at) <= MIX_STALE;
+  // 1. 名乗り（.claim）が別の環境で、30 分以内（読めない・未来の時刻を含む）
+  const clRt = kvGet(claim, "RUNTIME");
+  if (claim !== "" && clRt !== RUNTIME_SELF && recent(kvGet(claim, "AT"))) return { rt: clRt, src: "claim" };
+  // 2〜3. 取得役の記録がない・起動の時刻が読めない・12 時間より古い → 扱っていない
+  if (collector === "") return null;
+  const started = kvGet(collector, "STARTED");
+  if (!/^[0-9]+$/.test(started) || (Number(started) <= nowSec && nowSec - Number(started) >= MAX_RUN)) return null;
+  // 4. 環境の記録のない古い取得役 → 環境不明が扱っている。5. 自分と同じ環境 → 扱っていない。6. 別の環境は合図が 30 分以内なら
+  const rt = kvGet(collector, "RUNTIME");
+  if (rt === "") return { rt: "", src: "collector" };
+  if (rt === RUNTIME_SELF || !recent(kvGet(collector, "HEARTBEAT"))) return null;
+  return { rt, src: "collector" };
+}
+
+/** 表示用の環境の名前 */
+export const runtimeLabel = (rt: string) => (rt === "" ? "不明（古い形の記録）" : rt);
+
+/** status の取得役の行（シェル版の status_collector_line と同じ） */
+export function collectorLine(
+  collector: string,
+  claim: string,
+  nowSec: number,
+  pidAlive: (pid: number) => boolean,
+  interval: number,
+): string {
+  const ago = (at: string) => agoText(/^[0-9]+$/.test(at) && Number(at) <= nowSec ? nowSec - Number(at) : null);
+  const cRt = kvGet(collector, "RUNTIME");
+  const other = otherRuntime(collector, claim, nowSec);
+  if (other !== null) {
+    if (other.src === "claim" && (collector === "" || cRt !== other.rt))
+      return `  取得役: 取得役の起動待ち（環境 ${runtimeLabel(other.rt)}・名乗りは ${ago(kvGet(claim, "AT"))}）`;
+    if (other.src === "collector" && cRt === "")
+      return "  取得役: 状態不明（環境の記録のない、古い形の取得役の記録です。起動から 12 時間は、動いているものとみなします）";
+    return `  取得役: 別の環境（${runtimeLabel(cRt)}）で動作中（最後の合図は ${ago(kvGet(collector, "HEARTBEAT"))}・組織 ${kvGet(collector, "ORG")}）`;
+  }
+  const pid = kvGet(collector, "PID");
+  if (collector !== "" && !(/^[0-9]+$/.test(pid) && /^[0-9]+$/.test(kvGet(collector, "STARTED"))))
+    return "  取得役: 状態不明（logs/apex/.collector の形が正しくありません）";
+  // 別の環境の PID は、この環境では確かめない（たまたま同じ番号の、関係のないプロセスがある）。環境の記録のない古い形は確かめる
+  if (collector !== "" && (cRt === RUNTIME_SELF || cRt === "") && pidAlive(Number(pid)))
+    return `  取得役: 動作中（PID ${pid}・組織 ${kvGet(collector, "ORG")}・間隔 ${interval} 秒）`;
+  if (claim !== "" && kvGet(claim, "RUNTIME") === RUNTIME_SELF)
+    return `  取得役: 取得役の起動待ち（この環境・名乗りは ${ago(kvGet(claim, "AT"))}）`;
+  return "  取得役: 動いていません";
+}
+
+export async function runLogStatus(
+  args: readonly string[],
+  box: Toolbox,
+  deps: { pidAlive: (pid: number) => boolean } = { pidAlive: () => false },
+): Promise<number> {
   let orgArg = "";
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "-o" && (args[i + 1] ?? "").length > 0 && !(args[i + 1] as string).startsWith("-")) {
@@ -101,7 +160,7 @@ export async function runLogStatus(args: readonly string[], box: Toolbox): Promi
   const state = read(".state");
   const out = (s: string): void => box.output.out(s);
   out("デバッグログ（sf-log.sh）の状態");
-  out("  取得役: sft では確認しません（sf-log.sh status で確認してください）");
+  out(collectorLine(read(".collector"), read(".claim"), Math.floor(box.clock.now().getTime() / 1000), deps.pidAlive, collectInterval(box)));
   for (const k of ["STATE", "ORG", "EXPIRES", "LAST_FETCH", "COUNT_TODAY", "BACKLOG", "REASON", "WARNING"]) {
     const v = kvGet(status, k);
     if (v !== "") out(`  表示の状態 ${k}: ${v}`);

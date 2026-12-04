@@ -8,7 +8,7 @@ import { runLogPull } from "../core/log-pull.ts";
 import { runLogStart, runLogStop } from "../core/log-start.ts";
 import { runLogStatus } from "../core/log-status.ts";
 import { runLogSummarize } from "../core/log-summarize.ts";
-import { folderLock, realLogPullDeps, realLogSummarizeDeps } from "../io/log-deps.ts";
+import { folderLock, pidAlive, realLogPullDeps, realLogSummarizeDeps } from "../io/log-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 export const logCommand: Command = {
@@ -32,8 +32,8 @@ export const logCommand: Command = {
   questions: ["log.start", "log.replace"],
   run: async (args, box) => {
     const [sub, ...rest] = args;
-    if (sub === "status") return runLogStatus(rest, box);
-    if (sub === "auto") return runLogAuto(rest, box);
+    if (sub === "status") return runLogStatus(rest, box, { pidAlive });
+    if (sub === "auto") return runLogAuto(rest, box, { lock: folderLock() });
     if (sub === "pull") return runLogPull(rest, box, realLogPullDeps(box));
     if (sub === "stop") return runLogStop(rest, box, { lock: folderLock() });
     if (sub === "start") {

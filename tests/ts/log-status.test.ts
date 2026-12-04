@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseTraceFlags, runLogStatus } from "../../src/core/log-status.ts";
+import { collectorLine, parseTraceFlags, runLogStatus } from "../../src/core/log-status.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 const UID = "005000000000001AAA";
@@ -82,4 +82,33 @@ test("status: 組織に問い合わせできなくても止めない", async () 
   );
   assert.equal(await runLogStatus([], t.box), 0);
   assert.match(t.out.join("\n"), /組織に問い合わせできませんでした（NoAuth）/);
+});
+
+test("collectorLine: 別の環境・この環境の生死・形の誤りで、言い切らない", () => {
+  const NOW = 1_000_000;
+  const alive = (pid: number) => pid === 42;
+  const col = (kv: Record<string, string>) =>
+    Object.entries(kv)
+      .map(([k, v]) => `${k}=${v}\n`)
+      .join("");
+  const line = (c: string, cl: string) => collectorLine(c, cl, NOW, alive, 180);
+  assert.equal(line("", ""), "  取得役: 動いていません");
+  assert.equal(
+    line(col({ PID: "42", STARTED: String(NOW - 60), ORG: "dev", RUNTIME: "node", HEARTBEAT: String(NOW - 5) }), ""),
+    "  取得役: 動作中（PID 42・組織 dev・間隔 180 秒）",
+  );
+  assert.equal(line(col({ PID: "7", STARTED: String(NOW - 60), ORG: "dev", RUNTIME: "node" }), ""), "  取得役: 動いていません");
+  assert.match(line("", col({ RUNTIME: "gitbash", AT: String(NOW - 30) })), /起動待ち（環境 gitbash・名乗りは 30 秒前）/);
+  assert.match(
+    line(col({ PID: "7", STARTED: String(NOW - 60), ORG: "uat", RUNTIME: "wsl", HEARTBEAT: String(NOW - 10) }), ""),
+    /別の環境（wsl）で動作中（最後の合図は 10 秒前・組織 uat）/,
+  );
+  assert.match(line(col({ PID: "7", STARTED: String(NOW - 60) }), ""), /古い形の取得役の記録/);
+  assert.match(line(col({ PID: "x", STARTED: String(NOW - 60), RUNTIME: "node" }), ""), /形が正しくありません/);
+  assert.match(line("", col({ RUNTIME: "node", AT: String(NOW - 3) })), /起動待ち（この環境・名乗りは 3 秒前）/);
+  // 12 時間より古い取得役の記録は、止まったものとみなす
+  assert.equal(
+    line(col({ PID: "7", STARTED: String(NOW - 50_000), RUNTIME: "wsl", HEARTBEAT: String(NOW) }), ""),
+    "  取得役: 動いていません",
+  );
 });

@@ -16,6 +16,7 @@ dist/commands/pr.js
 dist/commands/push.js
 dist/commands/release.js
 dist/commands/switch-org.js
+dist/commands/update-cli.js
 dist/commands/version.js
 dist/core/admin-clone.js
 dist/core/ai-answers.js
@@ -58,6 +59,7 @@ dist/core/push.js
 dist/core/release.js
 dist/core/switch-org.js
 dist/core/toolbox.js
+dist/core/update-cli.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
 dist/io/doctor-deps.js
@@ -78,6 +80,7 @@ dist/io/switch-org-deps.js
 dist/io/temp-dir.js
 dist/io/tool-versions.js
 dist/io/toolbox.js
+dist/io/update-cli-deps.js
 dist/launch.js
 dist/ui/confirm.js
 package.json

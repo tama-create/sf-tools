@@ -13,6 +13,7 @@ import { prCommand } from "./pr.ts";
 import { pushCommand } from "./push.ts";
 import { releaseCommand } from "./release.ts";
 import { switchOrgCommand } from "./switch-org.ts";
+import { updateCliCommand } from "./update-cli.ts";
 import { versionCommand } from "./version.ts";
 
 export const commands: readonly Command[] = [
@@ -29,5 +30,6 @@ export const commands: readonly Command[] = [
   pushCommand,
   releaseCommand,
   switchOrgCommand,
+  updateCliCommand,
   versionCommand,
 ];

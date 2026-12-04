@@ -4,6 +4,7 @@ bin/sft.js
 dist/cli.js
 dist/commands/ci.js
 dist/commands/index.js
+dist/commands/metasync.js
 dist/commands/release.js
 dist/commands/version.js
 dist/core/admin-clone.js
@@ -25,6 +26,7 @@ dist/core/logger.js
 dist/core/manifest-build.js
 dist/core/mask.js
 dist/core/metadata-types.js
+dist/core/metasync.js
 dist/core/org.js
 dist/core/origin.js
 dist/core/package-xml.js
@@ -36,6 +38,7 @@ dist/core/windows-shim.js
 dist/io/capability-file.js
 dist/io/key-file.js
 dist/io/keys.js
+dist/io/metasync-deps.js
 dist/io/package-version.js
 dist/io/pinned-project.js
 dist/io/promote-deps.js

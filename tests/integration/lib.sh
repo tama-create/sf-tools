@@ -99,6 +99,8 @@ it_seed_repo() {
     _it_git init -q --bare -b main "$IT_ORIGIN" || return 1
     mkdir -p "$seed"
     cp -R "$SF_TOOLS_DIR/templates/." "$seed/"
+    # Phase 3（03_repo_create.sh）と同じく、gitignore.template を .gitignore に戻す（ないと、ログが追跡対象になる）
+    mv -f "$seed/gitignore.template" "$seed/.gitignore" || return 1
     {
         echo "# branches.txt（結合テスト用）"
         echo "main"

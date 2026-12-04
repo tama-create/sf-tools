@@ -29,6 +29,7 @@ dist/core/delegate.js
 dist/core/deploy.js
 dist/core/exit-codes.js
 dist/core/gh-identity.js
+dist/core/hook-install.js
 dist/core/hook.js
 dist/core/identity.js
 dist/core/lines.js
@@ -53,6 +54,7 @@ dist/core/release.js
 dist/core/toolbox.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
+dist/io/hook-install-deps.js
 dist/io/key-file.js
 dist/io/keys.js
 dist/io/log-deps.js

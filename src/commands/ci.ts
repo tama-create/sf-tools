@@ -4,6 +4,7 @@
 import { runCheckBranch } from "../core/ci-check-branch.ts";
 import { runReleaseInfo, runReleaseMark, runReleaseRun, runSlackRelease } from "../core/ci-release-steps.ts";
 import { runSequenceBranch, runSequenceCheck, runSequenceComment, runSlackSequence } from "../core/ci-sequence-steps.ts";
+import { runValidateComment, runValidateGate, runValidateRelease, runValidateStack } from "../core/ci-validate-steps.ts";
 import type { Command } from "../core/command.ts";
 import { EXIT } from "../core/exit-codes.ts";
 import { runPromoteCheck } from "../core/promote-check.ts";
@@ -46,6 +47,10 @@ export const ciCommand: Command = {
     },
     { flag: "slack-sequence", summary: "Slack に順序未確認を通知する（失敗しても、ステップは失敗にしない）" },
     { flag: "sequence-comment", summary: "順序の結果を PR の会話欄に投稿・更新する（REPOSITORY・PR_NUMBER ほか）" },
+    { flag: "validate-stack", summary: "wf-validate の積み重ねの確認（PR_NUMBER。force-promote-check の中で。出力 stack_exit）" },
+    { flag: "validate-release", summary: "wf-validate のデプロイ検証（STACK_EXIT が 0 のときだけ。出力 exit_code）" },
+    { flag: "validate-comment", summary: "検証結果を PR にコメントする（EXIT_CODE・HEAD_REF・BASE_REF・HEAD_SHA・REPOSITORY・PR_NUMBER）" },
+    { flag: "validate-gate", summary: "検証の終了コード（EXIT_CODE。空は 1）で、ジョブを終える" },
     { flag: "check-branch", summary: "wf-validate の対象ファイル確認（環境変数 HEAD_REF・BASE_REF・GITHUB_OUTPUT）" },
     {
       flag: "promote-check --pr <番号> [--only sequence|stack] [--json]",
@@ -71,6 +76,10 @@ export const ciCommand: Command = {
     if (step === "sequence-check") return runSequenceCheck(box, realPromoteDeps(box));
     if (step === "slack-sequence") return runSlackSequence(box);
     if (step === "sequence-comment") return runSequenceComment(box);
+    if (step === "validate-stack") return runValidateStack(box, realPromoteDeps(box));
+    if (step === "validate-release") return runValidateRelease(box, releaseDeps(box));
+    if (step === "validate-comment") return runValidateComment(box);
+    if (step === "validate-gate") return runValidateGate(box);
     if (step === "promote-check") return runPromoteCheck(rest, box, realPromoteDeps(box));
     box.output.err(`[ERROR] 知らない手順: ${step ?? "（なし）"}（${STEPS.join("・")}）`);
     return EXIT.failure;

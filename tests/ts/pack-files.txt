@@ -33,6 +33,7 @@ dist/core/ci-validate-steps.js
 dist/core/command.js
 dist/core/delegate.js
 dist/core/deploy.js
+dist/core/diag.js
 dist/core/doctor.js
 dist/core/exit-codes.js
 dist/core/gh-identity.js
@@ -55,6 +56,7 @@ dist/core/org.js
 dist/core/origin.js
 dist/core/package-xml.js
 dist/core/pr.js
+dist/core/project-status.js
 dist/core/promote-check.js
 dist/core/promote.js
 dist/core/push.js

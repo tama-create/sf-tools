@@ -4,9 +4,11 @@ bin/sft.js
 dist/cli.js
 dist/commands/index.js
 dist/commands/version.js
+dist/core/branches.js
 dist/core/command.js
 dist/core/delegate.js
 dist/core/exit-codes.js
+dist/core/identity.js
 dist/core/lines.js
 dist/core/log-format.js
 dist/core/logger.js

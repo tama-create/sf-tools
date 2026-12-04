@@ -3,6 +3,7 @@
 
 import { runCheckBranch } from "../core/ci-check-branch.ts";
 import { runReleaseInfo, runReleaseMark, runReleaseRun, runSlackRelease } from "../core/ci-release-steps.ts";
+import { runSequenceBranch, runSequenceCheck, runSequenceComment, runSlackSequence } from "../core/ci-sequence-steps.ts";
 import type { Command } from "../core/command.ts";
 import { EXIT } from "../core/exit-codes.ts";
 import { runPromoteCheck } from "../core/promote-check.ts";
@@ -17,7 +18,18 @@ const releaseDeps = (box: Toolbox): ReleaseDeps => ({
   confirm: (q) => askYesNo(box.input, q),
 });
 
-const STEPS = ["promote-check", "check-branch", "release-info", "release-run", "release-mark", "slack-release"] as const;
+const STEPS = [
+  "promote-check",
+  "check-branch",
+  "release-info",
+  "release-run",
+  "release-mark",
+  "slack-release",
+  "sequence-branch",
+  "sequence-check",
+  "slack-sequence",
+  "sequence-comment",
+] as const;
 
 export const ciCommand: Command = {
   name: "ci",
@@ -27,6 +39,13 @@ export const ciCommand: Command = {
     { flag: "release-run", summary: "wf-release のリリース実行（SOURCE_BRANCH・BASE_REF）" },
     { flag: "release-mark", summary: "リリースの印（commit status）を付ける（REPOSITORY・HEAD_SHA・BASE_REF・PR_NUMBER・RUN_ID）" },
     { flag: "slack-release", summary: "Slack にリリースの結果を通知する（失敗しても、ステップは失敗にしない）" },
+    { flag: "sequence-branch", summary: "wf-sequence の対象ファイル確認（HEAD_REF・GITHUB_OUTPUT。環境ブランチは必ず確かめる）" },
+    {
+      flag: "sequence-check",
+      summary: "wf-sequence のマージ順序の検証（PR_NUMBER・FEATURE_REF。出力 feature・detail・env_branch・out_of_order）",
+    },
+    { flag: "slack-sequence", summary: "Slack に順序未確認を通知する（失敗しても、ステップは失敗にしない）" },
+    { flag: "sequence-comment", summary: "順序の結果を PR の会話欄に投稿・更新する（REPOSITORY・PR_NUMBER ほか）" },
     { flag: "check-branch", summary: "wf-validate の対象ファイル確認（環境変数 HEAD_REF・BASE_REF・GITHUB_OUTPUT）" },
     {
       flag: "promote-check --pr <番号> [--only sequence|stack] [--json]",
@@ -48,6 +67,10 @@ export const ciCommand: Command = {
     if (step === "release-mark") return runReleaseMark(box);
     if (step === "slack-release") return runSlackRelease(box);
     if (step === "release-run") return runReleaseRun(box, releaseDeps(box));
+    if (step === "sequence-branch") return runSequenceBranch(box);
+    if (step === "sequence-check") return runSequenceCheck(box, realPromoteDeps(box));
+    if (step === "slack-sequence") return runSlackSequence(box);
+    if (step === "sequence-comment") return runSequenceComment(box);
     if (step === "promote-check") return runPromoteCheck(rest, box, realPromoteDeps(box));
     box.output.err(`[ERROR] 知らない手順: ${step ?? "（なし）"}（${STEPS.join("・")}）`);
     return EXIT.failure;

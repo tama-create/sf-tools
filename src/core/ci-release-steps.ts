@@ -148,22 +148,10 @@ export function releaseSlackText(input: {
 }
 
 /**
- * 「Slack に結果を通知」: 送信の失敗は ::warning を出すだけで、このステップは失敗にしない（リリースの成否を、通知の失敗で変えないため）。
- * 応答の ok が true でなければ、失敗とみなす（Token の誤り・Bot がチャンネルにいないなど）
+ * Slack の chat.postMessage に送る。送信の失敗は ::warning を出すだけ（呼ぶ側のステップは、失敗にしない）。
+ * 応答の ok が true でなければ、失敗とみなす（Token の誤り・Bot がチャンネルにいないなど）。text は、slackEscape 済みの値で組む
  */
-export async function runSlackRelease(box: Toolbox): Promise<number> {
-  const token = box.env("SLACK_BOT_TOKEN") ?? "";
-  const channel = box.env("SLACK_CHANNEL_ID") ?? "";
-  const text = releaseSlackText({
-    base: box.env("BASE_REF") ?? "",
-    title: box.env("PR_TITLE_RAW") ?? "",
-    number: box.env("PR_NUMBER_RAW") ?? "",
-    repo: box.env("REPOSITORY") ?? "",
-    runId: box.env("RUN_ID") ?? "",
-    jobStatus: box.env("JOB_STATUS") ?? "",
-    promoteOutcome: box.env("PROMOTE_OUTCOME") ?? "",
-    now: box.clock.now(),
-  });
+export async function postSlack(box: Toolbox, channel: string, token: string, text: string): Promise<void> {
   const payload = JSON.stringify({ channel: slackEscape(channel), text });
   const r = await box
     .run("curl", [
@@ -192,5 +180,25 @@ export async function runSlackRelease(box: Toolbox): Promise<number> {
       "::warning title=Slack 通知の失敗::Slack への通知が、失敗しました（応答の ok が true ではありません）。Secret SLACK_BOT_TOKEN・Variable SLACK_CHANNEL_ID を確認してください。",
     );
   }
+}
+
+/**
+ * 「Slack に結果を通知」: 送信の失敗は ::warning を出すだけで、このステップは失敗にしない（リリースの成否を、通知の失敗で変えないため）。
+ * 応答の ok が true でなければ、失敗とみなす（Token の誤り・Bot がチャンネルにいないなど）
+ */
+export async function runSlackRelease(box: Toolbox): Promise<number> {
+  const token = box.env("SLACK_BOT_TOKEN") ?? "";
+  const channel = box.env("SLACK_CHANNEL_ID") ?? "";
+  const text = releaseSlackText({
+    base: box.env("BASE_REF") ?? "",
+    title: box.env("PR_TITLE_RAW") ?? "",
+    number: box.env("PR_NUMBER_RAW") ?? "",
+    repo: box.env("REPOSITORY") ?? "",
+    runId: box.env("RUN_ID") ?? "",
+    jobStatus: box.env("JOB_STATUS") ?? "",
+    promoteOutcome: box.env("PROMOTE_OUTCOME") ?? "",
+    now: box.clock.now(),
+  });
+  await postSlack(box, channel, token, text);
   return EXIT.ok;
 }

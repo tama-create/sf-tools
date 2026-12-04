@@ -88,7 +88,8 @@
 | `wf-validate.yml` の「対象ファイル確認」（tier-switch v1 の `load_tiers`・`tier_enabled`・対象ファイルの内容の確認） | `src/core/ci-check-branch.ts`（`sft ci check-branch`。入力は環境変数 `HEAD_REF`・`BASE_REF`・`GITHUB_OUTPUT`） | `tests/ts/ci-check-branch.test.ts` |
 | `wf-release.yml` の tier-switch v1（同じ中身） | 同上の `loadTiers`・`tierEnabled`（呼び出しは、雛形を書き換えるときに足す） | 同上 |
 | `wf-release.yml` の「リリース先を確認」「リリースを実行」「リリースの印を付ける」「Slack に結果を通知」 | `src/core/ci-release-steps.ts`（`sft ci release-info`・`release-run`・`release-mark`・`slack-release`。入力は環境変数） | `tests/ts/ci-release-steps.test.ts` |
-| 上のほかのステップ（JWT ログイン・`wf-validate` の PR への投稿と Slack・`wf-sequence`・`wf-metasync`） | 未着手（JWT ログインは、秘密の鍵を扱うため、`sft project update-secret` と一緒に、慎重に移す） | 段階 2 の残り |
+| `wf-sequence.yml` の「デプロイ対象ファイルを確認」「マージ順序を検証」「Slack に順序未確認を通知」「順序の結果を PR に投稿」 | `src/core/ci-sequence-steps.ts`（`sft ci sequence-branch`・`sequence-check`・`slack-sequence`・`sequence-comment`。PR への投稿は `gh api`） | `tests/ts/ci-sequence-steps.test.ts` |
+| 上のほかのステップ（JWT ログイン・`wf-validate` の PR への投稿と Slack・`wf-metasync`） | 未着手（JWT ログインは、秘密の鍵を扱うため、`sft project update-secret` と一緒に、慎重に移す） | 段階 2 の残り |
 
 - **雛形の yml は、まだ書き換えていない。** `sft ci` の呼び出しに替えるのは、試しの版（`next`）が npm に出て、`force-test-ts` で動かせるようになってから（npm への公開は、TAMAさんの操作）
 

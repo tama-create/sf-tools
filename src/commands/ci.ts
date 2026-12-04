@@ -2,6 +2,7 @@
 // yml の中のシェルを、ここに移していく。引数と終了コードは、版をまたいで凍結する（4.7）
 
 import { runCheckBranch } from "../core/ci-check-branch.ts";
+import { runLogin, runSelectOrg } from "../core/ci-login-steps.ts";
 import { runReleaseInfo, runReleaseMark, runReleaseRun, runSlackRelease } from "../core/ci-release-steps.ts";
 import { runSequenceBranch, runSequenceCheck, runSequenceComment, runSlackSequence } from "../core/ci-sequence-steps.ts";
 import { runValidateComment, runValidateGate, runValidateRelease, runValidateStack } from "../core/ci-validate-steps.ts";
@@ -11,6 +12,7 @@ import { runPromoteCheck } from "../core/promote-check.ts";
 import type { ReleaseDeps } from "../core/release.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
+import { realKeyFileDeps } from "../io/key-file.ts";
 import { realPromoteDeps } from "../io/promote-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
@@ -51,6 +53,14 @@ export const ciCommand: Command = {
     { flag: "validate-release", summary: "wf-validate のデプロイ検証（STACK_EXIT が 0 のときだけ。出力 exit_code）" },
     { flag: "validate-comment", summary: "検証結果を PR にコメントする（EXIT_CODE・HEAD_REF・BASE_REF・HEAD_SHA・REPOSITORY・PR_NUMBER）" },
     { flag: "validate-gate", summary: "検証の終了コード（EXIT_CODE。空は 1）で、ジョブを終える" },
+    {
+      flag: "select-org",
+      summary: "接続先の組織を選ぶ（BASE_REF と、段階ごとの SF_CONSUMER_KEY_*・SF_USERNAME_*・SF_INSTANCE_URL_*。GITHUB_ENV に書く）",
+    },
+    {
+      flag: "login",
+      summary: "JWT で組織にログインする（SF_PRIVATE_KEY・SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL・ORG_ALIAS）。秘密鍵は、必ず消す",
+    },
     { flag: "check-branch", summary: "wf-validate の対象ファイル確認（環境変数 HEAD_REF・BASE_REF・GITHUB_OUTPUT）" },
     {
       flag: "promote-check --pr <番号> [--only sequence|stack] [--json]",
@@ -80,6 +90,8 @@ export const ciCommand: Command = {
     if (step === "validate-release") return runValidateRelease(box, releaseDeps(box));
     if (step === "validate-comment") return runValidateComment(box);
     if (step === "validate-gate") return runValidateGate(box);
+    if (step === "select-org") return runSelectOrg(box);
+    if (step === "login") return runLogin(box, realKeyFileDeps());
     if (step === "promote-check") return runPromoteCheck(rest, box, realPromoteDeps(box));
     box.output.err(`[ERROR] 知らない手順: ${step ?? "（なし）"}（${STEPS.join("・")}）`);
     return EXIT.failure;

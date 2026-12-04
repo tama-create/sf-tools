@@ -13,7 +13,7 @@
 //      e. 5 分より古い依頼・応答（AT で判断）を消す
 //   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（TraceFlag は消さない。消すのは、ランチャーの終わり（leave））
 // sf の更新（sft update-cli・sf-update-cli.sh）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない。シェル版と同じ）。
-// 未了: 持ち主の一覧（.owners）
+// 持ち主の一覧（.owners）の見張りはしない（sft と同じプロセスの中で動き、sft が終われば一緒に終わる。持ち主の出入りは log-session.ts）
 import { fetchRound, fmtZ, type LogPullDeps, lateRecheck, note, parseTime, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
 import { ID_RE, ISO_RE, kvGet, kvSet } from "./log-select.ts";
 import { countToday } from "./log-start.ts";

@@ -5,7 +5,7 @@
 // プロジェクトの特定: 引数 → 作業フォルダのクローン（1 種類なら自動・複数なら番号で選ぶ）→ 対話（オーナーは gh の候補から、XXXX は入力と確認）。
 // ジョブ名: --name か、入力（使えない名前・同名のフォルダ・N のときは聞き直す。--name のときは中断）。
 // AI 操作では、対話の代わりに確認待ち（名前なし。20）で止まる（AI は --project・--owner・--name を付けて動かす）。
-// 未了: gh auth login（未認証なら、事実を出して止める）。クローンのあとは、sft（引数なし）と同じ起動の準備とランチャー（src/commands/start.ts）
+// gh が未認証なら、gh auth login は動かさず、事実を出して止める。クローンのあとは、sft（引数なし）と同じ起動の準備とランチャー（src/commands/start.ts）
 import type { Ask } from "./ai-answers.ts";
 import { ghOwnerCandidates } from "./gh-identity.ts";
 import { normalizeProjectName } from "./identity.ts";

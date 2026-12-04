@@ -67,6 +67,7 @@ dist/core/package-xml.js
 dist/core/pr.js
 dist/core/project-reconnect.js
 dist/core/project-status.js
+dist/core/project-tier.js
 dist/core/project-verify.js
 dist/core/promote-check.js
 dist/core/promote.js

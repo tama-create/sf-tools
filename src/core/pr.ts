@@ -1,0 +1,203 @@
+// sft pr: 次の段階へ PR を出す（出し先を確かめる。シェル版の sf-pr.sh の移し先）。
+// 判断は、一方通行のリリースの確認（promote-check --plan。doc/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
+// --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす）。
+// 終了コード: 0 = 正常／ 1 = エラー（決まりを破っている・判断できない・中断など）／ 20 = 確認待ち（AI 操作で、pr.create の答えがない）
+import type { Ask } from "./ai-answers.ts";
+import { branchList, isProtectedBranch } from "./branches.ts";
+import { EXIT } from "./exit-codes.ts";
+import { type PromoteDeps, runPromoteCheck } from "./promote-check.ts";
+import type { Toolbox } from "./toolbox.ts";
+
+export type PrDeps = {
+  promote: PromoteDeps;
+  /** ブラウザで URL を開く（開けなくても、呼び出し側が URL を表示する） */
+  openBrowser: (url: string) => Promise<void>;
+};
+
+const NEXT_STATUS_FILE = "./sf-tools/logs/next-status.txt";
+
+/** origin の URL を、https://github.com/<owner>/<repo> の形に直す（認証情報・ssh の形・末尾の .git を除く） */
+export function normalizeOriginUrl(url: string): string {
+  return url
+    .trim()
+    .replace(/^(https?:\/\/)[^@/]*@/, "$1")
+    .replace(/^git@github\.com:/, "https://github.com/")
+    .replace(/^ssh:\/\/git@github\.com\//, "https://github.com/")
+    .replace(/\.git$/, "");
+}
+
+/** https://github.com/<OWNER>/<REPO> の形のときだけ、owner/repo を返す（それ以外・. と .. の REPO は null） */
+export function repoSlug(url: string): string | null {
+  const m = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9._-]+)$/.exec(url);
+  if (m === null || m[2] === "." || m[2] === "..") return null;
+  return `${m[1]}/${m[2]}`;
+}
+
+type Plan = { next: string; prOpen: string; skipped: boolean; tiers: string[]; violations: string[]; error: string };
+
+function readPlan(json: string): Plan | null {
+  try {
+    const j = JSON.parse(json) as {
+      next_tier?: string;
+      pr_open?: string;
+      skipped?: boolean;
+      tiers?: string[];
+      violations?: { detail: string }[];
+      error?: string;
+    };
+    return {
+      next: j.next_tier ?? "",
+      prOpen: j.pr_open ?? "",
+      skipped: j.skipped === true,
+      tiers: j.tiers ?? [],
+      violations: (j.violations ?? []).map((v) => v.detail),
+      error: j.error ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps, ask: Ask): Promise<number> {
+  const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
+  const die = (text: string): number => {
+    log("ERROR", text);
+    return EXIT.failure;
+  };
+
+  let create = false;
+  let status = false;
+  let title: string | null = null;
+  let bodyFile: string | null = null;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (a === "-v" || a === "--verbose") continue;
+    if (a === "--create") create = true;
+    else if (a === "--status") status = true;
+    else if (a === "--title") {
+      if (i + 1 >= args.length) return die("--title には、PR の題名を指定してください。");
+      title = args[++i] as string;
+    } else if (a === "--body-file") {
+      if (i + 1 >= args.length || args[i + 1] === "") return die("--body-file には、PR の本文のファイルを指定してください。");
+      bodyFile = args[++i] as string;
+    } else return die(`不明なオプションです: ${a}`);
+  }
+  if (status && create) return die("--status は、--create と一緒には使えません。");
+  if (create) {
+    if (title === null) return die("--create には、--title が要ります。");
+    if (bodyFile === null) return die("--create には、--body-file が要ります。");
+    if (title === "") return die("PR の題名が空です。");
+    if (/[\r\n]/.test(title)) return die("PR の題名は 1 行にしてください（改行を含みます）。");
+    if (!box.files.exists(bodyFile)) return die(`PR の本文のファイルがない、または読めません: ${bodyFile}`);
+  } else if (title !== null || bodyFile !== null) return die("--title・--body-file は、--create と一緒に指定してください。");
+
+  log("HEADER", "次のPR先を確認します (sf-pr)");
+  const sym = await box.run("git", ["symbolic-ref", "--short", "HEAD"]).catch(() => null);
+  if (sym === null || sym.code !== 0 || sym.stdout.trim() === "") return die("現在のブランチを取得できません。");
+  const current = sym.stdout.trim();
+  const listFile = "sf-tools/config/branches.txt";
+  const list = branchList(box.files.exists(listFile) ? box.files.readText(listFile) : null);
+  if (isProtectedBranch(current, list.branches)) return die(`${current} は保護ブランチ（${listFile}）のため、実行できません。`);
+
+  log("INFO", "どの段階まで出たかを確かめています（promote-check --plan）...");
+  box.files.removeFile(NEXT_STATUS_FILE);
+  const lines: string[] = [];
+  const capture: Toolbox = { ...box, output: { out: (l) => lines.push(l), err: (l) => box.output.err(l) } };
+  const rc = await runPromoteCheck(["--plan", "--json"], capture, deps.promote);
+  const plan = readPlan(lines[lines.length - 1] ?? "");
+  if (rc === 1) {
+    log("ERROR", "一方通行のリリースの決まりを破っているため、PR を勧めません:");
+    for (const d of plan?.violations ?? []) log("ERROR", `  ${d}`);
+    return die("決まりを破っています（doc/one-way-promotion-design.md）。");
+  }
+  if (rc !== 0) return die(`次のPR先を判断できません: ${plan?.error || `promote-check の結果を読めません（終了コード ${rc}）`}`);
+  if (plan === null || plan.next === "" || plan.tiers.length === 0)
+    return die("次のPR先を判断できません: promote-check の結果を読めません。");
+
+  const head = await box.run("git", ["rev-parse", "-q", "--verify", "HEAD"]).catch(() => null);
+  let statusWritten = false;
+  if (head !== null && head.code === 0) {
+    try {
+      box.files.makeDir("./sf-tools/logs");
+      box.files.writeText(
+        NEXT_STATUS_FILE,
+        `HEAD=${head.stdout.trim()}\nNEXT=${plan.next}\nPR=${plan.prOpen}\nSKIPPED=${plan.skipped}\nTIERS=${plan.tiers.join(" ")}\n`,
+      );
+      statusWritten = true;
+    } catch {
+      // 表示用のため、失敗しても続ける（--status のときだけ、下で失敗にする）
+    }
+  }
+  if (status) {
+    if (!statusWritten) return die(`判定の結果を書けませんでした: ${NEXT_STATUS_FILE}`);
+    log("SUCCESS", `判定の結果を書きました（${NEXT_STATUS_FILE}。次の段階: ${plan.next}）`);
+    return EXIT.ok;
+  }
+
+  // --- 表示（段階は、下から順） ---
+  const width = Math.max(...plan.tiers.map((t) => t.length));
+  box.output.err("");
+  box.output.err(`  ${current} のリリース状況（先端のコミット）`);
+  box.output.err("  ────────────────────────────");
+  let passed = true;
+  for (const t of plan.tiers) {
+    const name = t.padEnd(width);
+    if (plan.next !== "none" && t === plan.next) {
+      passed = false;
+      box.output.err(plan.prOpen !== "" ? `    → ${name}   PR発行中（#${plan.prOpen}）` : `    ▶ ${name}   次のPR先`);
+    } else if (passed) box.output.err(`    ✓ ${name}   リリース済み（このコミット）`);
+    else box.output.err(`    ✗ ${t}`);
+  }
+  box.output.err("");
+
+  if (plan.skipped) {
+    log("INFO", "ターゲットファイル（deploy-target.txt・remove-target.txt）に対象がないため、出すものがありません。");
+    return EXIT.ok;
+  }
+  if (plan.next === "none") {
+    log("SUCCESS", "全段階にリリース済みです！");
+    return EXIT.ok;
+  }
+  if (plan.prOpen !== "") {
+    log("INFO", `${plan.next} への PR（#${plan.prOpen}）が発行済みです。検証が緑になってから、マージしてください。`);
+    return EXIT.ok;
+  }
+
+  let question = `${plan.next} にPRを出しますか？`;
+  const idx = plan.tiers.indexOf(plan.next);
+  if (idx > 0) question = `${plan.tiers[idx - 1]} の組織で、動作を確かめ終えましたか？ ${question}`;
+  const answer = await ask("pr.create", question);
+  if (answer === "need") return EXIT.needAnswer;
+  if (answer === "quit" || answer === "interrupted") return die("中断しました。");
+  if (answer === "no") {
+    log("INFO", "PR 作成をスキップしました。");
+    return EXIT.ok;
+  }
+
+  const remote = await box.run("git", ["remote", "get-url", "origin"]).catch(() => null);
+  const repoUrl = remote !== null && remote.code === 0 ? normalizeOriginUrl(remote.stdout) : "";
+  if (repoUrl === "") return die("origin の URL を取得できません。");
+  if (create) {
+    const slug = repoSlug(repoUrl);
+    if (slug === null)
+      return die(`origin が GitHub のリポジトリ（https://github.com/<OWNER>/<REPO>）の形ではないため、PR を作れません: ${repoUrl}`);
+    log("INFO", `PR を作ります（${slug}・${plan.next} ← ${current}）: ${title}`);
+    const made = await box
+      .run("gh", ["pr", "create", "--repo", slug, "--base", plan.next, "--head", current, `--title=${title}`, `--body-file=${bodyFile}`], {
+        input: "",
+      })
+      .catch(() => null);
+    if (made === null || made.code !== 0) {
+      log("ERROR", "gh pr create の出力:");
+      for (const l of (made?.output ?? "").split("\n")) if (l !== "") log("ERROR", `  ${l}`);
+      return die("PR を作れませんでした（gh pr create）。");
+    }
+    log("SUCCESS", `PR を作りました: ${made.stdout.trim().split("\n").pop()}`);
+    return EXIT.ok;
+  }
+  const url = `${repoUrl}/compare/${plan.next}...${current}?expand=1`;
+  log("INFO", "ブラウザでPR作成画面を開きます...");
+  await deps.openBrowser(url).catch(() => undefined);
+  box.output.err(`  ${url}`); // 開けなかった場合に備えて、URL も表示する
+  return EXIT.ok;
+}

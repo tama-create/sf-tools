@@ -8,6 +8,7 @@ dist/commands/deploy.js
 dist/commands/dryrun.js
 dist/commands/index.js
 dist/commands/metasync.js
+dist/commands/pr.js
 dist/commands/push.js
 dist/commands/release.js
 dist/commands/version.js
@@ -37,6 +38,7 @@ dist/core/metasync.js
 dist/core/org.js
 dist/core/origin.js
 dist/core/package-xml.js
+dist/core/pr.js
 dist/core/promote-check.js
 dist/core/promote.js
 dist/core/push.js
@@ -47,6 +49,7 @@ dist/io/capability-file.js
 dist/io/key-file.js
 dist/io/keys.js
 dist/io/metasync-deps.js
+dist/io/open-browser.js
 dist/io/package-version.js
 dist/io/pinned-project.js
 dist/io/promote-deps.js

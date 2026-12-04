@@ -1,5 +1,5 @@
 // sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/update-workflows.ts）・
-// update-secret（src/core/update-secret.ts）・status（src/core/project-status.ts）・verify（src/core/project-verify.ts。Hello World だけ）。
+// update-secret（src/core/update-secret.ts）・status（src/core/project-status.ts）・verify（src/core/project-verify.ts）。
 // create・add-tier・remove-tier・reconnect・upgrade は、シェル版（sf-project.sh）のまま
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,8 +22,9 @@ export const projectCommand: Command = {
     { flag: "update-workflows --remove <ファイル名>", summary: "雛形から廃止されたワークフローを削除する" },
     { flag: "status", summary: "セットアップの診断と、段階ごとの Salesforce の接続先を表示する（読み取りのみ。不足・違反があれば 1）" },
     {
-      flag: "verify [--plan] [--no-metasync] [--cleanup]",
-      summary: "Hello World を各段階にリリースして削除し、動くことを確かめる（--plan は表示だけ・--cleanup は削除だけ）",
+      flag: "verify [--plan] [--no-metasync] [--cleanup] [--components [--with-objects | --validate-only]]",
+      summary:
+        "Hello World を各段階にリリースして削除し、動くことを確かめる（--plan は表示だけ・--cleanup は削除だけ・--components はパターン別のサンプルを develop だけで）",
     },
     { flag: "update-secret", summary: "GitHub Actions の JWT 認証の Secrets・Variables を、接続テストのうえで更新する" },
   ],

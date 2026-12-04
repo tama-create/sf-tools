@@ -78,6 +78,7 @@ dist/core/update-cli.js
 dist/core/update-secret.js
 dist/core/update-workflows.js
 dist/core/verify-gh.js
+dist/core/verify-samples.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
 dist/io/doctor-deps.js

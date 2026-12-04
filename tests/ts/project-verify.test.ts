@@ -14,6 +14,7 @@ type World = {
   failOnce?: string; // この wf の最初の実行を、1 回だけ失敗にする
   mergeFails?: boolean;
   user?: string;
+  labels?: string; // develop の labels のファイルの中身
 };
 
 function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<string, string> = {}) {
@@ -23,6 +24,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
   let nextPr = 1;
   const created: string[] = [];
   const deleted: string[] = [];
+  const closed: string[] = [];
   const add = (wf: string, branch: string, base: string) => {
     const fails = w.failOnce === wf ? 1 : 0;
     if (fails) w.failOnce = undefined;
@@ -52,6 +54,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
         const path = decodeURIComponent(j.replace(/.*\/contents\/([^? ]+).*/, "$1"));
         const ref = /\?ref=(\S+)/.exec(j)?.[1];
         if (a.includes("-X")) return result({ stdout: "{}" });
+        if (j.includes("@base64d")) return w.labels === undefined ? result({ code: 1 }) : result({ stdout: w.labels });
         return w.files.has(`${ref}:${path}`) ? result({ stdout: "sha\n" }) : result({ code: 1 });
       }
       if (a[0] === "pr" && a[1] === "create") {
@@ -69,6 +72,10 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
         return result();
       }
       if (a[0] === "pr" && a[1] === "list") return result({ stdout: "0\n" });
+      if (a[0] === "pr" && a[1] === "close") {
+        closed.push(a[2] as string);
+        return result();
+      }
       if (a[0] === "workflow" && a[1] === "run") {
         add(a[2] as string, "main", "main");
         return result();
@@ -93,7 +100,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
         if (a.includes("--log-failed")) return result({ stdout: "Error: 失敗\nghp_abcdefghijklmnopqrstuvwxyz0123456789\n" });
         if (a.includes("--log")) {
           const sfx = { main: "PROD", staging: "STG", develop: "DEV" }[r.base] ?? "";
-          return result({ stdout: `login ${w.vars[`SF_USERNAME_${sfx}`] ?? ""}\nSfToolsE2eHello\nSlack の応答: {"ok":true}\n` });
+          return result({ stdout: `login ${w.vars[`SF_USERNAME_${sfx}`] ?? ""}\nSfToolsE2eHello__c\nSlack の応答: {"ok":true}\n` });
         }
         if (jq === ".status") return result({ stdout: "completed\n" });
         if (jq === ".attempt") return result({ stdout: `${r.attempt}\n` });
@@ -114,7 +121,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
   const queue = [...answers];
   const ask: Ask = async () => queue.shift() ?? "no";
   const deps = { folderName: "force-x", diag: async () => 0 };
-  return { ...t, deps, ask, created, deleted, prs };
+  return { ...t, deps, ask, created, deleted, closed, prs };
 }
 
 const VARS = {
@@ -178,7 +185,7 @@ test("--plan は表示だけ。--cleanup は削除だけ（# @ignore-missing）�
 
   s = setup({ branches: ["main"], vars: VARS, files: new Set(["main:force-app/main/default/classes/SfToolsE2eHello.cls"]) });
   assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
-  assert.match(s.err.join("\n"), /同名のクラスのファイルが、すでにあります（main:/);
+  assert.match(s.err.join("\n"), /同名のファイルが、すでにあります（main:/);
 });
 
 test("止める: 環境の NG・マージの失敗（残った段階の案内）・中断・オーナー違い・Actions・未移植のオプション", async () => {
@@ -203,10 +210,70 @@ test("止める: 環境の NG・マージの失敗（残った段階の案内）
   assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
   s = setup({ branches: ["main"], vars: VARS, files: new Set() }, [], { GITHUB_ACTIONS: "true" });
   assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
-  assert.equal(await runProjectVerify(["--components"], s.box, s.deps, s.ask), 1);
-  assert.match(s.err.join("\n"), /--components は、まだ移していません/);
+  assert.equal(await runProjectVerify(["--validate-only"], s.box, s.deps, s.ask), 1);
+  assert.equal(await runProjectVerify(["--components", "--validate-only", "--cleanup"], s.box, s.deps, s.ask), 1);
+  assert.equal(await runProjectVerify(["--with-objects"], s.box, s.deps, s.ask), 1);
+  assert.match(s.err.join("\n"), /--with-objects は、--components と一緒に/);
   assert.equal(await runProjectVerify([], s.box, { ...s.deps, folderName: "x" }, s.ask), 1);
   s = setup({ branches: ["dev"], vars: VARS, files: new Set() });
   assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
   assert.match(s.err.join("\n"), /ブランチ main が見つかりません/);
+});
+
+const VARS3 = { ...VARS, SF_ORG_KIND_DEV: "developer", SF_USERNAME_DEV: "d@x" };
+
+test("--components: develop だけ。--with-objects は削除を 2 段階に。--validate-only はマージせずに閉じる。labels の扱い", async () => {
+  let s = setup({ branches: ["main", "staging", "develop"], vars: VARS3, files: new Set() });
+  assert.equal(await runProjectVerify(["--components", "--with-objects", "--no-metasync"], s.box, s.deps, s.ask), 0);
+  assert.deepEqual(
+    [...s.prs.values()].map((p) => `${p.branch}→${p.base}`),
+    ["verify-comp-090507→develop", "verify-comp-delete-090507→develop", "verify-comp-delete2-090507→develop"],
+  );
+  assert.deepEqual(s.deleted, ["verify-comp-090507", "verify-comp-delete-090507", "verify-comp-delete2-090507"]);
+  assert.match(s.err.join("\n"), /\[OK\] 削除・項目とオブジェクト（develop）: ログに、SfToolsE2eHello__c が出ている/);
+  const dep = s.calls.find((c) => c.args.join(" ").includes("verify-comp-090507/deploy-target.txt") && c.args.includes("PUT"));
+  assert.ok(dep?.args.some((x) => x.startsWith("content=")));
+
+  s = setup({ branches: ["main", "staging", "develop"], vars: VARS3, files: new Set() });
+  assert.equal(await runProjectVerify(["--components", "--validate-only", "--no-metasync"], s.box, s.deps, s.ask), 0);
+  assert.equal(s.prs.size, 1);
+  assert.deepEqual(s.closed, ["1"]);
+  assert.equal(
+    s.calls.some((c) => c.args[0] === "pr" && c.args[1] === "merge"),
+    false,
+  );
+  assert.deepEqual(s.deleted, ["verify-comp-090507"]);
+  assert.match(s.err.join("\n"), /検証（dry-run）が、develop の組織に対して通りました/);
+
+  s = setup({
+    branches: ["main", "staging", "develop"],
+    vars: VARS3,
+    files: new Set(["develop:force-app/main/default/labels/CustomLabels.labels-meta.xml"]),
+    labels: "<fullName>A</fullName>\n<fullName>B</fullName>\n",
+  });
+  assert.equal(await runProjectVerify(["--components", "--plan"], s.box, s.deps, s.ask), 0);
+  assert.match(s.err.join("\n"), /CustomLabels は、サンプルに含めません/);
+  assert.doesNotMatch(s.err.join("\n"), /表示ラベル/);
+
+  s = setup({ branches: ["main", "staging"], vars: VARS, files: new Set() });
+  assert.equal(await runProjectVerify(["--components"], s.box, s.deps, s.ask), 1);
+  assert.match(s.err.join("\n"), /develop の組織がある構成/);
+});
+
+test("サンプル: 段階ごとのパス・削除対象・labels のファイルの判定", async () => {
+  const { labelsFileIsOurs, sampleSet } = await import("../../src/core/verify-samples.ts");
+  const all = sampleSet({ objects: true, flow: true, labels: true });
+  assert.equal(all.paths("all").length, 21);
+  assert.deepEqual(
+    all.paths("stage2").map((p) => p.split("/").pop()),
+    ["SfToolsE2eHello__c.object-meta.xml", "Note__c.field-meta.xml"],
+  );
+  assert.match(all.removeTarget("stage2"), /CustomField:SfToolsE2eHello__c.Note__c\nCustomObject:SfToolsE2eHello__c\n$/);
+  assert.doesNotMatch(all.removeTarget("stage1"), /Flow|Layout/);
+  const min = sampleSet({ objects: false, flow: false, labels: false });
+  assert.equal(min.paths("stage2").length, 0);
+  assert.doesNotMatch(min.deployTarget(), /trigger|flow|CustomLabel/);
+  for (const p of all.paths("all")) assert.notEqual(all.content(p), null, p);
+  assert.equal(labelsFileIsOurs("<fullName>SfToolsE2eHello</fullName>"), true);
+  assert.equal(labelsFileIsOurs("<fullName>SfToolsE2eHello</fullName>\n<fullName>X</fullName>"), false);
 });

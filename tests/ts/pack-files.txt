@@ -13,6 +13,7 @@ dist/commands/metasync.js
 dist/commands/pr.js
 dist/commands/push.js
 dist/commands/release.js
+dist/commands/switch-org.js
 dist/commands/version.js
 dist/core/admin-clone.js
 dist/core/ai-answers.js
@@ -51,6 +52,7 @@ dist/core/promote-check.js
 dist/core/promote.js
 dist/core/push.js
 dist/core/release.js
+dist/core/switch-org.js
 dist/core/toolbox.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
@@ -66,6 +68,7 @@ dist/io/promote-deps.js
 dist/io/push-refs.js
 dist/io/resolve.js
 dist/io/run.js
+dist/io/switch-org-deps.js
 dist/io/temp-dir.js
 dist/io/tool-versions.js
 dist/io/toolbox.js

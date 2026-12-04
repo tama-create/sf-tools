@@ -30,8 +30,12 @@ const always =
   async () =>
     answer;
 
-function deps(launched: string[] = [], folderName = "sf") {
+function deps(launched: string[] = [], folderName = "sf", texts: string[] = [], choices: number[] = []) {
   return {
+    prompts: {
+      text: async () => texts.shift() ?? ("quit" as const),
+      choose: async () => choices.shift() ?? ("quit" as const),
+    },
     folderName,
     cwd: "/w/sf",
     startLauncher: async (dir: string) => {
@@ -112,5 +116,44 @@ test("不正な引数・名前なし・プロジェクトを決められない�
   assert.equal(await runJob(["--owner", "acme", "--project", "shop"], fakeToolbox(respond({})).box, deps(), always("yes")), 1);
   const t = fakeToolbox(respond({}));
   assert.equal(await runJob(["--name", "JOB-1"], t.box, deps(), always("yes")), 1);
-  assert.match(t.err.join("\n"), /プロジェクトを特定できません/);
+  assert.match(t.err.join("\n"), /中断しました/);
+});
+
+test("ジョブ名の入力: 使えない名前は聞き直す", async () => {
+  const t = fakeToolbox(respond({}));
+  const launched: string[] = [];
+  const code = await runJob(["--owner", "acme", "--project", "shop"], t.box, deps(launched, "sf", ["main", "-x", "JOB-1"]), always("yes"));
+  assert.equal(code, 0);
+  assert.deepEqual(launched, ["JOB-1/force-shop"]);
+  assert.match(t.err.join("\n"), /環境ブランチ・管理者用のブランチの名前のため/);
+});
+
+test("ジョブ名の入力: 同名のブランチで N なら、別の名前を聞き直す", async () => {
+  const t = fakeToolbox((c) => {
+    const a = c.args.join(" ");
+    if (a === "api repos/acme/force-shop/branches/OLD") return result();
+    if (a.startsWith("api repos/acme/force-shop/branches/OLD --jq")) return result({ stdout: "x\n" });
+    return respond({})(c);
+  });
+  const answers: (Answer | "need")[] = ["no", "yes"];
+  const ask: Ask = async () => answers.shift() ?? "no";
+  assert.equal(await runJob(["--owner", "acme", "--project", "shop"], t.box, deps([], "sf", ["OLD", "JOB-1"]), ask), 0);
+  assert.ok(t.calls.some((c) => c.args.includes("ref=refs/heads/JOB-1")));
+});
+
+test("AI 操作: ジョブ名がなければ、入力の代わりに 20", async () => {
+  const t = fakeToolbox(respond({}), [], { SF_TOOLS_AI: "1" });
+  assert.equal(await runJob(["--owner", "acme", "--project", "shop"], t.box, deps(), always("yes")), 20);
+  assert.match(t.err.join("\n"), /\[確認待ち\] \(名前なし\): ジョブ名/);
+});
+
+test("プロジェクトの特定: gh の候補が 1 つなら自動、XXXX は入力して確認", async () => {
+  const t = fakeToolbox((c) => {
+    const a = c.args.join(" ");
+    if (a === "api user/orgs --jq .[].login") return result({ stdout: "" });
+    if (a === "api user --jq .login") return result({ stdout: "acme\n" });
+    return respond({})(c);
+  });
+  assert.equal(await runJob(["--name", "JOB-1"], t.box, deps([], "sf", ["force-shop"]), always("yes")), 0);
+  assert.ok(t.calls.some((c) => c.args.join(" ") === "repo view acme/force-shop --json name"));
 });

@@ -2,14 +2,24 @@
 // 作業フォルダ（admin・force-* の外）で実行する。オーナーの権限の確認はしない（開発者が毎日使うため。読み書きの権限は GitHub が確かめる）。
 // AI 操作（SF_TOOLS_AI=1）では、gh のログインもランチャーも動かさず、クローンまでで終わる（doc/ai-operation-design.md 11.3）。
 // 質問の名前: job.existing（同名のブランチがあるとき）・job.create（最後の確認）。答えがなければ 20（ブランチの作成・クローンの前）。
-// 未了: 対話（オーナー・プロジェクトの番号選び・入力、ジョブ名の入力、gh auth login）。今は --project・--owner（クローンから 1 つに
-//   決まれば省ける）と --name が必要。ランチャーを開く本体は、sft（引数なし）の移植まで、シェル版の sf-start.sh を呼ぶ
+// プロジェクトの特定: 引数 → 作業フォルダのクローン（1 種類なら自動・複数なら番号で選ぶ）→ 対話（オーナーは gh の候補から、XXXX は入力と確認）。
+// ジョブ名: --name か、入力（使えない名前・同名のフォルダ・N のときは聞き直す。--name のときは中断）。
+// AI 操作では、対話の代わりに確認待ち（名前なし。20）で止まる（AI は --project・--owner・--name を付けて動かす）。
+// 未了: gh auth login（未認証なら、事実を出して止める）。ランチャーを開く本体は、sft（引数なし）の移植まで、シェル版の sf-start.sh を呼ぶ
 import type { Ask } from "./ai-answers.ts";
+import { ghOwnerCandidates } from "./gh-identity.ts";
 import { normalizeProjectName } from "./identity.ts";
 import { discoverClones } from "./origin.ts";
 import type { Toolbox } from "./toolbox.ts";
 
+/** 人に聞く部品（画面。src/ui/prompt.ts）。中断は "quit"（Ctrl+C も含む） */
+export type JobPrompts = {
+  text: (prompt: string) => Promise<string | "quit">;
+  choose: (title: string, items: readonly string[]) => Promise<number | "quit">;
+};
+
 export type JobDeps = {
+  prompts: JobPrompts;
   /** 今いるフォルダの名前（admin・force-* なら止める） */
   folderName: string;
   /** 今いるフォルダの絶対パス（表示用） */
@@ -55,8 +65,34 @@ async function gh(box: Toolbox, args: string[]) {
   return box.run("gh", args).catch(() => null);
 }
 
-/** オーナーと XXXX を決める（引数 → 作業フォルダの直下のジョブフォルダにある force-* のクローンの origin） */
-async function resolveIdentity(box: Toolbox, owner: string, project: string): Promise<{ owner: string; project: string }> {
+/** AI 操作で、対話の代わりに止まる（確認待ち・名前なし） */
+function needInput(box: Toolbox, question: string): never {
+  box.output.err(`[確認待ち] (名前なし): ${question}`);
+  throw new Stop(20, "");
+}
+
+async function askText(box: Toolbox, deps: JobDeps, question: string): Promise<string> {
+  if (box.env("SF_TOOLS_AI") === "1") needInput(box, question);
+  const v = await deps.prompts.text(`  ${question}`);
+  if (v === "quit") throw new Stop(1, "中断しました。");
+  return v;
+}
+
+async function askChoice(box: Toolbox, deps: JobDeps, title: string, items: readonly string[]): Promise<number> {
+  if (box.env("SF_TOOLS_AI") === "1") needInput(box, title);
+  const v = await deps.prompts.choose(title, items);
+  if (v === "quit") throw new Stop(1, "中断しました。");
+  return v;
+}
+
+/** オーナーと XXXX を決める（引数 → 作業フォルダの直下のジョブフォルダにある force-* のクローンの origin → 対話） */
+async function resolveIdentity(
+  box: Toolbox,
+  deps: JobDeps,
+  ask: Ask,
+  owner: string,
+  project: string,
+): Promise<{ owner: string; project: string }> {
   if (owner !== "" && !OWNER_RE.test(owner)) throw new Stop(1, `--owner の形が正しくありません: ${owner}`);
   let name = "";
   if (project !== "") {
@@ -68,17 +104,47 @@ async function resolveIdentity(box: Toolbox, owner: string, project: string): Pr
   const clones = (await discoverClones(box, "."))
     .filter((c) => owner === "" || c.owner === owner)
     .filter((c) => name === "" || c.repo === `force-${name}`);
-  const kinds = [...new Set(clones.map((c) => `${c.owner} ${c.repo}`))];
-  if (kinds.length === 1) {
-    const [o, r] = (kinds[0] as string).split(" ") as [string, string];
-    return { owner: o, project: r.slice("force-".length) };
+  if (clones.length === 1) {
+    const c = clones[0] as { owner: string; repo: string };
+    return { owner: c.owner, project: c.repo.slice("force-".length) };
   }
-  throw new Stop(
-    1,
-    kinds.length === 0
-      ? "プロジェクトを特定できません。--project XXXX --owner OWNER を付けて実行してください。"
-      : `候補が複数あります（${kinds.join("・")}）。--project XXXX --owner OWNER を付けて実行してください。`,
-  );
+  if (clones.length > 1) {
+    const i = await askChoice(
+      box,
+      deps,
+      "このフォルダのクローンから、プロジェクトを選んでください:",
+      clones.map((c) => `${c.owner}/${c.repo}`),
+    );
+    const c = clones[i] as { owner: string; repo: string };
+    return { owner: c.owner, project: c.repo.slice("force-".length) };
+  }
+  // 対話: 決まっていない項目だけ聞く
+  if (owner === "") {
+    const candidates = await ghOwnerCandidates(box, "member");
+    if (candidates.length === 1) owner = candidates[0] as string;
+    else if (candidates.length > 1)
+      owner = candidates[await askChoice(box, deps, "GitHub のオーナーを選んでください:", candidates)] as string;
+    else {
+      for (;;) {
+        const v = await askText(box, deps, "GitHub のオーナー（組織名またはユーザー名）: ");
+        if (OWNER_RE.test(v)) {
+          owner = v;
+          break;
+        }
+        box.output.err(`[WARNING] オーナーの形が正しくありません: ${v}`);
+      }
+    }
+  }
+  while (name === "") {
+    const v = await askText(box, deps, "プロジェクト名（force-XXXX の XXXX）: ");
+    const n = normalizeProjectName(v);
+    if (n === null) {
+      box.output.err(`[WARNING] プロジェクト名の形が正しくありません: ${v}`);
+      continue;
+    }
+    if (await confirm(ask, "", `プロジェクト: ${owner}/force-${n} でよろしいですか？`)) name = n;
+  }
+  return { owner, project: name };
 }
 
 async function confirm(ask: Ask, name: string, question: string): Promise<boolean> {
@@ -98,7 +164,7 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
       `sft job は ${deps.folderName} フォルダからは実行できません。作業フォルダ（ジョブフォルダを置く場所）に移動して実行してください。`,
     );
   }
-  const id = await resolveIdentity(box, arg.owner, arg.project);
+  const id = await resolveIdentity(box, deps, ask, arg.owner, arg.project);
   const repoName = `force-${id.project}`;
   const full = `${id.owner}/${repoName}`;
   err("[INFO] GitHub CLI の認証状態を確認中...");
@@ -117,30 +183,45 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
     );
     throw new Stop(1, `リポジトリが見つかりません: ${full}`);
   }
-  if (arg.name === "") throw new Stop(1, "--name でジョブ名を指定してください（ジョブ名の入力は、まだ移していません）。");
-  const jobName = arg.name;
-  const problem = jobNameProblem(jobName);
-  if (problem !== null) throw new Stop(1, `${problem}`);
-  const repoDir = `${jobName}/${repoName}`;
-  if (box.files.exists(repoDir)) throw new Stop(1, `同名のフォルダがすでに存在します: ${deps.cwd}/${jobName}`);
-
+  // ジョブ名: --name なら 1 回だけ確かめる（合わなければ中断）。入力なら、合うまで聞き直す
+  let jobName = "";
   let useExisting = false;
-  const branch = await gh(box, ["api", `repos/${full}/branches/${jobName}`]);
-  if (branch !== null && branch.code === 0) {
-    err(`[WARNING] GitHub 上に、すでに同名のブランチがあります: ${jobName}`);
-    const last = await gh(box, [
-      "api",
-      `repos/${full}/branches/${jobName}`,
-      "--jq",
-      '.commit.commit.author.name + " / " + .commit.commit.author.date',
-    ]);
-    if (last !== null && last.code === 0 && last.stdout.trim() !== "") err(`[INFO]   最後のコミット: ${last.stdout.trim()}`);
-    err(
-      "[INFO]   自分が作った、clone に失敗したジョブなら、このブランチを使って、続けられます。ほかの人のジョブなら、N で、別のジョブ名にしてください。",
-    );
-    if (!(await confirm(ask, "job.existing", "このブランチを使って、続けますか？"))) throw new Stop(1, "中断しました。");
-    useExisting = true;
+  if (arg.name === "") err("[INFO] ジョブ名を入力してください。（例: JOB-20260323 / q で中断）");
+  for (;;) {
+    const candidate = arg.name !== "" ? arg.name : await askText(box, deps, "ジョブ名：");
+    const problem =
+      jobNameProblem(candidate) ??
+      (box.files.exists(`${candidate}/${repoName}`) ? `同名のフォルダがすでに存在します: ${deps.cwd}/${candidate}` : null);
+    if (problem !== null) {
+      if (arg.name !== "") throw new Stop(1, problem);
+      err(`[WARNING] ${problem}`);
+      continue;
+    }
+    err("[INFO] GitHub ブランチの存在を確認中...");
+    const branch = await gh(box, ["api", `repos/${full}/branches/${candidate}`]);
+    if (branch !== null && branch.code === 0) {
+      err(`[WARNING] GitHub 上に、すでに同名のブランチがあります: ${candidate}`);
+      const last = await gh(box, [
+        "api",
+        `repos/${full}/branches/${candidate}`,
+        "--jq",
+        '.commit.commit.author.name + " / " + .commit.commit.author.date',
+      ]);
+      if (last !== null && last.code === 0 && last.stdout.trim() !== "") err(`[INFO]   最後のコミット: ${last.stdout.trim()}`);
+      err(
+        "[INFO]   自分が作った、clone に失敗したジョブなら、このブランチを使って、続けられます。ほかの人のジョブなら、N で、別のジョブ名にしてください。",
+      );
+      if (!(await confirm(ask, "job.existing", "このブランチを使って、続けますか？"))) {
+        if (arg.name !== "") throw new Stop(1, "中断しました。");
+        err("[WARNING] 別のジョブ名を入力してください。");
+        continue;
+      }
+      useExisting = true;
+    }
+    jobName = candidate;
+    break;
   }
+  const repoDir = `${jobName}/${repoName}`;
   out("  --------------------------------------------------");
   out(`  ジョブ名   : ${jobName}`);
   out(`  ブランチ   : ${jobName}（${full} ${useExisting ? "の、すでにあるブランチを使う" : "から作成"}）`);

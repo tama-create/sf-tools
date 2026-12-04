@@ -96,3 +96,37 @@ test("入力が終わったことを覚えていて、次は待たずに null", 
   assert.equal(await waiting, null);
   assert.equal(await input.readKey("? "), null);
 });
+
+test("1 行の入力: 端末でも Enter までの 1 行（raw モードにしない）", async () => {
+  const modes: boolean[] = [];
+  const source = Object.assign(new PassThrough(), { isTTY: true, setRawMode: (raw: boolean) => modes.push(raw) });
+  const input = terminalInput(source, sink());
+  const waiting = input.readLine("名前: ");
+  source.write("JOB-1\n");
+  assert.equal(await waiting, "JOB-1");
+  assert.deepEqual(modes, []);
+});
+
+test("秘密の入力: * を出し、BS で消し、Enter まで raw のまま。値は画面に出さない", async () => {
+  const modes: boolean[] = [];
+  const source = Object.assign(new PassThrough(), { isTTY: true, setRawMode: (raw: boolean) => modes.push(raw) });
+  const out = sink();
+  const input = terminalInput(source, out);
+  const waiting = input.readSecret("Token: ");
+  source.write("ab");
+  source.write(`x${String.fromCharCode(127)}c\r`);
+  assert.equal(await waiting, "abc");
+  assert.deepEqual(modes, [true, false]);
+  assert.equal(out.written.join("").includes("abc"), false);
+  assert.equal(out.written.filter((w) => w === "*").length, 4);
+});
+
+test("秘密の入力: Ctrl+C は CTRL_C。端末でなければ受け付けない", async () => {
+  const source = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => {} });
+  const input = terminalInput(source, sink());
+  const waiting = input.readSecret("? ");
+  source.write(`a${CTRL_C}`);
+  assert.equal(await waiting, CTRL_C);
+  const pipe = terminalInput(new PassThrough(), sink());
+  assert.equal(await pipe.readSecret("? "), "no-tty");
+});

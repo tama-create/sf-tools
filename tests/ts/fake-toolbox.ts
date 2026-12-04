@@ -64,6 +64,15 @@ export function fakeToolbox(respond: (call: Call) => RunResult = () => result(),
         prompts.push(prompt);
         return keys.shift() ?? null;
       },
+      readLine: async (prompt) => {
+        prompts.push(prompt);
+        return keys.shift() ?? null;
+      },
+      // 秘密の入力も、同じ列から順に返す（"no-tty" を入れると、端末でないときを試せる）
+      readSecret: async (prompt) => {
+        prompts.push(prompt);
+        return keys.shift() ?? null;
+      },
     },
   };
   return { box, calls, files, out, err, prompts };

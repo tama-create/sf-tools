@@ -85,4 +85,5 @@ dist/io/toolbox.js
 dist/io/update-cli-deps.js
 dist/launch.js
 dist/ui/confirm.js
+dist/ui/prompt.js
 package.json

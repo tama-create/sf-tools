@@ -5,9 +5,21 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { JobDeps } from "../core/job.ts";
+import type { Toolbox } from "../core/toolbox.ts";
+import { chooseNumber, readOrQuit } from "../ui/prompt.ts";
 
-export function realJobDeps(): JobDeps {
+export function realJobDeps(box: Toolbox): JobDeps {
   return {
+    prompts: {
+      text: async (prompt) => {
+        const r = await readOrQuit(box.input, prompt);
+        return r.kind === "text" ? r.value : "quit";
+      },
+      choose: async (title, items) => {
+        const r = await chooseNumber(box.input, box.output, title, items);
+        return r.kind === "chosen" ? r.index : "quit";
+      },
+    },
     folderName: basename(process.cwd()),
     cwd: process.cwd(),
     startLauncher: (repoDir) => {

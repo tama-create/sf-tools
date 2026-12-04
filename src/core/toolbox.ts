@@ -69,6 +69,13 @@ export type Input = {
    * Ctrl+C は、文字コード 3 の 1 文字
    */
   readKey: (prompt: string) => Promise<string | null>;
+  /** 問いを出して、Enter までの 1 行を返す（端末でも 1 行。前後の空白は除く）。入力が終わっていれば null */
+  readLine: (prompt: string) => Promise<string | null>;
+  /**
+   * 表示しない入力（打った文字の代わりに * を出す。画面にもログにも出さない: 設計 5.5）。Enter で終わる。
+   * 端末でなければ、表示を止められないので受け付けず "no-tty"。Ctrl+C は文字コード 3 の 1 文字。入力が終わっていれば null
+   */
+  readSecret: (prompt: string) => Promise<string | null | "no-tty">;
 };
 
 export type Toolbox = {

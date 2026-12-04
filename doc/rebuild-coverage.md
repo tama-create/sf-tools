@@ -41,7 +41,7 @@
 | `lib/admin-clone.sh` の `clone_matches_repo`・`state_matches_repo` | `test_clone_matches_repo`・`test_state_matches_repo`・`..._case_insensitive` | `src/core/admin-clone.ts` | `tests/ts/admin-clone.test.ts` |
 | 同 `mark_setup_complete`・`clear_setup_mark`・`clone_setup_completed` | `test_setup_complete_mark`・`test_clone_setup_completed` | 同上 | 同上 |
 | `lib/identity.sh` の `gh_owner_candidates`・`gh_existing_projects` | `test_gh_owner_candidates` | `src/core/gh-identity.ts` の `ghOwnerCandidates`・`ghExistingProjects` | `tests/ts/gh-identity.test.ts` |
-| 同 `prompt_project_identity`・`resolve_init_identity`・`resolve_job_identity`・`_pick_from_list` | `test_init_identity_*`・`test_job_identity*`・`test_pick_from_list_decimal` | 未着手（画面の入力を使う。入力の部品が決まる段階 3 で移す） | 段階 3 |
+| 同 `prompt_project_identity`・`resolve_init_identity`・`resolve_job_identity`・`_pick_from_list` | `test_init_identity_*`・`test_job_identity*`・`test_pick_from_list_decimal` | `resolve_job_identity` → `src/core/job.ts`・`resolve_init_identity`・`prompt_project_identity` → `src/core/project-create.ts` の `resolveIdentity`・`_pick_from_list` → `src/ui/prompt.ts` の `chooseNumber` | `tests/ts/job.test.ts`・`tests/ts/project-create.test.ts`・`tests/ts/prompt.test.ts` |
 
 ### 2.3 マニフェスト（package.xml）
 

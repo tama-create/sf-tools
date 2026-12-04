@@ -1,8 +1,9 @@
-// sft log の外の部品の本物（lib/apexlog.js の場所・印のフォルダのロック・一時フォルダ）。テストは、偽物を渡す
+// sft log の外の部品の本物（lib/apexlog.js の場所・印のフォルダのロック・一時フォルダ・プロセスの生死）。テストは、偽物を渡す
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { CollectorDeps } from "../core/log-collector.ts";
 import { type LogPullDeps, RUNTIME_SELF } from "../core/log-pull.ts";
 import type { LogSummarizeDeps } from "../core/log-summarize.ts";
 import type { Toolbox } from "../core/toolbox.ts";
@@ -14,7 +15,7 @@ export function realLogSummarizeDeps(box: Toolbox): LogSummarizeDeps {
   return { apexlogJs: box.env("SF_APEXLOG_JS") || fileURLToPath(new URL("../../lib/apexlog.js", import.meta.url)) };
 }
 
-function pidAlive(pid: number): boolean {
+export function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -71,5 +72,11 @@ export function realLogPullDeps(box: Toolbox): LogPullDeps {
     lock: folderLock(),
     makeTempDir: () => mkdtempSync(join(tmpdir(), "sft-log-")),
     removeDir: (path) => rmSync(path, { recursive: true, force: true }),
+    pidAlive,
   };
+}
+
+/** 取得役（同じプロセスの中で動く）の部品 */
+export function realCollectorDeps(box: Toolbox): CollectorDeps {
+  return { ...realLogPullDeps(box), pid: process.pid, pidAlive };
 }

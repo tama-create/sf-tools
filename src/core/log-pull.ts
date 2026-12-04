@@ -1,8 +1,9 @@
 // sft log pull: 新しいデバッグログを組織から取り、AI が最初に読む要約（logs/apex/latest.md）を作る。
 // sf-log.sh pull（phases/log/pull.sh の 8 章・phases/log/fetch.sh の 7 章）の、取得役がいないときの道の移し先。組織には書き込まない。
 //   1. 接続先（-o > SF_TARGET_ORG > sf org display）。予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID
-//   2. 別の取得役・別の環境（シェル版の sf-log.sh）が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が
-//      node 以外・.collector の STARTED が 12 時間以内で HEARTBEAT が 30 分以内）。シェル版の取得役への依頼（requests/）は、移さない
+//   2. 取得役（node。log-collector.ts）が生きていれば、自分では取らず、依頼（requests/pull.<ID>）を置いて、応答（done.<ID>）を最大 90 秒待つ。
+//      別の環境（シェル版の sf-log.sh）が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が
+//      node 以外・.collector の STARTED が 12 時間以内で HEARTBEAT が 30 分以内）
 //   3. しおり（.state）が別の組織・ユーザーのものなら、今から取り直す（LAST_FETCH = 30 分前・要約のしおり = 今の目録の最後）
 //   4. 取得のロック（.fetch.lock。最大 90 秒）を持ち、しおり（LAST_FETCH・LAST_FETCH_ID）から古い順に取る（1 回 50 本・最大 4 回）。
 //      一覧は全ユーザーの見出し（画面・ログに出さない）、本文は自分のログだけを保存する。取りたいログより新しいログがすべて自分のもの
@@ -12,7 +13,7 @@
 //   6. 要約のロック（.read.lock。最大 90 秒）を持って要約し（log-summarize.ts の writeSummary）、しおりを進める
 //      （--since・ロックが取れないときは進めない）
 // ロックは「PID 環境 時刻」の印のフォルダ（シェル版と同じ形。環境は node。シェル版からは別の環境に見えるので、10 分で古いとみなされる）。
-// 未了: 取得役（ランチャーの裏で取り続ける）・取得役への依頼・古い .state（LAST_READ・LAST_READ_IDS）からの移し替え・sf の更新を待つこと
+// 未了: 古い .state（LAST_READ・LAST_READ_IDS）からの移し替え・sf の更新を待つこと
 import { isReservedOrgAlias } from "./branches.ts";
 import { ID_RE, ISO_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select.ts";
 import { readOrgUser } from "./log-status.ts";
@@ -25,6 +26,8 @@ export type LogPullDeps = LogSummarizeDeps & {
   lock: { take: (path: string, tries: number) => Promise<boolean>; drop: (path: string) => void };
   makeTempDir: () => string;
   removeDir: (path: string) => void;
+  /** プロセスが生きているか（取得役（node）への依頼に使う）。省くと、取得役に頼まない */
+  pidAlive?: (pid: number) => boolean;
 };
 
 const APEX = "logs/apex";
@@ -383,6 +386,37 @@ export function otherHandler(box: Toolbox): string | null {
   return null;
 }
 
+const REQ_DIR = `${APEX}/requests`;
+const PULL_WAIT = 90;
+
+/** 生きている取得役（node）の PID と組織。いなければ null */
+function liveNodeCollector(box: Toolbox, deps: LogPullDeps): { pid: string; org: string } | null {
+  const col = read(box, COLLECTOR_F);
+  const pid = kvGet(col, "PID");
+  if (kvGet(col, "RUNTIME") !== RUNTIME_SELF || !/^[0-9]+$/.test(pid) || !deps.pidAlive?.(Number(pid))) return null;
+  return { pid, org: kvGet(col, "ORG") };
+}
+
+/** 取得役に取得を頼み、自分の ID の応答を最大 90 秒待つ（依頼は ID つきのファイル）。ok / error / timeout */
+export async function requestCollector(box: Toolbox, deps: LogPullDeps, pid: string): Promise<"ok" | "error" | "timeout"> {
+  const at = Math.floor(box.clock.now().getTime() / 1000);
+  const id = `${at}_${Math.floor(Math.random() * 1_000_000)}_${pid}`;
+  box.files.makeDir(REQ_DIR);
+  box.files.writeText(`${REQ_DIR}/pull.${id}`, `AT=${at}\n`);
+  for (let i = 0; i < PULL_WAIT; i++) {
+    const done = `${REQ_DIR}/done.${id}`;
+    if (box.files.exists(done)) {
+      const res = kvGet(read(box, done), "RESULT");
+      box.files.removeFile(done);
+      return res === "ok" ? "ok" : "error";
+    }
+    if (!deps.pidAlive?.(Number(pid))) break;
+    await box.clock.sleep(1000);
+  }
+  box.files.removeFile(`${REQ_DIR}/pull.${id}`);
+  return "timeout";
+}
+
 class Stop extends Error {
   readonly code: number;
   constructor(code: number, message: string) {
@@ -413,7 +447,8 @@ async function pull(args: readonly string[], box: Toolbox, deps: LogPullDeps): P
   if (kind === 2) throw new Stop(1, `${org} の組織の種類を確認できないため、ログを取りません。`);
   const user = await readOrgUser(box, org);
   if (typeof user === "string") throw new Stop(1, `ユーザーの情報を取得できません（${user}）。`);
-  const other = otherHandler(box);
+  const collector = liveNodeCollector(box, deps);
+  const other = collector === null ? otherHandler(box) : null;
   if (other !== null) throw new Stop(1, `${other}。そちらで pull してください（sf-log.sh pull）。`);
   const ctx: Ctx = { box, deps, org, userId: user.userId };
   box.files.makeDir(APEX);
@@ -437,6 +472,32 @@ async function pull(args: readonly string[], box: Toolbox, deps: LogPullDeps): P
   }
 
   const notes: string[] = [];
+  if (collector !== null) {
+    // 取得役が生きている → 自分では取らず、取得役に頼む（組織から取って、しおりを書くのは取得役だけ）
+    if (collector.org !== org) throw new Stop(1, `取得役が、別の組織（${collector.org}）で動いています（PID ${collector.pid}）。`);
+    const res = await requestCollector(box, deps, collector.pid);
+    const status = read(box, STATUS_F);
+    if (res === "ok") {
+      notes.push(`取得役: 動作中（最後の取得 ${kvGet(status, "LAST_FETCH")}）`);
+      const late = kvGet(status, "LATE_WARNING");
+      if (late !== "") notes.push(late);
+    } else if (res === "error") {
+      notes.push(`取得役: 直前の取得に失敗しています（${LOG_FILE} を参照）。手元にある分で要約しました`);
+    } else {
+      box.output.err(`[WARNING] 取得役の取り込みが、${PULL_WAIT} 秒で終わりませんでした。手元にある分で要約します。`);
+      notes.push(
+        `取り込みが終わっていません（残り約 ${kvGet(status, "BACKLOG")} 本）。手元にある分で要約しました。少し待って、もう一度 pull してください`,
+      );
+    }
+  } else {
+    await fetchDirect(ctx, notes);
+  }
+  return summarize(box, deps, parsed, notes);
+}
+
+/** 取得役がいない: 自分で取る（取得のロックを持つ。最大 90 秒待つ） */
+async function fetchDirect(ctx: Ctx, notes: string[]): Promise<void> {
+  const { deps } = ctx;
   if (!(await deps.lock.take(FETCH_LOCK, 450)))
     throw new Stop(1, `取得のロックを取れませんでした（${FETCH_LOCK}。ほかの取得が終わりません）。`);
   let result: "done" | "more" | "fail" = "done";
@@ -455,6 +516,9 @@ async function pull(args: readonly string[], box: Toolbox, deps: LogPullDeps): P
   if (result === "fail") throw new Stop(1, `ログを取得できませんでした（${LOG_FILE} を参照）。`);
   if (result === "more") notes.push("取り込みの残りがあります（200 本を超えました）。もう一度 sft log pull を実行すると、続きを取ります。");
   notes.push("取得役: 動いていません（この pull が、組織から直接取りました）");
+}
+
+async function summarize(box: Toolbox, deps: LogPullDeps, parsed: { max: number; since: number | null }, notes: string[]): Promise<number> {
   const now = read(box, STATE_F);
   if (kvGet(now, "TRACE_FLAG_ID") === "") {
     const status = read(box, STATUS_F);

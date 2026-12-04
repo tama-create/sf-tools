@@ -46,6 +46,7 @@ dist/core/job.js
 dist/core/launcher-status.js
 dist/core/lines.js
 dist/core/log-auto.js
+dist/core/log-collector.js
 dist/core/log-format.js
 dist/core/log-pull.js
 dist/core/log-select.js

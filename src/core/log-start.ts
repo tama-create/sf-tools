@@ -209,7 +209,8 @@ function localHm(iso: string): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-function countToday(box: Toolbox): number {
+/** 今日（PC のタイムゾーン）のフォルダにあるログの本数 */
+export function countToday(box: Toolbox): number {
   const d = box.clock.now();
   const p = (n: number) => String(n).padStart(2, "0");
   return box.files.listDir(`${APEX}/${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`).filter((n) => n.endsWith(".log")).length;

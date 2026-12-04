@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 終了コード | 5.1 | 共通の 0・1・20・130 は、`src/core/exit-codes.ts` にある。コマンドごとの意味のあるコードは、コマンドを移すときに表にする | 段階 2 以降（コマンドごと） |
 | 確認の質問の名前 | 5.4 | 一覧は 3.5（`doc/ai-operation-design.md` 4.1 の名前と、移した先）。名前のない確認は、AI 操作では答えで進めない（確認待ち 20） | 済み（新しい確認を足すときに、3.5 に足す） |
-| 環境変数と Actions の Variables | 2.2 | 未着手。段階 1 の部品は、環境変数を読まない（`SF_CHECK_IGNORE_CAPABILITY` は、呼ぶ側が `ignore` で渡す） | 段階 2 以降 |
+| 環境変数と Actions の Variables | 2.2 | 一覧は 3.6（シェル版の `SF_*` の、引き継ぎ・新設・不要の分け）。段階 1 の部品は、環境変数を読まない（`SF_CHECK_IGNORE_CAPABILITY` は、呼ぶ側が `ignore` で渡す） | 済み（足すときに、3.6 に足す） |
 | ログの形 | 5.3 | 段階 0 で、`src/core/log-format.ts` に移し、テスト済み | 済み |
 | `sf-refresh` と `sf-project` の手順 | 2.4 | `sf-refresh` は `sft doctor` に移した（下の表）。`sf-project` は create・status・verify・reconnect・add-tier・remove-tier を移した（upgrade は未着手） | 段階 4・5 |
 
@@ -154,6 +154,21 @@
 | `push.message` | `sf-push.sh` | `src/core/push.ts` | 確認待ちの名前だけ（答えでは渡せない。`-m` で渡す） |
 | `update.sftools` | `lib/project.sh`（sf-tools が古いとき） | なし（外した） | sft は版を固定し、自分を更新しない（設計 2.4.2）。答えに書いてあっても、使われない |
 | `log.start`・`log.replace` | `sf-log.sh start`（名前なし。AI は動かさない: D） | `src/core/log-start.ts` | 新しい名前。手動の取り始めの確認と、ほかの TraceFlag の置き換え（`-y` で省く） |
+
+### 3.6 環境変数（設計書 2.2。`SF_*` のもの）
+
+| 分け | 名前 | 備考 |
+|---|---|---|
+| 同じ名前で引き継いだ | `SF_TARGET_ORG`・`SF_TOOLS_AI`・`SF_TOOLS_ANSWERS`・`SF_DEPLOY_CONFIRMED`・`SF_VERIFY_CONFIRMED`・`SF_CHECK_CAPABILITY_FILE`・`SF_CHECK_IGNORE_CAPABILITY`・`SF_TYPECHECK_CHANGESET_FILE`・`SF_LOG_INTERVAL` | 利用者・AI・ワークフローが渡すもの |
+| 同 | `SF_INIT_SYNC_TIMEOUT`・`SF_INIT_VERIFY_ASK`・`SF_INIT_JWT_RETRIES`・`SF_INIT_JWT_INTERVAL`・`SF_INIT_PUSH_TOKEN` | `sft project`。`SF_INIT_PUSH_TOKEN` は、push のときに git の認証ヘルパーへ渡すだけ（外からは読まない） |
+| 同 | `SF_METASYNC_NODE`・`SF_METASYNC_RETRY_WAIT`・`SF_METASYNC_VIS_RETRY_WAIT`・`SF_METASYNC_DETECT`・`SF_METASYNC_EXTRA`・`SF_METASYNC_FINGERPRINT`・`SF_METASYNC_SECRET_SCAN` | `sft metasync` |
+| 同 | `SF_TOOLS_JAVA_CHECK_STAMP`・`SF_TOOLS_JAVA_MIN_MAJOR`・`SF_TOOLS_SKIP_JAVA_CHECK`・`SF_TOOLS_SKIP_VSCODE_CHECK`・`SF_TOOLS_SF_BROKEN_MARK`・`SF_TOOLS_UPGRADE_LOCK`・`SF_TOOLS_ORG_DISPLAY_TRIES`・`SF_TOOLS_ORG_DISPLAY_WAIT` | 手元の確認の場所・省略（テストで差し替える） |
+| Actions の Variables | `SF_TOOLS_BRANCH` | 検証環境の印（`development`）。`sft project create`・`status`・`verify` が読み書きする |
+| 新しく足した | `SF_APEXLOG_JS`・`SF_METASYNC_JS`・`SF_TYPECHECK_JS`・`SF_METASYNC_CONFIG_DIR`・`SF_TOOLS_RELEASE_TEMPLATE_DIR`・`SF_TOOLS_WORKFLOW_TEMPLATE_DIR` | 部品・雛形の場所（開発とテストのため。既定は sft の中） |
+| 要らなくなった（プロセスの間の受け渡し） | `SF_INIT_ENV_FILE`・`SF_INIT_PROGRESS_FILE`・`SF_INIT_MODE`・`SF_INIT_OWNER`・`SF_INIT_PROJECT`・`SF_INIT_RESTARTED`・`SF_INIT_RUNNING`・`SF_INIT_TIER_RESUME`・`SF_INIT_TOOLS_CHECKED_BRANCH`・`SF_PROJECT_SELF`・`SF_SYNC_WF_RESTARTED`・`SF_LAUNCHER_ACTIVE`・`SF_LAUNCHER_BG_HEAD`・`SF_LAUNCHER_BG_PID`・`SF_LAUNCHER_BG_STATUS`・`SF_LOG_OWNER`・`SF_LOG_LEAVE`・`SF_LOG_SH`・`SF_TOOLS_ENV_LOGGED`・`SF_PROMOTE_CHECK_CMD` | 1 つのプロセスの中で、引数や値で渡す（6.3） |
+| 要らなくなった（シェルの中の値） | `SF_ORG_JWT_OUT`・`SF_ORG_URL_LOGIN`・`SF_ORG_URL_TEST`・`SF_RESERVED_ORG_ALIASES`・`SF_HOOK_MARKER`・`SF_BROKEN_MARK` | 環境変数ではなく、シェルの変数・定数だったもの。TypeScript では定数・戻り値 |
+| 外した | `SF_TOOLS_DIR`・`SF_TOOLS_SF_CHECK_STAMP` | sft は自分を更新しない（版の固定: 2.4.2）。sf の確認は、シェル版の sf-refresh.sh と同じく毎回（記録は使わない） |
+| 外した（テスト用） | `SF_LOG_MAX_SECONDS`・`SF_LOG_TEST_FAST`・`SF_LOG_TEST_RUNTIME`・`SF_TOOLS_SKIP_ENV_VERSIONS` | テストは、偽の時計・偽の道具の箱で差し替える（環境は node に決まっている） |
 
 ## 4. 外した決まり
 

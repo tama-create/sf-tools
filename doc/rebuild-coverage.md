@@ -10,7 +10,7 @@
 | 項目 | 設計書の章 | 状態 | 担当の段階 |
 |---|---|---|---|
 | 終了コード | 5.1 | 共通の 0・1・20・130 は、`src/core/exit-codes.ts` にある。コマンドごとの意味のあるコードは、コマンドを移すときに表にする | 段階 2 以降（コマンドごと） |
-| 確認の質問の名前 | 5.4 | 未着手。`doc/ai-operation-design.md` の一覧を、確認を移すときに、この表へ写す | 段階 3 以降 |
+| 確認の質問の名前 | 5.4 | 一覧は 3.5（`doc/ai-operation-design.md` 4.1 の名前と、移した先）。名前のない確認は、AI 操作では答えで進めない（確認待ち 20） | 済み（新しい確認を足すときに、3.5 に足す） |
 | 環境変数と Actions の Variables | 2.2 | 未着手。段階 1 の部品は、環境変数を読まない（`SF_CHECK_IGNORE_CAPABILITY` は、呼ぶ側が `ignore` で渡す） | 段階 2 以降 |
 | ログの形 | 5.3 | 段階 0 で、`src/core/log-format.ts` に移し、テスト済み | 済み |
 | `sf-refresh` と `sf-project` の手順 | 2.4 | `sf-refresh` は `sft doctor` に移した（下の表）。`sf-project` は create・status・verify・reconnect・add-tier・remove-tier を移した（upgrade は未着手） | 段階 4・5 |
@@ -141,6 +141,19 @@
 | 今（シェル） | 新しい形 |
 |---|---|
 | `templates/.gitignore`（npm の公開物に入らない: 設計書 15 章の 11） | `templates/gitignore.template`。リポジトリ作成の Phase 3 が `.gitignore` に戻す（済み。force-* に置かれる結果は変わらない） |
+
+### 3.5 確認の質問の名前（設計書 5.4）
+
+名前は `<コマンド>.<質問>`。答えは `SF_TOOLS_ANSWERS`（`src/core/ai-answers.ts`）。名前のない確認（管理者向けの `sft project`・`sft admin`・`sft metasync`・リリースの確認など）は、AI 操作では答えで進めず、確認待ち（20）で止まる（シェル版の名前のない `ask_yn` と同じ）。
+
+| 名前 | 今（シェル） | 新しい形 | 備考 |
+|---|---|---|---|
+| `deploy.force` | `sf-deploy.sh` | `src/core/deploy.ts` | 答えのあと `SF_DEPLOY_CONFIRMED=1` で、リリースの確認を省く（今と同じ） |
+| `pr.create` | `sf-pr.sh` | `src/core/pr.ts` | |
+| `job.existing`・`job.create` | `sf-job.sh` | `src/core/job.ts` | |
+| `push.message` | `sf-push.sh` | `src/core/push.ts` | 確認待ちの名前だけ（答えでは渡せない。`-m` で渡す） |
+| `update.sftools` | `lib/project.sh`（sf-tools が古いとき） | なし（外した） | sft は版を固定し、自分を更新しない（設計 2.4.2）。答えに書いてあっても、使われない |
+| `log.start`・`log.replace` | `sf-log.sh start`（名前なし。AI は動かさない: D） | `src/core/log-start.ts` | 新しい名前。手動の取り始めの確認と、ほかの TraceFlag の置き換え（`-y` で省く） |
 
 ## 4. 外した決まり
 

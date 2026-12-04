@@ -5,7 +5,7 @@
 // プロジェクトの特定: 引数 → 作業フォルダのクローン（1 種類なら自動・複数なら番号で選ぶ）→ 対話（オーナーは gh の候補から、XXXX は入力と確認）。
 // ジョブ名: --name か、入力（使えない名前・同名のフォルダ・N のときは聞き直す。--name のときは中断）。
 // AI 操作では、対話の代わりに確認待ち（名前なし。20）で止まる（AI は --project・--owner・--name を付けて動かす）。
-// 未了: gh auth login（未認証なら、事実を出して止める）。ランチャーを開く本体は、sft（引数なし）の移植まで、シェル版の sf-start.sh を呼ぶ
+// 未了: gh auth login（未認証なら、事実を出して止める）。クローンのあとは、sft（引数なし）と同じ起動の準備とランチャー（src/commands/start.ts）
 import type { Ask } from "./ai-answers.ts";
 import { ghOwnerCandidates } from "./gh-identity.ts";
 import { normalizeProjectName } from "./identity.ts";
@@ -24,7 +24,7 @@ export type JobDeps = {
   folderName: string;
   /** 今いるフォルダの絶対パス（表示用） */
   cwd: string;
-  /** クローン先でランチャーを開く（閉じるまで戻らない）。戻り値は終了コード。起動できなければ null */
+  /** クローン先で、組織に接続してランチャーを開く（sft の引数なしと同じ。閉じるまで戻らない）。戻り値は終了コード。起動できなければ null */
   startLauncher: (repoDir: string) => Promise<number | null>;
 };
 
@@ -257,11 +257,11 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
   err(`[SUCCESS] クローン完了: ${deps.cwd}/${repoDir}`);
   if (ai) {
     err(`[SUCCESS] ジョブの準備ができました: ${deps.cwd}/${repoDir}`);
-    err("[INFO] ランチャー（sf-start.sh）は、人がそのフォルダで実行します（AI 操作では動かしません）。");
+    err("[INFO] ランチャー（sft）は、人がそのフォルダで実行します（AI 操作では動かしません）。");
     return 0;
   }
   const code = await deps.startLauncher(repoDir);
-  if (code !== 0) throw new Stop(1, "sf-start.sh の実行に失敗しました。");
+  if (code !== 0) throw new Stop(1, "sft（組織への接続とランチャー）の実行に失敗しました。");
   return 0;
 }
 

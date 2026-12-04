@@ -1,11 +1,11 @@
 // sft switch-org: 接続する組織を切り替える（bin/sf-switch-org.sh の移し先）。
 // 手元の接続設定（.sf/config.json・.sfdx/sfdx-config.json）を退避してから消し、ログインからやり直させる（deps.relogin）。
 // やり直しが失敗し、新しい設定が書かれていなければ、退避した元の設定を戻す（設定がないまま終わらないため）。
-// 未了: ログインのやり直しの本体（sf-start.sh を FORCE_RELOGIN=1 で動かす）は、sft（引数なし）の移植までシェル版を呼ぶ（src/io/switch-org-deps.ts）
+// ログインのやり直しの本体は、sft の起動の準備と同じ loginOrg（src/core/start.ts。エイリアスの入力から）
 import type { Toolbox } from "./toolbox.ts";
 
 export type SwitchOrgDeps = {
-  /** ログインからやり直す（接続済みでも、エイリアスの入力から）。戻り値は終了コード。起動できなければ null */
+  /** ログインからやり直す（接続済みでも、エイリアスの入力から）。戻り値は終了コード。動かせなければ null */
   relogin: (args: readonly string[]) => Promise<number | null>;
   /** 今いるフォルダの名前（force-* でなければ止める。lib/common.sh の確認と同じ） */
   folderName: string;

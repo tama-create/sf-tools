@@ -6,13 +6,12 @@
 //   値は、ログにも画面にも出さない（コンシューマーキーは伏せ字。秘密鍵とコンシューマーキーは、gh の標準入力で渡す）
 import type { Ask } from "./ai-answers.ts";
 import { contentLines } from "./branches.ts";
+import { chooseLoginUrl } from "./login-url.ts";
 import { type OrgKind, orgKind, parseOrgInfo } from "./org.ts";
 import { originRepo } from "./origin.ts";
 import type { Toolbox } from "./toolbox.ts";
 
-export const LOGIN_URL = "https://login.salesforce.com";
-export const TEST_URL = "https://test.salesforce.com";
-const URL_RE = /^https:\/\/[A-Za-z0-9.-]+\.(salesforce\.com|force\.com)(\/\S*)?$/;
+export { LOGIN_URL, TEST_URL } from "./login-url.ts";
 
 export type SecretPrompts = {
   /** 空でない 1 行（q で中断は "quit"） */
@@ -109,47 +108,12 @@ async function setPrivateKey(box: Toolbox, full: string, path: string): Promise<
   box.output.err("[SUCCESS] SF_PRIVATE_KEY を更新しました。");
 }
 
-/** ログイン先（環境変数 SF_INIT_LOGIN_URL_<組織> があれば、聞かない） */
+/** ログイン先（環境変数 SF_INIT_LOGIN_URL_<組織> があれば、聞かない。login-url.ts） */
 async function loginUrl(box: Toolbox, deps: UpdateSecretDeps, org: Org): Promise<string> {
-  const name = `SF_INIT_LOGIN_URL_${org.suffix}`;
-  const preset = box.env(name) ?? "";
-  if (preset !== "") {
-    const url = preset === "login" ? LOGIN_URL : preset === "test" ? TEST_URL : preset.replace(/\/$/, "");
-    if (!URL_RE.test(url)) throw new Stop(1, `${name} の値が、Salesforce のログイン先として正しくありません: ${preset}`);
-    box.output.err(`[INFO]   ${org.label}のログイン先: ${url}（環境変数 ${name} の指定）`);
-    return url;
-  }
-  const hint =
-    org.tier === "main" ? "本番・Developer Edition・Trial など" : "Developer Edition・Trial など（※ Salesforce の本番は、main のみ）";
-  for (const l of [
-    "",
-    `  ▶ ${org.label}（${org.tier}）には、どこからログインしますか？`,
-    `      [1] ${LOGIN_URL}   ${hint}`,
-    `      [2] ${TEST_URL}    Sandbox   ← 安全なおすすめ（本番に影響しません）`,
-    "      [3] 組織の URL を入力する   My Domain（例: https://会社名.my.salesforce.com）",
-  ])
-    box.output.err(l);
-  for (;;) {
-    const ans = await deps.prompts.line("  ▶ 番号を選んでください [Enter=2 / 1 / 3 / q=中断]: ");
-    if (ans === null || ans === "q" || ans === "Q") throw new Stop(1, "中断しました。");
-    let url = "";
-    if (ans === "" || ans === "2") url = TEST_URL;
-    else if (ans === "1") url = LOGIN_URL;
-    else if (ans === "3") {
-      for (;;) {
-        url = (await text(deps, "  組織の URL（q で中断）: ")).replace(/\/$/, "");
-        if (URL_RE.test(url)) break;
-        box.output.err(
-          `[WARNING] 「${url}」は、Salesforce のログイン先の形式ではありません（https:// で始まり、salesforce.com または force.com のドメインです）。`,
-        );
-      }
-    } else {
-      box.output.err("  1・2・3 のいずれかを入力してください（Enter は 2）。");
-      continue;
-    }
-    box.output.err(`[INFO]   ${org.label}のログイン先: ${url}`);
-    return url;
-  }
+  const r = await chooseLoginUrl(box, deps.prompts, { label: org.label, tier: org.tier, envName: `SF_INIT_LOGIN_URL_${org.suffix}` });
+  if ("quit" in r) throw new Stop(1, "中断しました。");
+  if ("error" in r) throw new Stop(1, r.error);
+  return r.url;
 }
 
 /** JWT の接続テスト（一時的なホームの中）→ 組織の種類の確認 → 組織の情報の保存。失敗・つないではいけない組織なら止める */

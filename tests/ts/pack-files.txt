@@ -18,6 +18,7 @@ dist/commands/pr.js
 dist/commands/project.js
 dist/commands/push.js
 dist/commands/release.js
+dist/commands/start.js
 dist/commands/switch-org.js
 dist/commands/update-cli.js
 dist/commands/version.js
@@ -50,6 +51,7 @@ dist/core/log-select.js
 dist/core/log-status.js
 dist/core/log-summarize.js
 dist/core/logger.js
+dist/core/login-url.js
 dist/core/manifest-build.js
 dist/core/mask.js
 dist/core/metadata-types.js
@@ -63,6 +65,7 @@ dist/core/promote-check.js
 dist/core/promote.js
 dist/core/push.js
 dist/core/release.js
+dist/core/start.js
 dist/core/switch-org.js
 dist/core/test-types.js
 dist/core/toolbox.js

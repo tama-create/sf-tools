@@ -54,3 +54,17 @@ export async function chooseNumber(input: Input, output: Output, title: string, 
     }
   }
 }
+
+/** ログイン先の選択（core/login-url.ts）などに渡す、1 行の入力の組（text: 空は聞き直し・q で "quit" / line: 空も返す） */
+export function loginPrompts(input: Input): {
+  text: (prompt: string) => Promise<string | "quit">;
+  line: (prompt: string) => Promise<string | null>;
+} {
+  return {
+    text: async (prompt) => {
+      const r = await readOrQuit(input, prompt);
+      return r.kind === "text" ? r.value : "quit";
+    },
+    line: (prompt) => input.readLine(prompt),
+  };
+}

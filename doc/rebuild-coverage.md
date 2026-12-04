@@ -195,3 +195,4 @@
 | `project create` の完了済みメニューの `verify` が、`project-verify.log` でなく `project-create.log` に記録される | 意図した動き。project-verify.ts の冒頭に、注記する |
 | `sft log pull` で、待っている間に取得役が死ぬと、「90 秒で終わりませんでした」の警告になり、取り直さずに古い分で要約する | 動きは、シェル版と同じ。`dead` の結果を足して、自分で取り直す形は、テストと一緒に直す |
 | `VerifyGh.fileSha` は、gh が 3 回続けて失敗すると、「ファイルなし」と同じ扱い（404 と失敗を区別できない） | 再試行で一時的な失敗は防げる。区別するには、gh の終了コード・標準エラーを返す形にする |
+| 対象が空の版・ワークフローの PR で、`sequence-branch`・`check-branch` が `skip=true` を返すため、規則 R1（前の段階の印）が評価されない | 雛形を `sft ci` に書き換える段階 2 で露出する（いまの yml はシェル版で、同じ動き）。そのとき、空でも `isToolingPath` に当たれば `skip=false` にする（3.1 の wf-release 側の未了と一緒に） |

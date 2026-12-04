@@ -1,0 +1,158 @@
+// ランチャーのテスト（src/core/launcher-status.ts・src/ui/launcher.ts・src/commands/launcher.ts）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { commands } from "../../src/commands/index.ts";
+import { launcherItems } from "../../src/commands/launcher.ts";
+import {
+  apexlogState,
+  apexlogSummary,
+  cleanText,
+  makePaint,
+  parseGitStatus,
+  parseNextStatus,
+  statusLines,
+  targetOrg,
+} from "../../src/core/launcher-status.ts";
+import { type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
+import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
+
+const plain = makePaint(false);
+const HEAD = "a".repeat(40);
+const GIT = `# branch.oid ${HEAD}\n# branch.head JOB-1\n1 .M N... x\n? new.txt\n`;
+
+test("掃除・git の状況・組織・デバッグログの表示", () => {
+  assert.equal(cleanText(`a\u0007b​c‮d﻿e\u009bf`), "abcdef");
+  assert.deepEqual(parseGitStatus(GIT), { branch: "JOB-1", head: HEAD, changes: 2 });
+  assert.deepEqual(parseGitStatus("# branch.oid (initial)\n# branch.head (detached)\n"), { branch: "", head: "", changes: 0 });
+  assert.equal(targetOrg('{"target-org":"dev\\u0007"}'), "dev");
+  assert.equal(targetOrg(`{"target-org":"${"x".repeat(61)}"}`), `${"x".repeat(60)}…`);
+  assert.equal(targetOrg("壊れ"), "");
+  assert.equal(apexlogState("A=1\nSTATE=starting\n"), "starting");
+  assert.deepEqual(apexlogSummary("STATE=collecting\nEXPIRES_AT=18:00\nCOUNT_TODAY=3\nTAKEOVER=1\n", plain), {
+    text: "取得中 (18:00/3本)・別の sf-start から引き継ぎ",
+    warn: "",
+  });
+  assert.equal(apexlogSummary("STATE=error\nREASON=期限切れ\nWARNING=w\n", plain).text, "取れていません（期限切れ）");
+  assert.deepEqual(apexlogSummary("STATE=?\nWARNING=w\n", plain), { text: "", warn: "" });
+  assert.equal(makePaint(true).green("x"), "\u001b[0;32mx\u001b[0m");
+});
+
+test("next-status.txt: 先端のコミット・形が合うときだけ使う", () => {
+  const ok = `HEAD=${HEAD}\nNEXT=staging\nPR=12\nSKIPPED=false\nTIERS=develop staging main\n`;
+  assert.deepEqual(parseNextStatus(ok, HEAD), { next: "staging", pr: "12", skipped: false, tiers: ["develop", "staging", "main"] });
+  assert.equal(parseNextStatus(ok, "b".repeat(40)), null);
+  assert.equal(parseNextStatus(ok.replace("SKIPPED=false", "SKIPPED=x"), HEAD), null);
+  assert.equal(parseNextStatus(ok.replace("NEXT=staging", "NEXT=a b"), HEAD), null);
+  assert.equal(parseNextStatus(ok.replace("PR=12", "PR=1234567890"), HEAD)?.pr, "");
+});
+
+test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブランチ・確かめる案内", () => {
+  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main", "staging"], checking: false, prNumber: 5 };
+  const status = (next: string, pr = "") => `HEAD=${HEAD}\nNEXT=${next}\nPR=${pr}\nSKIPPED=false\nTIERS=develop staging main\n`;
+  let r = statusLines({ ...base, nextStatus: status("staging", "7") }, plain);
+  assert.equal(r.lines[0], "  >> LAUNCHER <<   JOB-1 @ dev ／ 変更 2 件");
+  assert.equal(r.lines[1], `${" ".repeat(19)}Branch: ✓ develop ⇒ ▸ staging (PR #7 発行中) ⇒ × main`);
+  assert.equal(r.wantCheck, false);
+  r = statusLines({ ...base, nextStatus: status("none") }, plain);
+  assert.match(r.lines[1] ?? "", /✓ main {2}\(全段階にリリース済み\)$/);
+  r = statusLines({ ...base, nextStatus: null }, plain);
+  assert.equal(r.wantCheck, true);
+  assert.match(r.lines[1] ?? "", /（5 PullRequest で確かめる）/);
+  assert.match(statusLines({ ...base, nextStatus: null, checking: true }, plain).lines[1] ?? "", /確かめています/);
+  r = statusLines({ ...base, git: { ...base.git, branch: "staging" }, nextStatus: null }, plain);
+  assert.match(r.lines[1] ?? "", /環境ブランチの上です/);
+  r = statusLines({ ...base, git: { branch: "", head: "", changes: 0 }, nextStatus: null, apexlog: "STATE=stopped\n" }, plain);
+  assert.deepEqual(r.lines, ["  >> LAUNCHER <<   （ブランチの上にいません） ／ dev ／ Log: 止まっています。sft で取り始めます"]);
+  r = statusLines({ ...base, nextStatus: `HEAD=${HEAD}\nNEXT=x\nSKIPPED=false\nTIERS=a a\n` }, plain);
+  assert.match(r.lines[1] ?? "", /PullRequest で確かめる/);
+});
+
+function items(log: string[], codes: Record<string, number> = {}): LauncherItem[] {
+  const runOf = (name: string) => async () => {
+    log.push(name);
+    return codes[name] ?? 0;
+  };
+  return [
+    { name: "check", label: "Check", description: "c", group: 0, run: runOf("check") },
+    { name: "pr", label: "PullRequest", description: "p", group: 0, run: runOf("pr") },
+    { name: "switch-org", label: "SwitchOrg", description: "s", group: 1, run: runOf("switch") },
+  ];
+}
+
+const never = () => new Promise<void>(() => {});
+const gitBox = (keys: string[]) => fakeToolbox((c: Call) => (c.args[0] === "status" ? result({ stdout: GIT }) : result()), keys);
+
+test("番号で動かし、結果を 1 行で出し、メニューに戻る。ほかのキー・Ctrl+C は聞き直す。q で 0", async () => {
+  const ran: string[] = [];
+  const t = gitBox(["x", String.fromCharCode(3), "9", "1", "2", "q"]);
+  const deps = { items: items(ran, { pr: 3 }), folderName: "force-x", color: false, tick: never, startPrStatus: null };
+  assert.equal(await runLauncher([], t.box, deps), 0);
+  assert.deepEqual(ran, ["check", "pr"]);
+  const text = t.err.join("\n");
+  assert.match(text, /▶ sft check/);
+  assert.match(text, /✓ Check: 終わりました（成功）/);
+  assert.match(text, /✗ PullRequest: 失敗、または中断しました（終了コード 3）/);
+  assert.match(text, /\[1\] Check {7}c/);
+  assert.match(text, /\n {2}──────────\n {2}\[3\] SwitchOrg/);
+  assert.match(text, /終了しました/);
+  assert.equal(t.prompts.filter((p) => p.includes("番号を入力 (1-3 / q で終了)")).length, 6);
+});
+
+test("入力の終わりで 0。引数・force-* の外は 1", async () => {
+  const deps = { items: items([]), folderName: "force-x", color: false, tick: never, startPrStatus: null };
+  assert.equal(await runLauncher([], gitBox([]).box, deps), 0);
+  assert.equal(await runLauncher(["1"], gitBox([]).box, deps), 1);
+  assert.equal(await runLauncher([], gitBox([]).box, { ...deps, folderName: "x" }), 1);
+});
+
+test("裏の判定: 先端ごとに 1 回だけ頼み、終わったら、入力を待ったまま描き直す", async () => {
+  let started = 0;
+  let finish: () => void = () => {};
+  const t = gitBox([]);
+  let release: (k: string | null) => void = () => {};
+  t.box.input.readKey = (prompt) => {
+    t.prompts.push(prompt);
+    return new Promise((r) => {
+      release = r;
+    });
+  };
+  let ticks = 0;
+  const tick = async () => {
+    ticks++;
+    if (ticks === 1) {
+      finish();
+      return;
+    }
+    if (ticks === 2) {
+      t.files.set("sf-tools/logs/next-status.txt", `HEAD=${HEAD}\nNEXT=main\nPR=\nSKIPPED=false\nTIERS=main\n`);
+      return;
+    }
+    if (ticks === 3) release("q");
+    return never();
+  };
+  const startPrStatus = () => {
+    started++;
+    return new Promise<void>((r) => {
+      finish = r;
+    });
+  };
+  const code = await runLauncher([], t.box, { items: items([]), folderName: "force-x", color: false, tick, startPrStatus });
+  assert.equal(code, 0);
+  assert.equal(started, 1);
+  const text = t.err.join("\n");
+  assert.match(text, /確かめています/);
+  assert.equal(t.prompts.length, 1); // 描き直しても、入力は待ったまま
+});
+
+test("項目は、表の menu の順。VS Code では切り替えの組を出さない", () => {
+  const box = fakeToolbox().box;
+  assert.deepEqual(
+    launcherItems(commands, box).map((i) => i.label),
+    ["Check", "Dryrun", "Deploy", "Push", "PullRequest", "SwitchOrg"],
+  );
+  const vs = fakeToolbox(undefined, [], { TERM_PROGRAM: "vscode" }).box;
+  assert.equal(
+    launcherItems(commands, vs).some((i) => i.label === "SwitchOrg"),
+    false,
+  );
+});

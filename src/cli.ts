@@ -1,6 +1,8 @@
 // sft の本体の入口: 引数を見て、サブコマンドの表から振り分ける。
 // 引数は main の引数で受け取る（process.argv を直接読まない。全体の sft から、中の版へ渡すときに呼ばれるため: 4.2）
+import { basename } from "node:path";
 import { commands } from "./commands/index.ts";
+import { openLauncher } from "./commands/launcher.ts";
 import { commandHelpText, helpText } from "./core/command.ts";
 import { EXIT } from "./core/exit-codes.ts";
 import type { Toolbox } from "./core/toolbox.ts";
@@ -12,7 +14,8 @@ const isHelp = (arg: string | undefined) => arg === "--help" || arg === "-h";
 export async function main(argv: readonly string[], box: Toolbox = realToolbox()): Promise<number> {
   const { output } = box;
   const [sub, ...rest] = argv;
-  // 引数なしは、あとでランチャーになる（段階 4）。それまでは使い方を出す
+  // 引数なし: force-* の中ならランチャーを開く（6.1）。ほかの場所では使い方を出す
+  if (sub === undefined && basename(process.cwd()).startsWith("force-")) return openLauncher(commands, box);
   if (sub === undefined || isHelp(sub)) {
     output.out(helpText(readVersion(), commands));
     return EXIT.ok;

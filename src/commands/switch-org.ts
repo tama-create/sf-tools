@@ -10,5 +10,6 @@ export const switchOrgCommand: Command = {
   users: ["human"],
   exitCodes: [],
   questions: [],
+  menu: { label: "SwitchOrg", order: 7, description: "接続組織を切り替える", group: 1 },
   run: (args, box) => runSwitchOrg(args, box, realSwitchOrgDeps()),
 };

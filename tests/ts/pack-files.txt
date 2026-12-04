@@ -11,6 +11,7 @@ dist/commands/dryrun.js
 dist/commands/hook.js
 dist/commands/index.js
 dist/commands/job.js
+dist/commands/launcher.js
 dist/commands/log.js
 dist/commands/metasync.js
 dist/commands/pr.js
@@ -41,6 +42,7 @@ dist/core/hook-install.js
 dist/core/hook.js
 dist/core/identity.js
 dist/core/job.js
+dist/core/launcher-status.js
 dist/core/lines.js
 dist/core/log-auto.js
 dist/core/log-format.js
@@ -91,5 +93,6 @@ dist/io/update-cli-deps.js
 dist/io/update-secret-deps.js
 dist/launch.js
 dist/ui/confirm.js
+dist/ui/launcher.js
 dist/ui/prompt.js
 package.json

@@ -17,6 +17,7 @@ export const deployCommand: Command = {
   users: ["human", "ai"],
   exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、deploy.force の答えがない）" }],
   questions: ["deploy.force"],
+  menu: { label: "Deploy", order: 3, description: "現在接続中の組織へリリース", group: 0 },
   run: async (args, box) => {
     const human = (q: string) => askYesNo(box.input, q);
     let ask: ReturnType<typeof createAsk>;

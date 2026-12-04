@@ -3,6 +3,7 @@ import type { Command } from "../core/command.ts";
 import { checkCommand } from "./check.ts";
 import { ciCommand } from "./ci.ts";
 import { deployCommand } from "./deploy.ts";
+import { doctorCommand } from "./doctor.ts";
 import { dryrunCommand } from "./dryrun.ts";
 import { hookCommand } from "./hook.ts";
 import { jobCommand } from "./job.ts";
@@ -18,6 +19,7 @@ export const commands: readonly Command[] = [
   checkCommand,
   ciCommand,
   deployCommand,
+  doctorCommand,
   dryrunCommand,
   hookCommand,
   jobCommand,

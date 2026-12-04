@@ -13,7 +13,7 @@
 | 確認の質問の名前 | 5.4 | 未着手。`doc/ai-operation-design.md` の一覧を、確認を移すときに、この表へ写す | 段階 3 以降 |
 | 環境変数と Actions の Variables | 2.2 | 未着手。段階 1 の部品は、環境変数を読まない（`SF_CHECK_IGNORE_CAPABILITY` は、呼ぶ側が `ignore` で渡す） | 段階 2 以降 |
 | ログの形 | 5.3 | 段階 0 で、`src/core/log-format.ts` に移し、テスト済み | 済み |
-| `sf-refresh` と `sf-project` の手順 | 2.4 | 未着手 | 段階 4・5 |
+| `sf-refresh` と `sf-project` の手順 | 2.4 | `sf-refresh` は `sft doctor` に移した（下の表）。`sf-project` は未着手 | 段階 4・5 |
 
 ## 2. 段階 1（共通の中身）の対応表
 
@@ -101,6 +101,7 @@
 | 一方通行の規則の追加（設計 4.3）: 対象が空でも、`sf-tools/package.json`・`package-lock.json`・`.github/workflows/` を変える PR は、前の段階の印を求める（R1） | `src/core/promote.ts` の `isToolingPath`・`src/core/promote-check.ts`（`sft ci promote-check --pr`。`sf-tools/config/` は含めない） | `tests/ts/promote.test.ts`・`tests/ts/promote-check.test.ts`。**未了**: wf-release が、対象が空の版・ワークフローの PR でも、マージ後に印だけ付ける（雛形を `sft ci` に書き換えるときに入れる。入れないと、その PR は前の段階の印がなく止まる） |
 | `sf-metasync.sh` と `phases/metasync/`（順序・Git・確認・終了コード 3/4/5・公開リポジトリの拒否・Slack 通知・検知と指紋で取得を省く判定・取得の再試行・反映の取り消し） | `src/core/metasync.ts`（`sft metasync`。計画・反映・検知・指紋・秘密の検査の本体は、これまでどおり Node の `lib/metasync.js` を `node` で動かす。設計 4.4 の「そのまま」）。実体は `src/io/metasync-deps.ts` | `tests/ts/metasync.test.ts`。**未了**: `lib/metasync.js` と `config/` を npm の公開物に入れる（pack の一覧の見直しと一緒に、公開の直前に行う） |
 | `sf-job.sh`（admin・force-* での拒否・引数とクローンの origin からのプロジェクトの特定・gh の認証・リポジトリの確認・ジョブ名の検査・同名のフォルダ・同名のブランチの確認（job.existing）・最後の確認（job.create）・main からのブランチの作成・core.longpaths 付きのクローン・AI 操作はクローンまで） | `src/core/job.ts`（`sft job`）。実体は `src/io/job-deps.ts` | `tests/ts/job.test.ts`。**未了**: 対話（オーナー・プロジェクトの番号選びと入力・ジョブ名の入力・`gh auth login`）。今は `--name` が必要で、プロジェクトはクローンから 1 つに決まらなければ `--project`・`--owner` が必要。ランチャーは、`sft`（引数なし）の移植まで、シェル版の `sf-start.sh` を呼ぶ |
+| `sf-refresh.sh`（設定ファイルがなければ中断・sf と Java の確認（警告のみ）・フックの設置・リリース管理ディレクトリ・LWC の `npm install`） | `src/core/doctor.ts`（`sft doctor`。フックは、入っているものがこの版と違うときだけ入れ直す）。実体は `src/io/doctor-deps.ts` | `tests/ts/doctor.test.ts`。なくしたもの（設計 2.4.1）: `~/sf-tools` の `git pull`・24 時間ごとの裏の `sf-update-cli.sh`。`.gitmessage` は `sft project create` へ。**未了**: sf・Java の確認の 24 時間の省略・`config/install/release/` を npm の公開物に入れる（公開の直前） |
 | `sf-switch-org.sh`（force-* の確認・接続設定の退避と削除・ログインのやり直し・失敗したら新しい設定がないときだけ元に戻す） | `src/core/switch-org.ts`（`sft switch-org`）。実体は `src/io/switch-org-deps.ts` | `tests/ts/switch-org.test.ts`。**未了**: ログインのやり直しの本体は、`sft`（引数なし）の移植まで、シェル版の `sf-start.sh` を `FORCE_RELOGIN=1` で呼ぶ |
 | `sf-log.sh pull` の後半（目録からの選び方・しおり・件数の上限・要約の書き出し。`phases/log/pull.sh` 8 章） | `src/core/log-select.ts`・`src/core/log-summarize.ts`（`sft log summarize`。要約本体は `lib/apexlog.js`）。実体は `src/io/log-deps.ts` | `tests/ts/log-select.test.ts`・`tests/ts/log-summarize.test.ts`。**未了**: 組織からの取得（fetch・拾い直し）・取得役への依頼・要約のロックとしおりの更新・start/stop/collect/status/auto（シェル版のまま） |
 | `sf-log.sh status`（手元の記録・持ち主の数・自動の答え・目録の本数・組織の TraceFlag とログの本数。`phases/log/status.sh` 10 章） | `src/core/log-status.ts`（`sft log status`。TraceFlag の分け方は `lib/apexlog.js` の tflist と同じ） | `tests/ts/log-status.test.ts`。**未了**: 取得役の行（生死・別の環境の判断。5.6） |

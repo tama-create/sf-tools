@@ -5,6 +5,7 @@ dist/cli.js
 dist/commands/check.js
 dist/commands/ci.js
 dist/commands/deploy.js
+dist/commands/doctor.js
 dist/commands/dryrun.js
 dist/commands/hook.js
 dist/commands/index.js
@@ -29,6 +30,7 @@ dist/core/ci-validate-steps.js
 dist/core/command.js
 dist/core/delegate.js
 dist/core/deploy.js
+dist/core/doctor.js
 dist/core/exit-codes.js
 dist/core/gh-identity.js
 dist/core/hook-install.js
@@ -58,6 +60,7 @@ dist/core/switch-org.js
 dist/core/toolbox.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
+dist/io/doctor-deps.js
 dist/io/hook-install-deps.js
 dist/io/job-deps.js
 dist/io/key-file.js

@@ -5,6 +5,7 @@ dist/cli.js
 dist/commands/check.js
 dist/commands/ci.js
 dist/commands/deploy.js
+dist/commands/dryrun.js
 dist/commands/index.js
 dist/commands/metasync.js
 dist/commands/release.js

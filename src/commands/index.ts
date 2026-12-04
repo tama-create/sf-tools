@@ -3,8 +3,17 @@ import type { Command } from "../core/command.ts";
 import { checkCommand } from "./check.ts";
 import { ciCommand } from "./ci.ts";
 import { deployCommand } from "./deploy.ts";
+import { dryrunCommand } from "./dryrun.ts";
 import { metasyncCommand } from "./metasync.ts";
 import { releaseCommand } from "./release.ts";
 import { versionCommand } from "./version.ts";
 
-export const commands: readonly Command[] = [checkCommand, ciCommand, deployCommand, metasyncCommand, releaseCommand, versionCommand];
+export const commands: readonly Command[] = [
+  checkCommand,
+  ciCommand,
+  deployCommand,
+  dryrunCommand,
+  metasyncCommand,
+  releaseCommand,
+  versionCommand,
+];

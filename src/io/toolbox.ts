@@ -1,5 +1,5 @@
 // 本物の道具の箱（doc/rebuild-design.md 7.2）
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Toolbox } from "../core/toolbox.ts";
 import { terminalInput } from "./keys.ts";
 import { run } from "./run.ts";
@@ -15,6 +15,13 @@ export function realToolbox(): Toolbox {
       exists: (path) => existsSync(path),
       makeDir: (path) => {
         mkdirSync(path, { recursive: true });
+      },
+      listDir: (path) => {
+        try {
+          return readdirSync(path);
+        } catch {
+          return [];
+        }
       },
     },
     clock: { now: () => new Date() },

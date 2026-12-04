@@ -47,6 +47,8 @@ export type Files = {
   appendText: (path: string, text: string) => void;
   exists: (path: string) => boolean;
   makeDir: (path: string) => void;
+  /** フォルダの直下の名前の一覧（ファイルもフォルダも）。フォルダがなければ空 */
+  listDir: (path: string) => string[];
 };
 
 export type Clock = {

@@ -38,6 +38,12 @@ export function fakeToolbox(respond: (call: Call) => RunResult = () => result(),
       },
       exists: (path) => files.has(path),
       makeDir: () => {},
+      listDir: (path) => {
+        const prefix = `${path}/`;
+        const names = new Set<string>();
+        for (const key of files.keys()) if (key.startsWith(prefix)) names.add(key.slice(prefix.length).split("/")[0] as string);
+        return [...names];
+      },
     },
     clock: { now: () => new Date(2026, 11, 1, 9, 5, 7) },
     output: { out: (line) => out.push(line), err: (line) => err.push(line) },

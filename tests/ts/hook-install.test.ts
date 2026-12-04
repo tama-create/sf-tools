@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { HOOK_ENTRY, HOOK_MARKER, hookScript, runHookInstall, runHookRemove } from "../../src/core/hook-install.ts";
+import { HOOK_ENTRY, HOOK_MARKER, hookScript, hookVersionProblem, runHookInstall, runHookRemove } from "../../src/core/hook-install.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 const deps = (made: string[] = []) => ({ nodePath: "/opt/node's/bin/node", makeExecutable: (p: string) => void made.push(p) });
@@ -69,4 +69,26 @@ test("remove: 目印のないフックは消さない", () => {
   t.files.set(".git/hooks/pre-push", "#!/bin/sh\necho mine\n");
   assert.equal(runHookRemove(t.box), 0);
   assert.equal(t.files.has(".git/hooks/pre-push"), true);
+});
+
+const LOCK = "sf-tools/package-lock.json";
+const INSTALLED = "sf-tools/node_modules/@tama-create/sf-tools/package.json";
+const lockOf = (v: string) => JSON.stringify({ packages: { "node_modules/@tama-create/sf-tools": { version: v } } });
+
+test("版の確認: 固定がなければ比べない・同じなら進む", () => {
+  const t = fakeToolbox();
+  assert.equal(hookVersionProblem(t.box), null);
+  t.files.set(LOCK, lockOf("1.2.3"));
+  t.files.set(INSTALLED, JSON.stringify({ version: "1.2.3" }));
+  assert.equal(hookVersionProblem(t.box), null);
+});
+
+test("版の確認: 違う・入っていない・壊れていれば止める", () => {
+  const t = fakeToolbox();
+  t.files.set(LOCK, lockOf("1.2.3"));
+  assert.match(hookVersionProblem(t.box) ?? "", /がありません/);
+  t.files.set(INSTALLED, JSON.stringify({ version: "1.2.2" }));
+  assert.match(hookVersionProblem(t.box) ?? "", /入っている版は 1\.2\.2/);
+  t.files.set(LOCK, "{");
+  assert.match(hookVersionProblem(t.box) ?? "", /JSON として読めません/);
 });

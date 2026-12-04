@@ -3,7 +3,7 @@
 import type { Command } from "../core/command.ts";
 import { EXIT } from "../core/exit-codes.ts";
 import { runPreCommit, runPrePush } from "../core/hook.ts";
-import { runHookInstall, runHookRemove } from "../core/hook-install.ts";
+import { hookVersionProblem, runHookInstall, runHookRemove } from "../core/hook-install.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { realHookInstallDeps } from "../io/hook-install-deps.ts";
 import { readPushRefs } from "../io/push-refs.ts";
@@ -30,6 +30,14 @@ export const hookCommand: Command = {
         `[ERROR] 使い方: hook run <pre-commit|pre-push> / hook install / hook remove${sub === undefined ? "" : `（知らない指定: ${[sub, which, ...rest].filter((x) => x !== undefined).join(" ")}）`}`,
       );
       return EXIT.failure;
+    }
+    if (which === "pre-commit" || which === "pre-push") {
+      // 版の確認（設計 5.7）: 固定の版と入っている版が違えば、事実を出して止める
+      const problem = hookVersionProblem(box);
+      if (problem !== null) {
+        box.output.err(`[ERROR] ${problem} ${which === "pre-commit" ? "コミット" : "プッシュ"}を中止します。`);
+        return EXIT.failure;
+      }
     }
     if (which === "pre-commit") return runPreCommit(box, deps);
     if (which === "pre-push") return runPrePush(box, deps);

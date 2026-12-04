@@ -109,3 +109,37 @@ export function runHookRemove(box: Toolbox): number {
   box.output.out("[SUCCESS] pre-push フックを無効化しました。次回以降の git push 時には、自動検証は行われません。");
   return 0;
 }
+
+/**
+ * フックの実行時の版の確認（設計 5.7）。フックは全体の sft を通らないため、ここで、固定の版（sf-tools/package-lock.json）と、
+ * 入っている版（sf-tools/node_modules/@tama-create/sf-tools/package.json）を比べる。違えば、事実を出して止める（git pull で固定の版が
+ * 変わったあとに、古い版で動き続けないため）。固定の記録（package-lock.json の項目）がなければ、比べない（版を固定していないプロジェクト）。
+ * 戻り値: null = 進んでよい／文字列 = 止める理由
+ */
+export function hookVersionProblem(box: Toolbox): string | null {
+  const lockPath = "sf-tools/package-lock.json";
+  const installedPath = "sf-tools/node_modules/@tama-create/sf-tools/package.json";
+  const readJson = (path: string): Record<string, unknown> | null | "broken" => {
+    if (!box.files.exists(path)) return null;
+    try {
+      const v = JSON.parse(box.files.readText(path));
+      return typeof v === "object" && v !== null && !Array.isArray(v) ? v : "broken";
+    } catch {
+      return "broken";
+    }
+  };
+  const lock = readJson(lockPath);
+  if (lock === null) return null;
+  if (lock === "broken") return `${lockPath} を JSON として読めません。`;
+  const packages = lock.packages as Record<string, { version?: unknown }> | undefined;
+  const locked = packages?.["node_modules/@tama-create/sf-tools"]?.version;
+  if (typeof locked !== "string") return null;
+  const installed = readJson(installedPath);
+  if (installed === null)
+    return `固定の版は ${locked} ですが、${installedPath} がありません（sf-tools フォルダで npm ci を実行してください）。`;
+  if (installed === "broken") return `${installedPath} を JSON として読めません。`;
+  if (installed.version !== locked) {
+    return `固定の版は ${locked} ですが、入っている版は ${String(installed.version)} です（sf-tools フォルダで npm ci を実行してください）。`;
+  }
+  return null;
+}

@@ -13,6 +13,7 @@ dist/commands/job.js
 dist/commands/log.js
 dist/commands/metasync.js
 dist/commands/pr.js
+dist/commands/project.js
 dist/commands/push.js
 dist/commands/release.js
 dist/commands/switch-org.js
@@ -60,6 +61,7 @@ dist/core/release.js
 dist/core/switch-org.js
 dist/core/toolbox.js
 dist/core/update-cli.js
+dist/core/update-workflows.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
 dist/io/doctor-deps.js

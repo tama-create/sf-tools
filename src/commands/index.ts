@@ -10,6 +10,7 @@ import { jobCommand } from "./job.ts";
 import { logCommand } from "./log.ts";
 import { metasyncCommand } from "./metasync.ts";
 import { prCommand } from "./pr.ts";
+import { projectCommand } from "./project.ts";
 import { pushCommand } from "./push.ts";
 import { releaseCommand } from "./release.ts";
 import { switchOrgCommand } from "./switch-org.ts";
@@ -27,6 +28,7 @@ export const commands: readonly Command[] = [
   logCommand,
   metasyncCommand,
   prCommand,
+  projectCommand,
   pushCommand,
   releaseCommand,
   switchOrgCommand,

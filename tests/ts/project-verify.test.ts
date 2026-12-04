@@ -1,0 +1,212 @@
+// sft project verify のテスト（src/core/project-verify.ts・src/core/verify-gh.ts）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Answer, Ask } from "../../src/core/ai-answers.ts";
+import { loginStepNames, runProjectVerify, verifyTiers } from "../../src/core/project-verify.ts";
+import { base64, HELLO_SET, VerifyGh } from "../../src/core/verify-gh.ts";
+import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
+
+type Run = { wf: string; branch: string; base: string; attempt: number; fails: number };
+type World = {
+  branches: string[];
+  vars: Record<string, string>;
+  files: Set<string>;
+  failOnce?: string; // この wf の最初の実行を、1 回だけ失敗にする
+  mergeFails?: boolean;
+  user?: string;
+};
+
+function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<string, string> = {}) {
+  const runs = new Map<number, Run>();
+  const prs = new Map<string, { branch: string; base: string }>();
+  let nextId = 100;
+  let nextPr = 1;
+  const created: string[] = [];
+  const deleted: string[] = [];
+  const add = (wf: string, branch: string, base: string) => {
+    const fails = w.failOnce === wf ? 1 : 0;
+    if (fails) w.failOnce = undefined;
+    runs.set(++nextId, { wf, branch, base, attempt: 1, fails });
+  };
+  const t = fakeToolbox(
+    (c: Call) => {
+      const a = c.args.map(String);
+      if (c.command === "git") return result({ stdout: "https://github.com/acme/force-x.git\n" });
+      const j = a.join(" ");
+      if (a[0] === "api" && a[1] === "user") return result({ stdout: `${w.user ?? "acme"}\n` });
+      if (a[0] === "api" && j.includes("/branches")) return result({ stdout: w.branches.join("\n") });
+      if (a[0] === "variable") {
+        const v = w.vars[a[2] as string];
+        return v === undefined ? result({ code: 1 }) : result({ stdout: `${v}\n` });
+      }
+      if (a[0] === "api" && j.includes("/git/ref/heads/")) return result({ stdout: "sha1\n" });
+      if (a[0] === "api" && j.includes("POST") && j.includes("/git/refs")) {
+        created.push(j.replace(/.*ref=refs\/heads\/(\S+).*/, "$1"));
+        return result({ stdout: "{}" });
+      }
+      if (a[0] === "api" && j.includes("DELETE") && j.includes("/git/refs/heads/")) {
+        deleted.push(j.replace(/.*heads\/(\S+).*/, "$1"));
+        return result({ stdout: "{}" });
+      }
+      if (a[0] === "api" && j.includes("/contents/")) {
+        const path = decodeURIComponent(j.replace(/.*\/contents\/([^? ]+).*/, "$1"));
+        const ref = /\?ref=(\S+)/.exec(j)?.[1];
+        if (a.includes("-X")) return result({ stdout: "{}" });
+        return w.files.has(`${ref}:${path}`) ? result({ stdout: "sha\n" }) : result({ code: 1 });
+      }
+      if (a[0] === "pr" && a[1] === "create") {
+        const n = String(nextPr++);
+        const branch = a[a.indexOf("--head") + 1] as string;
+        const base = a[a.indexOf("--base") + 1] as string;
+        prs.set(n, { branch, base });
+        add("wf-validate.yml", branch, base);
+        return result({ stdout: `https://github.com/acme/force-x/pull/${n}\n` });
+      }
+      if (a[0] === "pr" && a[1] === "merge") {
+        if (w.mergeFails) return result({ code: 1 });
+        const p = prs.get(a[2] as string);
+        if (p) add("wf-release.yml", p.branch, p.base);
+        return result();
+      }
+      if (a[0] === "pr" && a[1] === "list") return result({ stdout: "0\n" });
+      if (a[0] === "workflow" && a[1] === "run") {
+        add(a[2] as string, "main", "main");
+        return result();
+      }
+      if (a[0] === "run" && a[1] === "list") {
+        const wf = a[a.indexOf("--workflow") + 1];
+        const br = a.includes("--branch") ? a[a.indexOf("--branch") + 1] : null;
+        const ids = [...runs].filter(([, r]) => r.wf === wf && (br === null || r.branch === br)).map(([id]) => id);
+        return result({ stdout: `${ids.length > 0 ? Math.max(...ids) : 0}\n` });
+      }
+      if (a[0] === "run" && a[1] === "rerun") {
+        const r = runs.get(Number(a[2]));
+        if (r) {
+          r.attempt++;
+          r.fails = 0;
+        }
+        return result();
+      }
+      if (a[0] === "run" && a[1] === "view") {
+        const r = runs.get(Number(a[2])) as Run;
+        const jq = a[a.indexOf("--jq") + 1] ?? "";
+        if (a.includes("--log-failed")) return result({ stdout: "Error: 失敗\nghp_abcdefghijklmnopqrstuvwxyz0123456789\n" });
+        if (a.includes("--log")) {
+          const sfx = { main: "PROD", staging: "STG", develop: "DEV" }[r.base] ?? "";
+          return result({ stdout: `login ${w.vars[`SF_USERNAME_${sfx}`] ?? ""}\nSfToolsE2eHello\nSlack の応答: {"ok":true}\n` });
+        }
+        if (jq === ".status") return result({ stdout: "completed\n" });
+        if (jq === ".attempt") return result({ stdout: `${r.attempt}\n` });
+        if (jq === ".conclusion") return result({ stdout: r.fails > 0 ? "failure\n" : "success\n" });
+        const step = /select\(\.name==(".*")\)/.exec(jq)?.[1];
+        if (step) {
+          const name = JSON.parse(step) as string;
+          for (const tier of ["main", "staging", "develop"])
+            if (loginStepNames(tier)[0] === name) return result({ stdout: tier === r.base ? "success\n" : "skipped\n" });
+          return result({ stdout: "success\n" });
+        }
+      }
+      return result();
+    },
+    [],
+    { VERIFY_POLL_SEC: "0", VERIFY_LOG_TRIES: "1", ...env },
+  );
+  const queue = [...answers];
+  const ask: Ask = async () => queue.shift() ?? "no";
+  const deps = { folderName: "force-x", diag: async () => 0 };
+  return { ...t, deps, ask, created, deleted, prs };
+}
+
+const VARS = {
+  SF_TOOLS_BRANCH: "main",
+  SF_ORG_KIND_PROD: "developer",
+  SF_ORG_NAME_PROD: "Dev",
+  SF_USERNAME_PROD: "p@x",
+  SF_ORG_KIND_STG: "sandbox",
+  SF_USERNAME_STG: "s@x",
+};
+
+test("段階・本文・base64", () => {
+  assert.deepEqual(verifyTiers(["main"]), ["main"]);
+  assert.deepEqual(verifyTiers(["main", "develop"]), ["main"]);
+  assert.deepEqual(verifyTiers(["main", "staging", "develop"]), ["develop", "staging", "main"]);
+  assert.equal(verifyTiers(["develop"]), null);
+  assert.match(HELLO_SET.content("x/SfToolsE2eHelloTest.cls") ?? "", /private class SfToolsE2eHelloTest/);
+  assert.match(HELLO_SET.content("x/SfToolsE2eHello.cls") ?? "", /public with sharing class SfToolsE2eHello/);
+  assert.match(HELLO_SET.content("x/A.cls-meta.xml") ?? "", /<status>Active<\/status>/);
+  assert.equal(HELLO_SET.content("x/a.txt"), null);
+  assert.equal(base64("あ"), "44GC");
+  assert.equal(VerifyGh.urlPath("a b%c"), "a%20b%25c");
+});
+
+test("通し: 環境の確認・リリース・削除（staging → main）・後始末。失敗は 1 回だけ再実行", async () => {
+  const s = setup({ branches: ["main", "staging"], vars: VARS, files: new Set(), failOnce: "wf-validate.yml" });
+  assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 0);
+  const text = s.err.join("\n");
+  assert.deepEqual(
+    [...s.prs.values()].map((p) => `${p.branch}→${p.base}`),
+    ["verify-hello-090507→staging", "verify-hello-090507→main", "verify-hello-delete-090507→staging", "verify-hello-delete-090507→main"],
+  );
+  assert.deepEqual(s.created, ["verify-hello-090507", "verify-hello-delete-090507"]);
+  assert.deepEqual(s.deleted, ["verify-hello-090507", "verify-hello-delete-090507"]);
+  assert.match(text, /\[OK\] 環境（wf-metasync）: sf-tools の取得が成功した/);
+  assert.match(text, /\[OK\] リリース（staging）: ログインしたユーザーが、staging の接続ユーザー（s@x）と一致する/);
+  assert.match(text, /\[OK\] 削除（main）: main の組織への JWT ログインが成功した/);
+  assert.match(text, /再実行で成功しました/);
+  assert.match(text, /確認: \d+ 件成功 \/ 0 件失敗/);
+  assert.match(text, /再実行で成功したワークフローが 1 件/);
+  assert.doesNotMatch(text, /ghp_abcdefghij/); // 失敗のログの Token は伏せる
+  const put = s.calls.find((c) => c.args.join(" ").includes("deploy-target.txt") && c.args.includes("PUT"));
+  assert.ok(put?.args.includes(`content=${base64(HELLO_SET.deployTarget())}`));
+});
+
+test("--plan は表示だけ。--cleanup は削除だけ（# @ignore-missing）。同名のファイルがあれば止める", async () => {
+  let s = setup({ branches: ["main"], vars: { ...VARS, SF_ORG_KIND_PROD: "production" }, files: new Set() });
+  assert.equal(await runProjectVerify(["--plan"], s.box, s.deps, s.ask), 0);
+  assert.equal(s.prs.size, 0);
+  assert.match(s.err.join("\n"), /main → Dev \/ 本番 \/ p@x {2}← 本番/);
+
+  s = setup({ branches: ["main"], vars: VARS, files: new Set() });
+  assert.equal(await runProjectVerify(["--cleanup"], s.box, s.deps, s.ask), 0);
+  assert.deepEqual(s.created, ["verify-hello-delete-090507"]);
+  const rm = s.calls.find((c) => c.args.join(" ").includes("remove-target.txt") && c.args.includes("PUT"));
+  assert.ok(rm?.args.includes(`content=${base64(`# @ignore-missing\n${HELLO_SET.removeTarget("stage1")}`)}`));
+  assert.equal(
+    s.calls.some((c) => c.args[0] === "workflow"),
+    false,
+  ); // --cleanup は環境の確認（wf-metasync）をしない
+
+  s = setup({ branches: ["main"], vars: VARS, files: new Set(["main:force-app/main/default/classes/SfToolsE2eHello.cls"]) });
+  assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
+  assert.match(s.err.join("\n"), /同名のクラスのファイルが、すでにあります（main:/);
+});
+
+test("止める: 環境の NG・マージの失敗（残った段階の案内）・中断・オーナー違い・Actions・未移植のオプション", async () => {
+  let s = setup({ branches: ["main"], vars: { ...VARS, SF_TOOLS_BRANCH: "feature" }, files: new Set() });
+  assert.equal(await runProjectVerify(["--no-metasync"], s.box, s.deps, s.ask), 1);
+  assert.match(s.err.join("\n"), /環境の確認で、NG があります/);
+  assert.equal(s.created.length, 0);
+
+  s = setup({ branches: ["main"], vars: VARS, files: new Set(), mergeFails: true });
+  assert.equal(await runProjectVerify(["--no-metasync"], s.box, s.deps, s.ask), 1);
+  assert.match(s.err.join("\n"), /\[NG\] リリース（main）: PR をマージした/);
+  assert.match(s.err.join("\n"), /検証を、途中で止めました/);
+
+  s = setup({ branches: ["main"], vars: VARS, files: new Set() }, ["no"]);
+  assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
+  s = setup({ branches: ["main"], vars: VARS, files: new Set() }, ["need"]);
+  assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 20);
+  s = setup({ branches: ["main"], vars: VARS, files: new Set() }, [], { SF_VERIFY_CONFIRMED: "1" });
+  assert.equal(await runProjectVerify(["--no-metasync"], s.box, s.deps, s.ask), 0);
+
+  s = setup({ branches: ["main"], vars: VARS, files: new Set(), user: "someone" });
+  assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
+  s = setup({ branches: ["main"], vars: VARS, files: new Set() }, [], { GITHUB_ACTIONS: "true" });
+  assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
+  assert.equal(await runProjectVerify(["--components"], s.box, s.deps, s.ask), 1);
+  assert.match(s.err.join("\n"), /--components は、まだ移していません/);
+  assert.equal(await runProjectVerify([], s.box, { ...s.deps, folderName: "x" }, s.ask), 1);
+  s = setup({ branches: ["dev"], vars: VARS, files: new Set() });
+  assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
+  assert.match(s.err.join("\n"), /ブランチ main が見つかりません/);
+});

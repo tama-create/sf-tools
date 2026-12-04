@@ -65,6 +65,7 @@ dist/core/origin.js
 dist/core/package-xml.js
 dist/core/pr.js
 dist/core/project-status.js
+dist/core/project-verify.js
 dist/core/promote-check.js
 dist/core/promote.js
 dist/core/push.js
@@ -76,6 +77,7 @@ dist/core/toolbox.js
 dist/core/update-cli.js
 dist/core/update-secret.js
 dist/core/update-workflows.js
+dist/core/verify-gh.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
 dist/io/doctor-deps.js

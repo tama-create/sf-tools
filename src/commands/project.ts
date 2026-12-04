@@ -1,11 +1,12 @@
 // sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/update-workflows.ts）・
-// update-secret（src/core/update-secret.ts）・status（src/core/project-status.ts）だけ。create・add-tier・remove-tier・reconnect・
-// verify・upgrade は、シェル版（sf-project.sh）のまま
+// update-secret（src/core/update-secret.ts）・status（src/core/project-status.ts）・verify（src/core/project-verify.ts。Hello World だけ）。
+// create・add-tier・remove-tier・reconnect・upgrade は、シェル版（sf-project.sh）のまま
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAsk } from "../core/ai-answers.ts";
 import type { Command } from "../core/command.ts";
 import { runProjectStatus } from "../core/project-status.ts";
+import { runProjectVerify } from "../core/project-verify.ts";
 import { runUpdateSecret } from "../core/update-secret.ts";
 import { runUpdateWorkflows } from "../core/update-workflows.ts";
 import { realUpdateSecretDeps } from "../io/update-secret-deps.ts";
@@ -14,21 +15,25 @@ import { askYesNo } from "../ui/confirm.ts";
 export const projectCommand: Command = {
   name: "project",
   summary:
-    "プロジェクトの保守（管理者向け）。いまは update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）だけ",
+    "プロジェクトの保守（管理者向け）。いまは update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）だけ",
   options: [
     { flag: "update-workflows", summary: "違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない）" },
     { flag: "update-workflows --check", summary: "違いがあるかだけを調べる（警告・確認なし。違えば 1）" },
     { flag: "update-workflows --remove <ファイル名>", summary: "雛形から廃止されたワークフローを削除する" },
     { flag: "status", summary: "セットアップの診断と、段階ごとの Salesforce の接続先を表示する（読み取りのみ。不足・違反があれば 1）" },
+    {
+      flag: "verify [--plan] [--no-metasync] [--cleanup]",
+      summary: "Hello World を各段階にリリースして削除し、動くことを確かめる（--plan は表示だけ・--cleanup は削除だけ）",
+    },
     { flag: "update-secret", summary: "GitHub Actions の JWT 認証の Secrets・Variables を、接続テストのうえで更新する" },
   ],
   users: ["human"],
-  exitCodes: [{ code: 1, summary: "中断、--check で違いあり、または status で不足・違反あり" }],
+  exitCodes: [{ code: 1, summary: "中断、--check で違いあり、status で不足・違反あり、または verify で失敗した確認がある" }],
   questions: [],
   run: async (args, box) => {
     const [sub, ...rest] = args;
-    if (sub !== "update-workflows" && sub !== "update-secret" && sub !== "status") {
-      box.output.err(`[ERROR] サブコマンドを指定してください（update-workflows / update-secret / status）: ${sub ?? ""}`);
+    if (sub !== "update-workflows" && sub !== "update-secret" && sub !== "status" && sub !== "verify") {
+      box.output.err(`[ERROR] サブコマンドを指定してください（update-workflows / update-secret / status / verify）: ${sub ?? ""}`);
       return 1;
     }
     const templateDir =
@@ -42,6 +47,7 @@ export const projectCommand: Command = {
       box.output.err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
       return 1;
     }
+    if (sub === "verify") return runProjectVerify(rest, box, { folderName: basename(process.cwd()) }, ask);
     if (sub === "update-secret") return runUpdateSecret(rest, box, realUpdateSecretDeps(box), ask);
     return runUpdateWorkflows(rest, box, { templateDir, folderName: basename(process.cwd()) }, ask);
   },

@@ -8,6 +8,7 @@ dist/commands/deploy.js
 dist/commands/dryrun.js
 dist/commands/hook.js
 dist/commands/index.js
+dist/commands/job.js
 dist/commands/log.js
 dist/commands/metasync.js
 dist/commands/pr.js
@@ -33,6 +34,7 @@ dist/core/gh-identity.js
 dist/core/hook-install.js
 dist/core/hook.js
 dist/core/identity.js
+dist/core/job.js
 dist/core/lines.js
 dist/core/log-auto.js
 dist/core/log-format.js
@@ -57,6 +59,7 @@ dist/core/toolbox.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
 dist/io/hook-install-deps.js
+dist/io/job-deps.js
 dist/io/key-file.js
 dist/io/keys.js
 dist/io/log-deps.js

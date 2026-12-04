@@ -10,6 +10,7 @@ import { chooseLoginUrl } from "./login-url.ts";
 import { type OrgKind, orgKind, parseOrgInfo } from "./org.ts";
 import { originRepo } from "./origin.ts";
 import type { Toolbox } from "./toolbox.ts";
+import { base64 } from "./verify-gh.ts";
 
 export { LOGIN_URL, TEST_URL } from "./login-url.ts";
 
@@ -102,7 +103,7 @@ async function keyFile(box: Toolbox, deps: UpdateSecretDeps, repo: string, alway
 
 async function setPrivateKey(box: Toolbox, full: string, path: string): Promise<void> {
   // CR を除いて（Windows で作った PEM）、1 行の Base64 にする。値はログに出さない（標準入力で渡す）
-  const value = btoa(box.files.readText(path).replace(/\r/g, ""));
+  const value = base64(box.files.readText(path).replace(/\r/g, ""));
   const r = await gh(box, ["secret", "set", "SF_PRIVATE_KEY", "-R", full], value);
   if (r === null || r.code !== 0) throw new Stop(1, "SF_PRIVATE_KEY の更新に失敗しました。");
   box.output.err("[SUCCESS] SF_PRIVATE_KEY を更新しました。");

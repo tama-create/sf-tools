@@ -449,8 +449,8 @@ async function create(args: readonly string[], root: Toolbox, deps: ProjectCreat
     throw new CreateStop(1, `管理者用フォルダの作成に失敗しました: ${adminDir}`);
   }
   // ここから、admin/logs/project-create.log にも記録する（admin/ を作る前は、画面だけ。force-* の中などに作らないため）
-  const logged = fileLoggedBox(root, `${adminDir}/logs/project-create.log`, "sft project create");
-  const admin = scopeBox(logged, adminDir);
+  // ロックを取ってから、ログの箱を作る（箱は、ログを空にするので、同時実行で弾かれる側が、実行中のログを消さないため）
+  const admin = scopeBox(root, adminDir);
   const repoName = `force-${project}`;
   const cloneDir = `${adminDir}/${repoName}`;
   if (admin.files.exists(`${cloneDir}/.git`) && !(await cloneMatchesRepo(admin, cloneDir, owner, repoName)))
@@ -471,7 +471,8 @@ async function create(args: readonly string[], root: Toolbox, deps: ProjectCreat
   };
   const unlock = takeLock(ctx);
   try {
-    return await afterLock(ctx, a, fullStart, logged, deps.workflowTemplateDir);
+    const logged = fileLoggedBox(root, `${adminDir}/logs/project-create.log`, "sft project create");
+    return await afterLock({ ...ctx, admin: scopeBox(logged, adminDir) }, a, fullStart, logged, deps.workflowTemplateDir);
   } finally {
     unlock();
   }

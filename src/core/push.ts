@@ -82,7 +82,8 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     return die(`HEAD がブランチを指していません（detached HEAD: ${short.stdout.trim()}）。`);
   }
   const branch = sym.stdout.trim();
-  const listFile = "sf-tools/config/branches.txt";
+  // サブディレクトリから動かしても読めるよう、リポジトリのルートから読む（保護ブランチの判定を、cwd で緩めない）
+  const listFile = `${root}/sf-tools/config/branches.txt`;
   const list = branchList(box.files.exists(listFile) ? box.files.readText(listFile) : null);
   if (isProtectedBranch(branch, list.branches)) return die(`${branch} は保護ブランチです（ここでは、コミットもプッシュも行いません）。`);
 

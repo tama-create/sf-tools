@@ -49,6 +49,7 @@ dist/core/log-auto.js
 dist/core/log-format.js
 dist/core/log-pull.js
 dist/core/log-select.js
+dist/core/log-start.js
 dist/core/log-status.js
 dist/core/log-summarize.js
 dist/core/logger.js

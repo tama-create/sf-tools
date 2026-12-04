@@ -142,7 +142,7 @@ export function opSlug(op: string): string {
 
 type Ctx = { box: Toolbox; deps: LogPullDeps; org: string; userId: string };
 
-function note(box: Toolbox, level: "INFO" | "WARNING", message: string): void {
+export function note(box: Toolbox, level: "INFO" | "WARNING", message: string): void {
   const d = box.clock.now();
   const p = (n: number) => String(n).padStart(2, "0");
   const at = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
@@ -154,10 +154,14 @@ function note(box: Toolbox, level: "INFO" | "WARNING", message: string): void {
   }
 }
 
-const read = (box: Toolbox, path: string): string => (box.files.exists(path) ? box.files.readText(path) : "");
+export const read = (box: Toolbox, path: string): string => (box.files.exists(path) ? box.files.readText(path) : "");
 
 /** .state などを、短いロックの中で書き換える */
-async function stateSet(ctx: Pick<Ctx, "box" | "deps">, path: string, updates: Record<string, string>): Promise<boolean> {
+export async function stateSet(
+  ctx: { box: Toolbox; deps: Pick<LogPullDeps, "lock"> },
+  path: string,
+  updates: Record<string, string>,
+): Promise<boolean> {
   if (!(await ctx.deps.lock.take(LOCK_DIR, 50))) {
     ctx.box.output.err(`[WARNING] 手元の状態のロックを取れませんでした（${LOCK_DIR}）。`);
     return false;

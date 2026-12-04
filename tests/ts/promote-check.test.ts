@@ -17,6 +17,8 @@ type World = {
   currentBranch?: string;
   originHead?: string;
   branchesTxt?: string | null;
+  /** PR が、出し先から変えたファイル */
+  changed?: string[];
 };
 
 function setup(world: World, files: Record<string, string> = {}, pairs: Record<string, string[] | null> = {}) {
@@ -33,6 +35,7 @@ function setup(world: World, files: Record<string, string> = {}, pairs: Record<s
       if (a === "symbolic-ref --quiet --short HEAD") return result({ stdout: `${world.currentBranch ?? "feat"}\n` });
       if (a.startsWith("fetch --quiet origin ")) return result();
       if (a.startsWith("rev-parse origin/")) return result({ stdout: `${world.originHead ?? head}\n` });
+      if (a.startsWith("diff --name-only")) return result({ stdout: (world.changed ?? []).join("\n") });
       if (a.startsWith("cat-file -e")) return result();
       if (a.startsWith("worktree")) return result();
     }
@@ -220,4 +223,29 @@ test("--plan: 環境ブランチの上は R3（1）・push していない・飛
   assert.equal((await run(["--plan"], setup({ currentBranch: "main" }, TARGETS))).code, 1);
   assert.equal((await run(["--plan"], setup({ originHead: OLD }, TARGETS))).code, 2);
   assert.equal((await run(["--plan"], setup({ marks: { [HEAD]: ["staging"] } }, TARGETS))).code, 2);
+});
+
+test("PR: 対象が空でも、sf-tools の版・ワークフローを変える PR は、前の段階の印を求める（R1）。config だけなら求めない", async () => {
+  const empty = { "sf-tools/release/feat/deploy-target.txt": "# なし\n", "sf-tools/release/feat/remove-target.txt": "" };
+  const noMark = await run(
+    ["--pr", "7", "--json"],
+    setup({ pr: { branch: "feat", target: "staging" }, changed: [".github/workflows/wf-release.yml"] }, empty),
+  );
+  assert.equal(noMark.code, 1);
+  assert.deepEqual(
+    violationsOf(noMark.json).map((v) => v.rule),
+    ["R1"],
+  );
+  const marked = await run(
+    ["--pr", "7", "--json"],
+    setup({ pr: { branch: "feat", target: "staging" }, marks: { [HEAD]: ["develop"] }, changed: ["sf-tools/package-lock.json"] }, empty),
+  );
+  assert.equal(marked.code, 0);
+  assert.equal(marked.json?.skipped, false);
+  const configOnly = await run(
+    ["--pr", "7", "--json"],
+    setup({ pr: { branch: "feat", target: "staging" }, changed: ["sf-tools/config/branches.txt", "README.md"] }, empty),
+  );
+  assert.equal(configOnly.code, 0);
+  assert.equal(configOnly.json?.skipped, true);
 });

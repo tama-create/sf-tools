@@ -182,3 +182,12 @@ export function promoteJson(r: PromoteResult): string {
     error: r.error,
   });
 }
+
+/**
+ * sf-tools の版（sf-tools/package.json・package-lock.json）と、ワークフロー（.github/workflows/）のパスか。
+ * これらを変える PR は、リリースの対象が空でも、前の段階を通った印を求める（版の更新の PR が、develop を飛ばして main に入らないように。
+ * doc/rebuild-design.md 4.3）。sf-tools/config/ は含めない（branches.txt は main のものが唯一のスイッチで、段階を足す・外す PR が成り立たなくなるため）
+ */
+export function isToolingPath(path: string): boolean {
+  return path === "sf-tools/package.json" || path === "sf-tools/package-lock.json" || path.startsWith(".github/workflows/");
+}

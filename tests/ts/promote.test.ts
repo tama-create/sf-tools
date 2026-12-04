@@ -120,3 +120,11 @@ test("JSON: キーの名前と並びは、シェル版と同じ", () => {
     '{"mode":"pr","ok":false,"skipped":false,"branch":"b","head":"h","target":"staging","next_tier":"","pr_open":"","tiers":["develop","staging","main"],"violations":[{"rule":"R1","detail":"x"}],"error":""}',
   );
 });
+
+test("版・ワークフローのパス: package.json・ロックファイル・.github/workflows/ だけ（config は含めない）", async () => {
+  const { isToolingPath } = await import("../../src/core/promote.ts");
+  for (const p of ["sf-tools/package.json", "sf-tools/package-lock.json", ".github/workflows/wf-validate.yml"])
+    assert.equal(isToolingPath(p), true, p);
+  for (const p of ["sf-tools/config/branches.txt", "package.json", "force-app/x.cls", ".github/dependabot.yml", ""])
+    assert.equal(isToolingPath(p), false, p);
+});

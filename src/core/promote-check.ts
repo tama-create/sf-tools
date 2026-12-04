@@ -8,6 +8,7 @@ import {
   type CommitStatus,
   checkMarkRun,
   envBranches,
+  isToolingPath,
   missingParts,
   nextTier,
   PROMOTE_EXIT,
@@ -317,11 +318,25 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
         violation("R3", `環境ブランチ ${pr.branch} から、直接 ${pr.target} へは出せません（開発のブランチから出してください）。`);
       }
       if (!isEnvBranch(pr.branch)) {
-        if (targetsEmpty(pr.branch)) {
-          log("INFO", "対象が空です（deploy-target.txt・remove-target.txt）。リリースしないため、確かめません。");
-          result.skipped = true;
-          emit(true);
-          return PROMOTE_EXIT.ok;
+        // 対象が空でも、sf-tools の版・ワークフローを変える PR は、前の段階の印を求める（R1 だけ。部品がないため R2 は要らない）
+        const empty = targetsEmpty(pr.branch);
+        if (empty) {
+          await must(git("fetch", "--quiet", "origin", pr.target), `origin の ${pr.target} を取得できません。`);
+          const changed = await must(
+            git("diff", "--name-only", `origin/${pr.target}...HEAD`),
+            `${pr.target} との差分の一覧を取得できません。`,
+          );
+          const tooling = changed.split("\n").filter((f) => isToolingPath(f.trim()));
+          if (tooling.length === 0) {
+            log("INFO", "対象が空です（deploy-target.txt・remove-target.txt）。リリースしないため、確かめません。");
+            result.skipped = true;
+            emit(true);
+            return PROMOTE_EXIT.ok;
+          }
+          log(
+            "INFO",
+            `対象は空ですが、sf-tools の版・ワークフローを変えています（${tooling.slice(0, 3).join(", ")}${tooling.length > 3 ? " ほか" : ""}）。前の段階の印を確かめます。`,
+          );
         }
         if (checkR1) {
           const prev = prevTier(tiersUp, pr.target);
@@ -332,7 +347,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
             );
           }
         }
-        if (checkR2) await checkR2Rule(pr.branch, pr.head, pr.target);
+        if (checkR2 && !empty) await checkR2Rule(pr.branch, pr.head, pr.target);
       }
     } else {
       // --plan: 手元のブランチ

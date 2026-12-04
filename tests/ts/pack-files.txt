@@ -13,6 +13,7 @@ dist/core/lines.js
 dist/core/log-format.js
 dist/core/logger.js
 dist/core/mask.js
+dist/core/metadata-types.js
 dist/core/package-xml.js
 dist/core/toolbox.js
 dist/core/windows-shim.js

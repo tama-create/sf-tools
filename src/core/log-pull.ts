@@ -453,6 +453,9 @@ async function pull(args: readonly string[], box: Toolbox, deps: LogPullDeps): P
   if (other !== null) throw new Stop(1, `${other}。そちらで pull してください（sf-log.sh pull）。`);
   const ctx: Ctx = { box, deps, org, userId: user.userId };
   box.files.makeDir(APEX);
+  // 取得役の組織が違うなら、しおりを書き換える前に止める（止めたあとに、しおりだけ別の組織になるのを防ぐ）
+  if (collector !== null && collector.org !== org)
+    throw new Stop(1, `取得役が、別の組織（${collector.org}）で動いています（PID ${collector.pid}）。`);
 
   // しおりが別の組織・ユーザーのものなら、今から取り直す（別の組織の時刻・ID を使わない）
   const state = read(box, STATE_F);
@@ -475,7 +478,6 @@ async function pull(args: readonly string[], box: Toolbox, deps: LogPullDeps): P
   const notes: string[] = [];
   if (collector !== null) {
     // 取得役が生きている → 自分では取らず、取得役に頼む（組織から取って、しおりを書くのは取得役だけ）
-    if (collector.org !== org) throw new Stop(1, `取得役が、別の組織（${collector.org}）で動いています（PID ${collector.pid}）。`);
     const res = await requestCollector(box, deps, collector.pid);
     const status = read(box, STATUS_F);
     if (res === "ok") {

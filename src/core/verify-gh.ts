@@ -315,8 +315,12 @@ export class VerifyGh {
   }
   /** ファイルの SHA（ブランチ上）。なければ null */
   async fileSha(branch: string, path: string): Promise<string | null> {
-    const s = await this.gh(["api", `repos/${this.repo}/contents/${VerifyGh.urlPath(path)}?ref=${branch}`, "--jq", ".sha"]);
-    return s === null || s === "" ? null : s;
+    // gh の一時的な失敗を「ファイルなし」と取り違えないよう、失敗は数回やり直す（404 も失敗なので、なければ数回の後に null）
+    for (let i = 0; i < 3; i++) {
+      const s = await this.gh(["api", `repos/${this.repo}/contents/${VerifyGh.urlPath(path)}?ref=${branch}`, "--jq", ".sha"]);
+      if (s !== null) return s === "" ? null : s;
+    }
+    return null;
   }
   /** ファイルの中身（ブランチ上）。なければ null */
   fileText(branch: string, path: string): Promise<string | null> {

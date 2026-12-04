@@ -1,8 +1,8 @@
 // sft log summarize: 手元の目録（logs/apex/.index）にあるログから、AI が最初に読む要約（logs/apex/latest.md）を作る。
 // sf-log.sh pull の後半（phases/log/pull.sh の 8 章の「要約のロックから、要約を書くまで」）の移し先。組織には触れない（読み取りのみ）。
-// 未了: 組織からの取得（fetch）と、取得役への依頼・要約のロック・拾い直しは、シェル版（sf-log.sh pull）のまま。
+// 要約を書く部分（writeSummary）は、sft log pull（移植中）からも使えるように分けた。未了: 組織からの取得（fetch）と、取得役への依頼・要約のロック・拾い直しは、シェル版（sf-log.sh pull）のまま。
 // ロックを取らないため、しおり（LAST_READ_LINE・LAST_READ_ID）は進めない（ロックが取れないときのシェル版と同じ。同じ範囲を、もう一度要約できる）
-import { ID_RE, kvGet, parseIndex, selectLogs } from "./log-select.ts";
+import { ID_RE, indexMark, kvGet, kvSet, parseIndex, selectLogs } from "./log-select.ts";
 import type { Toolbox } from "./toolbox.ts";
 
 export type LogSummarizeDeps = {
@@ -12,7 +12,7 @@ export type LogSummarizeDeps = {
 
 const APEX_DIR = "logs/apex";
 
-function parseArgs(args: readonly string[]): { max: number; since: number | null } | string {
+export function parseSummaryArgs(args: readonly string[]): { max: number; since: number | null } | string {
   let max = 50;
   let since: number | null = null;
   for (let i = 0; i < args.length; i++) {
@@ -43,12 +43,17 @@ function localStamp(d: Date): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-export async function runLogSummarize(args: readonly string[], box: Toolbox, deps: LogSummarizeDeps): Promise<number> {
-  const parsed = parseArgs(args);
-  if (typeof parsed === "string") {
-    box.output.err(`[ERROR] ${parsed}`);
-    return 1;
-  }
+export type SummarizeOptions = {
+  max: number;
+  since: number | null;
+  /** 要約の先頭に足す注意書き */
+  notes: readonly string[];
+  /** しおり（LAST_READ_LINE・LAST_READ_ID）を、読んだ目録の最後の行に進めるか（要約のロックを持っているときだけ。--since では進めない） */
+  advance: boolean;
+};
+
+/** 目録からログを選び、要約（summaries/<時刻>.md と latest.md）を書いて、1 行目とパスを表示する（sft log pull も使う） */
+export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: SummarizeOptions): Promise<number> {
   const { files } = box;
   const indexPath = `${APEX_DIR}/.index`;
   const statePath = `${APEX_DIR}/.state`;
@@ -60,12 +65,12 @@ export async function runLogSummarize(args: readonly string[], box: Toolbox, dep
     lines,
     lastReadLine: kvGet(state, "LAST_READ_LINE"),
     lastReadId: ID_RE.test(lastReadId) || lastReadId === "" ? lastReadId : "",
-    sinceMin: parsed.since,
+    sinceMin: opts.since,
     now,
-    max: parsed.max,
+    max: opts.max,
   });
   for (const w of sel.warnings) box.output.err(`[WARNING] ${w}`);
-  const notes = [...sel.notes, "取得は行っていません（手元の目録にある分だけで要約しました。新しいログは sf-log.sh pull で取ります）"];
+  const notes = [...opts.notes, ...sel.notes];
 
   const listPath = `${APEX_DIR}/.summarize.list`;
   files.writeText(listPath, sel.entries.map((l) => `${l}\n`).join(""));
@@ -94,8 +99,27 @@ export async function runLogSummarize(args: readonly string[], box: Toolbox, dep
   const outMd = `${dir}/${localStamp(box.clock.now())}.md`;
   files.writeText(outMd, r.stdout);
   files.writeText(`${APEX_DIR}/latest.md`, r.stdout);
+  if (opts.advance && sel.advance) {
+    // 読んだ目録の最後の行（要約のロックの中で読み直す。ほかの pull が先に進めていないことは、ロックが守る）
+    const mark = indexMark(lines);
+    const cur = files.exists(statePath) ? files.readText(statePath) : "";
+    files.writeText(statePath, kvSet(cur, { LAST_READ_LINE: String(mark.line), LAST_READ_ID: mark.id, LAST_READ: "", LAST_READ_IDS: "" }));
+  }
   const header = (r.stdout.split("\n")[0] ?? "").replace(/^# /, "");
   box.output.out(header);
   box.output.out(`${APEX_DIR}/latest.md`);
   return 0;
+}
+
+export async function runLogSummarize(args: readonly string[], box: Toolbox, deps: LogSummarizeDeps): Promise<number> {
+  const parsed = parseSummaryArgs(args);
+  if (typeof parsed === "string") {
+    box.output.err(`[ERROR] ${parsed}`);
+    return 1;
+  }
+  return writeSummary(box, deps, {
+    ...parsed,
+    notes: ["取得は行っていません（手元の目録にある分だけで要約しました。新しいログは sft log pull で取ります）"],
+    advance: false,
+  });
 }

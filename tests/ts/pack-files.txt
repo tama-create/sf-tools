@@ -10,6 +10,7 @@ dist/core/admin-clone.js
 dist/core/branches.js
 dist/core/check-targets.js
 dist/core/ci-check-branch.js
+dist/core/ci-release-steps.js
 dist/core/command.js
 dist/core/delegate.js
 dist/core/exit-codes.js

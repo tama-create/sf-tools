@@ -49,7 +49,7 @@ export function fakeToolbox(respond: (call: Call) => RunResult = () => result(),
         return [...names];
       },
     },
-    clock: { now: () => new Date(2026, 11, 1, 9, 5, 7) },
+    clock: { now: () => new Date(2026, 11, 1, 9, 5, 7), sleep: async () => {} },
     output: { out: (line) => out.push(line), err: (line) => err.push(line) },
     input: {
       readKey: async (prompt) => {

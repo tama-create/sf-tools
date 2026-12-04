@@ -28,7 +28,7 @@ export function realToolbox(): Toolbox {
         }
       },
     },
-    clock: { now: () => new Date() },
+    clock: { now: () => new Date(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
     output: {
       out: (line) => console.log(line),
       err: (line) => console.error(line),

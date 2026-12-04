@@ -55,6 +55,8 @@ export type Files = {
 
 export type Clock = {
   now: () => Date;
+  /** 指定のミリ秒、待つ（一時的な失敗のやり直しなど） */
+  sleep: (ms: number) => Promise<void>;
 };
 
 export type Input = {

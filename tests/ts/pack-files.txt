@@ -2,8 +2,8 @@ LICENSE
 README.md
 bin/sft.js
 dist/cli.js
-dist/commands/index.js
 dist/commands/ci.js
+dist/commands/index.js
 dist/commands/version.js
 dist/core/admin-clone.js
 dist/core/branches.js
@@ -19,6 +19,7 @@ dist/core/logger.js
 dist/core/manifest-build.js
 dist/core/mask.js
 dist/core/metadata-types.js
+dist/core/org.js
 dist/core/origin.js
 dist/core/package-xml.js
 dist/core/promote-check.js
@@ -28,8 +29,8 @@ dist/core/windows-shim.js
 dist/io/keys.js
 dist/io/package-version.js
 dist/io/pinned-project.js
-dist/io/resolve.js
 dist/io/promote-deps.js
+dist/io/resolve.js
 dist/io/run.js
 dist/io/tool-versions.js
 dist/io/toolbox.js

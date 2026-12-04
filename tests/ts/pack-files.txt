@@ -34,6 +34,7 @@ dist/core/identity.js
 dist/core/lines.js
 dist/core/log-format.js
 dist/core/log-select.js
+dist/core/log-status.js
 dist/core/log-summarize.js
 dist/core/logger.js
 dist/core/manifest-build.js

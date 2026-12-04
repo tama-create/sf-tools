@@ -100,6 +100,7 @@
 | 一方通行の規則の追加（設計 4.3）: 対象が空でも、`sf-tools/package.json`・`package-lock.json`・`.github/workflows/` を変える PR は、前の段階の印を求める（R1） | `src/core/promote.ts` の `isToolingPath`・`src/core/promote-check.ts`（`sft ci promote-check --pr`。`sf-tools/config/` は含めない） | `tests/ts/promote.test.ts`・`tests/ts/promote-check.test.ts`。**未了**: wf-release が、対象が空の版・ワークフローの PR でも、マージ後に印だけ付ける（雛形を `sft ci` に書き換えるときに入れる。入れないと、その PR は前の段階の印がなく止まる） |
 | `sf-metasync.sh` と `phases/metasync/`（順序・Git・確認・終了コード 3/4/5・公開リポジトリの拒否・Slack 通知・検知と指紋で取得を省く判定・取得の再試行・反映の取り消し） | `src/core/metasync.ts`（`sft metasync`。計画・反映・検知・指紋・秘密の検査の本体は、これまでどおり Node の `lib/metasync.js` を `node` で動かす。設計 4.4 の「そのまま」）。実体は `src/io/metasync-deps.ts` | `tests/ts/metasync.test.ts`。**未了**: `lib/metasync.js` と `config/` を npm の公開物に入れる（pack の一覧の見直しと一緒に、公開の直前に行う） |
 | `sf-log.sh pull` の後半（目録からの選び方・しおり・件数の上限・要約の書き出し。`phases/log/pull.sh` 8 章） | `src/core/log-select.ts`・`src/core/log-summarize.ts`（`sft log summarize`。要約本体は `lib/apexlog.js`）。実体は `src/io/log-deps.ts` | `tests/ts/log-select.test.ts`・`tests/ts/log-summarize.test.ts`。**未了**: 組織からの取得（fetch・拾い直し）・取得役への依頼・要約のロックとしおりの更新・start/stop/collect/status/auto（シェル版のまま） |
+| `sf-log.sh status`（手元の記録・持ち主の数・自動の答え・目録の本数・組織の TraceFlag とログの本数。`phases/log/status.sh` 10 章） | `src/core/log-status.ts`（`sft log status`。TraceFlag の分け方は `lib/apexlog.js` の tflist と同じ） | `tests/ts/log-status.test.ts`。**未了**: 取得役の行（生死・別の環境の判断。5.6）・`auto on/off` |
 
 - **雛形の yml は、まだ書き換えていない。** `sft ci` の呼び出しに替えるのは、試しの版（`next`）が npm に出て、`force-test-ts` で動かせるようになってから（npm への公開は、TAMAさんの操作）
 

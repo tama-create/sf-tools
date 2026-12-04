@@ -151,8 +151,12 @@ export class VerifyGh {
     const args = ["run", "list", "-R", this.repo, "--workflow", wf];
     if (branch !== null) args.push("--branch", branch);
     args.push("--event", event, "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId // 0");
-    const out = await this.gh(args);
-    return out !== null && /^[0-9]+$/.test(out) ? Number(out) : 0;
+    // gh の一時的な失敗を「実行がない（0）」と取り違えると、基準の ID が 0 になり、前の実行を今回の実行と誤る。数回やり直す
+    for (let i = 0; i < 3; i++) {
+      const out = await this.gh(args);
+      if (out !== null && /^[0-9]+$/.test(out)) return Number(out);
+    }
+    return 0;
   }
 
   /** PR のイベントで起動した、最新の実行の ID（なければ 0）。同じブランチの前の実行と取り違えないための基準 */

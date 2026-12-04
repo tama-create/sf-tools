@@ -545,6 +545,7 @@ async function summarize(box: Toolbox, deps: LogPullDeps, parsed: { max: number;
       since: held ? parsed.since : (parsed.since ?? 30),
       notes,
       advance: held,
+      writeState: (u) => stateSet({ box, deps }, STATE_F, u),
     });
   } finally {
     if (held) deps.lock.drop(READ_LOCK);

@@ -50,6 +50,8 @@ export type SummarizeOptions = {
   notes: readonly string[];
   /** しおり（LAST_READ_LINE・LAST_READ_ID）を、読んだ目録の最後の行に進めるか（要約のロックを持っているときだけ。--since では進めない） */
   advance: boolean;
+  /** しおりの書き込み（状態のロックの中で書く関数。sft log pull が渡す。なければ、そのまま書く）。書けなければ false */
+  writeState?: (updates: Record<string, string>) => Promise<boolean>;
 };
 
 /** 目録からログを選び、要約（summaries/<時刻>.md と latest.md）を書いて、1 行目とパスを表示する（sft log pull も使う） */
@@ -112,8 +114,15 @@ export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: S
   if (opts.advance && sel.advance) {
     // 読んだ目録の最後の行（要約のロックの中で読み直す。ほかの pull が先に進めていないことは、ロックが守る）
     const mark = indexMark(lines);
-    const cur = files.exists(statePath) ? files.readText(statePath) : "";
-    files.writeText(statePath, kvSet(cur, { LAST_READ_LINE: String(mark.line), LAST_READ_ID: mark.id, LAST_READ: "", LAST_READ_IDS: "" }));
+    const updates = { LAST_READ_LINE: String(mark.line), LAST_READ_ID: mark.id, LAST_READ: "", LAST_READ_IDS: "" };
+    if (opts.writeState) {
+      // 取得役も .state を書くので、状態のロックの中で書く（書けなければ、しおりを進めない）
+      if (!(await opts.writeState(updates)))
+        box.output.err("[WARNING] しおりを進められませんでした（次の要約に、同じログが入ることがあります）。");
+    } else {
+      const cur = files.exists(statePath) ? files.readText(statePath) : "";
+      files.writeText(statePath, kvSet(cur, updates));
+    }
   }
   const header = (r.stdout.split("\n")[0] ?? "").replace(/^# /, "");
   box.output.out(header);

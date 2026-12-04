@@ -327,8 +327,16 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
   return 0;
 }
 
-export async function runUpdateSecret(args: readonly string[], box: Toolbox, deps: UpdateSecretDeps, ask: Ask): Promise<number> {
+/** folderName: 今いるフォルダの名前（force-* でなければ止める。別のリポジトリに Secrets を書かないため。シェル版は common.sh が確かめていた） */
+export async function runUpdateSecret(
+  args: readonly string[],
+  box: Toolbox,
+  deps: UpdateSecretDeps & { folderName: string },
+  ask: Ask,
+): Promise<number> {
   try {
+    if (box.env("GITHUB_ACTIONS") !== "true" && !deps.folderName.startsWith("force-"))
+      throw new Stop(1, `force-* フォルダで実行してください（今いるフォルダ: ${deps.folderName}）。`);
     return await updateSecret(args, box, deps, ask);
   } catch (e) {
     if (!(e instanceof Stop)) throw e;

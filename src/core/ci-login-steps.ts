@@ -42,7 +42,13 @@ export async function runLogin(box: Toolbox, deps: KeyFileDeps): Promise<number>
     box.output.err("[ERROR] SF_PRIVATE_KEY（秘密鍵）が空です。Secret の設定を確認してください。");
     return EXIT.failure;
   }
-  const text = new TextDecoder().decode(Uint8Array.from(atob(encoded.replace(/\s+/g, "")), (c) => c.charCodeAt(0)));
+  let text: string;
+  try {
+    text = new TextDecoder().decode(Uint8Array.from(atob(encoded.replace(/\s+/g, "")), (c) => c.charCodeAt(0)));
+  } catch {
+    box.output.err("[ERROR] SF_PRIVATE_KEY が base64 ではありません。Secret の設定を確認してください。");
+    return EXIT.failure;
+  }
   let keyPath: string | null = null;
   try {
     keyPath = deps.write(text);

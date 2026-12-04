@@ -15,7 +15,10 @@ const SECRET_ARGS = new Set(["--client-id"]);
 
 /** 引数の並びを、ログに書く 1 行にする（秘密を入れる引数の値は伏せる） */
 export function commandText(command: string, args: readonly string[]): string {
-  const shown = args.map((a, i) => (i > 0 && SECRET_ARGS.has(args[i - 1] as string) ? "***masked***" : a));
+  // content=<base64> は、ファイルの本文（gh api の PUT）。本文は、記録に残さない
+  const shown = args.map((a, i) =>
+    i > 0 && SECRET_ARGS.has(args[i - 1] as string) ? "***masked***" : a.startsWith("content=") ? "content=***masked***" : a,
+  );
   return maskSecrets([command, ...shown].join(" "));
 }
 
@@ -63,7 +66,12 @@ export function fileLoggedBox(box: Toolbox, file: string, name: string): Toolbox
       try {
         const r = await box.run(command, args, options);
         const ts = now();
-        write(prefixLines(`[${ts}] [OUT] `, maskSecrets(stripTermCodes(r.output))));
+        // 出力に含まれうる、秘密を入れる引数の値（コンシューマーキー）も伏せる。Actions のログ全体（gh run view --log）は、大きいので記録しない
+        const secrets = args.filter((_, i) => i > 0 && SECRET_ARGS.has(args[i - 1] as string) && (args[i] as string) !== "");
+        const quiet = args.includes("--log") || args.includes("--log-failed");
+        let text = maskSecrets(stripTermCodes(r.output));
+        for (const s of secrets) text = text.split(s).join("***masked***");
+        write(quiet ? `[${ts}] [OUT] （Actions のログ全体は、記録しません）\n` : prefixLines(`[${ts}] [OUT] `, text));
         if (r.code !== 0) write(`[${ts}] [OUT] （終了コード ${r.code}${r.timedOut ? "・時間切れ" : ""}${r.aborted ? "・中断" : ""}）\n`);
         return r;
       } catch (e) {

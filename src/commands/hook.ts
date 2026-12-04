@@ -25,7 +25,8 @@ export const hookCommand: Command = {
     const [sub, which, ...rest] = args.filter((a) => a !== "-v" && a !== "--verbose");
     if (sub === "install" && which === undefined) return runHookInstall(box, realHookInstallDeps());
     if (sub === "remove" && which === undefined) return runHookRemove(box);
-    if (sub !== "run" || rest.length > 0) {
+    // pre-push には、git が「リモート名」と「URL」を渡す（hooks/pre-push と同じく読み捨てる。refs は標準入力から読む）
+    if (sub !== "run" || (rest.length > 0 && !(which === "pre-push" && rest.length === 2))) {
       box.output.err(
         `[ERROR] 使い方: hook run <pre-commit|pre-push> / hook install / hook remove${sub === undefined ? "" : `（知らない指定: ${[sub, which, ...rest].filter((x) => x !== undefined).join(" ")}）`}`,
       );

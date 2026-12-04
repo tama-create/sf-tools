@@ -84,7 +84,8 @@ export const projectCommand: Command = {
     }
     if (sub === "create") return runProjectCreate(rest, box, realCreateDeps(box, templateDir), ask);
     if (sub === "verify") return runProjectVerify(rest, box, { folderName: basename(process.cwd()) }, ask);
-    if (sub === "update-secret") return runUpdateSecret(rest, box, realUpdateSecretDeps(box), ask);
+    if (sub === "update-secret")
+      return runUpdateSecret(rest, box, { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()) }, ask);
     if (sub === "reconnect")
       return runProjectReconnect(rest, box, { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()) }, ask);
     if (sub === "add-tier" || sub === "remove-tier") {

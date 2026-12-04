@@ -12,7 +12,7 @@
 //   1. 診断（diag.ts の runDiag。不足があれば止める）。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める
 //   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
 //   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。SF_VERIFY_CONFIRMED=1 なら省く（sf-project から呼ばれたとき）
-//   3b. 環境の確認（--cleanup 以外）: SF_TOOLS_BRANCH が main か development・~/sf-tools/logs/*.log に Token・認証 URL がない・
+//   3b. 環境の確認（--cleanup 以外）: SF_TOOLS_BRANCH が main か development・~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
 //      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sf-tools の取得のステップも。--no-metasync で省く）。NG があれば止める
 //   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
 //      空の削除対象）、段階ごとに PR → wf-validate → マージ → wf-release。失敗したワークフローは、ログの末尾を表示して 1 回だけ再実行する。
@@ -203,19 +203,22 @@ async function makeDeleteBranch(r: Run, branch: string, stage: "stage1" | "stage
 
 function logsClean(r: Run): boolean {
   const home = r.box.env("HOME") || r.box.env("USERPROFILE") || "";
-  const dir = `${home}/sf-tools/logs`;
+  // シェル版の記録（~/sf-tools/logs）と、sft の記録（この force-* の sf-tools/logs。project-*.log もここに入る）の両方を見る
+  const dirs = [`${home}/sf-tools/logs`, "sf-tools/logs"];
   let found = false;
-  for (const name of r.box.files.listDir(dir)) {
-    if (!name.endsWith(".log")) continue;
-    let text = "";
-    try {
-      text = r.box.files.readText(`${dir}/${name}`);
-    } catch {
-      continue;
-    }
-    if (TOKEN_RE.test(text)) {
-      err(r, `[ERROR]     Token（または認証 URL）らしい文字列が、ログに残っています: ${dir}/${name}`);
-      found = true;
+  for (const dir of dirs) {
+    for (const name of r.box.files.listDir(dir)) {
+      if (!name.endsWith(".log")) continue;
+      let text = "";
+      try {
+        text = r.box.files.readText(`${dir}/${name}`);
+      } catch {
+        continue;
+      }
+      if (TOKEN_RE.test(text)) {
+        err(r, `[ERROR]     Token（または認証 URL）らしい文字列が、ログに残っています: ${dir}/${name}`);
+        found = true;
+      }
     }
   }
   return !found;

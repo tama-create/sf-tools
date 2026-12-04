@@ -28,7 +28,7 @@ export type SampleOptions = { objects: boolean; flow: boolean; labels: boolean }
 
 /** labels のファイルが、サンプル自身のもの（サンプルのラベルだけ。前回の検証の残り）か */
 export function labelsFileIsOurs(body: string): boolean {
-  const n = body.split("\n").filter((l) => l.includes("<fullName>")).length;
+  const n = (body.match(/<fullName>/g) ?? []).length; // 行ではなく、出現の数（1 行の XML でも数え違えない）
   return n === 1 && body.includes(`<fullName>${SAMPLE_NAME}</fullName>`);
 }
 

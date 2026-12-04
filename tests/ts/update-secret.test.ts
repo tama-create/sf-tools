@@ -76,7 +76,7 @@ test("ghOwnerProblem: オーナーと違い、組織の管理者でもなけれ�
 
 test("コンシューマーキー: 一時ホームで接続テストし、伏せ字で記録して、標準入力で登録する", async () => {
   const s = setup({}, [CK, "admin@acme.stg"], [1, 1]);
-  assert.equal(await runUpdateSecret([], s.t.box, s.deps, always("yes")), 0);
+  assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes")), 0);
   const login = s.t.calls.find((c) => c.args[0] === "org" && c.args[1] === "login");
   assert.equal(login?.options?.env?.HOME, "/tmp/h0");
   assert.equal(login?.options?.env?.SF_USE_GENERIC_UNIX_KEYCHAIN, "true");
@@ -90,7 +90,7 @@ test("コンシューマーキー: 一時ホームで接続テストし、伏せ
 
 test("本番組織を STG につなごうとしたら、登録の前に止める", async () => {
   const s = setup({ org: orgJson(false) }, [CK, "admin@acme.com"], [1, 1]);
-  assert.equal(await runUpdateSecret([], s.t.box, s.deps, always("yes")), 1);
+  assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes")), 1);
   assert.equal(
     s.t.calls.some((c) => c.args[0] === "secret"),
     false,
@@ -100,14 +100,14 @@ test("本番組織を STG につなごうとしたら、登録の前に止める
 
 test("接続テストが失敗したら止め、一時ホームは消す", async () => {
   const s = setup({ login: 1 }, [CK, "admin@acme.com"], [1, 0]);
-  assert.equal(await runUpdateSecret([], s.t.box, s.deps, always("yes")), 1);
+  assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes")), 1);
   assert.deepEqual(s.removed, ["/tmp/h0"]);
   assert.equal(s.t.err.join("\n").includes(CK), false);
 });
 
 test("秘密鍵: CR を除いた Base64 を、標準入力で登録する", async () => {
   const s = setup({}, ["~/.sf-jwt/force-shop/server.key"], [0]);
-  assert.equal(await runUpdateSecret([], s.t.box, s.deps, always("yes")), 0);
+  assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes")), 0);
   const set = s.t.calls.find((c) => c.args.join(" ") === "secret set SF_PRIVATE_KEY -R acme/force-shop");
   assert.equal(set?.options?.input, btoa("-----BEGIN-----\nabc\n"));
 });
@@ -118,14 +118,17 @@ test("すべて: 3 つの組織を、環境変数のログイン先で登録す�
     SF_INIT_LOGIN_URL_STG: "test",
     SF_INIT_LOGIN_URL_DEV: "https://acme.my.salesforce.com/",
   });
-  assert.equal(await runUpdateSecret([], s.t.box, s.deps, always("yes")), 0);
+  assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes")), 0);
   const urls = s.t.calls.filter((c) => c.args[0] === "variable" && c.args[2]?.startsWith("SF_INSTANCE_URL_")).map((c) => c.args[4]);
   assert.deepEqual(urls, ["https://login.salesforce.com", "https://test.salesforce.com", "https://acme.my.salesforce.com"]);
 });
 
 test("警告の確認で N なら、何もせず 1。AI 操作で答えがなければ 20", async () => {
   const s = setup({}, [], [0]);
-  assert.equal(await runUpdateSecret([], s.t.box, s.deps, always("no")), 1);
+  assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("no")), 1);
   assert.equal(s.t.calls.length, 0);
-  assert.equal(await runUpdateSecret([], setup({}, [], []).t.box, setup({}, [], []).deps, always("need")), 20);
+  assert.equal(
+    await runUpdateSecret([], setup({}, [], []).t.box, { ...setup({}, [], []).deps, folderName: "force-shop" }, always("need")),
+    20,
+  );
 });

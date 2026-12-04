@@ -8,7 +8,9 @@ export async function readPushRefs(): Promise<string> {
   const lines: string[] = [];
   const iterator = rl[Symbol.asyncIterator]();
   for (;;) {
-    const next = await Promise.race([iterator.next(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000))]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = await Promise.race([iterator.next(), new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), 2000)))]);
+    clearTimeout(timer); // 残すと、終わりが最大 2 秒遅れる
     if (next === null || next.done) break;
     lines.push(next.value);
   }

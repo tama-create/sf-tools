@@ -23,6 +23,12 @@ const releaseDeps = (box: Toolbox): ReleaseDeps => ({
 
 const STEPS = [
   "promote-check",
+  "validate-stack",
+  "validate-release",
+  "validate-comment",
+  "validate-gate",
+  "select-org",
+  "login",
   "check-branch",
   "release-info",
   "release-run",

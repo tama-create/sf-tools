@@ -23,6 +23,7 @@ export async function runDeploy(args: readonly string[], box: Toolbox, deps: Rel
   const current = branch.stdout.trim();
   const listFile = "sf-tools/config/branches.txt";
   const list = branchList(box.files.exists(listFile) ? box.files.readText(listFile) : null);
+  for (const w of list.warnings) log("WARNING", w);
   if (isProtectedBranch(current, list.branches)) return die(`${current} は保護ブランチ（${listFile}）のため、実行できません。`);
 
   let targetArg = "";

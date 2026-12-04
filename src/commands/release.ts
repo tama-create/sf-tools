@@ -18,6 +18,6 @@ export const releaseCommand: Command = {
   ],
   users: ["actions", "human", "ai"],
   exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、リリースの確認が要る）" }],
-  questions: ["release-confirm"],
+  questions: [], // 確認に名前はまだない。AI 操作では、20（確認待ち）で止まる（doc/rebuild-coverage.md 3.5）
   run: (args, box) => runRelease(args, box, { loadCapability: () => loadCapabilityTable(box.env), confirm: (q) => askYesNo(box.input, q) }),
 };

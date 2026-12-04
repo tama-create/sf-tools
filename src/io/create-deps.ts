@@ -1,6 +1,6 @@
 // sft project create の外の部品の本物（入力の画面・作業フォルダ・雛形の場所・ブラウザ・PID・版・ファイルの権限）。
 // テストは、偽物を渡す（src/core/project-create.ts）
-import { chmodSync } from "node:fs";
+import { chmodSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ProjectCreateDeps } from "../core/project-create.ts";
 import type { Toolbox } from "../core/toolbox.ts";
@@ -26,8 +26,18 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
         }
       },
       secret: async (prompt) => {
-        const r = await readSecretValue(box.input, prompt);
-        return r.kind === "secret" ? r.value : "quit";
+        for (;;) {
+          const r = await readSecretValue(box.input, prompt);
+          if (r.kind === "no-tty") {
+            box.output.err(
+              "[ERROR] 秘密の値は、端末（Windows Terminal・VS Code・Mac のターミナルなど）でないと、表示せずに受け取れません。端末で実行してください。",
+            );
+            return "quit";
+          }
+          if (r.kind !== "secret") return "quit";
+          if (/^[qQ]$/.test(r.value)) return "quit"; // 「q で中断」（シェル版の read_secret と同じ）
+          return r.value;
+        }
       },
       enter: async (prompt) => {
         const v = await box.input.readLine(prompt);
@@ -44,8 +54,14 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
     pidAlive,
     interactive: process.stdin.isTTY === true,
     version: readVersion(),
+    // フォルダは 0700（検索の権限が要る）、ファイルは 0600。効かない場所でも止めない（シェル版の chmod ... || true と同じ）
     restrict: (path) => {
-      if (process.platform !== "win32") chmodSync(path, 0o600);
+      if (process.platform === "win32") return;
+      try {
+        chmodSync(path, statSync(path).isDirectory() ? 0o700 : 0o600);
+      } catch {
+        // 権限を絞れなくても、続ける
+      }
     },
   };
 }

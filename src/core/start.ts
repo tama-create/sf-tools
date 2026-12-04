@@ -133,7 +133,7 @@ export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
   }
   err("[SUCCESS] Salesforce に接続しました");
   err("[INFO] VS Code を起動中...");
-  const code = await box.run("code", ["."]).catch(() => null);
+  const code = await box.run("code", ["."], { allowCmdShell: true }).catch(() => null);
   if (code !== null && code.code === 0) err("[SUCCESS] VS Code を起動しました。");
   else err("[WARNING] 'code' コマンドが見つかりません。VS Code を手動で起動してください。");
   const missing = aiGuidanceMissing(box);

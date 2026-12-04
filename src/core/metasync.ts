@@ -84,9 +84,9 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
     return r.stdout;
   };
   /** Node の部品（lib/metasync.js）を動かす。出力は、1 行ずつ、画面に出す（先頭の [WARNING]・[ERROR] は、そのレベルで） */
-  const node = async (sub: string, a: string[]): Promise<{ code: number; stdout: string }> => {
+  const node = async (sub: string, a: string[]): Promise<{ code: number; stdout: string; only: string }> => {
     const r = await box.run(box.env("SF_METASYNC_NODE") || "node", [deps.metasyncJs, sub, ...a]);
-    return { code: r.code, stdout: r.output };
+    return { code: r.code, stdout: r.output, only: r.stdout }; // only は標準出力だけ（値を受け取るときは、標準エラーを混ぜない）
   };
   const logNode = (text: string): void => {
     for (const line of text.split("\n")) {
@@ -298,7 +298,7 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
 
     // --- 取得先の一時プロジェクト ---
     const root = await node("root", ["--repo", "."]);
-    pkgPath = root.stdout.trim();
+    pkgPath = root.only.trim();
     if (root.code !== 0 || pkgPath === "") {
       if (root.stdout.trim() !== "") logNode(root.stdout);
       throw new Stop(EXIT.failure, "取得先の一時プロジェクトの準備に失敗しました。");

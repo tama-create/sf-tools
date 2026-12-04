@@ -493,22 +493,23 @@ async function afterLock(ctx: CreateCtx, a: Args, fullStart: boolean, root: Tool
     const hasBoth = admin.files.exists(ctx.envFile) && admin.files.exists(ctx.progressFile);
     if (hasBoth && done >= 2 && done < 10 && stateMatchesRepo(admin, ctx.envFile, ctx.owner, repoName)) {
       const ver = p.SF_INIT_SFT_VERSION ?? "";
-      if (ver !== "" && ver !== deps.version)
-        throw new CreateStop(
-          1,
-          `前回のセットアップは、別の版の sft（${ver}）で進めたものです（今の版: ${deps.version}）。同じ版で続けるか、最初からやり直してください。`,
+      // 版が違う進捗からは、続けない（設計 2.4.2）。「最初から」は選べる（[1] を出さない）
+      const stale = ver !== "" && ver !== deps.version;
+      if (stale)
+        err(
+          `[WARNING] 前回のセットアップは、別の版の sft（${ver}）で進めたものです（今の版: ${deps.version}）。続きからは、再開できません。`,
         );
       const next = done + 1;
       out(admin, [
         "",
         `[INFO] 前回のセットアップは、「${PHASE_TITLES[done]}」まで完了しています${p.SF_INIT_DONE_AT ? `（${p.SF_INIT_DONE_AT}）` : ""}。（${s.REPO_FULL_NAME}）`,
         "",
-        `    [1] 「${PHASE_TITLES[next]}」から、続きをやる   ← おすすめ`,
+        ...(stale ? [] : [`    [1] 「${PHASE_TITLES[next]}」から、続きをやる   ← おすすめ`]),
         "    [2] 最初からやり直す（作成済みのリポジトリ・admin フォルダは、そのまま使います）",
         "    [q] 中断",
         "",
       ]);
-      const k = await deps.prompts.key("  ▶ 番号を入力してください [1-2/q]: ", /^[12qQ]$/);
+      const k = await deps.prompts.key(`  ▶ 番号を入力してください [${stale ? "2" : "1-2"}/q]: `, stale ? /^[2qQ]$/ : /^[12qQ]$/);
       if (k === "1") {
         // 初回のコミット（push）まで終えた記録なのに main がなければ、続けない（状態と GitHub が食い違っている）
         if (done >= 8) await requireOriginMain(admin, s.REPO_FULL_NAME ?? "", `「${PHASE_TITLES[done]}」まで完了と記録されています`);

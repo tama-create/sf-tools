@@ -82,7 +82,7 @@ export async function runReleaseMark(box: Toolbox): Promise<number> {
     return EXIT.failure;
   }
   const runUrl = `https://github.com/${repo}/actions/runs/${runId}`;
-  const desc = `PR #${pr} を ${base} の組織にリリースしました（${jst(box.clock.now(), false).replace(/:\d\d JST$/, " JST")}）`;
+  const desc = `PR #${pr} を ${base} の組織にリリースしました（${jst(box.clock.now(), false)}）`;
   for (let i = 1; i <= 3; i++) {
     const r = await box
       .run("gh", [

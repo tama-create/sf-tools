@@ -102,8 +102,9 @@ async function resolveIdentity(
   }
   if (owner !== "" && name !== "") return { owner, project: name };
   const clones = (await discoverClones(box, "."))
-    .filter((c) => owner === "" || c.owner === owner)
-    .filter((c) => name === "" || c.repo === `force-${name}`);
+    // GitHub は大文字と小文字を区別しない（シェル版の resolve_job_identity と同じ）
+    .filter((c) => owner === "" || c.owner.toLowerCase() === owner.toLowerCase())
+    .filter((c) => name === "" || c.repo.toLowerCase() === `force-${name}`.toLowerCase());
   if (clones.length === 1) {
     const c = clones[0] as { owner: string; repo: string };
     return { owner: c.owner, project: c.repo.slice("force-".length) };

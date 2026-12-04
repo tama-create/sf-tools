@@ -1,7 +1,7 @@
 // sft log の外の部品の本物（lib/apexlog.js の場所・印のフォルダのロック・一時フォルダ・プロセスの生死）。テストは、偽物を渡す
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CollectorDeps } from "../core/log-collector.ts";
 import { type LogPullDeps, RUNTIME_SELF } from "../core/log-pull.ts";
@@ -41,10 +41,16 @@ export function folderLock(): LogPullDeps["lock"] {
     take: async (dir, tries) => {
       for (let i = 0; ; ) {
         try {
+          mkdirSync(dirname(dir), { recursive: true }); // 新しいプロジェクトでは、logs/apex がまだない
           mkdirSync(dir); // 作れたら自分のもの（すでにあれば失敗する）
-          const tmp = join(dir, `pid.tmp.${process.pid}`);
-          writeFileSync(tmp, `${process.pid} ${RUNTIME_SELF} ${Math.floor(Date.now() / 1000)}\n`);
-          renameSync(tmp, join(dir, "pid"));
+          try {
+            const tmp = join(dir, `pid.tmp.${process.pid}`);
+            writeFileSync(tmp, `${process.pid} ${RUNTIME_SELF} ${Math.floor(Date.now() / 1000)}\n`);
+            renameSync(tmp, join(dir, "pid"));
+          } catch {
+            rmSync(dir, { recursive: true, force: true }); // pid のないロックを残さない（残ると、以後ずっと取れない）
+            return false;
+          }
           return true;
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== "EEXIST") return false;

@@ -115,7 +115,9 @@ export async function checkJava(
   const e = (s: string): void => box.output.err(`[${level}] ${s}`);
   const min = Number.parseInt(box.env("SF_TOOLS_JAVA_MIN_MAJOR") ?? "17", 10) || 17;
   const home = box.env("JAVA_HOME") ?? "";
-  const java = home !== "" && deps.isExecutable(`${home}/bin/java`) ? `${home}/bin/java` : "java";
+  // Windows の実体は java.exe（シェルの -x は .exe を補うが、Node の確認は補わない）
+  const homeJava = deps.platform === "win32" ? `${home}/bin/java.exe` : `${home}/bin/java`;
+  const java = home !== "" && deps.isExecutable(homeJava) ? homeJava : "java";
   // 同じ java の場所・同じ PATH なら、同じ Java とみなす
   const stamp = deps.mtime ? deps.javaCheckStamp : undefined;
   const key = `${java}\n${box.env("PATH") ?? ""}`;

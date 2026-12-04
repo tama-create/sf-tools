@@ -63,7 +63,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     else return die(`不明なオプションです: ${a}`);
   }
   if (messageFile !== "") {
-    if (!box.files.exists(messageFile)) return die(`-m のファイルを読めません: ${messageFile}`);
+    if (!box.files.exists(messageFile) || box.files.isDir(messageFile)) return die(`-m のファイルを読めません: ${messageFile}`);
   } else if (box.env("SF_TOOLS_AI") === "1") {
     // AI 操作: VS Code での入力はできない。取り込み・ステージの前に、確認待ちで止める（doc/ai-operation-design.md 4.5）
     log("ERROR", "[確認待ち] push.message: コミットのメッセージがありません（AI 操作では、-m <ファイル> で渡します）");
@@ -129,7 +129,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
       box.files.writeText(file, box.files.readText(messageFile));
     } else {
       log("INFO", "VS Code でコミットメッセージ入力画面を開きます。");
-      const code = await box.run("code", ["--new-window", "--wait", file]).catch(() => null);
+      const code = await box.run("code", ["--new-window", "--wait", file], { allowCmdShell: true }).catch(() => null);
       if (code === null || code.code !== 0) return die("VS Code の起動に失敗しました。");
     }
     const message = cleanCommitMessage(box.files.readText(file));

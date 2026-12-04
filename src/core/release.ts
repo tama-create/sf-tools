@@ -13,9 +13,10 @@
 // 【処理の流れ】
 //   1. sf が動くことを確かめる 2. 接続先を決める（引数 > SF_TARGET_ORG > sf org display）3. 保護ガード 4. 確認
 //   5. sf-tools/release/branch_name.txt のブランチの deploy-target.txt・remove-target.txt を、checkTargets で検査する
-//   6. マニフェストを作る（対象が 1 件もなければ、何もせず 0 で終わる）。反映と削除の両方にあるものがあれば、中断する
-//   7. 削除の対象のうち、組織にないもの（すでに消えたもの）を外す（# @ignore-missing があれば、しない）
-//   8. @isTest のテストクラスがあれば、RunSpecifiedTests にする 9. sf project deploy start を実行する
+//   6. @isTest のテストクラスを検出して表示する（あれば、9 で RunSpecifiedTests にする。マニフェストの作成の前に行う）
+//   7. マニフェストを作る（対象が 1 件もなければ、何もせず 0 で終わる）。反映と削除の両方にあるものがあれば、中断する
+//   8. 削除の対象のうち、組織にないもの（すでに消えたもの）を外す（# @ignore-missing があれば、しない）
+//   9. sf project deploy start を実行する
 // 終了コード: 0 = 成功（対象なしを含む）／ 1 = 中断・失敗／ 20 = 確認待ち（AI 操作）
 
 import { isReservedOrgAlias } from "./branches.ts";

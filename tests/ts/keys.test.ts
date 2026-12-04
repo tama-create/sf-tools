@@ -130,3 +130,15 @@ test("秘密の入力: Ctrl+C は CTRL_C。端末でなければ受け付けな�
   const pipe = terminalInput(new PassThrough(), sink());
   assert.equal(await pipe.readSecret("? "), "no-tty");
 });
+
+test("秘密の入力: 矢印キーなどの制御シーケンスは、最後まで読み捨てる（値に入れない）", async () => {
+  const source = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => {} });
+  const out = sink();
+  const input = terminalInput(source, out);
+  const waiting = input.readSecret("Token: ");
+  source.write("a\u001b[A"); // ↑
+  source.write("b\u001b");
+  source.write("[1;5Cc\u001bOPd\r"); // 途中で切れた ESC [ 1;5 C（Ctrl+→）・ESC O P（F1）
+  assert.equal(await waiting, "abcd");
+  assert.equal(out.written.filter((w) => w === "*").length, 4);
+});

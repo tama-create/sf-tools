@@ -25,7 +25,10 @@ function nameOf(line: string): string {
 
 /** UTF-8 のバイト順の比べ方（LC_ALL=C の sort と同じ） */
 export function compareBytes(a: string, b: string): number {
-  return Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return (x[i] as number) < (y[i] as number) ? -1 : 1;
+  return x.length === y.length ? 0 : x.length < y.length ? -1 : 1;
 }
 
 /** 重複を除き、バイト順に並べる（sort -u） */

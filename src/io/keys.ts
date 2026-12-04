@@ -97,8 +97,26 @@ export function terminalInput(source: Source = process.stdin, sink: Sink = proce
         sink.write("\n");
         done(result);
       };
+      // 矢印キーなどの制御シーケンス（ESC [ … 終わりの文字 / ESC O 1 文字）は、最後まで読み捨てる（値に入れない）
+      let esc: "" | "start" | "csi" | "ss3" = "";
       const onData = (chunk: Buffer | string) => {
         for (const ch of typeof chunk === "string" ? chunk : decoder.write(chunk)) {
+          if (esc === "start") {
+            esc = ch === "[" ? "csi" : ch === "O" ? "ss3" : "";
+            continue;
+          }
+          if (esc === "csi") {
+            if (ch >= "@" && ch <= "~") esc = "";
+            continue;
+          }
+          if (esc === "ss3") {
+            esc = "";
+            continue;
+          }
+          if (ch === "\u001b") {
+            esc = "start";
+            continue;
+          }
           if (ch === "\r" || ch === "\n") return finish(value);
           if (ch === CTRL_C) return finish(CTRL_C);
           if (ch === String.fromCharCode(4) && value === "") return finish(null);

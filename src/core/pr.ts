@@ -88,7 +88,7 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
     if (bodyFile === null) return die("--create には、--body-file が要ります。");
     if (title === "") return die("PR の題名が空です。");
     if (/[\r\n]/.test(title)) return die("PR の題名は 1 行にしてください（改行を含みます）。");
-    if (!box.files.exists(bodyFile)) return die(`PR の本文のファイルがない、または読めません: ${bodyFile}`);
+    if (!box.files.exists(bodyFile) || box.files.isDir(bodyFile)) return die(`PR の本文のファイルがない、または読めません: ${bodyFile}`);
   } else if (title !== null || bodyFile !== null) return die("--title・--body-file は、--create と一緒に指定してください。");
 
   log("HEADER", "次のPR先を確認します (sf-pr)");

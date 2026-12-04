@@ -200,7 +200,9 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
   err(`[INFO] テンプレートファイルをコピー中: ${tmpl} → ${dir}`);
   const repo = repoBox(ctx, dir);
   try {
-    for (const rel of box.files.walkFiles(tmpl)) {
+    const files = box.files.walkFiles(tmpl);
+    if (files.length === 0) throw new Error("empty"); // 雛形がない（配置の誤り・公開物に入っていない）まま、成功にしない
+    for (const rel of files) {
       // gitignore.template → .gitignore（npm は .gitignore という名前を公開物に入れないため、雛形は別の名前で持つ）
       const to = rel === "gitignore.template" ? ".gitignore" : rel;
       const slash = to.lastIndexOf("/");

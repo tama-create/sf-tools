@@ -1,0 +1,219 @@
+// src/core/promote-check.ts のテスト（偽物の gh・git で、R0〜R3 の流れを通す）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type PromoteDeps, runPromoteCheck } from "../../src/core/promote-check.ts";
+import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
+
+const HEAD = "a".repeat(40);
+const OLD = "b".repeat(40);
+const BRANCHES = "main\nstaging\ndevelop\n";
+
+type World = {
+  head?: string;
+  /** コミット → 印のある段階 */
+  marks?: Record<string, string[]>;
+  pr?: { branch: string; target: string; cross?: boolean; head?: string };
+  merged?: { number: number; oid: string; cross: boolean }[];
+  currentBranch?: string;
+  originHead?: string;
+  branchesTxt?: string | null;
+};
+
+function setup(world: World, files: Record<string, string> = {}, pairs: Record<string, string[] | null> = {}) {
+  const head = world.head ?? HEAD;
+  const t = fakeToolbox((c: Call) => {
+    const a = c.args.join(" ");
+    if (c.command === "git") {
+      if (a === "rev-parse --is-inside-work-tree") return result({ stdout: "true\n" });
+      if (a === "remote get-url origin") return result({ stdout: "https://github.com/o/force-a.git\n" });
+      if (a === "fetch --quiet origin main") return result();
+      if (a.startsWith("show origin/main:"))
+        return world.branchesTxt === null ? result({ code: 128 }) : result({ stdout: world.branchesTxt ?? BRANCHES });
+      if (a === "rev-parse HEAD") return result({ stdout: `${head}\n` });
+      if (a === "symbolic-ref --quiet --short HEAD") return result({ stdout: `${world.currentBranch ?? "feat"}\n` });
+      if (a.startsWith("fetch --quiet origin ")) return result();
+      if (a.startsWith("rev-parse origin/")) return result({ stdout: `${world.originHead ?? head}\n` });
+      if (a.startsWith("cat-file -e")) return result();
+      if (a.startsWith("worktree")) return result();
+    }
+    if (c.command === "gh") {
+      if (a.startsWith("pr view")) {
+        const p = world.pr as NonNullable<World["pr"]>;
+        return result({
+          stdout: `${JSON.stringify({ head: p.head ?? head, branch: p.branch, target: p.target, cross: p.cross ?? false, url: `https://github.com/o/force-a/pull/7` })}\n`,
+        });
+      }
+      if (a.startsWith("api --paginate repos/o/force-a/commits/")) {
+        const sha = c.args[2]?.split("/")[4] as string;
+        const lines = (world.marks?.[sha] ?? []).map((tier) =>
+          JSON.stringify({
+            context: `sf-tools/released-${tier}`,
+            createdAt: "2026-12-01T00:00:00Z",
+            state: "success",
+            creator: "github-actions[bot]",
+            targetUrl: `https://github.com/o/force-a/actions/runs/${sha.slice(0, 3).charCodeAt(0)}`,
+          }),
+        );
+        return result({ stdout: lines.join("\n") });
+      }
+      if (a.startsWith("api repos/o/force-a/actions/runs/")) {
+        const sha = Object.keys(world.marks ?? {}).find((s) => String(s.slice(0, 3).charCodeAt(0)) === c.args[1]?.split("/").pop());
+        return result({
+          stdout: JSON.stringify({
+            repository: "o/force-a",
+            path: ".github/workflows/wf-release.yml",
+            event: "pull_request",
+            conclusion: "success",
+            headSha: sha,
+          }),
+        });
+      }
+      if (a.startsWith("pr list") && a.includes("--state merged"))
+        return result({ stdout: (world.merged ?? []).map((m) => JSON.stringify(m)).join("\n") });
+      if (a.startsWith("pr list") && a.includes("--state open")) return result({ stdout: "" });
+    }
+    return result({ code: 1, stderr: `想定外の呼び出し: ${c.command} ${a}` });
+  });
+  for (const [path, text] of Object.entries(files)) t.files.set(path, text);
+  const deps: PromoteDeps = {
+    makeTempDir: () => "tmp",
+    removeDir: () => {},
+    buildPairs: async (dir) => (dir in pairs ? (pairs[dir] ?? null) : ["ApexClass:A"]),
+  };
+  return { ...t, deps };
+}
+
+const TARGETS = { "sf-tools/release/feat/deploy-target.txt": "# c\nforce-app/x\n", "sf-tools/release/feat/remove-target.txt": "# c\n" };
+
+async function run(args: string[], s: ReturnType<typeof setup>): Promise<{ code: number; json: Record<string, unknown> | null }> {
+  const code = await runPromoteCheck(args, s.box, s.deps);
+  const line = s.out.find((l) => l.startsWith("{"));
+  return { code, json: line ? (JSON.parse(line) as Record<string, unknown>) : null };
+}
+
+test("引数: 足りない・不正・--only の誤りは、判断できない（2）", async () => {
+  const s = setup({});
+  for (const args of [
+    [],
+    ["--pr"],
+    ["--pr", "0"],
+    ["--pr", "x"],
+    ["--plan", "--pr", "1"],
+    ["--plan", "--only", "stack"],
+    ["--pr", "1", "--only", "x"],
+    ["--pr", "1", "--only", "stack", "--only", "sequence"],
+    ["--zzz"],
+  ]) {
+    assert.equal(await runPromoteCheck(args, s.box, s.deps), 2, args.join(" "));
+  }
+});
+
+test("PR: develop の印があれば、staging へ出せる（0）。JSON は、シェル版と同じ形", async () => {
+  const s = setup({ pr: { branch: "feat", target: "staging" }, marks: { [HEAD]: ["develop"] } }, TARGETS);
+  const r = await run(["--pr", "7", "--json"], s);
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.json, {
+    mode: "pr",
+    ok: true,
+    skipped: false,
+    branch: "feat",
+    head: HEAD,
+    target: "staging",
+    next_tier: "",
+    pr_open: "",
+    tiers: ["develop", "staging", "main"],
+    violations: [],
+    error: "",
+  });
+});
+
+test("PR: develop の印がなければ、R1 を破る（1）", async () => {
+  const s = setup({ pr: { branch: "feat", target: "staging" }, marks: {} }, TARGETS);
+  const r = await run(["--pr", "7", "--json"], s);
+  assert.equal(r.code, 1);
+  assert.equal((r.json?.violations as { rule: string }[])[0]?.rule, "R1");
+});
+
+test("PR: develop へ出すときは、前の段階がないので、R1 は見ない（0）", async () => {
+  const s = setup({ pr: { branch: "feat", target: "develop" } }, TARGETS);
+  assert.equal((await run(["--pr", "7"], s)).code, 0);
+});
+
+test("PR: 環境ブランチから段階へは出せない（R3 → 1）。--only stack では R3 を見ない", async () => {
+  const s = setup({ pr: { branch: "staging", target: "main" } });
+  assert.equal((await run(["--pr", "7", "--json"], s)).json?.violations instanceof Array, true);
+  assert.equal(await runPromoteCheck(["--pr", "7"], setup({ pr: { branch: "staging", target: "main" } }).box, setup({}).deps), 1);
+  assert.equal(
+    await runPromoteCheck(["--pr", "7", "--only", "stack"], setup({ pr: { branch: "staging", target: "main" } }).box, setup({}).deps),
+    0,
+  );
+});
+
+test("PR: 対象が空ならスキップ（0）・対象のファイルがなければ判断できない（2）・段階でない出し先はスキップ", async () => {
+  const empty = setup(
+    { pr: { branch: "feat", target: "staging" } },
+    { "sf-tools/release/feat/deploy-target.txt": "# なし\n[files]\n", "sf-tools/release/feat/remove-target.txt": "" },
+  );
+  const r = await run(["--pr", "7", "--json"], empty);
+  assert.equal(r.code, 0);
+  assert.equal(r.json?.skipped, true);
+  assert.equal((await run(["--pr", "7"], setup({ pr: { branch: "feat", target: "staging" } }))).code, 2);
+  const other = await run(["--pr", "7", "--json"], setup({ pr: { branch: "feat", target: "release-x" } }));
+  assert.equal(other.code, 0);
+  assert.equal(other.json?.skipped, true);
+});
+
+test("PR: フォーク・HEAD の違い・段階の構成の誤り・branches.txt が読めないは、判断できない（2）", async () => {
+  assert.equal((await run(["--pr", "7"], setup({ pr: { branch: "feat", target: "staging", cross: true } }, TARGETS))).code, 2);
+  assert.equal((await run(["--pr", "7"], setup({ pr: { branch: "feat", target: "staging", head: OLD } }, TARGETS))).code, 2);
+  assert.equal(
+    (await run(["--pr", "7"], setup({ branchesTxt: "main\ndevelop\n", pr: { branch: "feat", target: "staging" } }, TARGETS))).code,
+    2,
+  );
+  assert.equal((await run(["--pr", "7"], setup({ branchesTxt: null, pr: { branch: "feat", target: "staging" } }, TARGETS))).code, 2);
+});
+
+test("PR: R2 前に出したリリースの部品が、今回にないと破る（1）。1 周した・別の PR・同じコミットは見ない", async () => {
+  const world: World = {
+    pr: { branch: "feat", target: "staging" },
+    marks: { [HEAD]: ["develop"], [OLD]: ["staging"], ["c".repeat(40)]: ["staging", "main"] },
+    merged: [
+      { number: 3, oid: OLD, cross: false },
+      { number: 4, oid: "c".repeat(40), cross: false },
+      { number: 5, oid: HEAD, cross: false },
+      { number: 6, oid: "d".repeat(40), cross: true },
+    ],
+  };
+  const s = setup(world, TARGETS, { ".": ["ApexClass:A"], "tmp/wt-3": ["ApexClass:A", "ApexClass:Gone"] });
+  const r = await run(["--pr", "7", "--json"], s);
+  assert.equal(r.code, 1);
+  const v = (r.json?.violations as { rule: string; detail: string }[])[0];
+  assert.equal(v?.rule, "R2");
+  assert.match(v?.detail ?? "", /ApexClass:Gone/);
+  assert.ok(
+    s.calls.some((c) => c.args.join(" ").startsWith("worktree remove --force tmp/wt-3")),
+    "作業ツリーを片づける",
+  );
+  // 今回に * があれば、含まれる
+  const ok = setup(world, TARGETS, { ".": ["ApexClass:*"], "tmp/wt-3": ["ApexClass:A", "ApexClass:Gone"] });
+  assert.equal((await run(["--pr", "7"], ok)).code, 0);
+  // 今回のマニフェストが作れなければ、判断できない
+  const none = setup(world, TARGETS, { ".": null });
+  assert.equal((await run(["--pr", "7"], none)).code, 2);
+});
+
+test("--plan: 印のない最初の段階が、次の出し先", async () => {
+  const s = setup({ currentBranch: "feat", marks: { [HEAD]: ["develop"] } }, TARGETS);
+  const r = await run(["--plan", "--json"], s);
+  assert.equal(r.code, 0);
+  assert.equal(r.json?.next_tier, "staging");
+  assert.equal(r.json?.target, "staging");
+  const all = await run(["--plan", "--json"], setup({ marks: { [HEAD]: ["develop", "staging", "main"] } }, TARGETS));
+  assert.equal(all.json?.next_tier, "none");
+});
+
+test("--plan: 環境ブランチの上は R3（1）・push していない・飛ばした印は判断できない（2）", async () => {
+  assert.equal((await run(["--plan"], setup({ currentBranch: "main" }, TARGETS))).code, 1);
+  assert.equal((await run(["--plan"], setup({ originHead: OLD }, TARGETS))).code, 2);
+  assert.equal((await run(["--plan"], setup({ marks: { [HEAD]: ["staging"] } }, TARGETS))).code, 2);
+});

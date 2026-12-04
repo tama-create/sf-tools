@@ -8,6 +8,7 @@ dist/commands/deploy.js
 dist/commands/dryrun.js
 dist/commands/hook.js
 dist/commands/index.js
+dist/commands/log.js
 dist/commands/metasync.js
 dist/commands/pr.js
 dist/commands/push.js
@@ -32,6 +33,8 @@ dist/core/hook.js
 dist/core/identity.js
 dist/core/lines.js
 dist/core/log-format.js
+dist/core/log-select.js
+dist/core/log-summarize.js
 dist/core/logger.js
 dist/core/manifest-build.js
 dist/core/mask.js
@@ -50,6 +53,7 @@ dist/core/windows-shim.js
 dist/io/capability-file.js
 dist/io/key-file.js
 dist/io/keys.js
+dist/io/log-deps.js
 dist/io/metasync-deps.js
 dist/io/open-browser.js
 dist/io/package-version.js

@@ -4,11 +4,13 @@ bin/sft.js
 dist/cli.js
 dist/commands/check.js
 dist/commands/ci.js
+dist/commands/deploy.js
 dist/commands/index.js
 dist/commands/metasync.js
 dist/commands/release.js
 dist/commands/version.js
 dist/core/admin-clone.js
+dist/core/ai-answers.js
 dist/core/branches.js
 dist/core/check-targets.js
 dist/core/ci-check-branch.js
@@ -18,6 +20,7 @@ dist/core/ci-sequence-steps.js
 dist/core/ci-validate-steps.js
 dist/core/command.js
 dist/core/delegate.js
+dist/core/deploy.js
 dist/core/exit-codes.js
 dist/core/gh-identity.js
 dist/core/identity.js

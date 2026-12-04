@@ -10,7 +10,8 @@
 //      「~/sf-tools/doc/ai-dev-loop.md」）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
 //   4. 手元の準備（sft doctor。今の sf-refresh.sh の代わり。裏ではなく、ランチャーの前に動かす。失敗しても WARNING で進む）
 //   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
-//   6. ランチャーを開く。閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
+//   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
+//      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
 // なくしたもの: sf-tools の git pull と、24 時間ごとの CLI の更新（版の固定・人が sft update-cli を動かす: 設計 1.2 の 5・2.4）。
 //   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 4.1）。
 // 未了: sf の確認の 24 時間の省略（doctor が毎回確かめる）
@@ -25,8 +26,8 @@ export type StartDeps = {
   prompts: LoginUrlPrompts;
   /** 手元の準備（sft doctor）。終了コード */
   doctor: () => Promise<number>;
-  /** ランチャーを開く。終了コード */
-  launcher: () => Promise<number>;
+  /** ランチャーを開く。終了コード。orgSwitched は、ランチャーの中で組織を切り替えた（sft switch-org が成功した）ときに呼ぶ */
+  launcher: (orgSwitched: () => Promise<void>) => Promise<number>;
   /** デバッグログの自動の取り始め（log-session.ts の beginLog）。取るなら、終わりに呼ぶ leave を返す */
   log?: (org: string) => Promise<LogSession | null>;
 };
@@ -147,9 +148,18 @@ export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
   }
   if ((await deps.doctor()) !== 0) err("[WARNING] 手元の準備に、うまくいかないところがありました（上の表示を確認してください）。");
   // デバッグログ（自動の取り始め）: 取るなら、ランチャーの裏で取り続け、閉じたら後始末する
-  const session = deps.log ? await deps.log(alias).catch(() => null) : null;
+  let session = deps.log ? await deps.log(alias).catch(() => null) : null;
+  // ランチャーの中で組織を切り替えたら、前の組織の取得を後始末して（TraceFlag を消す）、新しい組織で取り始める
+  // （シェル版は、sf-switch-org.sh が sf-start.sh を動かし直して、同じことになる）
+  const orgSwitched = async () => {
+    const next = await connectedAlias(box);
+    if (next === null || next === alias || !deps.log) return;
+    await session?.leave();
+    alias = next;
+    session = await deps.log(next).catch(() => null);
+  };
   try {
-    await deps.launcher();
+    await deps.launcher(orgSwitched);
   } finally {
     await session?.leave();
   }

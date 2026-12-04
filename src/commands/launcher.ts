@@ -6,7 +6,7 @@ import type { Command } from "../core/command.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 import { runLauncher } from "../ui/launcher.ts";
 
-export function launcherItems(commands: readonly Command[], box: Toolbox) {
+export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwitched?: () => Promise<void>) {
   const vscode = box.env("TERM_PROGRAM") === "vscode";
   return commands
     .flatMap((c) => (c.menu && !(vscode && c.menu.group > 0) ? [{ c, m: c.menu }] : []))
@@ -16,11 +16,16 @@ export function launcherItems(commands: readonly Command[], box: Toolbox) {
       label: m.label,
       description: m.description,
       group: m.group,
-      run: () => c.run([], box),
+      // 組織の切り替えが成功したら、知らせる（デバッグログの取得を、新しい組織に移すため: src/core/start.ts）
+      run: async () => {
+        const code = await c.run([], box);
+        if (c.name === "switch-org" && code === 0) await orgSwitched?.();
+        return code;
+      },
     }));
 }
 
-export async function openLauncher(commands: readonly Command[], box: Toolbox): Promise<number> {
+export async function openLauncher(commands: readonly Command[], box: Toolbox, orgSwitched?: () => Promise<void>): Promise<number> {
   const pr = commands.find((c) => c.name === "pr");
   // 画面に出さず、入力も受けない箱（裏の判定用）
   const quiet: Toolbox = {
@@ -29,7 +34,7 @@ export async function openLauncher(commands: readonly Command[], box: Toolbox): 
     input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
   };
   return runLauncher([], box, {
-    items: launcherItems(commands, box),
+    items: launcherItems(commands, box, orgSwitched),
     folderName: basename(process.cwd()),
     color: process.stderr.isTTY === true && box.env("NO_COLOR") === undefined,
     tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),

@@ -146,3 +146,21 @@ test("デバッグログ: ランチャーの前に取り始め、閉じたら後
   await assert.rejects(runStart(s.box, { ...s.deps, log, launcher: boom }));
   assert.deepEqual(s.order, ["doctor", "begin dev", "leave"]);
 });
+
+test("デバッグログ: ランチャーの中で組織を切り替えたら、前の組織を後始末して、新しい組織で取り始める", async () => {
+  let current = "dev";
+  const s = setup((c) => (c.args[1] === "display" ? result({ stdout: display(current, "00D1") }) : result()));
+  s.files.set(".sf/config.json", '{"target-org":"dev"}');
+  const log = async (org: string) => {
+    s.order.push(`begin ${org}`);
+    return { leave: async () => void s.order.push(`leave ${org}`) };
+  };
+  const launcher = async (orgSwitched: () => Promise<void>) => {
+    await orgSwitched(); // 同じ組織のままなら、何もしない
+    current = "uat";
+    await orgSwitched();
+    return 0;
+  };
+  assert.equal(await runStart(s.box, { ...s.deps, log, launcher }), 0);
+  assert.deepEqual(s.order, ["doctor", "begin dev", "leave dev", "begin uat", "leave uat"]);
+});

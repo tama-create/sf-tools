@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { commands } from "../../src/commands/index.ts";
 import { launcherItems } from "../../src/commands/launcher.ts";
+import type { Command } from "../../src/core/command.ts";
 import {
   apexlogState,
   apexlogSummary,
@@ -155,4 +156,20 @@ test("項目は、表の menu の順。VS Code では切り替えの組を出さ
     launcherItems(commands, vs).some((i) => i.label === "SwitchOrg"),
     false,
   );
+});
+
+test("SwitchOrg が成功したら、組織の切り替えを知らせる（失敗・ほかの項目では知らせない）", async () => {
+  const box = fakeToolbox().box;
+  let code = 0;
+  const fake = (name: string, order: number) =>
+    ({ ...(commands[0] as Command), name, menu: { label: name, description: "", group: 0, order }, run: async () => code }) as Command;
+  let told = 0;
+  const items = launcherItems([fake("switch-org", 2), fake("check", 1)], box, async () => void told++);
+  await items[0]?.run();
+  assert.equal(told, 0);
+  await items[1]?.run();
+  assert.equal(told, 1);
+  code = 1;
+  await items[1]?.run();
+  assert.equal(told, 1);
 });

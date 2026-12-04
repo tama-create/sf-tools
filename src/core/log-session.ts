@@ -15,7 +15,7 @@
 // 裏の表示は、画面に出さず、sf-tools/logs/sf-log.log に書く（ランチャーの画面を崩さない）
 // 裏の準備の前に、sf の更新（sft update-cli・sf-update-cli.sh）が動いていれば、終わるまで最大 10 分待つ（sf の入れ替えの途中に、sf を呼ばない。
 //   シェル版の wait_sf_upgrade と同じ。.status の WARNING に、待っていることを書く。待つあいだに中断されたら、準備をやめる）
-// 未了: 組織の切り替え（sft switch-org）のときの入れ替え
+// 組織の切り替え（ランチャーの中の sft switch-org）は、start.ts が、leave のあと新しい組織で beginLog し直す
 import { isReservedOrgAlias } from "./branches.ts";
 import { CONSENT_VERSION } from "./log-auto.ts";
 import { type CollectorDeps, claimCollector, runCollector, TICK_MS } from "./log-collector.ts";

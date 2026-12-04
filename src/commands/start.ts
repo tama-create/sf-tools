@@ -16,7 +16,7 @@ export async function openStart(box: Toolbox, commands: readonly Command[]): Pro
     folderName: basename(process.cwd()),
     prompts: loginPrompts(box.input),
     doctor: () => (doctor ? doctor.run([], box) : Promise.resolve(0)),
-    launcher: () => openLauncher(commands, box),
+    launcher: (orgSwitched) => openLauncher(commands, box, orgSwitched),
     log: (org) => beginLog(box, realSessionDeps(box), org),
   });
 }

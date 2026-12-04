@@ -402,7 +402,7 @@ if [[ "${1:-}" == "--changed" ]]; then
             config/changeset-types.txt)
                 _changed_tests+=("test_sf-test-types.sh")
                 ;;
-            lib/metasync.js|config/metadata-dirs.txt|config/metasync-detect.txt|config/metasync-fingerprint.txt|config/metasync-extra.txt|tests/mock-soap-server.js|tests/test_metasync-js.sh)
+            lib/metasync.js|config/metadata-dirs.txt|config/metasync-detect.txt|config/metasync-fingerprint.txt|config/metasync-extra.txt|tests/mock-soap-server.js|tests/cpu-time.js|tests/test_metasync-js.sh)
                 _changed_tests+=("test_metasync-js.sh" "test_sf-metasync.sh")   # 鏡像の部品（lib/metasync.js）と、それを呼ぶ sf-metasync.sh
                 ;;
             lib/apexlog.js|tests/fixtures/apexlog/*|tests/test_apexlog-js.sh)

@@ -67,6 +67,23 @@ function sfErrName(json: string): string {
   }
 }
 
+/** 自分のユーザー ID と組織 ID（sf org display user）。読めなければ、sf の応答の name（理由）を返す */
+export async function readOrgUser(box: Toolbox, org: string): Promise<{ userId: string; orgId: string } | string> {
+  const u = await box.run("sf", ["org", "display", "user", "--target-org", org, "--json"]).catch(() => null);
+  let res: { id?: unknown; orgId?: unknown } = {};
+  try {
+    res = (JSON.parse(u?.stdout ?? "") as { result?: { id?: unknown; orgId?: unknown } }).result ?? {};
+  } catch {
+    res = {};
+  }
+  const userId = String(res.id ?? "");
+  const orgId = String(res.orgId ?? "");
+  if (u === null || u.code !== 0) return sfErrName(u?.stdout ?? "");
+  if (!ID_RE.test(userId)) return "ユーザー ID の形が正しくありません";
+  if (!ID_RE.test(orgId)) return "組織 ID の形が正しくありません";
+  return { userId, orgId };
+}
+
 export async function runLogStatus(args: readonly string[], box: Toolbox): Promise<number> {
   let orgArg = "";
   for (let i = 0; i < args.length; i++) {
@@ -109,17 +126,12 @@ export async function runLogStatus(args: readonly string[], box: Toolbox): Promi
   }
   const shown = kvGet(status, "ORG");
   if (shown !== "" && shown !== org) out(`  表示の状態: 状態不明（別の組織（${shown}）の記録です。接続先は ${org}）`);
-  const u = await box.run("sf", ["org", "display", "user", "--target-org", org, "--json"]).catch(() => null);
-  let userId = "";
-  try {
-    userId = String((JSON.parse(u?.stdout ?? "") as { result?: { id?: unknown } }).result?.id ?? "");
-  } catch {
-    userId = "";
-  }
-  if (u === null || u.code !== 0 || !ID_RE.test(userId)) {
-    box.output.err(`[ERROR] ユーザーの情報を取得できません（${sfErrName(u?.stdout ?? "")}）`);
+  const user = await readOrgUser(box, org);
+  if (typeof user === "string") {
+    box.output.err(`[ERROR] ユーザーの情報を取得できません（${user}）`);
     return 1;
   }
+  const userId = user.userId;
   const mine = kvGet(state, "TRACE_FLAG_ID");
   const q = async (soql: string) =>
     box.run("sf", ["data", "query", "--use-tooling-api", "--target-org", org, "--json", "--query", soql]).catch(() => null);

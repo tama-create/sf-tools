@@ -1,0 +1,158 @@
+// sft の起動からの自動のデバッグログのテスト（src/core/log-session.ts）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fmtZ } from "../../src/core/log-pull.ts";
+import { beginLog, type SessionDeps } from "../../src/core/log-session.ts";
+import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
+
+const ME = "005000000000001";
+const ORG_INFO = JSON.stringify({
+  status: 0,
+  result: { records: [{ Id: "00D000000000001", Name: "Dev", IsSandbox: true, OrganizationType: "Developer Edition" }] },
+});
+const USER = JSON.stringify({ status: 0, result: { id: ME, orgId: "00D000000000001" } });
+const NOW = new Date(2026, 11, 1, 9, 5, 7).getTime();
+const SEC = Math.floor(NOW / 1000);
+const json = (o: unknown) => result({ stdout: JSON.stringify(o) });
+
+type World = { flags?: Record<string, unknown>[]; dlFails?: boolean };
+
+const flag = (id: string, level: string) => ({
+  Id: id,
+  LogType: "USER_DEBUG",
+  StartDate: fmtZ(NOW - 60_000),
+  ExpirationDate: fmtZ(NOW + 3600_000),
+  DebugLevel: { DeveloperName: level },
+});
+
+function setup(w: World = {}, keys: string[] = [], opts: { interactive?: boolean; env?: Record<string, string>; alive?: number[] } = {}) {
+  const t = fakeToolbox(
+    (c: Call) => {
+      const a = c.args;
+      if (a[0] === "org") return result({ stdout: USER });
+      const q = String(a[a.indexOf("--query") + 1] ?? "");
+      if (q.includes("FROM Organization")) return result({ stdout: ORG_INFO });
+      if (q.includes("FROM DebugLevel"))
+        return w.dlFails ? result({ code: 1, stdout: '{"name":"NetErr"}' }) : json({ status: 0, result: { totalSize: 0, records: [] } });
+      if (q.includes("FROM TraceFlag")) return json({ status: 0, result: { records: w.flags ?? [] } });
+      if (q.includes("FROM ApexLog")) return json({ status: 0, result: { records: [] } });
+      if (a[1] === "delete" && a.includes("TraceFlag")) w.flags = (w.flags ?? []).filter((f) => !a.includes(String(f.Id)));
+      if (a[1] === "create" && a.includes("TraceFlag")) w.flags = [...(w.flags ?? []), flag("7tf000000000009", "sf_tools_log_standard")];
+      if (a[1] === "create") return json({ status: 0, result: { id: a.includes("DebugLevel") ? "7dl000000000009" : "7tf000000000009" } });
+      return json({ status: 0, result: {} });
+    },
+    keys,
+    opts.env ?? {},
+  );
+  const waits: number[] = [];
+  const deps: SessionDeps = {
+    apexlogJs: "apexlog.js",
+    lock: { take: async () => true, drop: () => {} },
+    makeTempDir: () => "tmp",
+    removeDir: () => {},
+    pid: 42,
+    pidAlive: (pid) => (opts.alive ?? []).includes(pid),
+    interactive: opts.interactive ?? true,
+    wait: (ms, signal) => {
+      waits.push(ms);
+      return new Promise((resolve) => (signal.aborted ? resolve() : signal.addEventListener("abort", () => resolve())));
+    },
+  };
+  return { ...t, deps, waits };
+}
+
+/** 裏が、待ちに入るまで進める */
+async function settle(waits: number[], n = 1) {
+  for (let i = 0; i < 2000 && waits.length < n; i++) await new Promise((r) => setImmediate(r));
+}
+
+test("答えを聞いて保存し、裏で取り始めて取得役になる。閉じたら TraceFlag を消して stopped", async () => {
+  const s = setup({}, ["x", "y"]);
+  const session = await beginLog(s.box, s.deps, "dev");
+  assert.ok(session);
+  assert.match(s.files.get("logs/apex/.consent") ?? "", /^AUTO=on$/m);
+  assert.match(s.files.get("logs/apex/.owners") ?? "", new RegExp(`^42:${SEC}:node$`, "m"));
+  assert.match(s.files.get("logs/apex/.claim") ?? "", /^RUNTIME=node$/m);
+  await settle(s.waits);
+  assert.deepEqual(s.waits, [5000]); // 取得役の次の回を待っている
+  assert.match(s.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000009$/m);
+  assert.match(s.files.get("logs/apex/.collector") ?? "", /^PID=42$/m);
+  assert.match(s.files.get("logs/apex/.consent") ?? "", /^ORG_ID=00D000000000001$/m);
+  assert.doesNotMatch(s.err.join("\n"), /TraceFlag/); // 裏の表示は、画面に出さない
+  assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /自動の取り始め: デバッグログを取り始めました/);
+  await session.leave();
+  assert.ok(
+    s.calls.some((c) => c.args.join(" ").includes("delete record --use-tooling-api --sobject TraceFlag --record-id 7tf000000000009")),
+  );
+  assert.match(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+  assert.equal(
+    ["logs/apex/.owners", "logs/apex/.claim", "logs/apex/.collector"].some((f) => s.files.has(f)),
+    false,
+  );
+});
+
+test("取らない: 予約名・Actions・答えが off・端末でない・別の環境", async () => {
+  let s = setup();
+  assert.equal(await beginLog(s.box, s.deps, "prod"), null);
+  s = setup({}, [], { env: { GITHUB_ACTIONS: "true" } });
+  assert.equal(await beginLog(s.box, s.deps, "dev"), null);
+  s = setup({}, ["n"]);
+  assert.equal(await beginLog(s.box, s.deps, "dev"), null);
+  assert.match(s.files.get("logs/apex/.consent") ?? "", /^AUTO=off$/m);
+  assert.equal(await beginLog(s.box, s.deps, "dev"), null); // 保存した答えで、聞かずに取らない
+  assert.equal(s.prompts.length, 1);
+  s = setup({}, [], { interactive: false });
+  assert.equal(await beginLog(s.box, s.deps, "dev"), null);
+  assert.equal(s.files.has("logs/apex/.consent"), false);
+  s = setup({}, ["y"]);
+  s.files.set("logs/apex/.claim", `RUNTIME=wsl\nAT=${SEC}\n`);
+  assert.equal(await beginLog(s.box, s.deps, "dev"), null);
+  assert.match(s.err.join("\n"), /別の環境（wsl）/);
+});
+
+test("自動の規則: sf-tools の TraceFlag は引き継ぐ。それ以外は触らず skipped。失敗は 1 回やり直して error", async () => {
+  let s = setup({ flags: [flag("7tf000000000002", "sf_tools_log_standard")] }, ["y"]);
+  let session = await beginLog(s.box, s.deps, "dev");
+  await settle(s.waits);
+  assert.ok(s.calls.some((c) => c.args.join(" ").includes("delete record --sobject TraceFlag --record-id 7tf000000000002")));
+  assert.match(s.files.get("logs/apex/.status") ?? "", /^TAKEOVER=1$/m);
+  await session?.leave();
+
+  s = setup({ flags: [flag("7tf000000000003", "SFDC_DevConsole")] }, ["y"]);
+  session = await beginLog(s.box, s.deps, "dev");
+  await session?.leave();
+  assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /取りません（sf-tools 以外のログ設定があるため/);
+  assert.equal(
+    s.calls.some((c) => c.args[1] === "create" && c.args.includes("TraceFlag")),
+    false,
+  );
+
+  s = setup({ dlFails: true }, ["y"]);
+  session = await beginLog(s.box, s.deps, "dev");
+  await settle(s.waits);
+  assert.deepEqual(s.waits, [30_000]);
+  assert.match(s.files.get("logs/apex/.status") ?? "", /^WARNING=準備に失敗しました（DebugLevel を検索できません/m);
+  await session?.leave();
+  assert.equal(s.calls.filter((c) => String(c.args[c.args.indexOf("--query") + 1]).includes("FROM DebugLevel")).length, 1); // 閉じたら、やり直さない
+});
+
+test("閉じる: ほかの sft が生きていれば止めない。同じエイリアスの別の組織なら答えを消す", async () => {
+  let s = setup({}, ["y"], { alive: [7] });
+  s.files.set("logs/apex/.owners", "7:1:node\n9:1:node\n");
+  const session = await beginLog(s.box, s.deps, "dev");
+  await settle(s.waits);
+  await session?.leave();
+  assert.equal(
+    s.calls.some((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009")),
+    false,
+  );
+  assert.equal(s.files.get("logs/apex/.owners"), "7:1:node\n"); // 死んだ印（9）は外す
+  assert.match(s.err.join("\n"), /ほかの sft が起動中（残り 1 件）/);
+
+  s = setup({}, []);
+  s.files.set("logs/apex/.consent", "AUTO=on\nORG=dev\nORG_ID=00D000000000099\nVERSION=1\n");
+  const t = await beginLog(s.box, s.deps, "dev");
+  await t?.leave();
+  assert.match(s.files.get("logs/apex/.consent") ?? "", /^AUTO=$/m);
+  assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /別の組織に入り直したため/);
+});

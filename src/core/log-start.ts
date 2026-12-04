@@ -14,7 +14,7 @@
 //   取得役（シェル版）が動いていれば止める（止めない。別の環境のプロセスには触れない）。.state の TRACE_FLAG_ID の TraceFlag を消す
 //   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.owners と .claim（自分の環境のもの）を消す。
 //   DebugLevel・手元のログは消さない
-// 未了: --auto（sft の起動からの自動の取り始め）・持ち主の一覧・引き継ぎ・取得役（同じプロセスの中で動かす: 設計 6.3）
+// 自動の取り始め（sft の起動から）は log-session.ts が、ここの ensureTraceFlag（auto）・recordStart を使う
 import type { Ask } from "./ai-answers.ts";
 import { isReservedOrgAlias } from "./branches.ts";
 import { fmtZ, type LogPullDeps, note, otherHandler, parseTime, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
@@ -41,7 +41,8 @@ const LEVELS = {
   detail: "ApexCode=FINEST ApexProfiling=FINE Workflow=FINER Database=FINEST Validation=INFO Callout=FINEST System=DEBUG Visualforce=FINE",
 } as const;
 
-class Stop extends Error {
+/** 止める理由と終了コード（自動の取り始めでは、10 = 取らない判断・1 = 失敗） */
+export class Stop extends Error {
   readonly code: number;
   constructor(code: number, message: string) {
     super(message);
@@ -51,7 +52,7 @@ class Stop extends Error {
 
 type SfJson = { status?: unknown; name?: unknown; result?: Record<string, unknown> };
 
-async function sf(box: Toolbox, args: string[]): Promise<{ ok: boolean; json: SfJson }> {
+export async function sf(box: Toolbox, args: string[]): Promise<{ ok: boolean; json: SfJson }> {
   const r = await box.run("sf", args).catch(() => null);
   let json: SfJson = {};
   try {
@@ -62,7 +63,7 @@ async function sf(box: Toolbox, args: string[]): Promise<{ ok: boolean; json: Sf
   return { ok: r !== null && r.code === 0, json };
 }
 
-const errName = (j: SfJson): string => (typeof j.name === "string" && j.name !== "" ? j.name : "不明");
+export const errName = (j: SfJson): string => (typeof j.name === "string" && j.name !== "" ? j.name : "不明");
 /** 消そうとしたものが、すでにない（sf-log.sh の sf_err_is_gone と同じ） */
 export const isGone = (name: string): boolean => /NOT_FOUND|ENTITY_IS_DELETED|INVALID_CROSS_REFERENCE_KEY/.test(name);
 
@@ -106,13 +107,18 @@ export async function ensureDebugLevel(box: Toolbox, org: string, level: keyof t
   return id;
 }
 
-type Flag = { id: string; expires: string };
+type Flag = { id: string; expires: string; tookOver?: boolean };
+export type Level = keyof typeof LEVELS;
 
-/** TraceFlag を延ばすか作る（手動の道）。その ID と期限 */
-async function ensureTraceFlag(
+/**
+ * TraceFlag を延ばすか作る。その ID と期限。
+ * auto（sft の起動からの自動の取り始め）: ほかの有効な USER_DEBUG が 1 つなら、sf-tools のもの（DebugLevel が sf_tools_log_*）は
+ * 消して引き継ぐ（後から起動したほうを優先する。消せなければ作らない）。それ以外（人・ほかの道具の設定）は、触らずに 10 で止める
+ */
+export async function ensureTraceFlag(
   box: Toolbox,
   ask: Ask,
-  o: { org: string; userId: string; dlId: string; hours: number; yes: boolean },
+  o: { org: string; userId: string; dlId: string; hours: number; yes: boolean; auto?: { ownerPresent: () => boolean } },
 ): Promise<Flag> {
   const base = ["--use-tooling-api", "--target-org", o.org, "--json"];
   const nowMs = box.clock.now().getTime();
@@ -156,7 +162,22 @@ async function ensureTraceFlag(
   let shrunk = "";
   if (others.length >= 2) throw new Stop(1, `このユーザーに、有効な USER_DEBUG の TraceFlag が ${others.length} つあります。`);
   const other = others[0];
-  if (other) {
+  if (other && o.auto) {
+    if (other.level !== "sf_tools_log_standard" && other.level !== "sf_tools_log_detail") {
+      box.output.err(
+        `[WARNING] ほかの USER_DEBUG の TraceFlag（${other.id}・期限 ${other.expires}）があります。sft log start で置き換えられます。`,
+      );
+      throw new Stop(10, `sf-tools 以外のログ設定があるため。期限 ${localHm(other.expires)}。置き換えは sft log start`);
+    }
+    // 準備のあいだに sft が終了していたら、引き継がない（使う人がいないのに、相手の取得を止めないため）
+    if (!o.auto.ownerPresent()) throw new Stop(10, "sft が終了したため");
+    const d = await sf(box, ["data", "delete", "record", "--sobject", "TraceFlag", "--record-id", other.id, ...base]);
+    if (!d.ok && !isGone(errName(d.json)))
+      throw new Stop(1, `別の sft・sf-start のログ設定を消せないため、引き継げません（${errName(d.json)}）`);
+    box.output.err(
+      `[WARNING] 別の場所の sft・sf-start のログ設定（${other.id}・期限 ${other.expires}）を引き継ぎました。あちらの取得は止まります。`,
+    );
+  } else if (other) {
     const err = (l: string) => box.output.err(l);
     err("[WARNING] このユーザーに、ほかの USER_DEBUG の TraceFlag があります（設定画面などで作られた、このユーザーのログの設定です）。");
     err(`[WARNING]   ID: ${other.id}・期限: ${other.expires}`);
@@ -201,10 +222,10 @@ async function ensureTraceFlag(
   }
   const id = String(c.json.result?.id ?? "");
   if (!ID_RE.test(id)) throw new Stop(1, "作った TraceFlag の ID の形が正しくありません。");
-  return { id, expires };
+  return { id, expires, tookOver: other !== undefined && o.auto !== undefined };
 }
 
-function localHm(iso: string): string {
+export function localHm(iso: string): string {
   const d = new Date(parseTime(iso) ?? 0);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
@@ -236,39 +257,20 @@ async function prepareOrg(box: Toolbox, orgArg: string): Promise<{ org: string; 
   return { org, userId: user.userId };
 }
 
-async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, ask: Ask): Promise<number> {
-  let orgArg = "";
-  let level: keyof typeof LEVELS = "standard";
-  let hours = 2;
-  let yes = false;
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i] as string;
-    const v = args[i + 1] ?? "";
-    if (a === "-o") {
-      orgArg = parseOrgOption(args, i);
-      i++;
-    } else if (a === "--level") {
-      if (v !== "standard" && v !== "detail") throw new Stop(1, `--level は standard か detail です: ${v}`);
-      level = v;
-      i++;
-    } else if (a === "--hours") {
-      if (!/^[0-9]+$/.test(v) || Number(v) < 1 || Number(v) > 23) throw new Stop(1, `--hours は 1〜23 の整数です: ${v}`);
-      hours = Number(v);
-      i++;
-    } else if (a === "-y") yes = true;
-    else throw new Stop(1, `不明なオプションです: ${a}`);
-  }
-  const { org, userId } = await prepareOrg(box, orgArg);
-  box.output.err(`[WARNING] ${NOTICE_TEXT}`);
-  if (!yes) await confirm(ask, "log.start", `${org} のデバッグログを取り始めますか？`);
+/**
+ * TraceFlag を延ばした・作ったあと: 組織を切り替えていたら前の組織の TraceFlag を消し、.state・.status を書き、組織のログの量を表示する。
+ * state: 取り始める前の .state
+ */
+export async function recordStart(
+  box: Toolbox,
+  deps: LogStartDeps,
+  o: { org: string; userId: string; state: string; tf: Flag },
+): Promise<void> {
+  const { org, userId, state, tf } = o;
   const ctx = { box, deps };
-  const state = read(box, STATE_F);
   const prevOrg = kvGet(state, "ORG");
   const prevUser = kvGet(state, "USER_ID");
   const prevTf = kvGet(state, "TRACE_FLAG_ID");
-  const dlId = await ensureDebugLevel(box, org, level);
-  const tf = await ensureTraceFlag(box, ask, { org, userId, dlId, hours, yes });
-
   // 組織を切り替えた: 前の組織の、自分が作った TraceFlag を消す（消せなければ、最大 2 時間で切れる）
   if (prevOrg !== "" && prevOrg !== org && ID_RE.test(prevTf)) {
     const d = await sf(box, [
@@ -314,7 +316,7 @@ async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, 
     COUNT_TODAY: String(countToday(box)),
     REASON: "",
     WARNING: "",
-    TAKEOVER: "",
+    TAKEOVER: tf.tookOver ? "1" : "",
   });
   note(box, "INFO", `TraceFlag を作りました（${tf.id}・組織: ${org}・期限: ${tf.expires}）`);
 
@@ -336,6 +338,37 @@ async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, 
   if (n !== null) box.output.err(`[INFO]   組織のログ: ${n} 本・${Math.floor(s / 1024 / 1024)}MB（上限 1,000MB）`);
   if (s > ORG_LOG_WARN_BYTES)
     box.output.err("[WARNING] 組織のログが 700MB を超えています。1,000MB を超えると、TraceFlag を作れなくなります。");
+}
+
+async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, ask: Ask): Promise<number> {
+  let orgArg = "";
+  let level: keyof typeof LEVELS = "standard";
+  let hours = 2;
+  let yes = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    const v = args[i + 1] ?? "";
+    if (a === "-o") {
+      orgArg = parseOrgOption(args, i);
+      i++;
+    } else if (a === "--level") {
+      if (v !== "standard" && v !== "detail") throw new Stop(1, `--level は standard か detail です: ${v}`);
+      level = v;
+      i++;
+    } else if (a === "--hours") {
+      if (!/^[0-9]+$/.test(v) || Number(v) < 1 || Number(v) > 23) throw new Stop(1, `--hours は 1〜23 の整数です: ${v}`);
+      hours = Number(v);
+      i++;
+    } else if (a === "-y") yes = true;
+    else throw new Stop(1, `不明なオプションです: ${a}`);
+  }
+  const { org, userId } = await prepareOrg(box, orgArg);
+  box.output.err(`[WARNING] ${NOTICE_TEXT}`);
+  if (!yes) await confirm(ask, "log.start", `${org} のデバッグログを取り始めますか？`);
+  const state = read(box, STATE_F);
+  const dlId = await ensureDebugLevel(box, org, level);
+  const tf = await ensureTraceFlag(box, ask, { org, userId, dlId, hours, yes });
+  await recordStart(box, deps, { org, userId, state, tf });
   return 0;
 }
 

@@ -129,3 +129,20 @@ test("loginOrg はエイリアスの入力からやり直す（sft switch-org �
   assert.equal(await loginOrg(t.box, { prompts: prompts(["new", "1"]).p }), "new");
   assert.equal(t.files.get(".sf/config.json"), '{"target-org":"new"}\n');
 });
+
+test("デバッグログ: ランチャーの前に取り始め、閉じたら後始末する（ランチャーが例外でも）", async () => {
+  const s = setup((c) => (c.args[1] === "display" ? result({ stdout: display("dev", "00D1") }) : result()));
+  s.files.set(".sf/config.json", '{"target-org":"dev"}');
+  const log = async (org: string) => {
+    s.order.push(`begin ${org}`);
+    return { leave: async () => void s.order.push("leave") };
+  };
+  assert.equal(await runStart(s.box, { ...s.deps, log }), 0);
+  assert.deepEqual(s.order, ["doctor", "begin dev", "launcher", "leave"]);
+  s.order.length = 0;
+  const boom = async () => {
+    throw new Error("x");
+  };
+  await assert.rejects(runStart(s.box, { ...s.deps, log, launcher: boom }));
+  assert.deepEqual(s.order, ["doctor", "begin dev", "leave"]);
+});

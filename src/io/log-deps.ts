@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CollectorDeps } from "../core/log-collector.ts";
 import { type LogPullDeps, RUNTIME_SELF } from "../core/log-pull.ts";
+import type { SessionDeps } from "../core/log-session.ts";
 import type { LogSummarizeDeps } from "../core/log-summarize.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 
@@ -79,4 +80,23 @@ export function realLogPullDeps(box: Toolbox): LogPullDeps {
 /** 取得役（同じプロセスの中で動く）の部品 */
 export function realCollectorDeps(box: Toolbox): CollectorDeps {
   return { ...realLogPullDeps(box), pid: process.pid, pidAlive };
+}
+
+/** 自動の取り始め（sft の起動）の部品。待つあいだに中断されたら、すぐ戻る */
+export function realSessionDeps(box: Toolbox): SessionDeps {
+  return {
+    ...realCollectorDeps(box),
+    interactive: process.stdin.isTTY === true,
+    wait: (ms, signal) =>
+      new Promise<void>((resolve) => {
+        if (signal.aborted) return resolve();
+        const t = setTimeout(done, ms);
+        function done() {
+          clearTimeout(t);
+          signal.removeEventListener("abort", done);
+          resolve();
+        }
+        signal.addEventListener("abort", done);
+      }),
+  };
 }

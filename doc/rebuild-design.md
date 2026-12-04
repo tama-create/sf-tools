@@ -613,7 +613,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 8 | VS Code の MCP の登録の API（`registerMcpServerDefinitionProvider`）が、提案の段階か正式か（6.6） | 未確認（段階 7 で確かめる） | 対象にする VS Code の版で確かめる。Cursor は別の API（`vscode.cursor.mcp.registerServer`）を持つ |
 | 9 | DX MCP Server の許可の一覧で、組織を本当に絞れるか（6.6） | 未確認（段階 7 で確かめる） | 一部の文書では、DX MCP Server はベータの扱い |
 | 10 | VS Code の Marketplace の公開者のアカウントと、Open VSX（Cursor などが使う拡張機能の置き場）（6.5） | 未確認（段階 7 で確かめる） | |
-| 11 | npm の公開物に入らないファイル名（4.1・8 章） | **分かった（段階 2 で直す）** | npm は、`.gitignore` という名前のファイルを公開物に入れない（2026-12-01 に `npm pack` で確認。`templates/` と `config/` で抜けるのは `templates/.gitignore` だけ）。このままでは、新しい版で作った force-* に `.gitignore` が入らない。雛形は別の名前で持ち、置くときに `.gitignore` にする |
+| 11 | npm の公開物に入らないファイル名（4.1・8 章） | **済み（2026-12-04。雛形は `templates/gitignore.template`。`03_repo_create.sh` が `.gitignore` に戻す）** | npm は、`.gitignore` という名前のファイルを公開物に入れない（2026-12-01 に `npm pack` で確認。`templates/` と `config/` で抜けるのは `templates/.gitignore` だけ）。このままでは、新しい版で作った force-* に `.gitignore` が入らない。雛形は別の名前で持ち、置くときに `.gitignore` にする |
 | 12 | Node の `fs.cpSync`（雛形を置く処理で使う場合） | **分かった（使わない）** | Node 24.14 の Windows では、日本語を含む場所へのフォルダのコピーが、**エラーを出さずに何もコピーしない**（2026-12-01 に確認。テストの中では、プロセスごと落ちた）。ファイルが黙って欠けるので、本体では `fs.cpSync`・`fs.cp` を使わず、自分で 1 つずつコピーする。静的な検査で確かめる（Node の版を上げるときに、もう一度確かめる） |
 
 **開発の道具の試し（D5。2026-11-29・Windows）:** TypeScript 7.0.2（ネイティブ版）・Biome 2.6.7・`@types/node` 24.19.2 を、試しの場所にだけ入れて確かめた（`--ignore-scripts`）。

@@ -121,6 +121,10 @@ run mkdir -p "$REPO_DIR" || die "REPO_DIR を作成できません: $REPO_DIR"
 # サブディレクトリ（.github/workflows/, force-app/, .vscode/ 等）も含む
 run cp -r "${tmpl_src}/." "$REPO_DIR/" \
     || die "テンプレートファイルのコピーに失敗しました。"
+# gitignore.template → .gitignore: npm は、.gitignore という名前のファイルを公開物に入れない（doc/rebuild-design.md 15 章の 11）ため、
+#   雛形は別の名前で持ち、置くときに戻す。cp -r の後なので、すでに .gitignore があっても、雛形のもので上書きする（今までと同じ）
+run mv -f "${REPO_DIR}/gitignore.template" "${REPO_DIR}/.gitignore" \
+    || die ".gitignore を置けません。"
 log "SUCCESS" "テンプレートファイルをコピーしました"
 
 # --- sfdx-project.json のプレースホルダー置換 ---

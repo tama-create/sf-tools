@@ -81,7 +81,17 @@
 | `--json` の形・終了コード（0・1・2） | 同上 | `promoteJson`・`PROMOTE_EXIT`（凍結: 4.7） | 同上 |
 | 事実を集める部分（`gh`・`git fetch`・作業ツリー）と、引数の読み取り・画面の表示・R0〜R3 の流れ | 同上 | `src/core/promote-check.ts` の `runPromoteCheck`（`sft ci promote-check`。道具の箱を通す。一時フォルダとマニフェストの作成は `PromoteDeps` で渡す） | `tests/ts/promote-check.test.ts`（偽物の `gh`・`git` で、PR・`--plan`・R1・R2・R3・スキップ・判断できない場合） |
 
-### 3.2 雛形
+### 3.2 ワークフローの中のシェル（`sft ci`）
+
+| 今（yml の中） | 新しい部品 | 新しいテスト |
+|---|---|---|
+| `wf-validate.yml` の「対象ファイル確認」（tier-switch v1 の `load_tiers`・`tier_enabled`・対象ファイルの内容の確認） | `src/core/ci-check-branch.ts`（`sft ci check-branch`。入力は環境変数 `HEAD_REF`・`BASE_REF`・`GITHUB_OUTPUT`） | `tests/ts/ci-check-branch.test.ts` |
+| `wf-release.yml` の tier-switch v1（同じ中身） | 同上の `loadTiers`・`tierEnabled`（呼び出しは、雛形を書き換えるときに足す） | 同上 |
+| 上のほかのステップ（組織へのログイン・デプロイ・PR への投稿・Slack・`wf-sequence`・`wf-metasync`） | 未着手 | 段階 2 の残り |
+
+- **雛形の yml は、まだ書き換えていない。** `sft ci` の呼び出しに替えるのは、試しの版（`next`）が npm に出て、`force-test-ts` で動かせるようになってから（npm への公開は、TAMAさんの操作）
+
+### 3.3 雛形
 
 | 今（シェル） | 新しい形 |
 |---|---|

@@ -66,6 +66,8 @@ export type Input = {
 };
 
 export type Toolbox = {
+  /** 環境変数の値（なければ undefined）。Actions の入力（HEAD_REF など）の受け取りに使う */
+  env: (name: string) => string | undefined;
   run: Runner;
   files: Files;
   clock: Clock;

@@ -10,13 +10,14 @@ export function result(partial: Partial<RunResult> = {}): RunResult {
 }
 
 /** keys: 順に返す入力。なくなったら null（入力の終わり） */
-export function fakeToolbox(respond: (call: Call) => RunResult = () => result(), keys: string[] = []) {
+export function fakeToolbox(respond: (call: Call) => RunResult = () => result(), keys: string[] = [], env: Record<string, string> = {}) {
   const prompts: string[] = [];
   const calls: Call[] = [];
   const files = new Map<string, string>();
   const out: string[] = [];
   const err: string[] = [];
   const box: Toolbox = {
+    env: (name) => env[name],
     run: async (command, args, options) => {
       const call = { command, args, options };
       calls.push(call);

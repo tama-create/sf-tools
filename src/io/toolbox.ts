@@ -7,6 +7,7 @@ import { run } from "./run.ts";
 export function realToolbox(): Toolbox {
   return {
     run,
+    env: (name) => process.env[name],
     // ログは書いた順を保つため、同期で書く（同期にしてはいけないのは、コマンドの起動: 6.3）
     files: {
       readText: (path) => readFileSync(path, "utf8"),

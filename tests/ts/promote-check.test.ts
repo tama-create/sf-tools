@@ -85,6 +85,10 @@ function setup(world: World, files: Record<string, string> = {}, pairs: Record<s
 
 const TARGETS = { "sf-tools/release/feat/deploy-target.txt": "# c\nforce-app/x\n", "sf-tools/release/feat/remove-target.txt": "# c\n" };
 
+function violationsOf(json: Record<string, unknown> | null): { rule: string; detail: string }[] {
+  return (json?.violations ?? []) as { rule: string; detail: string }[];
+}
+
 async function run(args: string[], s: ReturnType<typeof setup>): Promise<{ code: number; json: Record<string, unknown> | null }> {
   const code = await runPromoteCheck(args, s.box, s.deps);
   const line = s.out.find((l) => l.startsWith("{"));
@@ -131,7 +135,7 @@ test("PR: develop の印がなければ、R1 を破る（1）", async () => {
   const s = setup({ pr: { branch: "feat", target: "staging" }, marks: {} }, TARGETS);
   const r = await run(["--pr", "7", "--json"], s);
   assert.equal(r.code, 1);
-  assert.equal((r.json?.violations as { rule: string }[])[0]?.rule, "R1");
+  assert.equal(violationsOf(r.json)[0]?.rule, "R1");
 });
 
 test("PR: develop へ出すときは、前の段階がないので、R1 は見ない（0）", async () => {
@@ -141,7 +145,7 @@ test("PR: develop へ出すときは、前の段階がないので、R1 は見�
 
 test("PR: 環境ブランチから段階へは出せない（R3 → 1）。--only stack では R3 を見ない", async () => {
   const s = setup({ pr: { branch: "staging", target: "main" } });
-  assert.equal((await run(["--pr", "7", "--json"], s)).json?.violations instanceof Array, true);
+  assert.equal(violationsOf((await run(["--pr", "7", "--json"], s)).json)[0]?.rule, "R3");
   assert.equal(await runPromoteCheck(["--pr", "7"], setup({ pr: { branch: "staging", target: "main" } }).box, setup({}).deps), 1);
   assert.equal(
     await runPromoteCheck(["--pr", "7", "--only", "stack"], setup({ pr: { branch: "staging", target: "main" } }).box, setup({}).deps),
@@ -187,7 +191,7 @@ test("PR: R2 前に出したリリースの部品が、今回にないと破る�
   const s = setup(world, TARGETS, { ".": ["ApexClass:A"], "tmp/wt-3": ["ApexClass:A", "ApexClass:Gone"] });
   const r = await run(["--pr", "7", "--json"], s);
   assert.equal(r.code, 1);
-  const v = (r.json?.violations as { rule: string; detail: string }[])[0];
+  const v = violationsOf(r.json)[0];
   assert.equal(v?.rule, "R2");
   assert.match(v?.detail ?? "", /ApexClass:Gone/);
   assert.ok(

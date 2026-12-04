@@ -61,6 +61,7 @@ dist/core/release.js
 dist/core/switch-org.js
 dist/core/toolbox.js
 dist/core/update-cli.js
+dist/core/update-secret.js
 dist/core/update-workflows.js
 dist/core/windows-shim.js
 dist/io/capability-file.js
@@ -83,6 +84,7 @@ dist/io/temp-dir.js
 dist/io/tool-versions.js
 dist/io/toolbox.js
 dist/io/update-cli-deps.js
+dist/io/update-secret-deps.js
 dist/launch.js
 dist/ui/confirm.js
 dist/ui/prompt.js

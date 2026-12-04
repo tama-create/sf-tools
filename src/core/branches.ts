@@ -9,7 +9,7 @@ export type Tier = "main" | "staging" | "develop";
 export const RESERVED_ORG_ALIASES = ["prod", "staging", "develop", "main"] as const;
 
 /** 行末の CR を除き、空の行と # で始まる行（前に空白があってもよい）を除いた行（行の中身は、トリムしない） */
-function contentLines(text: string): string[] {
+export function contentLines(text: string): string[] {
   return text
     .split("\n")
     .map((line) => line.replace(/\r$/, ""))

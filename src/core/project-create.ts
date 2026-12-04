@@ -7,7 +7,7 @@
 //      状態ファイルがあるときだけ受け付ける）
 //   3. 開始画面（通しの実行は、作るもの・用意するもの・9 つのステップを出して Enter を待つ。--resume N（2 以上）・--only は「続行しますか？」）→
 //      gh の認証ユーザーがオーナー（組織なら有効な管理者）か
-//   4. admin/ を作る。admin/force-XXXX が別のリポジトリのクローンなら止める。同時実行のロック（admin/.sf-init-XXXX.lock の中の PID。
+//   4. admin/ を作る（ここから、admin/logs/project-create.log にも記録する: log-box.ts）。admin/force-XXXX が別のリポジトリのクローンなら止める。同時実行のロック（admin/.sf-init-XXXX.lock の中の PID。
 //      PID がもういなければ引き継ぐ）
 //   5. 前回の状態: 進捗が 2〜9 で同じリポジトリなら「続きをやる / 最初から / 中断」。完了済みなら「接続を見る / 動作を確かめる /
 //      最初から / 終了」（状態ファイルが残っていれば、先に後片付け）。完了済みで --resume・--only は止める
@@ -40,6 +40,7 @@ import {
 import { EcaStop } from "./eca.ts";
 import { ghExistingProjects, ghOwnerCandidates } from "./gh-identity.ts";
 import { normalizeProjectName } from "./identity.ts";
+import { fileLoggedBox } from "./log-box.ts";
 import { redactedOrigin } from "./origin.ts";
 import { runProjectStatus } from "./project-status.ts";
 import { runProjectVerify } from "./project-verify.ts";
@@ -447,7 +448,9 @@ async function create(args: readonly string[], root: Toolbox, deps: ProjectCreat
   } catch {
     throw new CreateStop(1, `管理者用フォルダの作成に失敗しました: ${adminDir}`);
   }
-  const admin = scopeBox(root, adminDir);
+  // ここから、admin/logs/project-create.log にも記録する（admin/ を作る前は、画面だけ。force-* の中などに作らないため）
+  const logged = fileLoggedBox(root, `${adminDir}/logs/project-create.log`, "sft project create");
+  const admin = scopeBox(logged, adminDir);
   const repoName = `force-${project}`;
   const cloneDir = `${adminDir}/${repoName}`;
   if (admin.files.exists(`${cloneDir}/.git`) && !(await cloneMatchesRepo(admin, cloneDir, owner, repoName)))
@@ -468,7 +471,7 @@ async function create(args: readonly string[], root: Toolbox, deps: ProjectCreat
   };
   const unlock = takeLock(ctx);
   try {
-    return await afterLock(ctx, a, fullStart, root, deps.workflowTemplateDir);
+    return await afterLock(ctx, a, fullStart, logged, deps.workflowTemplateDir);
   } finally {
     unlock();
   }

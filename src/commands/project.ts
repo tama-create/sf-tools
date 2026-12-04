@@ -6,6 +6,7 @@ import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAsk } from "../core/ai-answers.ts";
 import type { Command } from "../core/command.ts";
+import { fileLoggedBox } from "../core/log-box.ts";
 import { runProjectCreate } from "../core/project-create.ts";
 import { runProjectReconnect } from "../core/project-reconnect.ts";
 import { runProjectStatus } from "../core/project-status.ts";
@@ -57,13 +58,19 @@ export const projectCommand: Command = {
     { code: 20, summary: "AI 操作で、人の確認が要る（SF_TOOLS_AI=1）" },
   ],
   questions: [],
-  run: async (args, box) => {
+  run: async (args, raw) => {
     const [sub, ...rest] = args;
     const subs = ["create", "update-workflows", "update-secret", "status", "verify", "reconnect", "add-tier", "remove-tier"];
     if (sub === undefined || !subs.includes(sub)) {
-      box.output.err(`[ERROR] サブコマンドを指定してください（${subs.join(" / ")}）: ${sub ?? ""}`);
+      raw.output.err(`[ERROR] サブコマンドを指定してください（${subs.join(" / ")}）: ${sub ?? ""}`);
       return 1;
     }
+    // force-* の中の保守（status 以外）は、sf-tools/logs/project-<サブコマンド>.log にも記録する。force-* でなければ、どこにも作らない。
+    // create は、admin/ を作ってから、admin/logs/project-create.log に記録する（src/core/project-create.ts）
+    const box =
+      sub !== "create" && sub !== "status" && raw.files.exists("sf-tools/config")
+        ? fileLoggedBox(raw, `sf-tools/logs/project-${sub}.log`, `sft project ${sub}`)
+        : raw;
     const templateDir =
       box.env("SF_TOOLS_WORKFLOW_TEMPLATE_DIR") || fileURLToPath(new URL("../../templates/.github/workflows", import.meta.url));
     // status は読み取りのみ（確認の質問をしない）

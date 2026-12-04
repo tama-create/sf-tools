@@ -52,6 +52,10 @@ test("--only 1: 確認のあと Phase 1 だけを動かし、進捗は書かな�
   assert.equal(s.t.files.has(PROGRESS), false);
   assert.equal(s.t.files.get(LOCK), "100\n");
   assert.doesNotMatch(s.text(), /ステップ 1 \/ 9/);
+  // admin/ を作ってからの表示とコマンドは、admin/logs/project-create.log にも残る
+  const log = s.t.files.get(`${ADMIN}/logs/project-create.log`) ?? "";
+  assert.match(log, /\[INFO\] 実行フェーズ: Phase 1/);
+  assert.match(log, /\[CMD\] Command: \[sft project create\] gh auth status/);
 });
 
 test("同じプロジェクトを実行中（PID が生きている）なら止める。いなければ引き継ぐ", async () => {

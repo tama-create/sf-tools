@@ -6,6 +6,7 @@ dist/commands/check.js
 dist/commands/ci.js
 dist/commands/deploy.js
 dist/commands/dryrun.js
+dist/commands/hook.js
 dist/commands/index.js
 dist/commands/metasync.js
 dist/commands/pr.js
@@ -27,6 +28,7 @@ dist/core/delegate.js
 dist/core/deploy.js
 dist/core/exit-codes.js
 dist/core/gh-identity.js
+dist/core/hook.js
 dist/core/identity.js
 dist/core/lines.js
 dist/core/log-format.js
@@ -53,6 +55,7 @@ dist/io/open-browser.js
 dist/io/package-version.js
 dist/io/pinned-project.js
 dist/io/promote-deps.js
+dist/io/push-refs.js
 dist/io/resolve.js
 dist/io/run.js
 dist/io/temp-dir.js

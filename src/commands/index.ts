@@ -4,6 +4,7 @@ import { checkCommand } from "./check.ts";
 import { ciCommand } from "./ci.ts";
 import { deployCommand } from "./deploy.ts";
 import { dryrunCommand } from "./dryrun.ts";
+import { hookCommand } from "./hook.ts";
 import { metasyncCommand } from "./metasync.ts";
 import { prCommand } from "./pr.ts";
 import { pushCommand } from "./push.ts";
@@ -15,6 +16,7 @@ export const commands: readonly Command[] = [
   ciCommand,
   deployCommand,
   dryrunCommand,
+  hookCommand,
   metasyncCommand,
   prCommand,
   pushCommand,

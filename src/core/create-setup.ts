@@ -42,7 +42,9 @@ export async function phaseCheckEnv(ctx: CreateCtx): Promise<void> {
   }
   // Java 17 以上と、VS Code の Salesforce 拡張（Apex 拡張の要件）。管理者が、開発者と同じ環境をそろえてから始めるため、止める
   if (box.env("GITHUB_ACTIONS") !== "true") {
-    if (!(await checkJava(box, ctx.deps.doctor, "ERROR"))) missing = true;
+    // 記録（24 時間の省略）は使わない: 新しいプロジェクトを作る前に、必ず確かめる
+    const { platform, isExecutable } = ctx.deps.doctor;
+    if (!(await checkJava(box, { platform, isExecutable }, "ERROR"))) missing = true;
     if (!(await vscodeExtension(box))) missing = true;
   }
   if (missing) throw new CreateStop(1, "必要なツールが不足しています。インストール後に再実行してください。");

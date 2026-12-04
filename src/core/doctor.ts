@@ -1,12 +1,14 @@
 // sft doctor: 手元の準備と確認（bin/sf-refresh.sh の移し先。設計 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
 //   1. sf-tools/config/metadata.txt・branches.txt がなければ止める（プロジェクトの破損。生成はしない）
-//   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）
+//   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
+//      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
+//      （シェル版の sf-refresh.sh の check_java_cli --cache と同じ。失敗は記録せず、毎回確認する）。sf は、シェル版と同じく毎回確かめる
 //   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がなければ、入れない）
 //   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
 //      main・detached HEAD では、release/<ブランチ>/ を作らない
 //   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
 // なくしたもの（設計 2.4.1）: ~/sf-tools の git pull（版の固定）・24 時間ごとの裏の sf-update-cli.sh（自動の更新はしない）。
-// 未了: sf・Java の確認の 24 時間の省略（記録のファイル）。コピー元（config/install/release/）を npm の公開物に入れる（公開の直前）
+// 未了: コピー元（config/install/release/）を npm の公開物に入れる（公開の直前）
 import { HOOK_ENTRY, hookScript, runHookInstall } from "./hook-install.ts";
 import type { Toolbox } from "./toolbox.ts";
 
@@ -24,7 +26,30 @@ export type DoctorDeps = {
   sfBrokenMark: string;
   /** 実行できるファイルか（JAVA_HOME/bin/java） */
   isExecutable: (path: string) => boolean;
+  /** Java の確認の成功の記録（24 時間、確認を省く）。省くと、毎回確認する */
+  javaCheckStamp?: string;
 };
+
+const DAY_MS = 86_400_000;
+
+/** 記録が、同じものについて 24 時間以内の成功か */
+function recentlyOk(box: Toolbox, deps: Pick<DoctorDeps, "mtime">, stamp: string | undefined, key: string): boolean {
+  if (stamp === undefined || !box.files.exists(stamp)) return false;
+  try {
+    return box.files.readText(stamp) === key && box.clock.now().getTime() - deps.mtime(stamp) < DAY_MS;
+  } catch {
+    return false;
+  }
+}
+
+function rememberOk(box: Toolbox, stamp: string | undefined, key: string): void {
+  if (stamp === undefined) return;
+  try {
+    box.files.writeText(stamp, key);
+  } catch {
+    // 書けなくても続ける（次回も確認するだけ）
+  }
+}
 
 /** java -version の出力から、主なバージョン（1.8.0_351 → 8・17.0.2 → 17・17-ea → 17）。読めなければ null */
 export function javaMajor(output: string): number | null {
@@ -77,10 +102,13 @@ async function checkSf(box: Toolbox, deps: DoctorDeps): Promise<void> {
   box.output.err("[ERROR]   対処: インストーラー版をアンインストールし、npm install -g @salesforce/cli で入れ直してください。");
 }
 
-/** Java が min 以上か（SF_TOOLS_SKIP_JAVA_CHECK=1 で省く）。足りなければ、案内を level で出して false。sft project create は ERROR で使う */
+/**
+ * Java が min 以上か（SF_TOOLS_SKIP_JAVA_CHECK=1 で省く）。足りなければ、案内を level で出して false。sft project create は ERROR で使う。
+ * mtime と javaCheckStamp を渡すと、24 時間以内の成功の記録があれば確かめない
+ */
 export async function checkJava(
   box: Toolbox,
-  deps: Pick<DoctorDeps, "platform" | "isExecutable">,
+  deps: Pick<DoctorDeps, "platform" | "isExecutable"> & Partial<Pick<DoctorDeps, "mtime" | "javaCheckStamp">>,
   level: "WARNING" | "ERROR" = "WARNING",
 ): Promise<boolean> {
   if (box.env("SF_TOOLS_SKIP_JAVA_CHECK") === "1") return true;
@@ -88,6 +116,10 @@ export async function checkJava(
   const min = Number.parseInt(box.env("SF_TOOLS_JAVA_MIN_MAJOR") ?? "17", 10) || 17;
   const home = box.env("JAVA_HOME") ?? "";
   const java = home !== "" && deps.isExecutable(`${home}/bin/java`) ? `${home}/bin/java` : "java";
+  // 同じ java の場所・同じ PATH なら、同じ Java とみなす
+  const stamp = deps.mtime ? deps.javaCheckStamp : undefined;
+  const key = `${java}\n${box.env("PATH") ?? ""}`;
+  if (deps.mtime && recentlyOk(box, { mtime: deps.mtime }, stamp, key)) return true;
   const r = await box.run(java, ["-version"]).catch(() => null);
   if (r === null) {
     e(`Java が見つかりません。Salesforce の Apex 拡張（VS Code）は、Java ${min} 以上が必要です。`);
@@ -105,6 +137,7 @@ export async function checkJava(
     javaGuidance(box, min, deps.platform, level);
     return false;
   }
+  rememberOk(box, stamp, key);
   return true;
 }
 

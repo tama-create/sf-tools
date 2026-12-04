@@ -141,3 +141,26 @@ test("npm install: package.json があり、node_modules が古いときだけ",
   assert.equal(await runDoctor([], b.t.box, b.deps), 0);
   assert.match(b.t.err.join("\n"), /npm install に失敗しました/);
 });
+
+test("Java: 成功を記録し、同じ java・PATH なら 24 時間は確かめない。古い・違う記録・失敗は確かめる", async () => {
+  const NOW = new Date(2026, 11, 1, 9, 5, 7).getTime();
+  const STAMP = "/home/u/.sf-tools-java-check";
+  const javaCalls = (s: ReturnType<typeof setup>) => s.t.calls.filter((c) => c.command.endsWith("java")).length;
+  const s = setup({ branch: "main" }, { PATH: "/bin" });
+  const deps = { ...s.deps, javaCheckStamp: STAMP };
+  await runDoctor([], s.t.box, deps);
+  assert.equal(s.t.files.get(STAMP), "java\n/bin");
+  s.mtimes.set(STAMP, NOW - 3600_000);
+  await runDoctor([], s.t.box, deps);
+  assert.equal(javaCalls(s), 1);
+  s.mtimes.set(STAMP, NOW - 86_400_000);
+  await runDoctor([], s.t.box, deps);
+  assert.equal(javaCalls(s), 2);
+  s.t.files.set(STAMP, "/other/java\n/bin");
+  s.mtimes.set(STAMP, NOW);
+  await runDoctor([], s.t.box, deps);
+  assert.equal(javaCalls(s), 3);
+  const old = setup({ branch: "main", java: 'openjdk version "11.0.17"' });
+  await runDoctor([], old.t.box, { ...old.deps, javaCheckStamp: STAMP });
+  assert.equal(old.t.files.has(STAMP), false);
+});

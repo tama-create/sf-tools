@@ -20,6 +20,7 @@ export function realDoctorDeps(box: Toolbox): DoctorDeps {
     },
     platform: process.platform,
     sfBrokenMark: box.env("SF_TOOLS_SF_BROKEN_MARK") || join(homedir(), ".sf-tools-sf-broken"),
+    javaCheckStamp: box.env("SF_TOOLS_JAVA_CHECK_STAMP") || join(homedir(), ".sf-tools-java-check"),
     isExecutable: (path) => {
       try {
         accessSync(path, constants.X_OK);

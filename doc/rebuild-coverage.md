@@ -1,0 +1,77 @@
+# 引き継ぎの確認表（TypeScript 版への作り直し）
+
+> **本書の位置づけ:** `doc/rebuild-design.md` の 11.4 で決めた、機能ごとの「今のテストが確かめていること」「今の設計書の決まり」「新しいテスト」の対応表。段階を終える前に、漏れがないことを、ここで確かめる。
+> 新しい形で要らなくなる決まり（シェル特有のもの）は、その理由を書いて外す。
+
+---
+
+## 1. 必須の項目の進み具合
+
+| 項目 | 設計書の章 | 状態 | 担当の段階 |
+|---|---|---|---|
+| 終了コード | 5.1 | 共通の 0・1・20・130 は、`src/core/exit-codes.ts` にある。コマンドごとの意味のあるコードは、コマンドを移すときに表にする | 段階 2 以降（コマンドごと） |
+| 確認の質問の名前 | 5.4 | 未着手。`doc/ai-operation-design.md` の一覧を、確認を移すときに、この表へ写す | 段階 3 以降 |
+| 環境変数と Actions の Variables | 2.2 | 未着手。段階 1 の部品は、環境変数を読まない（`SF_CHECK_IGNORE_CAPABILITY` は、呼ぶ側が `ignore` で渡す） | 段階 2 以降 |
+| ログの形 | 5.3 | 段階 0 で、`src/core/log-format.ts` に移し、テスト済み | 済み |
+| `sf-refresh` と `sf-project` の手順 | 2.4 | 未着手 | 段階 4・5 |
+
+## 2. 段階 1（共通の中身）の対応表
+
+### 2.1 ブランチと段階
+
+| 今（シェル） | 今のテスト | 新しい部品 | 新しいテスト |
+|---|---|---|---|
+| `lib/branches.sh` の `get_branch_list` | `tests/test_common.sh` | `src/core/branches.ts` の `branchList` | `tests/ts/branches.test.ts` |
+| 同 `get_tier_list`（`--strict` を含む） | `test_get_tier_list`・`test_get_tier_list_strict` | `tierList` | 同上 |
+| 同 `is_protected_branch` | `test_is_protected_branch` | `isProtectedBranch` | 同上 |
+| 同 `is_reserved_org_alias` | `test_is_reserved_org_alias` | `isReservedOrgAlias` | 同上 |
+| 同 `required_status_check_names` | `tests/test_sf-project.sh`（ジョブ名との突き合わせ） | `requiredStatusCheckNames` | 値の確認は済み。**ワークフローのジョブ名との突き合わせは、雛形を移す段階 2 で足す** |
+
+- シェルは、ファイルがなければ画面に WARNING を出す。新しい部品は、ファイルを読まず、警告を戻り値（`warnings`）で返す。出すかどうかは、呼ぶ側が決める（`core` は画面を持たない）
+
+### 2.2 プロジェクトの特定
+
+| 今（シェル） | 今のテスト | 新しい部品 | 新しいテスト |
+|---|---|---|---|
+| `lib/identity.sh` の `parse_github_remote` | `test_parse_github_remote` | `src/core/identity.ts` の `parseGithubRemote` | `tests/ts/branches.test.ts` |
+| 同 `normalize_project_name` | `test_normalize_project_name` | `normalizeProjectName` | 同上 |
+| 同 `origin_repo`・`require_origin_repo` | `test_origin_repo` | `src/core/origin.ts` の `originRepo`・`originProblem` | `tests/ts/origin.test.ts` |
+| 同 `git_origin_redacted` | `test_git_origin_redacted` | `redactedOrigin` | 同上 |
+| 同 `discover_clones` | `test_discover_clones` | `discoverClones`（`Files` に `listDir` を足した） | 同上 |
+| `lib/admin-clone.sh` の `clone_matches_repo`・`state_matches_repo` | `test_clone_matches_repo`・`test_state_matches_repo`・`..._case_insensitive` | `src/core/admin-clone.ts` | `tests/ts/admin-clone.test.ts` |
+| 同 `mark_setup_complete`・`clear_setup_mark`・`clone_setup_completed` | `test_setup_complete_mark`・`test_clone_setup_completed` | 同上 | 同上 |
+| `lib/identity.sh` の `gh_owner_candidates`・`gh_existing_projects` | `test_gh_owner_candidates` | 未着手（`gh` を呼ぶ。道具の箱で、`src/core/` に足す） | 段階 1 の残り |
+| 同 `prompt_project_identity`・`resolve_init_identity`・`resolve_job_identity`・`_pick_from_list` | `test_init_identity_*`・`test_job_identity*`・`test_pick_from_list_decimal` | 未着手（画面の入力を使う。入力の部品が決まる段階 3 で移す） | 段階 3 |
+
+### 2.3 マニフェスト（package.xml）
+
+| 今（シェル） | 今のテスト | 新しい部品 | 新しいテスト |
+|---|---|---|---|
+| `lib/package-xml.sh` の `merge_package_xml` | `test_merge_package_xml` | `src/core/package-xml.ts` の `mergePackageXml` | `tests/ts/package-xml.test.ts` |
+| 同 `manifest_overlap` | `test_manifest_overlap` | `manifestOverlap` | 同上 |
+| 同 `manifest_missing_in_org` | `tests/test_sf-release.sh` の削除の流れ | `manifestMissingInOrg`（組織への問い合わせは、関数で渡す。`sf` を呼ぶ側は、段階 2 の `release`） | 同上（問い合わせは偽物） |
+| 同 `manifest_drop_pairs` | 同上 | `manifestDropPairs` | 同上 |
+| `lib/manifest.sh` の `manifest_parse_list`・`manifest_generate`・`manifest_build` | `tests/test_sf-release.sh`・`test_sf-check.sh` | 未着手（`sf project generate manifest` を呼ぶ。`release` と一緒に、段階 2 で移す） | 段階 2 |
+
+- 並び順は、シェルが `LC_ALL=C` の `sort -u`（UTF-8 のバイト順）。新しい部品は、`compareBytes` で同じ順にする（JS の既定は UTF-16 順で、日本語の名前で食い違う）。テストで固定した
+
+### 2.4 メタデータの種類の表
+
+| 今（シェル） | 今のテスト | 新しい部品 | 新しいテスト |
+|---|---|---|---|
+| `bin/sf-check.sh` の `load_capability_table`・`lookup_capability` | `tests/test_sf-check.sh` の `test_capability_table_duplicate_and_crlf` | `src/core/metadata-types.ts` の `parseCapabilityTable` | `tests/ts/metadata-types.test.ts` |
+| 同 `check_capability` | `test_capability_ng_release_error`・`..._ng_delete_only_in_remove`・`..._limited_warning_only`・`..._unknown_and_unlisted_pass`・`..._override_env` | `checkCapability` | 同上 |
+| 同 `type_of_path` | `test_capability_files_path_maps_to_type` | `typeOfPath` | 同上 |
+| `config/metadata-capability.txt` の形 | `test_capability_shipped_table_wellformed`・`..._blocks_standard_value_set_delete` | 実際の表を読めること | 同上（形の細かい検査は、**段階 2 で、`sf-check` を移すときに足す**） |
+| `config/metadata-dirs.txt` | `tests/test_metasync-js.sh`（`lib/metasync.js` が読む） | `parseMetadataDirs` | 同上 |
+| `config/changeset-types.txt` | `tests/test_sf-test-types.sh`（`--coverage`） | `parseTypeList` | 同上（337 種類） |
+
+- 表の中身（`config/*.txt`）は、そのまま使う（`doc/rebuild-design.md` 2.2）。`sf-test-types.sh --coverage` の突き合わせは、`admin test-types` を移す段階 5 で移す
+- `SF_CHECK_IGNORE_CAPABILITY` の環境変数は、`checkCapability` の `ignore` で受ける。環境変数を読むのは、コマンドの側（段階 2 以降）
+
+## 3. 外した決まり
+
+| 決まり | 理由 |
+|---|---|
+| `$( )` の中で入力の関数を呼ばない・`set_var` で変数に入れて返す | シェル特有。関数の戻り値で返せる |
+| Bash 3.2 で動くこと・`run` ラッパー | シェル特有。外のコマンドは、`io/run`（道具の箱）だけから起動する（7.1・8 章の静的な検査） |

@@ -381,7 +381,7 @@ Actions 上の実行は、コマンドによって扱いが違う。「全部拒
 
 凡例: ✅ = L1 を実装済み（「L2」とあるものは、実環境で実装済み） / △ = 一部だけ実装（残りは、右の欄） / — = 未実装 / 対象外 = 結合では扱わない（理由つき）。**L2（実環境）は、既存の e2e（`tests/e2e/run.sh`）と、シナリオ方式（`tests/e2e/scenario.sh` の 10 個: `log-secrets`・`manual-delete`・`update-secret`・`sync-wf`・`cross-os`・`validate-fail`・`dist-main`・`metasync-diff`・`propagate-fail`・`restart-org`。設計は 11）、`run.sh --interrupt`（中断と再開）で実装済み**。
 
-実装ファイル: `tests/test_integration.sh`（日常の通し）・`-git.sh`（フック・取り込み・競合・並行）・`-guards.sh`（安全ガード）・`-secrets.sh`（秘密情報）・`-job.sh`（sf-job の失敗）・`-misc.sh`（日常の分岐・設定の不正・環境の不備・同時のデプロイ・再実行）・`-init.sh`（sf-project の通し・中断と再開・生成物の改変）・`-init2.sh`（sf-project の状態の食い違い・失敗・同時実行）・`-metasync.sh`（sf-metasync のローカルの動作・後始末）・`-next.sh`（sf-pr の判定）・`-init3.sh`（sf-project の診断・欠け・Salesforce の失敗・同時の作成）・`-rerun.sh`（再実行・フックの改変）。部品は `tests/integration/lib.sh`・`init-lib.sh`。各ファイルのシナリオの一覧は、ファイルの冒頭コメント（`doc/dev-reference.md` 2.1 の表）。
+実装ファイル: `tests/test_integration.sh`（日常の通し）・`-git.sh`（フック・取り込み・競合・並行）・`-guards.sh`（安全ガード）・`-secrets.sh`（秘密情報）・`-job.sh`（sf-job の失敗）・`-misc.sh`（日常の分岐・設定の不正・環境の不備・同時のデプロイ・再実行）・`-init.sh`（sf-project の通し・中断と再開・生成物の改変）・`-init2.sh`（sf-project の状態の食い違い・失敗・同時実行）・`-metasync.sh`（sf-metasync のローカルの動作・後始末）・`-next.sh`（sf-pr の判定）・`-init3.sh`（sf-project の診断・欠け・Salesforce の失敗・同時の作成）・`-rerun.sh`（再実行・フックの改変）・`-init4.sh`（sf-project の保守: --reconnect・--add-tier・--verify・やり直し・権限の境界）。部品は `tests/integration/lib.sh`・`init-lib.sh`。各ファイルのシナリオの一覧は、ファイルの冒頭コメント（`doc/dev-reference.md` 2.1 の表）。
 
 | パターン | 状態 | 場所・備考 |
 |---|---|---|
@@ -405,11 +405,14 @@ Actions 上の実行は、コマンドによって扱いが違う。「全部拒
 | B3 wf-metasync の実差分の反映 | ✅ L1・L2 | metasync（ローカルの同期の動作）。L2: `scenario.sh metasync-diff`（組織にだけ Apex を作る → wf-metasync → main に反映 → 組織・main を実行前の状態に戻す） |
 | C1 配布版（main）の通し | △ L2 | `scenario.sh dist-main`（SF_TOOLS_BRANCH 未設定で、ワークフローが sf-tools の main を使う。rr の直後だけ）。配布版での `sf-project` の通しは未 |
 | C2 OS 混在 | △ L2（第 1 段階） | `scenario.sh cross-os`（別の OS が作ったリポジトリを clone → CRLF がない・フックが同じ内容で実行できる・`sf-update-workflows --check` が成功。Actions の macOS が、Windows の作ったリポジトリに対して動かす。読み取りのみ）。第 2 段階（日常の流れ全体）・第 3 段階（逆向き）は未（12.11） |
-| B5 sf-project --reconnect / --status | △ L2 | `--status` だけ（`scenario.sh manual-delete` が、実環境で、不足の検出と直し方の表示を確かめる）。`--reconnect` は未 |
-| B6 --add-tier の追加パターン | △ L2 | `run.sh` の `--add-tier staging`（1 層 → 2 層。9.6）だけ。develop の追加・2 層 → 3 層は未 |
+| B5 sf-project --reconnect / --status | ✅ L1・△ L2 | init4（--reconnect: 付け替えで接続先の Variable が新しい値になる・組織が変わったときだけ、以前の組織に残るアプリの名前と削除の場所を案内・同じ組織は冪等・N で何も書かない・不正な段階・この構成にない段階・鍵なし）。--status は init3。L2: `--status` だけ（`scenario.sh manual-delete`）。実環境の `--reconnect` は未 |
+| B6 --add-tier の追加パターン | ✅ L1・△ L2 | init4（staging がないときの develop の拒否・N で何も書かない・1 層 → 2 層（PR が main 向けに作られ、マージ前は main の branches.txt が変わらない）→ PR のマージの再現 → 重複の拒否 → 2 層 → 3 層・PR の作成の失敗 → 再実行でブランチが重複しない）。L2: `run.sh` の `--add-tier staging`（1 層 → 2 層。9.6）だけ。実環境の develop の追加・2 層 → 3 層は未 |
+| B7 sf-project --verify | ✅ L1（確認まで）・L2 未 | init4（`--plan` は何も書かない・確認の q で何も書かない・Actions 上は拒否・不明なオプションは拒否）。リリース・削除の本体は、L1 では動かせない（Actions が要る）。L2: `run.sh` の末尾の動作の確認 |
+| B8 完了済みの再実行・最初からやり直す | ✅ L1 | init4（メニュー 1・2 は何も書かない。メニュー 3 のあとの状態が、通しの直後と同じ = ブランチ・コミット・Secret・Variable・Ruleset が重複しない。PAT が残らない）。fake の gh に Ruleset の削除（DELETE）を足した。実環境は未 |
+| C3 管理者の権限境界 | ✅ L1・手動（実アカウント） | init4（別のユーザーは、`--add-tier`・`--reconnect`・`--verify`・sf-update-secret が拒否され、外部へ何も書かない。組織の有効な admin は通る）。**`sf-update-workflows`・`sf-metasync` は、オーナーの確認（check_gh_owner）を持たない**（GitHub 側の権限に任せている。CLAUDE.md 2.4 の「必ず入れる」との差。未対応）。第 2 の GitHub アカウントでの実機の確認は、定期の手動 |
+| C5 大規模な組織 | △ L1 | metasync M13（300 件のファイル・深いパスでも、同期が成功し、すべて届く）。取得時間・Windows の長いパス（260 字）の実機は、L2 / 手動（未） |
 | C6 Actions のログに秘密が出ない | ✅ L2 | `scenario.sh log-secrets`（X7-1 と同じ） |
 | C7 ブランチ保護（main への直接 push の拒否） | 対象外（L2） | テスト用の組織（無料プランの非公開リポジトリ）では、Ruleset の効きを確認できない（11.3 の順 1・11.7）。L1 のフック部分は A2 |
-| B7・B8・C3・C5 | — | L2・手動（未） |
 | X1-1 GitHub の一時的な失敗 | △ | job（ブランチ作成の失敗 → 再実行）。ほかの API は未 |
 | X1-2 PAT の権限不足・失効 | ✅ | init2（権限不足・無効） |
 | X1-3 別ユーザー・名前の衝突 | ✅ | init2・job |

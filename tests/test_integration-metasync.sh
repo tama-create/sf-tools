@@ -21,6 +21,7 @@
 #   M10 コミットの前に中断（commit の失敗）→ 反映した分が HEAD に戻り、元のブランチに戻る
 #   M11 変更の検知（SF_METASYNC_DETECT=on）→ 状態ファイルの作成・変更なしで取得を省く・履歴ありで取得・状態だけのコミットは
 #       伝播しない・中断で状態ファイルも戻る
+#   M13 大規模な組織（C5）: 300 件のファイル・深いパスでも、同期が成功し、すべて main に届く
 #   M12 公開リポジトリの拒否（終了コード 5・取得しない）・秘密情報の検査（on = 終了コード 4 で止める・作業ツリーはきれい／
 #       shadow = 止めない）
 # ==============================================================================
@@ -338,10 +339,29 @@ test_M12() {
     unset SF_METASYNC_SECRET_SCAN
 }
 
+test_M13() {
+    echo -e "\n${CLR_HEAD}--- M13（C5）: 大規模な組織（ファイルが多い・パスが長い）---${CLR_RST}"
+    local m0 i dir lines=() long
+    m0=$(_remote_ref main)
+    # 長いパス（フォルダを深く・名前を長く。Windows の既定の上限 260 字に近い）と、多数（300 件）のファイル
+    long="force-app/main/default/staticresources/$(printf 'a%.0s' $(seq 1 60))/$(printf 'b%.0s' $(seq 1 60))/$(printf 'c%.0s' $(seq 1 60))"
+    for i in $(seq 1 300); do lines+=("force-app/main/default/classes/Bulk13_${i}.cls|public class Bulk13_${i} { }"); done
+    lines+=("${long}/LongPath13.txt|long")
+    it_set_retrieve "${lines[@]}"
+    _meta
+    [[ $IT_RC -eq 0 ]] || it_out | tail -15
+    assert_exit_ok "$IT_RC" "M13: ファイルが多く・パスが長くても、sf-metasync が成功する"
+    assert_equals "$(_it_git --git-dir="$IT_ORIGIN" ls-tree -r --name-only main | grep -c 'classes/Bulk13_')" "300" "M13: 300 件のファイルが、すべて main に入る"
+    _it_git --git-dir="$IT_ORIGIN" ls-tree -r --name-only main | grep -qF "${long}/LongPath13.txt" && pass "M13: 長いパスのファイルが、main に入る" || fail "M13: 長いパスのファイルが、main に入る"
+    [[ "$(_remote_ref main)" != "$m0" ]] && pass "M13: 同期のコミットが届く" || fail "M13: 同期のコミットが届く"
+    assert_equals "$(_cur "$CL")" "JOB-A" "M13: 元のブランチに戻る"
+    [[ -z "$(ls -d "$IT_ROOT"/tmp/sf-metasync-* 2>/dev/null)" ]] && pass "M13: 取得先の一時フォルダが、残らない" || fail "M13: 取得先の一時フォルダが、残らない"
+}
+
 _it_timed() { local t0=$SECONDS rc; "$@"; rc=$?; echo "  （所要時間: $1 = $((SECONDS - t0)) 秒）"; return $rc; }
 
 test_setup || { print_summary; exit 1; }
-for _sc in ${IT_SCENARIOS:-M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12}; do
+for _sc in ${IT_SCENARIOS:-M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13}; do
     _it_timed "test_${_sc}" || break
 done
 

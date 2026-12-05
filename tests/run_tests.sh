@@ -187,6 +187,7 @@ _weight() {   # 結果は、変数 _W に入れる（$(...) で呼ぶと、Windo
         test_integration-init.sh) _W=370 ;;
         test_integration-init2.sh) _W=330 ;;
         test_integration-init3.sh) _W=270 ;;
+        test_integration-init4.sh) _W=60 ;;
         test_integration-misc.sh) _W=230 ;;
         test_integration.sh) _W=220 ;;
         test_sf-refresh.sh) _W=185 ;;
@@ -262,6 +263,7 @@ TEST_FILES=(
     test_integration-metasync.sh
     test_integration-next.sh
     test_integration-init3.sh
+    test_integration-init4.sh
     test_integration-rerun.sh
     test_run-tests.sh
     test_site.sh
@@ -319,7 +321,7 @@ if [[ "${1:-}" == "--changed" ]]; then
         # 結合テスト（L1）: コマンド・フック・結合テストの部品が変わったとき（時間がかかる: 1 回に数分）
         case "$_file" in
             bin/sf-*.sh|hooks/*|tests/integration/*|tests/test_integration.sh|tests/test_integration-[!c]*.sh)
-                _changed_tests+=("test_integration.sh" "test_integration-git.sh" "test_integration-guards.sh" "test_integration-secrets.sh" "test_integration-job.sh" "test_integration-misc.sh" "test_integration-init.sh" "test_integration-init2.sh" "test_integration-metasync.sh" "test_integration-next.sh" "test_integration-init3.sh" "test_integration-rerun.sh")
+                _changed_tests+=("test_integration.sh" "test_integration-git.sh" "test_integration-guards.sh" "test_integration-secrets.sh" "test_integration-job.sh" "test_integration-misc.sh" "test_integration-init.sh" "test_integration-init2.sh" "test_integration-metasync.sh" "test_integration-next.sh" "test_integration-init3.sh" "test_integration-init4.sh" "test_integration-rerun.sh")
                 ;;
         esac
         # 文書の見直しの印: コマンドの冒頭コメント・文書・印の一覧・道具が変わったとき

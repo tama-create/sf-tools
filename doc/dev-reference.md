@@ -104,6 +104,7 @@
 | `test_integration-rerun.sh` | 結合テスト L1: 再実行（冪等）と手元のフックの改変（sf-push・sf-dryrun・sf-update-secret を 2 回続けて実行・フックの改変と削除を sf-hook が戻す）（X8-1・X3-10） |
 | `test_integration-next.sh` | 結合テスト L1: sf-pr の判定（3 層で、リリースの印（偽の gh の `state/marks`）による次の出し先・PR 発行中・develop に出したあとの変更で develop に戻る・積み重ね（R2）の違反で止まる・全段階に印・上の段階にだけ印で止まる・人の印は無視・Y で開く URL）と、main が進んだときの取り込み（A5） |
 | `test_integration-init3.sh` | 結合テスト L1: sf-project の診断（--status が、Secret・Variable・ワークフロー・ブランチ・リポジトリの欠けを見つける）・admin ブランチの欠け・Salesforce の失敗・JWT のリトライの上限・同名のリポジトリの同時作成（X3-8・X3-9・X1-4・X9-1・X4-1b） |
+| `test_integration-init4.sh` | 結合テスト L1: sf-project の保守（--reconnect の付け替え・--add-tier の 1 層 → 2 層 → 3 層・--verify の確認まで・完了済みの「最初からやり直す」）と、別のユーザーの拒否（B5・B6・B7・B8・C3） |
 | `test_sf-test-types.sh` | sf-test-types.sh / lib/typecheck.js（node が無い環境では、スキップ。sf はモック） |
 | `test_prepush.sh` | phases/hook/prepush.sh（hooks/pre-push から呼ばれる本体。`--changed` は、`hooks/pre-push` の変更でも動かす） |
 | `test_precommit.sh` | phases/hook/precommit.sh（hooks/pre-commit から呼ばれる本体） |

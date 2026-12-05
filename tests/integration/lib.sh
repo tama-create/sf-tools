@@ -264,11 +264,14 @@ X-Oauth-Scopes: %s
 " "$(cat "$IT_STATE/gh.scopes" 2>/dev/null || echo "repo, workflow")" "$_login"; exit 0; }
             done
             echo "$_login"; exit 0 ;;
+        repos/*/rulesets/*)
+            # Ruleset の削除（DELETE）: 保存済みのものを消す（「最初からやり直す」が、同名の Ruleset を作り直す前に消す）
+            [[ " $* " == *" --method DELETE "* || " $* " == *" -X DELETE "* ]] && { rm -f "$IT_STATE/rulesets/${_path##*/}"; exit 0; } ;;
         repos/*/rulesets)
             # 一覧（GET）: 保存済みの名前に合うものの ID を出す（--jq の select(.name=="…") の名前で探す）。作成（POST --input -）: 本文を保存する
             mkdir -p "$IT_STATE/rulesets"
             if [[ " $* " == *" --method POST "* || " $* " == *" -X POST "* ]]; then
-                _n=$(( $(ls "$IT_STATE/rulesets" | wc -l | tr -d ' ') + 1 )); cat > "$IT_STATE/rulesets/$_n"; echo "{\"id\":$_n}"; exit 0
+                _n=$(( $(ls "$IT_STATE/rulesets" | sort -n | tail -1) + 1 )); cat > "$IT_STATE/rulesets/$_n"; echo "{\"id\":$_n}"; exit 0
             fi
             _want=$(printf '%s' "$*" | sed -n 's/.*select(.name=="\([^"]*\)").*/\1/p')
             for _f in $(ls "$IT_STATE/rulesets" 2>/dev/null | sort -n); do
@@ -322,6 +325,13 @@ X-Oauth-Scopes: %s
     esac
 fi
 case "$1 $2" in
+    "pr create")
+        # PR の作成（sf-project --add-tier）: state/prs に、開いた PR（open|ヘッド|ベース）を記録し、URL を出す。state/gh.pr_create_fail があれば失敗する
+        [[ -f "$IT_STATE/gh.pr_create_fail" ]] && { echo "GraphQL: pull request create failed" >&2; exit 1; }
+        _hd=""; _bs=""; _p=""
+        for _a in "$@"; do case "$_p" in --head) _hd="$_a" ;; --base) _bs="$_a" ;; esac; _p="$_a"; done
+        printf 'open|%s|%s|7|\n' "$_hd" "$_bs" >> "$IT_STATE/prs"
+        echo "https://github.com/OWNER/REPO/pull/7"; exit 0 ;;
     "pr list")
         # PR の一覧: state/prs の「状態|ヘッド|ベース」の行から、指定の状態（--state）のものを、「ヘッド<TAB>ベース」で出す
         _st=""; _p=""; _hd=""; _bs=""; _js=""
@@ -394,12 +404,12 @@ case "$1 $2" in
         # sf-metasync の変更の検知の一覧（sf org list metadata ...）: 空の一覧。変更の有無は、履歴の件数（state/sf.audit）で動かす
         [[ "$3" == "metadata" ]] && { echo '{"status":0,"result":[]}'; exit 0; }
         # ログイン済みの組織の一覧（sf org list --json。sf-metasync が、組織 ID で接続先を決める）: org display と同じ組織 1 件
-        case "$*" in *"--json"*) echo '{"status":0,"result":{"nonScratchOrgs":[{"orgId":"00D000000000001AAA","username":"it@example.invalid"}]}}'; exit 0 ;; esac ;;
+        case "$*" in *"--json"*) echo '{"status":0,"result":{"nonScratchOrgs":[{"orgId":"'"$(cat "$IT_STATE/sf.orgid" 2>/dev/null || echo 00D000000000001AAA)"'","username":"it@example.invalid"}]}}'; exit 0 ;; esac ;;
     "data query")
         # 設定変更の履歴の件数（sf-metasync の変更の検知）: state/sf.audit の数（なければ 0）
         case "$*" in *"SetupAuditTrail"*) echo "{\"status\":0,\"result\":{\"totalSize\":$(cat "$IT_STATE/sf.audit" 2>/dev/null || echo 0),\"done\":true,\"records\":[]}}"; exit 0 ;; esac
         case "$*" in *"Profile.Name"*) echo "{\"status\":0,\"result\":{\"records\":[{\"Profile\":{\"Name\":\"System Administrator\"}}],\"totalSize\":1}}"; exit 0 ;; esac
-        echo "{\"status\":0,\"result\":{\"records\":[{\"Id\":\"00D000000000001AAA\",\"Name\":\"IT Org\",\"IsSandbox\":false,\"OrganizationType\":\"Developer Edition\",\"TrialExpirationDate\":null}],\"totalSize\":1}}"; exit 0 ;;
+        echo "{\"status\":0,\"result\":{\"records\":[{\"Id\":\"$(cat "$IT_STATE/sf.orgid" 2>/dev/null || echo 00D000000000001AAA)\",\"Name\":\"IT Org\",\"IsSandbox\":false,\"OrganizationType\":\"Developer Edition\",\"TrialExpirationDate\":null}],\"totalSize\":1}}"; exit 0 ;;
     "sgd source")
         # 差分の抽出（sf sgd source delta ... --output-dir D）: 出力フォルダだけ作る（package.xml は作らない）
         _o=""; _p=""; for _a in "$@"; do [[ "$_p" == "--output-dir" ]] && _o="$_a"; _p="$_a"; done
@@ -407,7 +417,7 @@ case "$1 $2" in
         [[ -n "$_o" ]] && mkdir -p "$_o"; exit 0 ;;
     "org display")
         if [[ -z "$_alias" ]]; then echo '{"status":1,"name":"NoDefaultEnvError","message":"No default org"}'; exit 1; fi
-        echo "{\"status\":0,\"result\":{\"alias\":\"$_alias\",\"id\":\"00D000000000001AAA\",\"username\":\"it@example.invalid\",\"instanceUrl\":\"https://it.my.salesforce.com\",\"connectedStatus\":\"Connected\"}}"
+        echo "{\"status\":0,\"result\":{\"alias\":\"$_alias\",\"id\":\"$(cat "$IT_STATE/sf.orgid" 2>/dev/null || echo 00D000000000001AAA)\",\"username\":\"it@example.invalid\",\"instanceUrl\":\"https://it.my.salesforce.com\",\"connectedStatus\":\"Connected\"}}"
         exit 0 ;;
     "org login")
         _al=""; _p=""; for _a in "$@"; do [[ "$_p" == "--alias" || "$_p" == "-a" ]] && _al="$_a"; _p="$_a"; done

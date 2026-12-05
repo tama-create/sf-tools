@@ -224,6 +224,8 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 ### 4.3 更新（`sft project upgrade`）
 
+> **実装の状況（2026-12-05）**: `sft project upgrade <版>` は、package.json とロックの書き換えまで作った（コミットしない・ワークフローは書き換えない）。下の `--finish` の受け渡しは、まだ作らず、続きの手順（`npm ci` → `sft project update-workflows` → `sft push`）を案内している。
+
 - **force-* の sf-tools の版は、管理者が `sft project upgrade <版>` で上げる。** 今の `sf-update-workflows.sh` と同じ道を通す:
   1. main から作業ブランチを切る（今の `sf-job` と同じ）
   2. `sf-tools/package.json`・`package-lock.json` と、その版の雛形のワークフロー（`.github/workflows/`）・`sf-tools/config` の追加分を、同時に更新する（版とワークフローがずれない）

@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Answer, Ask } from "../../src/core/ai-answers.ts";
+import { runProjectUpgrade } from "../../src/core/project-upgrade.ts";
+import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
+
+const PKG = JSON.stringify({ name: "x", private: true, dependencies: { "@tama-create/sf-tools": "1.4.0-dev.5" } }, null, 2);
+type W = { branch?: string; dirty?: boolean; viewMissing?: boolean; installFail?: boolean; noPkg?: boolean };
+
+function setup(w: W = {}) {
+  const t = fakeToolbox((c: Call) => {
+    const a = c.args.join(" ");
+    if (c.command === "git") {
+      if (a === "symbolic-ref --short HEAD") return result({ stdout: `${w.branch ?? "work"}\n` });
+      if (a.startsWith("status")) return result({ stdout: w.dirty ? " M x\n" : "" });
+    }
+    if (c.command === "npm") {
+      if (a.startsWith("view @tama-create/sf-tools dist-tags"))
+        return result({ stdout: '{\n "latest": "1.4.0-dev.1",\n "next": "1.4.0-dev.5"\n}' });
+      if (a.startsWith("view")) return w.viewMissing ? result({ code: 1 }) : result({ stdout: `${c.args[1]?.split("@").pop()}\n` });
+      if (a.startsWith("install")) {
+        if (w.installFail) return result({ code: 1 });
+        t.files.set("sf-tools/package-lock.json", "new-lock");
+        return result();
+      }
+    }
+    return result();
+  });
+  if (!w.noPkg) t.files.set("sf-tools/package.json", PKG);
+  t.files.set("sf-tools/package-lock.json", "old-lock");
+  return t;
+}
+const always =
+  (a: Answer | "need"): Ask =>
+  async () =>
+    a;
+const deps = { folderName: "force-shop" };
+
+test("upgrade: 書き換えて、ロックを作り直す（コミットはしない）", async () => {
+  const t = setup();
+  assert.equal(await runProjectUpgrade(["1.4.0-dev.6"], t.box, deps, always("yes")), 0);
+  const pkg = JSON.parse(t.files.get("sf-tools/package.json") ?? "{}");
+  assert.equal(pkg.dependencies["@tama-create/sf-tools"], "1.4.0-dev.6");
+  assert.equal(pkg.private, true);
+  assert.equal(t.files.get("sf-tools/package-lock.json"), "new-lock");
+  assert.ok(
+    t.calls.some((c) => c.command === "npm" && c.args.join(" ") === "install --package-lock-only --ignore-scripts --prefix sf-tools"),
+  );
+  assert.ok(!t.calls.some((c) => c.command === "git" && ["add", "commit", "push"].includes(c.args[0] ?? "")));
+  assert.match(t.err.join("\n"), /update-workflows/);
+});
+
+test("upgrade: npm install の失敗では、package.json とロックを元に戻す", async () => {
+  const t = setup({ installFail: true });
+  assert.equal(await runProjectUpgrade(["1.4.0"], t.box, deps, always("yes")), 1);
+  assert.equal(t.files.get("sf-tools/package.json"), PKG);
+  assert.equal(t.files.get("sf-tools/package-lock.json"), "old-lock");
+});
+
+test("upgrade: npm にない版・確認の拒否・確認待ちでは、書き換えない", async () => {
+  const a = setup({ viewMissing: true });
+  assert.equal(await runProjectUpgrade(["1.4.0"], a.box, deps, always("yes")), 1);
+  assert.equal(a.files.get("sf-tools/package.json"), PKG);
+  const b = setup();
+  assert.equal(await runProjectUpgrade(["1.4.0"], b.box, deps, always("no")), 1);
+  assert.equal(b.files.get("sf-tools/package.json"), PKG);
+  const c = setup();
+  assert.equal(await runProjectUpgrade(["1.4.0"], c.box, deps, always("need")), 20);
+  assert.equal(c.files.get("sf-tools/package.json"), PKG);
+});
+
+test("upgrade: 入力の誤りと、実行できない場所では止まる", async () => {
+  const run = (args: string[], w: W = {}, d = deps) => runProjectUpgrade(args, setup(w).box, d, always("yes"));
+  assert.equal(await run([]), 1);
+  assert.equal(await run(["abc"]), 1);
+  assert.equal(await run(["1.4.0", "1.5.0"]), 1);
+  assert.equal(await run(["--bad"]), 1);
+  assert.equal(await run(["1.4.0"], {}, { folderName: "sf-tools" }), 1);
+  assert.equal(await run(["1.4.0"], { noPkg: true }), 1);
+  assert.equal(await run(["1.4.0"], { branch: "main" }), 1);
+  assert.equal(await run(["1.4.0"], { dirty: true }), 1);
+});
+
+test("upgrade: 同じ版なら何もしない。--check は、固定している版と札を表示する", async () => {
+  const t = setup();
+  assert.equal(await runProjectUpgrade(["1.4.0-dev.5"], t.box, deps, always("yes")), 0);
+  assert.ok(!t.calls.some((c) => c.command === "npm"));
+  const u = setup();
+  assert.equal(await runProjectUpgrade(["--check"], u.box, deps, always("yes")), 0);
+  assert.match(u.err.join("\n"), /固定している版: 1\.4\.0-dev\.5/);
+  assert.match(u.err.join("\n"), /"next": "1\.4\.0-dev\.5"/);
+});

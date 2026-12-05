@@ -13,7 +13,7 @@
 | 確認の質問の名前 | 5.4 | 一覧は 3.5（`doc/ai-operation-design.md` 4.1 の名前と、移した先）。名前のない確認は、AI 操作では答えで進めない（確認待ち 20） | 済み（新しい確認を足すときに、3.5 に足す） |
 | 環境変数と Actions の Variables | 2.2 | 一覧は 3.6（シェル版の `SF_*` の、引き継ぎ・新設・不要の分け）。段階 1 の部品は、環境変数を読まない（`SF_CHECK_IGNORE_CAPABILITY` は、呼ぶ側が `ignore` で渡す） | 済み（足すときに、3.6 に足す） |
 | ログの形 | 5.3 | 段階 0 で、`src/core/log-format.ts` に移し、テスト済み | 済み |
-| `sf-refresh` と `sf-project` の手順 | 2.4 | `sf-refresh` は `sft doctor` に移した（下の表）。`sf-project` は create・status・verify・reconnect・add-tier・remove-tier を移した（upgrade は未着手） | 段階 4・5 |
+| `sf-refresh` と `sf-project` の手順 | 2.4 | `sf-refresh` は `sft doctor` に移した（下の表）。`sf-project` は create・status・verify・reconnect・add-tier・remove-tier・upgrade を移した（upgrade の `--finish` の受け渡しは見送り: 5 章） | 段階 4・5 |
 
 ## 2. 段階 1（共通の中身）の対応表
 
@@ -201,10 +201,10 @@
 | wf-release の check-branch は、マージしていない閉じた PR でも動く（`merged == true` の条件がない）。判定は PR のマージ参照の木を読み、リリース本体は `merge_commit_sha` を使う | シェル版と同じ振る舞い。必須チェックの名前に関わるため、条件を足す前に Ruleset との関係を確かめる。公開後の `force-test-ts` で確かめる |
 | `toolingChange` の 3000 件の上限は、ファイル数でなく出力の行数（移動は 2 行）で数える | 超えたときは `unknown`（印を付けない・順序チェックを素通りさせない）に倒れるだけで、通す方向の誤りはない |
 | （直した）`sft project status`・`update-workflows --check` が、sft 版（`templates-ts/`）でなく、シェル版（`templates/`）の雛形と比べた（`force-test-ts` の実機。2026-12-05） | 読む先を `templates-ts/.github/workflows` に変え、`templates-ts/` を公開物に入れ、`project create` も、ワークフローを `templates-ts/` で上書きするようにした。入れ替えは、段階 6 まで行わない（設計 4.6） |
-| （直した）`sft project create` が、force-* に sft の版を固定しなかった（`sf-tools/package.json` を書かず、`package-lock.json` を作らず、`.gitignore` がロックファイルを無視した）。`force-test-ts` は、手で足していた | create の Phase 4 が、自分の版で `sf-tools/package.json` と `package-lock.json` を作る（あれば触らない・開発中の版は警告のみ）。`gitignore.template` に `!sf-tools/package-lock.json` を足した（2026-12-05）。**`sft project upgrade`（版の更新・古い版から新しい版への受け渡し）は未実装**（設計 4.3。段階 5） |
+| （直した）`sft project create` が、force-* に sft の版を固定しなかった（`sf-tools/package.json` を書かず、`package-lock.json` を作らず、`.gitignore` がロックファイルを無視した）。`force-test-ts` は、手で足していた | create の Phase 4 が、自分の版で `sf-tools/package.json` と `package-lock.json` を作る（あれば触らない・開発中の版は警告のみ）。`gitignore.template` に `!sf-tools/package-lock.json` を足した（2026-12-05）。`sft project upgrade <版>` を作った（`src/core/project-upgrade.ts`・`tests/ts/project-upgrade.test.ts`）。package.json とロックの書き換えまで。古い版から新しい版への受け渡し（`--finish`）は作らず、続きは `npm ci` → `update-workflows` → `push` を案内する。コミットはしない（2026-12-05） |
 | `project status` が、sft 版の force-* でも、「SF_TOOLS_BRANCH が…sf-metasync.sh を使います」の警告を出す。`create-connect` が、開発版のとき `SF_TOOLS_BRANCH=development` を登録する（sft 版の yml は、この Variable を読まない） | 無害。段階 5 で、`create` の登録と警告を、sft 版に合わせて外す |
 | ランチャーの Start 項目の中身（`runStart` の再入。組織が変わったら、デバッグログを移す）のテストがない。ログインし直す途中で失敗すると、`sf org logout` 済みのままランチャーに戻る | 段階 4 の実機の確認（PC のスレッド）で見る。必要なら、ログアウトを、ログイン成功のあとにする |
-| （直した）`sft` の案内文の旧名（`sf-project.sh`・`sf-update-workflows.sh`・`sf-update-secret.sh`・`sf-log.sh`・`sf-pr.sh`・`sf-push.sh`・`sf-release.sh`・`sf-update-cli.sh`）は、`sft ...` に直した（2026-12-05）。`project-status.ts` の「シェル版の wf-metasync.yml を見分ける `sf-metasync.sh`」は、判定のために残す | 旧名は、判定の対象の文字列以外には残っていない。`sft project upgrade` は未実装（段階 5） |
+| （直した）`sft` の案内文の旧名（`sf-project.sh`・`sf-update-workflows.sh`・`sf-update-secret.sh`・`sf-log.sh`・`sf-pr.sh`・`sf-push.sh`・`sf-release.sh`・`sf-update-cli.sh`）は、`sft ...` に直した（2026-12-05）。`project-status.ts` の「シェル版の wf-metasync.yml を見分ける `sf-metasync.sh`」は、判定のために残す | 旧名は、判定の対象の文字列以外には残っていない。`sft project upgrade` は、書き換えまで作った（`--finish` は見送り） |
 | `project status`・`add-tier`・`remove-tier` の「段階の切り替えに対応しているか」の判定は、sft 版の yml（`ci check-branch`・`sft metasync`）も対応として扱う（2026-12-05。`force-test-ts` の実機） | 判定は、テストが `templates-ts/` の実物を読んで確かめる |
 | （直した）`1.4.0-dev.2` の公開物に `lib/`・`config/`・`templates/` がなく、`sft metasync` が「`lib/metasync.js` が見つかりません」で失敗した（`force-test-ts` の実機。2026-12-05） | `1.4.0-dev.3` で `files` に足し、`pack.test.ts` に、`src/io` が `../../` で指す先がすべて公開物に入る検査を足した。`1.4.0-dev.2` は deprecate する |
 | （直した）版・ワークフローだけの PR に、対象のファイルがないと、マージ後の「印だけ付ける」が R0 で失敗した（`force-test-ts` の実機。2026-12-05） | `promote-check` が、ファイルなしを、版・ワークフローの PR では「空」として扱うよう修正し、テストを足した（設計 one-way 3.2.1）。1.4.0-dev.2 の公開後に、PC のスレッドで再確認する |

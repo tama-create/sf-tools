@@ -1,7 +1,7 @@
 // sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/update-workflows.ts）・
 // update-secret（src/core/update-secret.ts）・status（src/core/project-status.ts）・verify（src/core/project-verify.ts）・
 // reconnect（src/core/project-reconnect.ts）・add-tier・remove-tier（src/core/project-tier.ts）・create（src/core/project-create.ts）。
-// upgrade は、シェル版（sf-project.sh）のまま
+// upgrade は、sft の版の固定を上げる（package.json・ロックの書き換えまで。ワークフローは update-workflows）
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAsk } from "../core/ai-answers.ts";
@@ -11,6 +11,7 @@ import { runProjectCreate } from "../core/project-create.ts";
 import { runProjectReconnect } from "../core/project-reconnect.ts";
 import { runProjectStatus } from "../core/project-status.ts";
 import { runProjectAddTier, runProjectRemoveTier } from "../core/project-tier.ts";
+import { runProjectUpgrade } from "../core/project-upgrade.ts";
 import { runProjectVerify } from "../core/project-verify.ts";
 import { runUpdateSecret } from "../core/update-secret.ts";
 import { runUpdateWorkflows } from "../core/update-workflows.ts";
@@ -21,7 +22,7 @@ import { askYesNo } from "../ui/confirm.ts";
 export const projectCommand: Command = {
   name: "project",
   summary:
-    "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）",
+    "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版の固定を上げる）",
   options: [
     {
       flag: "create [--owner OWNER] [--project XXXX] [--resume N | --only N]",
@@ -50,6 +51,11 @@ export const projectCommand: Command = {
       flag: "remove-tier <staging|develop> [--purge-secrets]",
       summary: "段階を外す PR を作る（ブランチ・接続情報は残す）。--purge-secrets は、マージ後に接続情報を消す",
     },
+    {
+      flag: "upgrade <版> | upgrade --check",
+      summary:
+        "force-* に固定した sft の版を上げる（package.json・ロックを書き換える。コミットはしない）。--check は、固定している版と npm の札を表示する",
+    },
     { flag: "update-secret", summary: "GitHub Actions の JWT 認証の Secrets・Variables を、接続テストのうえで更新する" },
   ],
   users: ["human"],
@@ -60,7 +66,7 @@ export const projectCommand: Command = {
   questions: [],
   run: async (args, raw) => {
     const [sub, ...rest] = args;
-    const subs = ["create", "update-workflows", "update-secret", "status", "verify", "reconnect", "add-tier", "remove-tier"];
+    const subs = ["create", "update-workflows", "update-secret", "status", "verify", "reconnect", "add-tier", "remove-tier", "upgrade"];
     if (sub === undefined || !subs.includes(sub)) {
       raw.output.err(`[ERROR] サブコマンドを指定してください（${subs.join(" / ")}）: ${sub ?? ""}`);
       return 1;
@@ -94,6 +100,7 @@ export const projectCommand: Command = {
       const deps = { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()), templateDir, shellTemplateDir };
       return (sub === "add-tier" ? runProjectAddTier : runProjectRemoveTier)(rest, box, deps, ask);
     }
+    if (sub === "upgrade") return runProjectUpgrade(rest, box, { folderName: basename(process.cwd()) }, ask);
     return runUpdateWorkflows(rest, box, { templateDir, folderName: basename(process.cwd()) }, ask);
   },
 };

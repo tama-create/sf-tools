@@ -201,6 +201,14 @@ if [[ -n "${E2E_SFT:-}" ]]; then
         printf 'exec node "%s" project create "$@"\n' "$E2E_SFT"
     } > "$SF_PROJECT_CMD"
     log "INFO" "  sf-project: TypeScript 版（${E2E_SFT}）"
+    # Windows: node は、拡張子のない bash の差し替え（code・sf）を起動できない。npm の起動ファイルと同じ形の .cmd と、bash を呼ぶ js を足す
+    #（sft は、その形の .cmd を、cmd.exe を通さずに動かす: src/io/resolve.ts・src/core/windows-shim.ts）
+    if e2e_is_windows; then
+        for _n in code sf; do
+            cp "${E2E_SCRIPT_DIR}/shims/win-shim.js" "${SHIM_DIR}/shim-${_n}.js"  # run 不使用: 差し替え用の入口（一時フォルダ内）
+            printf '@ECHO off\r\nSET "dp0=%%~dp0"\r\nSET "_prog=node"\r\n"%%_prog%%"  "%%dp0%%\\shim-%s.js" %%*\r\n' "$_n" > "${SHIM_DIR}/${_n}.cmd"  # run 不使用: 同上
+        done
+    fi
 fi
 export E2E_SFDX_URL_FILE="${E2E_TMP}/sfdx-url.txt"
 printf '%s' "$E2E_SFDX_AUTH_URL" > "$E2E_SFDX_URL_FILE"

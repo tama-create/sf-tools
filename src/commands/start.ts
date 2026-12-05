@@ -23,15 +23,18 @@ export async function openStart(box: Toolbox, commands: readonly Command[]): Pro
     prompts: loginPrompts(box.input),
     doctor: () => (doctor ? doctor.run([], box) : Promise.resolve(0)),
     launcher: (orgSwitched) =>
-      openLauncher(commands, box, orgSwitched, () =>
-        // ランチャーの中の Start: 接続・VS Code・doctor をやり直す（ランチャーは開き直さない。デバッグログの取得は、そのまま）
-        runStart(box, {
+      openLauncher(commands, box, orgSwitched, async () => {
+        // ランチャーの中の Start: 接続・VS Code・doctor をやり直す（ランチャーは開き直さない）。
+        // ログインし直して組織が変わったら、組織の切り替えと同じく、デバッグログの取得を新しい組織に移す
+        const code = await runStart(box, {
           folderName: basename(process.cwd()),
           prompts: loginPrompts(box.input),
           doctor: () => (doctor ? doctor.run([], box) : Promise.resolve(0)),
           launcher: () => Promise.resolve(0),
-        }),
-      ),
+        });
+        if (code === 0) await orgSwitched();
+        return code;
+      }),
     log: (org) => beginLog(box, realSessionDeps(box), org),
   });
 }

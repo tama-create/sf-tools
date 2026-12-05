@@ -246,8 +246,17 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
 async function pinSftVersion(ctx: CreateCtx, repo: Toolbox): Promise<void> {
   const err = (l: string) => repo.output.err(l);
   const pkg = "sf-tools/package.json";
+  const lockTo = async (): Promise<void> => {
+    const r = await exec(repo, "npm", ["install", "--package-lock-only", "--ignore-scripts", "--prefix", "sf-tools"]);
+    if (r === null || r.code !== 0)
+      throw new CreateStop(1, "sf-tools/package-lock.json の作成に失敗しました（npm install --package-lock-only --prefix sf-tools）。");
+  };
   if (repo.files.exists(pkg)) {
-    err("[INFO] sf-tools/package.json があるため、sft の版の固定は、そのままにします。");
+    // 前回、ロックファイルの作成で止まったときは、package.json だけが残っている。ロックファイルがなければ、作る（Actions の npm ci に要る）
+    if (!repo.files.exists("sf-tools/package-lock.json")) {
+      err("[INFO] sf-tools/package-lock.json がないため、作ります。");
+      await lockTo();
+    } else err("[INFO] sf-tools/package.json があるため、sft の版の固定は、そのままにします。");
     return;
   }
   const version = ctx.deps.version;
@@ -258,9 +267,7 @@ async function pinSftVersion(ctx: CreateCtx, repo: Toolbox): Promise<void> {
     return;
   }
   repo.files.writeText(pkg, `${JSON.stringify({ private: true, dependencies: { "@tama-create/sf-tools": version } }, null, 2)}\n`);
-  const r = await exec(repo, "npm", ["install", "--package-lock-only", "--ignore-scripts", "--prefix", "sf-tools"]);
-  if (r === null || r.code !== 0)
-    throw new CreateStop(1, "sf-tools/package-lock.json の作成に失敗しました（npm install --package-lock-only --prefix sf-tools）。");
+  await lockTo();
   err(`[SUCCESS] sft の版を固定しました: @tama-create/sf-tools@${version}（sf-tools/package.json・package-lock.json）`);
 }
 

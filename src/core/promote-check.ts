@@ -223,9 +223,10 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
     const targetsState = (branch: string): boolean | null => {
       const dir = `sf-tools/release/${branch}`;
       const a = countTargets(box, `${dir}/deploy-target.txt`);
-      const b = a === null ? null : countTargets(box, `${dir}/remove-target.txt`);
-      if (a === null || b === null) return null;
-      return a + b === 0;
+      const b = countTargets(box, `${dir}/remove-target.txt`);
+      // 両方ないときだけ null。片方だけないときは、ないほうを 0 件として数える（ci-check-branch の hasContent と同じ意味）
+      if (a === null && b === null) return null;
+      return (a ?? 0) + (b ?? 0) === 0;
     };
     const targetsEmpty = (branch: string): boolean => {
       const st = targetsState(branch);

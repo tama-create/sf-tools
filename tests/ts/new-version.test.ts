@@ -49,3 +49,35 @@ test("正式な版は latest と比べる。記録が壊れていれば、確か
   assert.match((await newVersionNotice(t.box, { current: "1.4.0", stampFile: STAMP })) ?? "", /今 1\.4\.0 → 1\.5\.0/);
   assert.equal(t.calls.length, 1);
 });
+
+test("記録: 24 時間たてば問い合わせ直す・札が違えば使わない・未来の時刻は使わない・失敗は 1 時間試さない・開発中の版は比べない", async () => {
+  const day = 24 * 60 * 60 * 1000;
+  const mk = (rec: object) => {
+    const t = fakeToolbox(tags);
+    t.files.set(STAMP, JSON.stringify(rec));
+    return t;
+  };
+  const now = fakeToolbox(tags).box.clock.now().getTime();
+  const cur = { current: "1.4.0-dev.5", stampFile: STAMP };
+  const old = mk({ at: now - day - 60_000, tag: "next", version: "1.4.0-dev.5" });
+  assert.match((await newVersionNotice(old.box, cur)) ?? "", /dev\.6/);
+  assert.equal(old.calls.length, 1);
+  const otherTag = mk({ at: now, tag: "latest", version: "1.4.0-dev.5" });
+  await newVersionNotice(otherTag.box, cur);
+  assert.equal(otherTag.calls.length, 1);
+  const future = mk({ at: now + day, tag: "next", version: "1.4.0-dev.5" });
+  await newVersionNotice(future.box, cur);
+  assert.equal(future.calls.length, 1);
+  const failed = mk({ failedAt: now - 60_000 });
+  assert.equal(await newVersionNotice(failed.box, cur), null);
+  assert.equal(failed.calls.length, 0);
+  const retry = mk({ failedAt: now - 2 * 60 * 60 * 1000 });
+  await newVersionNotice(retry.box, cur);
+  assert.equal(retry.calls.length, 1);
+  const off = fakeToolbox(() => result({ code: 1 }));
+  await newVersionNotice(off.box, cur);
+  assert.ok("failedAt" in JSON.parse(off.files.get(STAMP) ?? "{}"), "失敗を記録する");
+  const dev = fakeToolbox(tags);
+  assert.equal(await newVersionNotice(dev.box, { current: "0.0.0-dev.0", stampFile: STAMP }), null);
+  assert.equal(dev.calls.length, 0);
+});

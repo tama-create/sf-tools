@@ -1,11 +1,13 @@
 // 「sf-tools の新しい版があります（今 1.3.0 → 1.4.0）」の知らせ（設計 4.3・6.1）。自動では入れ替えない（force-* の版は固定する: 設計 4.2）。
 // npm への問い合わせは、24 時間に 1 回まで（結果を、記録のファイルに書く）。問い合わせに失敗したら、黙って知らせない（通信できない場所で、止めない）。
 // 比べる札: 今の版が試しの版（1.4.0-dev.N など、- を含む）なら next、そうでなければ latest。GitHub Actions では動かさない（CI の邪魔をしない）。
-// 記録: {"at": 確かめた時刻（ミリ秒）, "tag": 札, "version": その札の版}。壊れていたら、確かめ直す
+// 記録: {"at": 確かめた時刻（ミリ秒）, "tag": 札, "version": その札の版}。失敗したときは {"failedAt": 時刻}（1 時間は、もう試さない）。壊れていたら、確かめ直す。
+// ソースから動かした開発中の版（0.0.0-dev.*）は、比べない
 import type { Toolbox } from "./toolbox.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const RETRY_MS = 60 * 60 * 1000;
 
 export type NewVersionDeps = {
   /** 今の sft の版 */
@@ -57,11 +59,14 @@ function tagVersion(stdout: string, tag: string): string | null {
 /** 新しい版があれば、知らせの 1 行。なければ（問い合わせに失敗したときも）null */
 export async function newVersionNotice(box: Toolbox, deps: NewVersionDeps): Promise<string | null> {
   if (box.env("GITHUB_ACTIONS") === "true" || box.env("SFT_NO_UPDATE_CHECK") === "1") return null;
+  if (/^0\.0\.0-dev/.test(deps.current)) return null; // ソースから動かした開発中の版は、比べない
   const tag = deps.current.includes("-") ? "next" : "latest";
   const now = box.clock.now().getTime();
   let latest: string | null = null;
   try {
-    const rec = JSON.parse(box.files.readText(deps.stampFile)) as { at?: unknown; tag?: unknown; version?: unknown };
+    const rec = JSON.parse(box.files.readText(deps.stampFile)) as { at?: unknown; tag?: unknown; version?: unknown; failedAt?: unknown };
+    // 問い合わせに失敗した直後（1 時間以内）は、もう一度試さない（通信できない場所で、毎回待たせない）
+    if (typeof rec.failedAt === "number" && now - rec.failedAt >= 0 && now - rec.failedAt < RETRY_MS) return null;
     if (rec.tag === tag && typeof rec.at === "number" && typeof rec.version === "string" && now - rec.at >= 0 && now - rec.at < DAY_MS)
       latest = rec.version;
   } catch {
@@ -70,14 +75,14 @@ export async function newVersionNotice(box: Toolbox, deps: NewVersionDeps): Prom
   if (latest === null) {
     const r = await box.run("npm", ["view", PACKAGE, "dist-tags", "--json"], { timeoutMs: 10_000 }).catch(() => null);
     latest = r !== null && r.code === 0 ? tagVersion(r.stdout, tag) : null;
-    if (latest === null) return null;
     try {
-      box.files.writeText(deps.stampFile, JSON.stringify({ at: now, tag, version: latest }));
+      box.files.writeText(deps.stampFile, JSON.stringify(latest === null ? { failedAt: now } : { at: now, tag, version: latest }));
     } catch {
       // 記録を書けなくても、知らせはする
     }
+    if (latest === null) return null;
   }
   return isNewer(latest, deps.current)
-    ? `sf-tools の新しい版があります（今 ${deps.current} → ${latest}）。自動では入れ替えません。版を上げるのは、管理者の操作です（sft project upgrade）。`
+    ? `sf-tools の新しい版があります（今 ${deps.current} → ${latest}）。自動では入れ替えません。版を上げるのは、管理者の操作です（sft project upgrade は、まだ使えません。管理者に頼んでください）。`
     : null;
 }

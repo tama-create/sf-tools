@@ -285,3 +285,17 @@ test("PR: 対象のファイルがなくても、版・ワークフローを変�
   // 版・ワークフローの変更がなければ、ファイルがないままは、判断できない
   assert.equal((await run(["--pr", "7"], setup({ pr: { branch: "feat", target: "staging" }, changed: ["README.md"] }))).code, 2);
 });
+
+test("PR: 対象のファイルの片方だけがなくても、あるほうで数える（check-branch と同じ）。あるほうに行があれば、空ではない（R2 を見る）", async () => {
+  const onlyDeploy = { "sf-tools/release/feat/deploy-target.txt": "# c\nforce-app/x\n" };
+  const r = await run(
+    ["--pr", "7", "--json"],
+    setup({ pr: { branch: "feat", target: "staging" }, marks: { [HEAD]: ["develop"] } }, onlyDeploy),
+  );
+  assert.equal(r.code, 0);
+  assert.equal(r.json?.skipped, false);
+  const onlyEmpty = { "sf-tools/release/feat/remove-target.txt": "# なし\n" };
+  const e = await run(["--pr", "7", "--json"], setup({ pr: { branch: "feat", target: "staging" }, changed: ["README.md"] }, onlyEmpty));
+  assert.equal(e.code, 0);
+  assert.equal(e.json?.skipped, true);
+});

@@ -26,6 +26,8 @@ export type ProjectStatusDeps = {
   folderName: string;
   /** sf-tools の雛形の .github/workflows/ の場所（段階の切り替えへの対応を比べる） */
   templateDir: string;
+  /** シェル版の雛形（templates/.github/workflows。印 tier-switch v1 の判定の比べる先）。なければ、templateDir と比べる */
+  shellTemplateDir?: string;
 };
 
 const ORG_KIND_LABEL: Record<OrgKind, string> = {
@@ -72,20 +74,16 @@ async function showOriginMain(box: Toolbox, path: string): Promise<string | null
  * wf-release.yml・wf-validate.yml は `ci check-branch` を呼んでいれば、対応している扱い。wf-metasync.yml は `sft metasync`（`$SFT metasync`）を呼び、
  * コメント以外に git push がなければ、対応している扱い。シェル版（印のある雛形）も、これまでどおり対応している扱い
  */
-export async function tierSwitchWfProblems(box: Toolbox, templateDir: string): Promise<string[]> {
+export async function tierSwitchWfProblems(box: Toolbox, templateDir: string, shellTemplateDir?: string): Promise<string[]> {
   const bad: string[] = [];
   for (const wf of ["wf-release.yml", "wf-validate.yml"]) {
     const remote = (await showOriginMain(box, `.github/workflows/${wf}`)) ?? "";
-    const tmplPath = `${templateDir}/${wf}`;
+    const tmplPath = `${shellTemplateDir ?? templateDir}/${wf}`;
     const tmpl = box.files.exists(tmplPath) ? box.files.readText(tmplPath) : "";
     const rb = tierWfBlock(remote);
     const shellOk = rb !== "" && rb === tierWfBlock(tmpl) && remote.includes("# sf-tools: tier-check");
-    const sftOk = /\bci check-branch\b/.test(
-      remote
-        .split("\n")
-        .filter((l) => !/^\s*#/.test(l))
-        .join("\n"),
-    );
+    // sft 版: 対象の確認のステップ（run: の行）が、sft ci check-branch を呼んでいる
+    const sftOk = remote.split("\n").some((l) => /^\s*(-\s+)?run:.*\bci check-branch\b/.test(l));
     if (!shellOk && !sftOk) bad.push(wf);
   }
   if ((await showOriginMain(box, ".github/workflows/wf-propagate.yml")) !== null) bad.push("wf-propagate.yml");
@@ -243,7 +241,7 @@ export async function runProjectStatus(args: readonly string[], box: Toolbox, de
         "[WARNING]   origin/main に sf-tools/config/branches.txt がありません（workflow は、段階の切り替えを使わず、今までの動きになります）。",
       );
     }
-    const bad = await tierSwitchWfProblems(box, deps.templateDir);
+    const bad = await tierSwitchWfProblems(box, deps.templateDir, deps.shellTemplateDir);
     if (bad.length > 0) {
       err(`[WARNING]   workflow が、段階の切り替えに対応していません（または、雛形と違います）: ${bad.join(" ")}`);
       err(

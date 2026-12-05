@@ -69,12 +69,12 @@ test("README.md のリンクが、すべて絶対の URL か、ページの中�
 test("ソース（src/io・src/commands）が ../../ で指すファイル・フォルダが、すべて npm pack に入る", async () => {
   const packed = await packFiles();
   const wanted = new Set<string>();
-  for (const d of ["../../src/io/", "../../src/commands/"]) {
-    const dir = new URL(d, import.meta.url);
-    for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts"))) {
-      const text = readFileSync(new URL(f, dir), "utf8");
-      for (const m of text.matchAll(/["']\.\.\/\.\.\/([^"']+)["']/g)) wanted.add(m[1] as string);
-    }
+  // src/ の全体（core は node: を使わない決まりのため、実際に出てくるのは io・commands・ui・入口）
+  for (const f of readdirSync(new URL("../../src/", import.meta.url), { recursive: true }) as string[]) {
+    if (!f.endsWith(".ts")) continue;
+    const up = "../".repeat(f.split(/[\\/]/).length); // src/<f> から、リポジトリの直下まで（src/io/a.ts なら ../../。src/cli.ts なら ../）
+    const text = readFileSync(new URL(`../../src/${f}`, import.meta.url), "utf8");
+    for (const m of text.matchAll(new RegExp(`["']${up.replace(/\./g, "\\.")}([^"'.][^"']*)["']`, "g"))) wanted.add(m[1] as string);
   }
   assert.ok(wanted.size >= 1, "../../ で指す先が 1 つも見つからない（検査が空振りしている）");
   const missing = [...wanted].filter((w) => !packed.some((p) => p === w || p.startsWith(`${w.replace(/\/$/, "")}/`)));

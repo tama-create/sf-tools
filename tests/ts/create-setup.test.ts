@@ -11,6 +11,7 @@ import {
 } from "../../src/core/create-setup.ts";
 import { parseKv } from "../../src/core/create-state.ts";
 import { ENV, makeCtx, REPO, stateText } from "./create-fixture.ts";
+import { result } from "./fake-toolbox.ts";
 
 const answer =
   (a: Answer): Ask =>
@@ -120,6 +121,7 @@ test("Phase 4: sf-tools/package.json があれば固定しない・開発中の�
   const a = makeCtx({});
   a.t.files.set(ENV, stateText);
   a.t.files.set(`${REPO}/sf-tools/package.json`, "{}");
+  a.t.files.set(`${REPO}/sf-tools/package-lock.json`, "{}");
   await phaseGenFiles(a.ctx);
   assert.equal(a.t.files.get(`${REPO}/sf-tools/package.json`), "{}");
   assert.equal(
@@ -131,6 +133,19 @@ test("Phase 4: sf-tools/package.json があれば固定しない・開発中の�
   await phaseGenFiles({ ...b.ctx, deps: { ...b.ctx.deps, version: "0.0.0-dev.0" } });
   assert.equal(b.t.files.has(`${REPO}/sf-tools/package.json`), false);
   assert.match(b.t.err.join("\n"), /開発中の版/);
+  // npm が失敗したら止める。package.json だけが残っていても、やり直しで、ロックファイルを作る
+  const c = makeCtx({ extra: (x) => (x.command === "npm" && x.args.includes("--package-lock-only") ? result({ code: 1 }) : undefined) });
+  c.t.files.set(ENV, stateText);
+  await assert.rejects(phaseGenFiles(c.ctx), /package-lock\.json の作成に失敗/);
+  assert.equal(c.t.files.has(`${REPO}/sf-tools/package.json`), true);
+  const d = makeCtx({});
+  d.t.files.set(ENV, stateText);
+  d.t.files.set(`${REPO}/sf-tools/package.json`, "{}");
+  await phaseGenFiles(d.ctx);
+  assert.ok(
+    d.t.calls.some((x) => x.args.includes("--package-lock-only")),
+    "ロックファイルがなければ作る",
+  );
 });
 
 test("Phase 5: branches.txt は # の行だけを残して書き直し、BRANCH_COUNT を追記する", async () => {

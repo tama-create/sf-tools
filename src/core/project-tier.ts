@@ -26,7 +26,7 @@ import { tierSwitchWfProblems } from "./project-status.ts";
 import type { Toolbox } from "./toolbox.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 
-export type TierDeps = EcaDeps & { folderName: string; home: string; templateDir: string };
+export type TierDeps = EcaDeps & { folderName: string; home: string; templateDir: string; shellTemplateDir?: string };
 
 const BRANCHES_REL = "sf-tools/config/branches.txt";
 const TIERS = {
@@ -320,7 +320,7 @@ async function removeTier(args: readonly string[], box: Toolbox, deps: TierDeps,
     throw new Stop(1, "staging を外すには、先に develop を外す必要があります（origin/main の branches.txt に develop があります）。");
 
   // origin/main の workflow が、段階の切り替えに対応しているか
-  const wf = await tierSwitchWfProblems(box, deps.templateDir);
+  const wf = await tierSwitchWfProblems(box, deps.templateDir, deps.shellTemplateDir);
   if (wf.length > 0) {
     err(`[INFO] origin/main の workflow が、段階の切り替えに対応していません（または、雛形と違います）: ${wf.join(" ")}`);
     err(

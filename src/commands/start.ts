@@ -3,6 +3,7 @@
 // サブコマンドの表の 1 行ではなく、入口（src/cli.ts）と sft job（クローンのあと）から呼ぶ
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { cliUpdateNotice } from "../core/cli-update-notice.ts";
 import type { Command } from "../core/command.ts";
 import { beginLog } from "../core/log-session.ts";
 import { newVersionNotice } from "../core/new-version.ts";
@@ -18,6 +19,8 @@ export async function openStart(box: Toolbox, commands: readonly Command[]): Pro
   // 新しい版の知らせ（24 時間に 1 回まで npm に問い合わせる。失敗しても、黙って進む）
   const notice = await newVersionNotice(box, { current: readVersion(), stampFile: join(homedir(), ".sft-update-check") }).catch(() => null);
   if (notice !== null) box.output.err(`[INFO] ${notice}`);
+  const cliNotice = await cliUpdateNotice(box, join(homedir(), ".sft-cli-update-check")).catch(() => null);
+  if (cliNotice !== null) box.output.err(`[INFO] ${cliNotice}`);
   return runStart(box, {
     folderName: basename(process.cwd()),
     prompts: loginPrompts(box.input),

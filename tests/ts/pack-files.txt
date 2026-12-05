@@ -42,6 +42,7 @@ dist/core/ci-login-steps.js
 dist/core/ci-release-steps.js
 dist/core/ci-sequence-steps.js
 dist/core/ci-validate-steps.js
+dist/core/cli-update-notice.js
 dist/core/command.js
 dist/core/create-connect.js
 dist/core/create-setup.js

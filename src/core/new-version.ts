@@ -83,6 +83,6 @@ export async function newVersionNotice(box: Toolbox, deps: NewVersionDeps): Prom
     if (latest === null) return null;
   }
   return isNewer(latest, deps.current)
-    ? `sf-tools の新しい版があります（今 ${deps.current} → ${latest}）。自動では入れ替えません。版を上げるのは、管理者の操作です（sft project upgrade は、まだ使えません。管理者に頼んでください）。`
+    ? `sf-tools の新しい版があります（今 ${deps.current} → ${latest}）。自動では入れ替えません。版を上げるのは、管理者の操作です（sft project upgrade。管理者に頼んでください）。`
     : null;
 }

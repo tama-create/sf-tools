@@ -75,6 +75,7 @@ dist/core/manifest-build.js
 dist/core/mask.js
 dist/core/metadata-types.js
 dist/core/metasync.js
+dist/core/new-version.js
 dist/core/org.js
 dist/core/origin.js
 dist/core/package-xml.js
@@ -83,6 +84,7 @@ dist/core/project-create.js
 dist/core/project-reconnect.js
 dist/core/project-status.js
 dist/core/project-tier.js
+dist/core/project-upgrade.js
 dist/core/project-verify.js
 dist/core/promote-check.js
 dist/core/promote.js

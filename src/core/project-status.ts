@@ -68,6 +68,9 @@ async function showOriginMain(box: Toolbox, path: string): Promise<string | null
  * origin/main の workflow が、段階の切り替えに対応していないファイル名（init-common.sh の tier_switch_wf_problems と同じ判定）。
  * wf-release.yml・wf-validate.yml: 判定の部分が雛形と同じで、# sf-tools: tier-check の印がある。
  * wf-propagate.yml: 残っていれば、対応していない扱い（廃止）。wf-metasync.yml: sf-metasync.sh を呼び、コメント以外に git push がない
+ * sft 版（templates-ts/）のワークフローは、段階の判定を sft の中（sft ci check-branch）に持つため、yml に印はない:
+ * wf-release.yml・wf-validate.yml は `ci check-branch` を呼んでいれば、対応している扱い。wf-metasync.yml は `sft metasync`（`$SFT metasync`）を呼び、
+ * コメント以外に git push がなければ、対応している扱い。シェル版（印のある雛形）も、これまでどおり対応している扱い
  */
 export async function tierSwitchWfProblems(box: Toolbox, templateDir: string): Promise<string[]> {
   const bad: string[] = [];
@@ -76,12 +79,24 @@ export async function tierSwitchWfProblems(box: Toolbox, templateDir: string): P
     const tmplPath = `${templateDir}/${wf}`;
     const tmpl = box.files.exists(tmplPath) ? box.files.readText(tmplPath) : "";
     const rb = tierWfBlock(remote);
-    if (rb === "" || rb !== tierWfBlock(tmpl) || !remote.includes("# sf-tools: tier-check")) bad.push(wf);
+    const shellOk = rb !== "" && rb === tierWfBlock(tmpl) && remote.includes("# sf-tools: tier-check");
+    const sftOk = /\bci check-branch\b/.test(
+      remote
+        .split("\n")
+        .filter((l) => !/^\s*#/.test(l))
+        .join("\n"),
+    );
+    if (!shellOk && !sftOk) bad.push(wf);
   }
   if ((await showOriginMain(box, ".github/workflows/wf-propagate.yml")) !== null) bad.push("wf-propagate.yml");
   const ms = (await showOriginMain(box, ".github/workflows/wf-metasync.yml")) ?? "";
   const pushes = ms.split("\n").some((l) => !/^\s*#/.test(l) && l.includes("git push"));
-  if (!ms.includes("sf-metasync.sh") || pushes) bad.push("wf-metasync.yml");
+  const msCode = ms
+    .split("\n")
+    .filter((l) => !/^\s*#/.test(l))
+    .join("\n");
+  const callsMetasync = ms.includes("sf-metasync.sh") || /\bSFT metasync\b|\bsft(\.js)? metasync\b/.test(msCode);
+  if (!callsMetasync || pushes) bad.push("wf-metasync.yml");
   return bad;
 }
 
@@ -165,7 +180,7 @@ export async function runProjectStatus(args: readonly string[], box: Toolbox, de
     }
   }
   err("");
-  if (!found) err("[WARNING] 接続情報が、見つかりませんでした（sf-project.sh が、完了していない可能性があります）。");
+  if (!found) err("[WARNING] 接続情報が、見つかりませんでした（sft project create が、完了していない可能性があります）。");
 
   // 4. 段階の切り替え（origin/main の branches.txt）
   err("");
@@ -211,7 +226,7 @@ export async function runProjectStatus(args: readonly string[], box: Toolbox, de
         if (ls !== null && ls.code === 0) err(`[INFO]   ${t} ブランチは残っていますが、段階としては無効です（branches.txt にない）。`);
         const keys = [`SF_CONSUMER_KEY_${sfx}`, `SF_USERNAME_${sfx}`, `SF_INSTANCE_URL_${sfx}`];
         if ([...secretNames, ...varNames].some((n) => keys.includes(n))) {
-          err(`[INFO]   ${t} の接続情報が残っています（使われません。消すには sf-project.sh --remove-tier ${t} --purge-secrets）。`);
+          err(`[INFO]   ${t} の接続情報が残っています（使われません。消すには sft project remove-tier ${t} --purge-secrets）。`);
         }
         for (const r of rulesets) {
           const sp = r.indexOf(" ");
@@ -232,7 +247,7 @@ export async function runProjectStatus(args: readonly string[], box: Toolbox, de
     if (bad.length > 0) {
       err(`[WARNING]   workflow が、段階の切り替えに対応していません（または、雛形と違います）: ${bad.join(" ")}`);
       err(
-        "[WARNING]     branches.txt から行を消しても、リリース・検証は止まりません。作業用のブランチで sf-update-workflows.sh を実行し、main まで入れてください（廃止した wf-propagate.yml は、sf-update-workflows.sh --remove wf-propagate.yml で消します）。",
+        "[WARNING]     branches.txt から行を消しても、リリース・検証は止まりません。作業用のブランチで sft project update-workflows を実行し、main まで入れてください（廃止した wf-propagate.yml は、sft project update-workflows --remove wf-propagate.yml で消します）。",
       );
     }
     const stb = await variable("SF_TOOLS_BRANCH");
@@ -243,6 +258,6 @@ export async function runProjectStatus(args: readonly string[], box: Toolbox, de
     }
   }
   err("");
-  err("[INFO] 接続先を変えるとき: sf-project.sh --reconnect <main|staging|develop>");
+  err("[INFO] 接続先を変えるとき: sft project reconnect <main|staging|develop>");
   return violation || diagNg > 0 ? 1 : 0;
 }

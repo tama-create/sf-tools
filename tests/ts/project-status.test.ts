@@ -1,5 +1,6 @@
 // sft project status のテスト（src/core/project-status.ts・src/core/diag.ts）
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runDiag } from "../../src/core/diag.ts";
 import { orgKindLabel, runProjectStatus, tierSwitchWfProblems, tierWfBlock } from "../../src/core/project-status.ts";
@@ -131,7 +132,7 @@ test("本番が main 以外・同じ組織・不足は 1。未接続の段階も
   assert.match(text, /\[ERROR\] {3}staging が、Salesforce の本番組織につながっています/);
   assert.match(text, /develop {2}→ （未接続）/);
   assert.match(text, /✗ SF_CONSUMER_KEY_STG がありません/);
-  assert.match(text, /直し方: force-\* の中で sf-project\.sh --add-tier develop/);
+  assert.match(text, /直し方: force-\* の中で sft project add-tier develop/);
 });
 
 test("段階の切り替え: 無効の段階の残り・名前でない行・SF_TOOLS_BRANCH・workflow の非対応", async () => {
@@ -185,4 +186,23 @@ test("判定の部品: tierWfBlock・orgKindLabel・tierSwitchWfProblems", async
   w.originMain[".github/workflows/wf-validate.yml"] = BLOCK;
   const t = setup(w);
   assert.deepEqual(await tierSwitchWfProblems(t.box, T), ["wf-validate.yml", "wf-metasync.yml"]);
+});
+
+test("tierSwitchWfProblems: sft 版の雛形（templates-ts/ の実物）は、対応している扱い。印のないシェル版は、これまでどおり対応していない扱い", async () => {
+  const dir = new URL("../../templates-ts/.github/workflows/", import.meta.url);
+  const real = (f: string): string => readFileSync(new URL(f, dir), "utf8");
+  const t = fakeToolbox((c) => {
+    const a = c.args.join(" ");
+    const m = /^show origin\/main:\.github\/workflows\/(.+)$/.exec(a);
+    if (c.command === "git" && m) {
+      if (m[1] === "wf-shell.yml") return result({ stdout: "run: sf-metasync.sh\n" });
+      return result({ stdout: real(m[1] as string) });
+    }
+    return result({ code: 1 });
+  });
+  assert.deepEqual(await tierSwitchWfProblems(t.box, "/ない"), []);
+  const old = fakeToolbox((c) =>
+    c.command === "git" && c.args.join(" ").includes("wf-metasync.yml") ? result({ stdout: "x: 1\n" }) : result({ code: 1 }),
+  );
+  assert.ok((await tierSwitchWfProblems(old.box, "/ない")).includes("wf-metasync.yml"));
 });

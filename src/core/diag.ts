@@ -59,13 +59,17 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
   if ((await ghLinesOrNull(box, ["repo", "view", repo, "--json", "name"])) !== null) {
     line("ok", `GitHub に、リポジトリがあります（${repo}）`);
   } else {
-    line("ng", `GitHub に、リポジトリが見つかりません（${repo}）`, "リポジトリの作成からやり直す: プロジェクトのフォルダで sf-project.sh");
+    line(
+      "ng",
+      `GitHub に、リポジトリが見つかりません（${repo}）`,
+      "リポジトリの作成からやり直す: プロジェクトのフォルダで sft project create",
+    );
   }
   const branches = await ghLinesOrNull(box, ["api", `repos/${repo}/branches`, "--paginate", "--jq", ".[].name"]);
   if (branches !== null) {
     for (const tier of tiers) {
       if (branches.includes(tier)) line("ok", `ブランチ ${tier} があります`);
-      else line("ng", `ブランチ ${tier} がありません`, `force-* の中で sf-project.sh --add-tier ${tier}`);
+      else line("ng", `ブランチ ${tier} がありません`, `force-* の中で sft project add-tier ${tier}`);
     }
   } else {
     line("unknown", "ブランチの一覧を、確認できませんでした");
@@ -74,12 +78,12 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
   if (workflows !== null) {
     for (const wf of ["wf-metasync.yml", "wf-release.yml", "wf-sequence.yml", "wf-validate.yml"]) {
       if (workflows.includes(wf)) line("ok", `ワークフロー ${wf} があります`);
-      else line("ng", `ワークフロー ${wf} がありません`, "force-* の中で sf-update-workflows.sh");
+      else line("ng", `ワークフロー ${wf} がありません`, "force-* の中で sft project update-workflows");
     }
     if (workflows.includes("wf-propagate.yml")) {
       line(
         "warn",
-        "廃止したワークフロー wf-propagate.yml が残っています（force-* の中で sf-update-workflows.sh --remove wf-propagate.yml で消します）",
+        "廃止したワークフロー wf-propagate.yml が残っています（force-* の中で sft project update-workflows --remove wf-propagate.yml で消します）",
       );
     }
   } else {
@@ -92,10 +96,10 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
   if (secrets !== null) {
     need(secrets, "PAT_TOKEN", "force-* の中で gh secret set PAT_TOKEN（Classic Token: repo・workflow）");
     need(secrets, "SLACK_BOT_TOKEN", "force-* の中で gh secret set SLACK_BOT_TOKEN");
-    need(secrets, "SF_PRIVATE_KEY", "force-* の中で sf-update-secret.sh（メニュー 1: 秘密鍵）");
+    need(secrets, "SF_PRIVATE_KEY", "force-* の中で sft project update-secret（メニュー 1: 秘密鍵）");
     for (const tier of tiers) {
       const sfx = tierSuffix(tier);
-      if (sfx !== "") need(secrets, `SF_CONSUMER_KEY_${sfx}`, `force-* の中で sf-project.sh --reconnect ${tier}`);
+      if (sfx !== "") need(secrets, `SF_CONSUMER_KEY_${sfx}`, `force-* の中で sft project reconnect ${tier}`);
     }
   } else {
     line("unknown", "Secrets の一覧を、確認できませんでした（権限がない、または、通信エラー）");
@@ -109,12 +113,12 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
     for (const tier of tiers) {
       const sfx = tierSuffix(tier);
       if (sfx === "") continue;
-      need(vars, `SF_USERNAME_${sfx}`, `force-* の中で sf-project.sh --reconnect ${tier}`);
-      need(vars, `SF_INSTANCE_URL_${sfx}`, `force-* の中で sf-project.sh --reconnect ${tier}`);
+      need(vars, `SF_USERNAME_${sfx}`, `force-* の中で sft project reconnect ${tier}`);
+      need(vars, `SF_INSTANCE_URL_${sfx}`, `force-* の中で sft project reconnect ${tier}`);
       if (!vars.includes(`SF_ORG_ID_${sfx}`)) {
         line(
           "warn",
-          `SF_ORG_ID_${sfx} がありません（組織の種類が、記録されていません）。force-* の中で sf-project.sh --reconnect ${tier} で、記録できます`,
+          `SF_ORG_ID_${sfx} がありません（組織の種類が、記録されていません）。force-* の中で sft project reconnect ${tier} で、記録できます`,
         );
       }
     }

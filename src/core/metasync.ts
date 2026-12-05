@@ -653,7 +653,7 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
       if (vis === "public") why = "リポジトリが公開（public）です";
       else if (noToken)
         why =
-          "リポジトリの公開・非公開を確認できませんでした（GH_TOKEN が渡されていません。wf-metasync.yml が古い可能性があります。sf-update-workflows.sh で更新してください）";
+          "リポジトリの公開・非公開を確認できませんでした（GH_TOKEN が渡されていません。wf-metasync.yml が古い可能性があります。sft project update-workflows で更新してください）";
       else why = `リポジトリの公開・非公開を確認できませんでした（${repoFull || "不明"}）`;
       log(
         "ERROR",

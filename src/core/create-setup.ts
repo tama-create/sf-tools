@@ -238,6 +238,32 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
   err("[SUCCESS] 完了: リポジトリ作成 OK。");
 }
 
+/**
+ * force-* に、この sft の版を固定する（設計 4.2）: sf-tools/package.json に依存を書き、package-lock.json を作る。
+ * GitHub Actions は `npm ci --prefix sf-tools` で、この版を入れる。すでに package.json があれば、上書きしない（版の更新は project upgrade）。
+ * 開発中の版（0.0.0-dev.*。ソースから動かしたとき）は、npm にないため、固定しない（警告）
+ */
+async function pinSftVersion(ctx: CreateCtx, repo: Toolbox): Promise<void> {
+  const err = (l: string) => repo.output.err(l);
+  const pkg = "sf-tools/package.json";
+  if (repo.files.exists(pkg)) {
+    err("[INFO] sf-tools/package.json があるため、sft の版の固定は、そのままにします。");
+    return;
+  }
+  const version = ctx.deps.version;
+  if (/^0\.0\.0-dev/.test(version)) {
+    err(
+      `[WARNING] この sft（${version}）は開発中の版のため、force-* に版を固定しません。GitHub Actions が動くように、sf-tools/package.json を、公開された版で作ってください。`,
+    );
+    return;
+  }
+  repo.files.writeText(pkg, `${JSON.stringify({ private: true, dependencies: { "@tama-create/sf-tools": version } }, null, 2)}\n`);
+  const r = await exec(repo, "npm", ["install", "--package-lock-only", "--ignore-scripts", "--prefix", "sf-tools"]);
+  if (r === null || r.code !== 0)
+    throw new CreateStop(1, "sf-tools/package-lock.json の作成に失敗しました（npm install --package-lock-only --prefix sf-tools）。");
+  err(`[SUCCESS] sft の版を固定しました: @tama-create/sf-tools@${version}（sf-tools/package.json・package-lock.json）`);
+}
+
 export async function phaseGenFiles(ctx: CreateCtx): Promise<void> {
   const s = state(ctx, "REPO_DIR");
   const repo = repoBox(ctx, s.REPO_DIR as string);
@@ -255,6 +281,7 @@ export async function phaseGenFiles(ctx: CreateCtx): Promise<void> {
     throw new CreateStop(1, "設定ファイルの初期化に失敗しました。");
   }
   err("[SUCCESS] 設定ファイルの確認が完了しました。");
+  await pinSftVersion(ctx, repo);
   await setupHooks(repo, ctx.deps.doctor);
   await setupReleaseDir(repo, ctx.deps.doctor);
   // コミットメッセージの雛形（失敗は警告で続ける）

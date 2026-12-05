@@ -106,6 +106,31 @@ test("Phase 4: 設定ファイル（ないものだけ）・release/・.gitmessa
   const cfg = s.t.calls.find((c) => c.args.join(" ") === "config commit.template .gitmessage");
   assert.equal(cfg?.options?.cwd, REPO);
   assert.match(s.t.err.join("\n"), /凍結した入口/);
+  // sft の版の固定（sf-tools/package.json と、ロックファイルを作る npm の呼び出し）
+  assert.equal(
+    s.t.files.get(`${REPO}/sf-tools/package.json`),
+    `${JSON.stringify({ private: true, dependencies: { "@tama-create/sf-tools": "0.1.0" } }, null, 2)}\n`,
+  );
+  const lock = s.t.calls.find((c) => c.command === "npm" && c.args.includes("--package-lock-only"));
+  assert.deepEqual(lock?.args, ["install", "--package-lock-only", "--ignore-scripts", "--prefix", "sf-tools"]);
+  assert.equal(lock?.options?.cwd, REPO);
+});
+
+test("Phase 4: sf-tools/package.json があれば固定しない・開発中の版は固定しない・npm が失敗したら止める", async () => {
+  const a = makeCtx({});
+  a.t.files.set(ENV, stateText);
+  a.t.files.set(`${REPO}/sf-tools/package.json`, "{}");
+  await phaseGenFiles(a.ctx);
+  assert.equal(a.t.files.get(`${REPO}/sf-tools/package.json`), "{}");
+  assert.equal(
+    a.t.calls.some((c) => c.args.includes("--package-lock-only")),
+    false,
+  );
+  const b = makeCtx({});
+  b.t.files.set(ENV, stateText);
+  await phaseGenFiles({ ...b.ctx, deps: { ...b.ctx.deps, version: "0.0.0-dev.0" } });
+  assert.equal(b.t.files.has(`${REPO}/sf-tools/package.json`), false);
+  assert.match(b.t.err.join("\n"), /開発中の版/);
 });
 
 test("Phase 5: branches.txt は # の行だけを残して書き直し、BRANCH_COUNT を追記する", async () => {

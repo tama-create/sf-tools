@@ -16,7 +16,20 @@
 # どの組織にログインするかは、--alias の末尾で決める（sf-project が、段階ごとに sf-tools-PROD / sf-tools-STG / sf-tools-DEV を付ける）:
 #   末尾が STG → staging の組織 / 末尾が DEV → develop の組織 / それ以外 → main の組織
 # ==============================================================================
-_real_sf=$(PATH="${PATH//${E2E_SHIM_DIR}:/}" command -v sf)
+# 自分のフォルダを、自分の場所から求める（Windows で node 経由に呼ばれると、E2E_SHIM_DIR は C:/… 形式で、bash の PATH（/tmp/… 形式）から
+# 除けない。除けないと、command -v sf が自分を返して、exec が無限に繰り返される）。PATH の各フォルダを実際の場所にして比べる
+_self_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+_clean_path=""
+_oldifs=$IFS; IFS=:
+for _d in $PATH; do
+    [[ -n "$_d" ]] || continue
+    [[ "$(cd "$_d" 2>/dev/null && pwd)" == "$_self_dir" ]] && continue
+    _clean_path="${_clean_path:+${_clean_path}:}${_d}"
+done
+IFS=$_oldifs
+_real_sf=$(PATH="$_clean_path" command -v sf)
+# 二重の守り: 見つけたものが、自分のフォルダのものなら（差し替えが自分を呼び続けることになる）、すぐ止める
+[[ -z "$_real_sf" || "$(cd "$(dirname "$_real_sf")" 2>/dev/null && pwd)" != "$_self_dir" ]] || _real_sf=""
 [[ -n "$_real_sf" ]] || { echo "sf shim: 本物の sf が見つかりません" >&2; exit 127; }
 
 if [[ "$1" == "org" && "$2" == "login" && "$3" == "web" ]]; then

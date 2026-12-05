@@ -35,7 +35,7 @@ export async function phaseCheckEnv(ctx: CreateCtx): Promise<void> {
   let missing = false;
   for (const cmd of ["git", "gh", "node", "npm", "sf", "code"]) {
     // code は Windows で code.cmd（決まった引数だけを渡す）
-    const r = await exec(box, cmd, ["--version"], cmd === "code" ? { allowCmdShell: true } : {});
+    const r = await exec(box, cmd, ["--version"], cmd === "code" ? { allowCmdShell: true, timeoutMs: 60_000 } : { timeoutMs: 60_000 });
     if (r === null) {
       err(`[ERROR]   ❌ ${cmd} が見つかりません`);
       missing = true;

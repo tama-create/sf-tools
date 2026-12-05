@@ -152,6 +152,7 @@ jobs:
         run: bash "$HOME/sf-tools/tests/e2e/ci-mask.sh"
 
       - name: e2e を実行（全部）
+        timeout-minutes: 90   # 通常は 40〜60 分。止まったとき、枠を使い続けないため
         env:
           GH_TOKEN: ${{ secrets.E2E_GH_TOKEN }}
           E2E_ALLOW_ACTIONS: "1"

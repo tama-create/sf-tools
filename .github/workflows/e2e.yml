@@ -111,6 +111,12 @@ jobs:
 
       # sft_version を入れたときだけ: 公開した sft を一時フォルダに入れ、run.sh の sf-project の呼び出しを、sft project create / add-tier に差し替える
       # （tests/e2e/run.sh の E2E_SFT）。作った force-* は、この版を sf-tools/package.json に固定し、Actions も、この版を npm ci で入れる
+      - name: Node 24 を使う（sft は 24 以上が要る。TypeScript 版の確認のときだけ）
+        if: ${{ inputs.sft_version != '' }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
       - name: sft を入れる（TypeScript 版の確認のときだけ）
         if: ${{ inputs.sft_version != '' }}
         env:

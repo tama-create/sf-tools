@@ -25,7 +25,28 @@ export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwi
     }));
 }
 
-export async function openLauncher(commands: readonly Command[], box: Toolbox, orgSwitched?: () => Promise<void>): Promise<number> {
+/**
+ * 項目 Start（組織の接続の確認・VS Code・doctor をやり直す。ランチャーは開き直さない）を、組織の切り替えの前（group 1 の先頭）に入れる。
+ * VS Code のターミナルでは、切り替えの組（group 1）と同じく出さない
+ */
+export function withStartItem<T extends { name: string; group: number }>(
+  items: T[],
+  box: Toolbox,
+  startAgain: (() => Promise<number>) | undefined,
+  make: (run: () => Promise<number>) => T,
+): T[] {
+  if (!startAgain || box.env("TERM_PROGRAM") === "vscode") return items;
+  const at = items.findIndex((i) => i.group > 0);
+  const start = make(startAgain);
+  return at < 0 ? [...items, start] : [...items.slice(0, at), start, ...items.slice(at)];
+}
+
+export async function openLauncher(
+  commands: readonly Command[],
+  box: Toolbox,
+  orgSwitched?: () => Promise<void>,
+  startAgain?: () => Promise<number>,
+): Promise<number> {
   const pr = commands.find((c) => c.name === "pr");
   // 画面に出さず、入力も受けない箱（裏の判定用）
   const quiet: Toolbox = {
@@ -34,7 +55,13 @@ export async function openLauncher(commands: readonly Command[], box: Toolbox, o
     input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
   };
   return runLauncher([], box, {
-    items: launcherItems(commands, box, orgSwitched),
+    items: withStartItem(launcherItems(commands, box, orgSwitched), box, startAgain, (run) => ({
+      name: "start",
+      label: "Start",
+      description: "組織の接続・VS Code・手元の準備をやり直す",
+      group: 1,
+      run,
+    })),
     folderName: basename(process.cwd()),
     color: process.stderr.isTTY === true && box.env("NO_COLOR") === undefined,
     tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),

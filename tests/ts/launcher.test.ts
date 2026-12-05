@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { commands } from "../../src/commands/index.ts";
-import { launcherItems } from "../../src/commands/launcher.ts";
+import { launcherItems, withStartItem } from "../../src/commands/launcher.ts";
 import type { Command } from "../../src/core/command.ts";
 import {
   apexlogState,
@@ -172,4 +172,19 @@ test("SwitchOrg が成功したら、組織の切り替えを知らせる（失�
   code = 1;
   await items[1]?.run();
   assert.equal(told, 1);
+});
+
+test("項目 Start: 切り替えの組（group 1）の先頭に入る。VS Code のターミナル・開き直しの手段がないときは入らない", () => {
+  const mk = (run: () => Promise<number>) => ({ name: "start", group: 1, run });
+  const items = [
+    { name: "pr", group: 0, run: async () => 0 },
+    { name: "switch-org", group: 1, run: async () => 0 },
+  ];
+  const t = fakeToolbox(() => result(), [], {});
+  const names = (x: { name: string }[]) => x.map((i) => i.name);
+  assert.deepEqual(names(withStartItem(items, t.box, async () => 0, mk)), ["pr", "start", "switch-org"]);
+  assert.deepEqual(names(withStartItem(items, t.box, undefined, mk)), ["pr", "switch-org"]);
+  const vs = fakeToolbox(() => result(), [], { TERM_PROGRAM: "vscode" });
+  assert.deepEqual(names(withStartItem(items, vs.box, async () => 0, mk)), ["pr", "switch-org"]);
+  assert.deepEqual(names(withStartItem([items[0] as (typeof items)[number]], t.box, async () => 0, mk)), ["pr", "start"]);
 });

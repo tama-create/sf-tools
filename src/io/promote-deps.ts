@@ -1,11 +1,12 @@
 // promote-check の外の部品の本物（一時フォルダ・マニフェストの作成）。テストは、偽物を渡す（src/core/promote-check.ts）
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildManifest } from "../core/manifest-build.ts";
 import { pairsAll } from "../core/promote.ts";
 import type { PromoteDeps } from "../core/promote-check.ts";
 import type { Toolbox } from "../core/toolbox.ts";
+import { removeTree } from "./temp-dir.ts";
 
 export function realPromoteDeps(box: Toolbox): PromoteDeps {
   let count = 0;
@@ -13,8 +14,8 @@ export function realPromoteDeps(box: Toolbox): PromoteDeps {
   return {
     makeTempDir: () => mkdtempSync(join(tmpdir(), "sf-promote-check-")),
     removeDir: (path) => {
-      rmSync(path, { recursive: true, force: true });
-      if (base) rmSync(base, { recursive: true, force: true });
+      removeTree(path);
+      if (base) removeTree(base);
     },
     buildPairs: async (dir, branch) => {
       base ??= mkdtempSync(join(tmpdir(), "sf-promote-manifest-"));

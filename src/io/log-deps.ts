@@ -8,6 +8,7 @@ import { type LogPullDeps, RUNTIME_SELF } from "../core/log-pull.ts";
 import type { SessionDeps } from "../core/log-session.ts";
 import type { LogSummarizeDeps } from "../core/log-summarize.ts";
 import type { Toolbox } from "../core/toolbox.ts";
+import { removeTree } from "./temp-dir.ts";
 import { upgradeRunning } from "./update-cli-deps.ts";
 
 /** 別の環境のロックは、10 分で古いとみなす（シェル版の FOREIGN_LOCK_AGE と同じ） */
@@ -79,7 +80,7 @@ export function realLogPullDeps(box: Toolbox): LogPullDeps {
     ...realLogSummarizeDeps(box),
     lock: folderLock(),
     makeTempDir: () => mkdtempSync(join(tmpdir(), "sft-log-")),
-    removeDir: (path) => rmSync(path, { recursive: true, force: true }),
+    removeDir: removeTree,
     pidAlive,
   };
 }

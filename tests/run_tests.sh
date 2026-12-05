@@ -174,34 +174,41 @@ if [[ -n "$SHARD" ]]; then
 fi
 
 # 時間のかかるファイル（先に起動する。最後に長いものが残って、全体が伸びるのを避ける）
-HEAVY_FIRST=(test_integration-init.sh test_integration-init2.sh test_integration-init3.sh test_integration.sh test_integration-git.sh test_sf-project.sh test_sf-project2.sh test_sf-project3.sh test_e2e.sh test_e2e2.sh test_verify.sh test_verify2.sh test_verify3.sh test_sf-release.sh test_sf-refresh.sh test_sf-log.sh test_sf-log2.sh)
+HEAVY_FIRST=(test_integration-init.sh test_integration-init2.sh test_integration-init3.sh test_integration.sh test_integration-git.sh test_sf-project.sh test_sf-project2.sh test_sf-project3.sh test_e2e.sh test_e2e2.sh test_verify.sh test_verify2.sh test_verify3.sh test_sf-release.sh test_sf-refresh.sh test_sf-log.sh test_sf-log2.sh test_sf-metasync.sh test_launcher.sh test_integration-metasync.sh)
 
 # ファイルごとの所要時間の目安（秒。--shard が、組に分けるときの重み。未登録は 10）。
-#   値は、GitHub Actions の Windows での実測（2026-10-20・コミット 5eb8c6f の SF_TEST_TIMES=1 の [TIME] 行。ジョブの中で並列に動かした値）
+#   値は、GitHub Actions の Windows での実測（2026-12-05・run 47553959821 の SF_TEST_TIMES=1 の [TIME] 行。ジョブの中で並列に動かした値）
 #   厳密である必要はない（目安が少しずれても、全ファイルが、ちょうど 1 回ずつ動く）。大きくずれたら、実測で直す
 _weight() {   # 結果は、変数 _W に入れる（$(...) で呼ぶと、Windows の Git Bash では、ファイルごとにプロセスを起動して遅い）
+    # 値は、2026-12-05 の Actions の Windows の実測（run 47553959821 の [TIME] 行。ジョブの中で並列に動かした値）
     case "$1" in
-        test_sf-project.sh|test_sf-project2.sh|test_sf-project3.sh) _W=320 ;;   # 元は 1 ファイルで 960 秒（Actions の Windows）。3 つに均等に分けた
-        test_verify.sh|test_verify2.sh|test_verify3.sh) _W=215 ;;   # 元は 1 ファイルで 640 秒。3 つに、ほぼ均等に分けた
-        test_e2e.sh|test_e2e2.sh) _W=255 ;;   # 元は 1 ファイルで 510 秒。2 つに、ほぼ均等に分けた
-        test_integration-init.sh) _W=370 ;;
-        test_integration-init2.sh) _W=330 ;;
-        test_integration-init3.sh) _W=270 ;;
-        test_integration-misc.sh) _W=230 ;;
-        test_integration.sh) _W=220 ;;
-        test_sf-refresh.sh) _W=185 ;;
-        test_integration-git.sh) _W=140 ;;
-        test_integration-job.sh) _W=125 ;;
-        test_common.sh|test_integration-metasync.sh|test_sf-release.sh) _W=120 ;;
-        test_integration-next.sh|test_integration-guards.sh) _W=85 ;;
-        test_project-identity.sh|test_sf-metasync.sh|test_integration-coverage.sh) _W=75 ;;
-        test_metasync-js.sh) _W=40 ;;   # 手元の Windows で 約 22 秒
-        test_sf-log.sh) _W=270 ;;   # 1 ファイルで 492 秒（Actions の Windows。2026-12-05 の実測。取得役のテストは、裏のプロセスを待つ。偽の sf が Node を毎回起動する）を、前半・後半の 2 つに分けた（前半 約 55%）
-        test_sf-log2.sh) _W=225 ;;   # 後半（test_sf-log.sh の 7b〜9。takeover 以降）
-        test_integration-rerun.sh|test_init-common.sh|test_sf-deploy.sh) _W=62 ;;
-        test_sf-job.sh|test_sf-update-workflows.sh|test_sf-pr.sh|test_prepush.sh|test_sf-start.sh|test_wf-sequence.sh|test_wf-tier-switch.sh|test_remove-tier.sh) _W=50 ;;
-        test_integration-secrets.sh|test_sf-hook.sh) _W=40 ;;
-        test_sf-test-types.sh|test_sf-push.sh|test_sf-update-cli.sh|test_org.sh|test_diag.sh|test_run-tests.sh) _W=28 ;;
+        test_sf-metasync.sh) _W=372 ;;
+        test_sf-log.sh) _W=367 ;;   # 前半。元は 1 ファイルで 492 秒だったものを、前半・後半の 2 つに分けた（2026-12-05）
+        test_sf-project.sh|test_sf-project2.sh) _W=289 ;;
+        test_e2e2.sh) _W=284 ;;
+        test_integration-init.sh) _W=262 ;;
+        test_e2e.sh) _W=260 ;;
+        test_sf-project3.sh) _W=246 ;;
+        test_verify2.sh|test_integration-init3.sh) _W=232 ;;
+        test_sf-log2.sh) _W=226 ;;   # 後半（test_sf-log.sh の 7b〜9。takeover 以降）
+        test_verify3.sh) _W=215 ;;
+        test_integration-init2.sh) _W=212 ;;
+        test_integration-metasync.sh) _W=182 ;;
+        test_verify.sh) _W=179 ;;
+        test_launcher.sh) _W=161 ;;
+        test_sf-release.sh) _W=151 ;;
+        test_integration.sh|test_sf-refresh.sh|test_integration-misc.sh) _W=131 ;;
+        test_metasync-js.sh) _W=102 ;;
+        test_remove-tier.sh|test_common.sh) _W=100 ;;
+        test_integration-next.sh) _W=96 ;;
+        test_sf-pr.sh) _W=85 ;;
+        test_integration-job.sh) _W=73 ;;
+        test_sf-update-cli.sh|test_sf-deploy.sh|test_integration-git.sh) _W=66 ;;
+        test_sf-start.sh|test_integration-guards.sh|test_sf-promote-check.sh) _W=62 ;;
+        test_wf-tier-switch.sh|test_sf-job.sh) _W=59 ;;
+        test_project-identity.sh|test_diag.sh|test_sf-test-types.sh|test_integration-coverage.sh) _W=42 ;;
+        test_cli_args.sh|test_integration-rerun.sh|test_sf-update-workflows.sh) _W=36 ;;
+        test_run-tests.sh|test_sf-push.sh|test_prepush.sh|test_integration-secrets.sh|test_sf-hook.sh|test_org.sh|test_wf-sequence.sh) _W=28 ;;
         *) _W=10 ;;
     esac
 }

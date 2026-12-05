@@ -48,9 +48,9 @@ test_shard_partition() {
     # いつも同じ分け方
     _list --shard 2/6 > "$b/again.txt"
     assert_equals "$(cat "$b/again.txt")" "$(cat "$b/s.6.2")" "同じ指定は、いつも、同じファイルになる（再現できる）"
-    # 重い 3 つ（test_integration-init.sh / -init3.sh / -init2.sh）は、N=6 で、別々の組に入る
+    # 重い 3 つ（test_sf-metasync.sh / test_sf-log.sh / test_sf-project.sh。2026-12-05 の実測で、重い順）は、N=6 で、別々の組に入る
     local heavy_shards=""
-    for f in test_integration-init.sh test_integration-init3.sh test_integration-init2.sh; do
+    for f in test_sf-metasync.sh test_sf-log.sh test_sf-project.sh; do
         for i in 1 2 3 4 5 6; do
             grep -qx "$f" "$b/s.6.$i" && heavy_shards="${heavy_shards}${i} "
         done

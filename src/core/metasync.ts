@@ -619,7 +619,7 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
       committed = true;
       await must("Git への同期中にエラーが発生しました（push）。", "push", "--no-verify", "origin", "main");
       log("SUCCESS", "完了: リポジトリを最新に更新しました。");
-      log("INFO", "main の変更は、staging・develop のブランチへは伝播しません（開発のブランチが、sf-push.sh で main を取り込みます）。");
+      log("INFO", "main の変更は、staging・develop のブランチへは伝播しません（開発のブランチが、sft push で main を取り込みます）。");
     }
     if (planRc === METASYNC_EXIT.reserved) {
       log(

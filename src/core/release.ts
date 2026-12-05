@@ -196,7 +196,7 @@ export async function runRelease(args: readonly string[], box: Toolbox, deps: Re
     const names = new Map<string, string[] | null>();
     for (const type of new Set(manifestPairs(destructive).map((p) => p.slice(0, p.indexOf(":"))))) {
       if (FOLDERED_TYPES.has(type)) continue;
-      log("CMD", `[sf-release.sh] sf org list metadata --metadata-type ${type} --target-org ${org} --json`);
+      log("CMD", `[sft release] sf org list metadata --metadata-type ${type} --target-org ${org} --json`);
       const list = await listOrgNames(box, org, type);
       if (list === null) log("WARNING", `  ${type}: 組織にあるかを確かめられませんでした（一覧が取れません）。削除の対象から外しません。`);
       names.set(type, list);

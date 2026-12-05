@@ -67,7 +67,7 @@ test("status: 手元の記録と組織の応答を表示する", async () => {
   assert.match(text, /取得の記録 TRACE_FLAG_ID/);
   assert.match(text, /持ち主（起動中の sf-start）: 1/);
   assert.match(text, /手元のログ: 2 本/);
-  assert.match(text, /\(?sf-log.sh が作ったもの/);
+  assert.match(text, /\(?sft log が作ったもの/);
   assert.match(text, /組織にある自分のログ: 3 本・2KB/);
 });
 

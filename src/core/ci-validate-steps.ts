@@ -77,7 +77,7 @@ export function validateCommentBody(input: { head: string; base: string; sha: st
   let result: string;
   if (code === "") {
     icon = "⚠️";
-    result = "検証が実行されませんでした（sf-release.sh の終了コードを取得できません。前のステップの失敗、または取り消し・タイムアウト）";
+    result = "検証が実行されませんでした（sft release の終了コードを取得できません。前のステップの失敗、または取り消し・タイムアウト）";
   } else if (code === "0") {
     icon = "✅";
     result = "検証成功";

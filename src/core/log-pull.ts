@@ -450,7 +450,7 @@ async function pull(args: readonly string[], box: Toolbox, deps: LogPullDeps): P
   if (typeof user === "string") throw new Stop(1, `ユーザーの情報を取得できません（${user}）。`);
   const collector = liveNodeCollector(box, deps);
   const other = collector === null ? otherHandler(box) : null;
-  if (other !== null) throw new Stop(1, `${other}。そちらで pull してください（sf-log.sh pull）。`);
+  if (other !== null) throw new Stop(1, `${other}。そちらで pull してください（sft log pull）。`);
   const ctx: Ctx = { box, deps, org, userId: user.userId };
   box.files.makeDir(APEX);
   // 取得役の組織が違うなら、しおりを書き換える前に止める（止めたあとに、しおりだけ別の組織になるのを防ぐ）
@@ -527,7 +527,7 @@ async function summarize(box: Toolbox, deps: LogPullDeps, parsed: { max: number;
     const status = read(box, STATUS_F);
     const reason = kvGet(status, "STATE") === "stopped" ? kvGet(status, "REASON") : "";
     notes.push(
-      `sf-log の TraceFlag がありません（新しいログは出ません${reason !== "" ? `。理由: ${reason}` : ""}）。人に sft の起動か sf-log.sh start を頼んでください`,
+      `sf-log の TraceFlag がありません（新しいログは出ません${reason !== "" ? `。理由: ${reason}` : ""}）。人に sft の起動か sft log start を頼んでください`,
     );
   }
   const exp = kvGet(read(box, STATUS_F), "EXPIRES");

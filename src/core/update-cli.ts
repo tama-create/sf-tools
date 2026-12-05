@@ -45,7 +45,7 @@ export async function runUpdateCli(args: readonly string[], box: Toolbox, deps: 
   const warn = (s: string): void => box.output.err(`[WARNING] ${s}`);
   const lock = deps.acquireLock();
   if (lock.kind === "busy") {
-    info(`ほかの sft update-cli・sf-update-cli.sh（PID ${lock.pid}）が動いているため、何もせずに終わります。`);
+    info(`ほかの sft update-cli（PID ${lock.pid}）が動いているため、何もせずに終わります。`);
     return 0;
   }
   if (lock.kind === "unwritable") warn("sf の更新のロックを書けません。続行します。");

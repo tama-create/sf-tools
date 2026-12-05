@@ -159,7 +159,7 @@ export async function runLogStatus(
   const status = read(".status");
   const state = read(".state");
   const out = (s: string): void => box.output.out(s);
-  out("デバッグログ（sf-log.sh）の状態");
+  out("デバッグログ（sft log）の状態");
   out(collectorLine(read(".collector"), read(".claim"), Math.floor(box.clock.now().getTime() / 1000), deps.pidAlive, collectInterval(box)));
   for (const k of ["STATE", "ORG", "EXPIRES", "LAST_FETCH", "COUNT_TODAY", "BACKLOG", "REASON", "WARNING"]) {
     const v = kvGet(status, k);
@@ -207,7 +207,7 @@ export async function runLogStatus(
       out(`  このユーザーの TraceFlag（組織: ${org}）:`);
       if (rows.length === 0) out("    なし");
       for (const r of rows)
-        out(`    ${r.id}  ${r.type}  ${r.state}  期限 ${r.expires}  ${r.level}${r.id === mine ? "  （sf-log.sh が作ったもの）" : ""}`);
+        out(`    ${r.id}  ${r.type}  ${r.state}  期限 ${r.expires}  ${r.level}${r.id === mine ? "  （sft log が作ったもの）" : ""}`);
     }
   }
   const c = await q(`SELECT COUNT(Id) n, SUM(LogLength) s FROM ApexLog WHERE LogUserId = '${userId}'`);

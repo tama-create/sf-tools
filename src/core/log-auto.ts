@@ -60,7 +60,7 @@ export async function runLogAuto(args: readonly string[], box: Toolbox, deps: Pi
   box.output.out(
     value === "on"
       ? `[SUCCESS] このプロジェクトでは、sf-start のときにデバッグログを自動で取ります（組織: ${org}）。`
-      : "[SUCCESS] このプロジェクトでは、sf-start のときにデバッグログを取りません（動いている取得は止めません。今止めるなら sf-log.sh stop）。",
+      : "[SUCCESS] このプロジェクトでは、sf-start のときにデバッグログを取りません（動いている取得は止めません。今止めるなら sft log stop）。",
   );
   return 0;
 }

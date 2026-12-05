@@ -152,7 +152,7 @@ export function sequenceCommentBody(input: {
       "",
       `\`${input.feature}\` は、環境ブランチ（\`branches.txt\` に記載のブランチ）です。\`${input.base}\` への PR は、feature ブランチから作成してください。`,
       "",
-      "**この PR は却下し、feature ブランチから作り直してください。**（通常は、`sf-pr.sh` が示す順序で、PR を出します）",
+      "**この PR は却下し、feature ブランチから作り直してください。**（通常は、`sft pr` が示す順序で、PR を出します）",
     ].join("\n");
   }
   if (input.outOfOrder) {
@@ -163,7 +163,7 @@ export function sequenceCommentBody(input: {
       input.detail,
       "",
       "開発物は develop → staging → main の順に、同じコミットのまま上げます（staging で問題が出たら、開発環境で直して develop から出し直します）。",
-      "**前の段階に、同じコミットを出してから、この PR を出し直してください。**（通常は、`sf-pr.sh` が示す順序で、PR を出します）。この PR をマージしても、組織へのリリース（wf-release）は止まります",
+      "**前の段階に、同じコミットを出してから、この PR を出し直してください。**（通常は、`sft pr` が示す順序で、PR を出します）。この PR をマージしても、組織へのリリース（wf-release）は止まります",
     ].join("\n");
   }
   return [SEQUENCE_MARK, "## ✅ マージ順序は、問題ありません", "", "前の段階に出した、同じコミットであることを確認しました。"].join("\n");

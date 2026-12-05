@@ -145,7 +145,7 @@ export function selectLogs(input: SelectInput): Selection {
   if (picked.length > input.max) {
     const omitted = picked.length - input.max;
     notes.push(
-      `入れなかった古いログ: ${omitted} 本（${col(picked[0] as string, 3)}〜${col(picked[omitted - 1] as string, 3)}。UTC）。入れるには sf-log.sh pull --since <分> --max <本数>`,
+      `入れなかった古いログ: ${omitted} 本（${col(picked[0] as string, 3)}〜${col(picked[omitted - 1] as string, 3)}。UTC）。入れるには sft log pull --since <分> --max <本数>`,
     );
     picked = picked.slice(omitted);
   }

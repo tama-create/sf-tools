@@ -253,7 +253,7 @@ async function prepareOrg(box: Toolbox, orgArg: string): Promise<{ org: string; 
   const user = await readOrgUser(box, org);
   if (typeof user === "string") throw new Stop(1, `ユーザーの情報を取得できません（${user}）。`);
   const other = otherHandler(box);
-  if (other !== null) throw new Stop(1, `${other}。そちらで操作してください（sf-log.sh）。`);
+  if (other !== null) throw new Stop(1, `${other}。そちらで操作してください（sft log）。`);
   return { org, userId: user.userId };
 }
 
@@ -381,7 +381,7 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
     } else throw new Stop(1, `不明なオプションです: ${args[i]}`);
   }
   const other = otherHandler(box);
-  if (other !== null) throw new Stop(1, `${other}。そちらで止めてください（sf-log.sh stop）。`);
+  if (other !== null) throw new Stop(1, `${other}。そちらで止めてください（sft log stop）。`);
   const ctx = { box, deps };
   const state = read(box, STATE_F);
   const tf = kvGet(state, "TRACE_FLAG_ID");

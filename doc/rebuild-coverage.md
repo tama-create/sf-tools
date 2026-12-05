@@ -200,5 +200,6 @@
 | sft 版の wf-release の check-branch は、`npm ci` が失敗しうる（シェル版は git だけ）。失敗すると、リリースのジョブがスキップされ、Slack の通知もない（赤い実行だけが残る） | 取りこぼしは、赤い実行と、次の段階の R1 の停止で気づける。公開後に、運用で足りるかを決める（足りなければ、check-branch の失敗の通知を足す） |
 | wf-release の check-branch は、マージしていない閉じた PR でも動く（`merged == true` の条件がない）。判定は PR のマージ参照の木を読み、リリース本体は `merge_commit_sha` を使う | シェル版と同じ振る舞い。必須チェックの名前に関わるため、条件を足す前に Ruleset との関係を確かめる。公開後の `force-test-ts` で確かめる |
 | `toolingChange` の 3000 件の上限は、ファイル数でなく出力の行数（移動は 2 行）で数える | 超えたときは `unknown`（印を付けない・順序チェックを素通りさせない）に倒れるだけで、通す方向の誤りはない |
+| （直した）版・ワークフローだけの PR に、対象のファイルがないと、マージ後の「印だけ付ける」が R0 で失敗した（`force-test-ts` の実機。2026-12-05） | `promote-check` が、ファイルなしを、版・ワークフローの PR では「空」として扱うよう修正し、テストを足した（設計 one-way 3.2.1）。1.4.0-dev.2 の公開後に、PC のスレッドで再確認する |
 | `templates/gitignore.template` の `package-lock.json`（階層なし）が、`sf-tools/package-lock.json` も無視する。sft 版の yml は、その固定ファイルを前提にする | `templates-ts/` の入れ替え（段階 2 の最後）で、`!sf-tools/package-lock.json` を足した `gitignore.template` も一緒に入れる（今の `templates/` は、シェル版の force-* のため変えない） |
 | `workflow-templates.test.ts` は、yml のステップの `env:` と `ci-*.ts` の `box.env` の突き合わせ・YAML 自体の構文の解析をしない | 手で突き合わせて合っていることは確かめた（3 回目のレビュー）。パーサ（追加パッケージ）が要るため、公開後の `force-test-ts` での実行で確かめる。必須の環境変数を足すときは、yml も同じ変更で直す |

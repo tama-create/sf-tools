@@ -259,3 +259,29 @@ test("PR: 対象が空でも、sf-tools の版・ワークフローを変える 
     ["R1"],
   );
 });
+
+test("PR: 対象のファイルがなくても、版・ワークフローを変える PR は「空」として扱い、前の段階の印を求める。それ以外は、判断できない（2）", async () => {
+  // --tooling（マージ後）・差分に版やワークフローがある（マージ前）のどちらでも、ファイルがないことで止まらない
+  const afterMerge = await run(["--pr", "7", "--tooling", "--json"], setup({ pr: { branch: "feat", target: "staging" }, changed: [] }));
+  assert.equal(afterMerge.code, 1);
+  assert.deepEqual(
+    violationsOf(afterMerge.json).map((v) => v.rule),
+    ["R1"],
+  );
+  const marked = await run(
+    ["--pr", "7", "--tooling", "--json"],
+    setup({ pr: { branch: "feat", target: "staging" }, marks: { [HEAD]: ["develop"] }, changed: [] }),
+  );
+  assert.equal(marked.code, 0);
+  const beforeMerge = await run(
+    ["--pr", "7", "--json"],
+    setup({ pr: { branch: "feat", target: "staging" }, changed: ["sf-tools/package-lock.json"] }),
+  );
+  assert.equal(beforeMerge.code, 1);
+  assert.deepEqual(
+    violationsOf(beforeMerge.json).map((v) => v.rule),
+    ["R1"],
+  );
+  // 版・ワークフローの変更がなければ、ファイルがないままは、判断できない
+  assert.equal((await run(["--pr", "7"], setup({ pr: { branch: "feat", target: "staging" }, changed: ["README.md"] }))).code, 2);
+});

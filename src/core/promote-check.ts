@@ -218,14 +218,19 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       return m === 0;
     };
 
-    const targetsEmpty = (branch: string): boolean => {
+    // 対象のファイルが両方とも「実質的な行なし」なら true。ファイルがないときは null（check-branch は、ないものを「対象なし」として通すため、
+    // 版・ワークフローだけを変える PR は、ないままマージされる。呼ぶ側が、その場合だけ「空」として扱う）
+    const targetsState = (branch: string): boolean | null => {
       const dir = `sf-tools/release/${branch}`;
       const a = countTargets(box, `${dir}/deploy-target.txt`);
       const b = a === null ? null : countTargets(box, `${dir}/remove-target.txt`);
-      if (a === null || b === null) {
-        throw new CannotJudge(`${dir}/ の deploy-target.txt・remove-target.txt がありません。`);
-      }
+      if (a === null || b === null) return null;
       return a + b === 0;
+    };
+    const targetsEmpty = (branch: string): boolean => {
+      const st = targetsState(branch);
+      if (st === null) throw new CannotJudge(`sf-tools/release/${branch}/ の deploy-target.txt・remove-target.txt がありません。`);
+      return st;
     };
 
     // --- R2: 積み重ね ---
@@ -333,7 +338,9 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       }
       if (!isEnvBranch(pr.branch)) {
         // 対象が空でも、sf-tools の版・ワークフローを変える PR は、前の段階の印を求める（R1 だけ。部品がないため R2 は要らない）
-        const empty = targetsEmpty(pr.branch);
+        // ファイルがないときは、版・ワークフローを変える PR（--tooling か、差分に含まれる）に限り、「空」として扱う。ほかは、判断できない（2）
+        const state = targetsState(pr.branch);
+        const empty = state ?? true;
         // 移動（rename）は、削除と追加の 2 行にして、移動前のパスも見る（ci-check-branch の API の判定と同じ）
         if (empty && !tooling) {
           await must(git("fetch", "--quiet", "origin", pr.target), `origin の ${pr.target} を取得できません。`);
@@ -342,6 +349,9 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
             `${pr.target} との差分の一覧を取得できません。`,
           );
           const toolingFiles = changed.split("\n").filter((f) => isToolingPath(f.trim()));
+          if (toolingFiles.length === 0 && state === null) {
+            throw new CannotJudge(`sf-tools/release/${pr.branch}/ の deploy-target.txt・remove-target.txt がありません。`);
+          }
           if (toolingFiles.length === 0) {
             log("INFO", "対象が空です（deploy-target.txt・remove-target.txt）。リリースしないため、確かめません。");
             result.skipped = true;

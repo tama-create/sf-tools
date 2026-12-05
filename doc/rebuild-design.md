@@ -194,6 +194,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 - 公開には、npm のアカウントが要る。**アカウントは、TAMAさんが作る。2 段階認証を必須にする**
 - 公開するのは `bin/sft.js`（凍結した入口: 4.7）・`dist/`（JavaScript）・`templates/`・`config/`・`doc/ai-dev-loop.md` だけ（`package.json` の `files`。8 章の「決めた一覧」も、これと同じにする）
 - **段階 2 で雛形と設定を作り直すまでは、公開するのは `bin/sft.js` と `dist/` だけ**（D23。シェル版の `templates/`・`config/` を配らない）。npm は `README.md` と `LICENSE` を必ず入れるので、npm の画面の説明は、しばらくシェル版の README になる
+  - **2026-12-05 の変更**: `1.4.0-dev.2` で、`sft metasync` が「`lib/metasync.js` が見つかりません」で失敗した（`force-test-ts` の実機）。`lib/`・`config/`・`templates/` を公開物に入れていなかったため。`1.4.0-dev.3` から、`files` に `lib/apexlog.js`・`lib/metasync.js`・`lib/typecheck.js`・`lib/package.json`・`config/`・`templates/` を足した（`templates/` は、いまはシェル版の雛形。入れ替えは、段階 2 の最後）。`tests/ts/pack.test.ts` が、`src/io` が `../../` で指す先が、すべて公開物に入ることを確かめる
 
 ### 4.2 入れ方（force-* ごとに版を固定する）
 

@@ -20,7 +20,8 @@
     "lib/typecheck.js",
     "lib/package.json",
     "config/",
-    "templates/"
+    "templates/",
+    "templates-ts/"
   ],
   "engines": {
     "node": ">=24"

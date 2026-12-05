@@ -6,7 +6,7 @@
 //      一覧を作ると抜けに気づかないため、Git の側から確かめる。dist/ のような組み立ての結果は、Git が追跡しないので対象外。
 //   3. README.md のリンクが、すべて絶対の URL（https:// など）か、ページの中の #。README は npm の画面に出るが、
 //      リポジトリのほかのファイルへの相対リンクは、npm の画面では開けない（SECURITY.md のように、公開物に入らないものもある）。
-//   4. ソース（src/io）が、../../ で指す先（lib・config・templates）が、すべて npm pack に入る。入っていないと、公開した版で
+//   4. ソース（src/io・src/commands）が、../../ で指す先（lib・config・templates）が、すべて npm pack に入る。入っていないと、公開した版で
 //      「lib/metasync.js が見つかりません」のように、実行したときにだけ失敗する（1.4.0-dev.2 で実際に起きた）。
 // 1・2・4 は、先に npm run build が要る。npm の起動は、npm_execpath（npm run・npm test の中で入る）を Node で直接動かす（Windows の .cmd を避ける）
 import assert from "node:assert/strict";
@@ -66,13 +66,15 @@ test("README.md のリンクが、すべて絶対の URL か、ページの中�
   assert.deepEqual(relative, [], "README.md に相対リンクがある（npm の画面では開けない。https://github.com/... の絶対 URL にする）");
 });
 
-test("ソース（src/io）が ../../ で指すファイル・フォルダが、すべて npm pack に入る", async () => {
+test("ソース（src/io・src/commands）が ../../ で指すファイル・フォルダが、すべて npm pack に入る", async () => {
   const packed = await packFiles();
-  const dir = new URL("../../src/io/", import.meta.url);
   const wanted = new Set<string>();
-  for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts"))) {
-    const text = readFileSync(new URL(f, dir), "utf8");
-    for (const m of text.matchAll(/["']\.\.\/\.\.\/([^"']+)["']/g)) wanted.add(m[1] as string);
+  for (const d of ["../../src/io/", "../../src/commands/"]) {
+    const dir = new URL(d, import.meta.url);
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts"))) {
+      const text = readFileSync(new URL(f, dir), "utf8");
+      for (const m of text.matchAll(/["']\.\.\/\.\.\/([^"']+)["']/g)) wanted.add(m[1] as string);
+    }
   }
   assert.ok(wanted.size >= 1, "../../ で指す先が 1 つも見つからない（検査が空振りしている）");
   const missing = [...wanted].filter((w) => !packed.some((p) => p === w || p.startsWith(`${w.replace(/\/$/, "")}/`)));

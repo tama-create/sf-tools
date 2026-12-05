@@ -209,6 +209,14 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
       if (slash > 0) repo.files.makeDir(to.slice(0, slash));
       repo.files.writeText(to, box.files.readText(`${tmpl}/${rel}`));
     }
+    // ワークフローは、sft 版（templates-ts）で上書きする（シェル版の templates/.github/workflows は、段階 6 まで残る）
+    const wf = ctx.deps.workflowsDir;
+    if (wf !== undefined) {
+      const names = box.files.walkFiles(wf);
+      if (names.length === 0) throw new Error("empty-workflows");
+      repo.files.makeDir(".github/workflows");
+      for (const rel of names) repo.files.writeText(`.github/workflows/${rel}`, box.files.readText(`${wf}/${rel}`));
+    }
   } catch {
     throw new CreateStop(1, "テンプレートファイルのコピーに失敗しました。");
   }

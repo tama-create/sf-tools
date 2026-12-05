@@ -46,6 +46,7 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
     },
     cwd: process.cwd(),
     templatesDir: fileURLToPath(new URL("../../templates", import.meta.url)),
+    workflowsDir: workflowTemplateDir,
     gitmessageFile: fileURLToPath(new URL("../../config/install/gitmessage", import.meta.url)),
     workflowTemplateDir,
     doctor: realDoctorDeps(box),

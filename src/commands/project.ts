@@ -72,7 +72,7 @@ export const projectCommand: Command = {
         ? fileLoggedBox(raw, `sf-tools/logs/project-${sub}.log`, `sft project ${sub}`)
         : raw;
     const templateDir =
-      box.env("SF_TOOLS_WORKFLOW_TEMPLATE_DIR") || fileURLToPath(new URL("../../templates/.github/workflows", import.meta.url));
+      box.env("SF_TOOLS_WORKFLOW_TEMPLATE_DIR") || fileURLToPath(new URL("../../templates-ts/.github/workflows", import.meta.url));
     // status は読み取りのみ（確認の質問をしない）
     if (sub === "status") return runProjectStatus(rest, box, { folderName: basename(process.cwd()), templateDir });
     let ask: ReturnType<typeof createAsk>;

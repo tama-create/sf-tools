@@ -4,6 +4,7 @@
 # ==============================================================================
 # 偽の sf（tests/mock-sf-log.js。小さな偽の組織。2026-11-23 に開発組織で確かめた TraceFlag の動きをまねる）で確かめる。
 # 設計: doc/sf-log-design.md 12 章（テスト）
+# 前半（1〜7）はこのファイル、後半（7b〜9）は test_sf-log2.sh（SF_LOG_PART=2 で、このファイルを読み込む。下の呼び出しの切り替え）
 #
 # 【テストケース】
 #   1. start: DebugLevel を作る・上書きする／TraceFlag を作る・自分のものは延ばす（作り直さない）／.state・.status
@@ -1285,6 +1286,9 @@ test_runtime_collector() {
     _done
 }
 
+# 2 つのファイルに分けて並列に動かす（Windows の Actions で、このファイルだけが 8 分かかり、組の終わりを決めていたため。2026-12-05）。
+# 前半 = このファイル（SF_LOG_PART なし）。後半 = tests/test_sf-log2.sh（SF_LOG_PART=2 で、このファイルを読み込む）
+if [[ "${SF_LOG_PART:-1}" == "1" ]]; then
 test_start_basic
 test_start_count_today
 test_start_waits_for_upgrade
@@ -1304,6 +1308,8 @@ test_collect_pull_during_fetch
 test_collect_late
 test_collect_stops
 test_collect_extend
+fi
+if [[ "${SF_LOG_PART:-1}" == "2" ]]; then
 test_takeover
 test_takeover_guards
 test_takeover_after_crash
@@ -1317,5 +1323,6 @@ test_runtime_stale_and_legacy
 test_runtime_claim
 test_runtime_locks
 test_runtime_collector
+fi
 
 print_summary

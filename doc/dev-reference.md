@@ -950,7 +950,7 @@ AI の開発サイクル用のデバッグログ取得（開発者向け。管�
 - **時間の設定**: `SF_LOG_INTERVAL`（既定 180）・`SF_LOG_MAX_SECONDS`（既定 43200）・`SF_LOG_TEST_FAST=1`（テスト用。間隔の下限 1・`TICK` 1・待ち時間を短く）
 - **`--auto`**: 終了コード 0 / 10（取らない）/ 1（失敗）。`finish_auto_or_die` で、手動は `die`、自動は `.status` に書いて終了コードで返す。確認は、端末でなければ聞かずに「取らない」（`read_key` の EOF の die を避ける。`$( )` の中で呼ぶ）
 
-テスト: `tests/test_sf-log.sh`（偽の組織 `tests/mock-sf-log.js`。偽の組織の `org.json` は、偽の sf とテストの `_org_set` が、`tests/mock-org-lock.js` のロックを取ってから読み書きする（ロックなしだと、偽の sf が古い状態を書き戻し、テストが足したログを消して、取得役のテストが揺れた。2026-11-24）。TraceFlag の重なりの拒否・期限を今にできない・`-n` の全ユーザーの新しい順・押し出しの注入・失敗の注入・遅れて現れるログ（`visibleAt`）と拾い直しの検索（2026-11-24）。取得役は `_collect_bg` で裏に起動し、`_wait_for` で待つ。持ち主の代わりは `sleep`。手元の Git Bash で約 8 分・WSL で約 2 分。`run_tests.sh` の `_weight` は 420）。
+テスト: `tests/test_sf-log.sh`（前半）・`tests/test_sf-log2.sh`（後半。7b〜9。`SF_LOG_PART=2` で前者を読み込む。2026-12-05 に分けた。Windows の Actions で 1 ファイル 492 秒が、組の終わりを決めていたため）（偽の組織 `tests/mock-sf-log.js`。偽の組織の `org.json` は、偽の sf とテストの `_org_set` が、`tests/mock-org-lock.js` のロックを取ってから読み書きする（ロックなしだと、偽の sf が古い状態を書き戻し、テストが足したログを消して、取得役のテストが揺れた。2026-11-24）。TraceFlag の重なりの拒否・期限を今にできない・`-n` の全ユーザーの新しい順・押し出しの注入・失敗の注入・遅れて現れるログ（`visibleAt`）と拾い直しの検索（2026-11-24）。取得役は `_collect_bg` で裏に起動し、`_wait_for` で待つ。持ち主の代わりは `sleep`。手元の Git Bash で約 8 分・WSL で約 2 分。`run_tests.sh` の `_weight` は 420）。
 
 ---
 

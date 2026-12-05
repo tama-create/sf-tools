@@ -192,6 +192,13 @@ export E2E_SHIM_DIR="$SHIM_DIR"
 # 同じ引数で呼べる薄い入口（一時フォルダの中）にする: 引数なし・--owner/--project → create・--add-tier X → add-tier X。
 # E2E_SFT は、npm の公開物（@tama-create/sf-tools@next など）を、一時フォルダに入れたものを指す（e2e-ts.yml）
 SF_PROJECT_CMD="${SF_TOOLS_ROOT}/bin/sf-project.sh"
+SF_UPDATE_WF_CMD="${SF_TOOLS_ROOT}/bin/sf-update-workflows.sh"
+# sft 版: 管理者用のクローンに、固定した版が入っていないと、最初の sft の実行が「npm ci で入れますか？」と聞く（受け渡し: 設計 4.2）。
+# 入っていなければ、その答え（Y）を、入力の先頭に足す。引数: クローンのフォルダ
+_deleg_input() {
+    [[ -n "${E2E_SFT:-}" && ! -d "${1}/sf-tools/node_modules/@tama-create/sf-tools" ]] && printf 'Y\\n'
+    return 0
+}
 if [[ -n "${E2E_SFT:-}" ]]; then
     [[ -f "$E2E_SFT" ]] || die "E2E_SFT が見つかりません: ${E2E_SFT}"
     SF_PROJECT_CMD="${E2E_TMP}/sf-project-ts.sh"
@@ -201,6 +208,9 @@ if [[ -n "${E2E_SFT:-}" ]]; then
         printf 'exec node "%s" project create "$@"\n' "$E2E_SFT"
     } > "$SF_PROJECT_CMD"
     log "INFO" "  sf-project: TypeScript 版（${E2E_SFT}）"
+    # sf-update-workflows も、sft 版（project update-workflows。--check と、環境ブランチでの拒否は、同じ引数・文言）
+    SF_UPDATE_WF_CMD="${E2E_TMP}/sf-update-workflows-ts.sh"
+    printf '#!/bin/bash\nexec node "%s" project update-workflows "$@"\n' "$E2E_SFT" > "$SF_UPDATE_WF_CMD"
     export SFT_SECRET_STDIN=1   # Token（秘密の値）を、標準入力から渡す（sft は、端末でなければ、この印がないと受け付けない: 設計 5.5）
     # Windows: node は、拡張子のない bash の差し替え（code・sf）を起動できない。npm の起動ファイルと同じ形の .cmd と、bash を呼ぶ js を足す
     #（sft は、その形の .cmd を、cmd.exe を通さずに動かす: src/io/resolve.ts・src/core/windows-shim.ts）
@@ -609,10 +619,13 @@ _hello_flow() {
         (( n > 1 )) && _elapsed "${lbl}の終了"
         # wf-release の途中のステップ（JWT ログイン・sf-tools の取得・Slack 通知）
         # ステップ名は templates/.github/workflows/wf-release.yml の name と一致させる
+        # シェル版の yml は、段階ごとのログインと sf-tools の clone。sft 版（templates-ts）は、1 つの「Salesforce 組織にログイン」と、npm ci の「自動化ツール（sft）を入れる」
+        local _login_step="${t} の組織にログイン（JWT）" _tools_step="自動化ツール（sf-tools）を取得"
+        if [[ -n "${E2E_SFT:-}" ]]; then _login_step="Salesforce 組織にログイン"; _tools_step="自動化ツール（sft）を入れる"; fi
         chk "wf-release: ${t} の組織へのログイン（JWT）が成功した" \
-            test "$(_step_conclusion "$HELLO_RELEASE_RUN" "${t} の組織にログイン（JWT）")" == "success"
-        chk "wf-release: sf-tools の取得が成功した（公開リポジトリを、Token なしで clone）" \
-            test "$(_step_conclusion "$HELLO_RELEASE_RUN" "自動化ツール（sf-tools）を取得")" == "success"
+            test "$(_step_conclusion "$HELLO_RELEASE_RUN" "$_login_step")" == "success"
+        chk "wf-release: 自動化ツールの取得が成功した（シェル版: Token なしで clone / sft 版: npm ci）" \
+            test "$(_step_conclusion "$HELLO_RELEASE_RUN" "$_tools_step")" == "success"
         chk "wf-release: Slack への通知が成功した（ok:true）" \
             _slack_ok "$HELLO_RELEASE_RUN"
         # この段階の組織に、クラスができたこと。先の段階の組織には、まだ入っていないこと（意図した組織にだけ入る）
@@ -682,7 +695,7 @@ _add_tier_check() {
     chk "add-tier: 実行前、管理者用のクローンは admin ブランチにいる" _admin_branch_is admin
     # 入力: 続行（Y）→ ログイン先（1 = login.salesforce.com。e2e では、認証 URL でログインするため、選んだ URL は、使われない）
     chk "add-tier: sf-project.sh --add-tier ${t} が成功した（組織への接続・ブランチ・PR）" \
-        e2e_run_sf_cmd "sf-init-add-tier" "$_ADMIN_CLONE" "Y\n1\n" "${SF_PROJECT_CMD}" --add-tier "$t" || return 0
+        e2e_run_sf_cmd "sf-init-add-tier" "$_ADMIN_CLONE" "$(_deleg_input "$_ADMIN_CLONE")Y\n1\n" "${SF_PROJECT_CMD}" --add-tier "$t" || return 0
     chk "add-tier: 終わったあとも、admin ブランチにいる（main に居座らない）" _admin_branch_is admin
     chk "add-tier: GitHub に ${t} ブランチができた" _has_branch "$t"
     chk "add-tier: Secret SF_CONSUMER_KEY_${sfx} が登録された" _has_secret "SF_CONSUMER_KEY_${sfx}"
@@ -830,10 +843,10 @@ if [[ "$INIT_RC" -eq 0 ]]; then
         [[ $WITH_ARGS -eq 1 ]] || chk "対話: 「force- は自動で付く。XXXX の部分だけ入力」の案内が出た" _in_init_out "XXXX の部分だけを入力してください"
         # sf-update-workflows.sh: admin ブランチでは実行できる（--check は、読み取りのみ）。main（保護ブランチ）では断られる
         chk "admin ブランチで、sf-update-workflows.sh --check が実行できる" \
-            e2e_run_sf_cmd "sf-sync-wf-admin" "$_ADMIN_CLONE" "" "${SF_TOOLS_ROOT}/bin/sf-update-workflows.sh" --check
+            e2e_run_sf_cmd "sf-sync-wf-admin" "$_ADMIN_CLONE" "$(_deleg_input "$_ADMIN_CLONE")" "${SF_UPDATE_WF_CMD}" --check
         if chk "管理者用のクローンを、一時的に main に切り替えた（確認のため）" git -C "$_ADMIN_CLONE" checkout -q main; then
             chk "main ブランチ（保護ブランチ）では、sf-update-workflows.sh が断られる" \
-                e2e_run_sf_cmd_refused "sf-sync-wf-main" "$_ADMIN_CLONE" "" "${SF_TOOLS_ROOT}/bin/sf-update-workflows.sh" --check
+                e2e_run_sf_cmd_refused "sf-sync-wf-main" "$_ADMIN_CLONE" "$(_deleg_input "$_ADMIN_CLONE")" "${SF_UPDATE_WF_CMD}" --check
             chk "断られた理由が、保護ブランチ（環境ブランチ）である" grep -qF "では実行できません" "${E2E_TMP}/sf-sync-wf-main.out"
             chk "管理者用のクローンを、admin ブランチに戻した" git -C "$_ADMIN_CLONE" checkout -q admin
         fi

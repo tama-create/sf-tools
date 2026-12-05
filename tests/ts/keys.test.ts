@@ -142,3 +142,15 @@ test("秘密の入力: 矢印キーなどの制御シーケンスは、最後ま
   assert.equal(await waiting, "abcd");
   assert.equal(out.written.filter((w) => w === "*").length, 4);
 });
+
+test("秘密の入力: SFT_SECRET_STDIN の印があるときだけ、端末でなくても、標準入力の 1 行を受け取る（値は画面に出さない）", async () => {
+  const source = new PassThrough();
+  const out = sink();
+  const input = terminalInput(source, out, { stdinSecret: true });
+  const waiting = input.readSecret("Token: ");
+  source.write("ghp_secret\r\nnext\n");
+  assert.equal(await waiting, "ghp_secret");
+  assert.equal(out.written.join("").includes("ghp_secret"), false);
+  assert.equal(await input.readLine("? "), "next");
+  assert.equal(await terminalInput(new PassThrough(), sink(), { stdinSecret: false }).readSecret("? "), "no-tty");
+});

@@ -59,6 +59,6 @@ export function realToolbox(): Toolbox {
       out: (line) => console.log(line),
       err: (line) => console.error(line),
     },
-    input: terminalInput(),
+    input: terminalInput(process.stdin, process.stderr, { stdinSecret: process.env.SFT_SECRET_STDIN === "1" }),
   };
 }

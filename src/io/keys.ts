@@ -2,7 +2,7 @@
 //   - 端末のとき: キー 1 つ（Enter は要らない）。↑ などは、まとまった 1 回分の文字になる
 //   - 端末でないとき（Node から端末に見えない端末・パイプ）: 打って Enter の 1 行を、1 回分にする
 //   - 1 行の入力（readLine）: 端末でも、Enter までの 1 行
-//   - 秘密の入力（readSecret）: 端末のときだけ。Enter まで raw モードのまま読み、打った文字の代わりに * を出す（設計 5.5）
+//   - 秘密の入力（readSecret）: 端末のときだけ（SFT_SECRET_STDIN=1 なら、標準入力の 1 行も受け取る）。Enter まで raw モードのまま読み、打った文字の代わりに * を出す（設計 5.5）
 // 読むときだけ標準入力を開き、読み終えたら閉じる（プロセスが終われるように。子のプロセスに入力が渡るように）
 import { StringDecoder } from "node:string_decoder";
 import type { Input } from "../core/toolbox.ts";
@@ -19,7 +19,12 @@ type Sink = { write: (text: string) => unknown; isTTY?: boolean };
 
 export const CTRL_C = String.fromCharCode(3);
 
-export function terminalInput(source: Source = process.stdin, sink: Sink = process.stderr): Input {
+/**
+ * stdinSecret: 端末でなくても、標準入力の 1 行を、秘密の値として受け取る（SFT_SECRET_STDIN=1 のときだけ。e2e・自動化用。設計 5.5）。
+ * 打った文字は、端末にも出ない（パイプには表示がない）が、Node から端末に見えない端末（mintty など）では、画面に出るおそれがあるため、
+ * 印がないときは、受け付けない
+ */
+export function terminalInput(source: Source = process.stdin, sink: Sink = process.stderr, options: { stdinSecret?: boolean } = {}): Input {
   const decoder = new StringDecoder("utf8");
   /** 行で読むときの、読み残し */
   let buffered = "";
@@ -150,7 +155,13 @@ export function terminalInput(source: Source = process.stdin, sink: Sink = proce
       return next(false);
     },
     readSecret: async (prompt) => {
-      if (!(source.isTTY === true && typeof source.setRawMode === "function")) return "no-tty";
+      if (!(source.isTTY === true && typeof source.setRawMode === "function")) {
+        if (options.stdinSecret !== true) return "no-tty";
+        sink.write(prompt);
+        const line = await next(false); // 標準入力の 1 行（値は、画面に出さない）
+        sink.write("\n");
+        return line;
+      }
       sink.write(prompt);
       return secret();
     },

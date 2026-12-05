@@ -201,6 +201,7 @@ if [[ -n "${E2E_SFT:-}" ]]; then
         printf 'exec node "%s" project create "$@"\n' "$E2E_SFT"
     } > "$SF_PROJECT_CMD"
     log "INFO" "  sf-project: TypeScript 版（${E2E_SFT}）"
+    export SFT_SECRET_STDIN=1   # Token（秘密の値）を、標準入力から渡す（sft は、端末でなければ、この印がないと受け付けない: 設計 5.5）
     # Windows: node は、拡張子のない bash の差し替え（code・sf）を起動できない。npm の起動ファイルと同じ形の .cmd と、bash を呼ぶ js を足す
     #（sft は、その形の .cmd を、cmd.exe を通さずに動かす: src/io/resolve.ts・src/core/windows-shim.ts）
     if e2e_is_windows; then

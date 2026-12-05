@@ -15,16 +15,40 @@ import { readVersion } from "../io/package-version.ts";
 import { loginPrompts } from "../ui/prompt.ts";
 import { openLauncher } from "./launcher.ts";
 
+/** 知らせを待つ上限（これを超えたら、先に進む） */
+const NOTICE_WAIT_MS = 2_000;
+
 export async function openStart(box: Toolbox, commands: readonly Command[]): Promise<number> {
   const doctor = commands.find((c) => c.name === "doctor");
   // 新しい版の知らせ（24 時間に 1 回まで npm に問い合わせる。失敗しても、黙って進む）
-  // 2 つの知らせは、並べて確かめる（通信できない場所で、待ちを重ねない）
-  const [notice, cliNotice] = await Promise.all([
-    newVersionNotice(box, { current: readVersion(), stampFile: join(homedir(), ".sft-update-check") }).catch(() => null),
-    cliUpdateNotice(box, join(homedir(), ".sft-cli-update-check")).catch(() => null),
+  // 2 つの知らせは、並べて確かめる。起動は待たせない: NOTICE_WAIT_MS で間に合わなければ、この回は知らせず先に進む。
+  // 問い合わせは、起動の間も続けて記録を残す（次の回に知らせる）。終わるときに残っていれば止める（遅い通信で、終了を遅らせない）
+  const abort = new AbortController();
+  const lookup = Promise.all([
+    newVersionNotice(box, { current: readVersion(), stampFile: join(homedir(), ".sft-update-check"), signal: abort.signal }).catch(
+      () => null,
+    ),
+    cliUpdateNotice(box, join(homedir(), ".sft-cli-update-check"), abort.signal).catch(() => null),
   ]);
-  if (notice !== null) box.output.err(`[INFO] ${notice}`);
-  if (cliNotice !== null) box.output.err(`[INFO] ${cliNotice}`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = await Promise.race([
+    lookup,
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), NOTICE_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (waited?.[0]) box.output.err(`[INFO] ${waited[0]}`);
+  if (waited?.[1]) box.output.err(`[INFO] ${waited[1]}`);
+  try {
+    return await startMain(box, commands, doctor);
+  } finally {
+    abort.abort();
+  }
+}
+
+/** 起動の本体（接続・doctor・ランチャー） */
+async function startMain(box: Toolbox, commands: readonly Command[], doctor: Command | undefined): Promise<number> {
   return runStart(box, {
     folderName: basename(process.cwd()),
     prompts: loginPrompts(box.input),

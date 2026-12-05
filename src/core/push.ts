@@ -1,5 +1,5 @@
 // sft push: カレント配下をコミットしてプッシュする（シェル版の sf-push.sh の移し先）。
-// origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push。
+// origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流のない新しいブランチは、git push -u origin <ブランチ> で上流を設定。失敗したら、git の出力を見せて 1）。
 // カレント配下に変更がなく、未プッシュのコミットがあれば、push だけ行う。AI 操作（SF_TOOLS_AI=1）で -m がなければ、確認待ち（終了コード 20）で、取り込みの前に止める。
 // 終了コード: 0 = 正常（何もせず終了した場合を含む）／ 1 = エラー／ 20 = 確認待ち
 import { branchList, isProtectedBranch } from "./branches.ts";
@@ -90,6 +90,16 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
   const prefix = ((await box.run("git", ["rev-parse", "--show-prefix"]).catch(() => null))?.stdout ?? "").trim();
   const pathspec = prefix === "" ? "." : prefix.replace(/\/$/, "");
 
+  // push: 上流のない新しいブランチは、上流を設定して送る（-u）。失敗したら、git の出力（理由）を見せる
+  const hasUpstream = async (): Promise<boolean> =>
+    (await gitIn(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").catch(() => null))?.code === 0;
+  const pushNow = async (): Promise<boolean> => {
+    const r = (await hasUpstream()) ? await gitIn(root, "push") : await gitIn(root, "push", "-u", "origin", branch);
+    if (r.code === 0) return true;
+    if (r.output !== "") box.output.err(r.output.trimEnd());
+    return false;
+  };
+
   log("HEADER", "カレント配下のコミット・プッシュを開始します (sf-push)");
   log("INFO", `対象: ${branch}`);
 
@@ -106,11 +116,12 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
 
   if ((await gitIn(root, "add", "--all", "--", pathspec)).code !== 0) return die("git add に失敗しました。");
   if ((await gitIn(root, "diff", "--cached", "--quiet", "--", pathspec)).code === 0) {
-    const counted = await gitIn(root, "rev-list", "--count", "@{u}..HEAD").catch(() => null);
+    // 上流がなければ（新しいブランチ）、origin/main より進んだ分を、未プッシュとみなす（送っていない失敗の、やり直しのため）
+    const counted = await gitIn(root, "rev-list", "--count", (await hasUpstream()) ? "@{u}..HEAD" : "origin/main..HEAD").catch(() => null);
     const unpushed = counted !== null && counted.code === 0 ? Number(counted.stdout.trim()) : 0;
     if (Number.isInteger(unpushed) && unpushed > 0) {
       log("INFO", `未プッシュのコミットが ${unpushed} 件あります。コミットはせず、プッシュだけ行います。`);
-      if ((await gitIn(root, "push")).code !== 0) return die("git push に失敗しました。");
+      if (!(await pushNow())) return die("git push に失敗しました。");
       log("SUCCESS", "未プッシュのコミットのプッシュが完了しました。");
       return EXIT.ok;
     }
@@ -142,7 +153,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     log("INFO", "git commit を実行します。");
     if ((await gitIn(root, "commit", "-F", file)).code !== 0) return die("git commit に失敗しました。");
     log("INFO", "git push を実行します。");
-    if ((await gitIn(root, "push")).code !== 0) return die("git push に失敗しました。");
+    if (!(await pushNow())) return die("git push に失敗しました（コミットは済んでいます。直したら、もう一度 sft push で送れます）。");
     log("SUCCESS", "カレント配下のコミット・プッシュが完了しました。");
     return EXIT.ok;
   } finally {

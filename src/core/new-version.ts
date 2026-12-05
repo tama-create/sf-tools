@@ -2,18 +2,23 @@
 // npm への問い合わせは、24 時間に 1 回まで（結果を、記録のファイルに書く）。問い合わせに失敗したら、黙って知らせない（通信できない場所で、止めない）。
 // 比べる札: 今の版が試しの版（1.4.0-dev.N など、- を含む）なら next、そうでなければ latest。GitHub Actions では動かさない（CI の邪魔をしない）。
 // ソースから動かした開発中の版（0.0.0-dev.*）は、比べない
-// 記録: {"at": 確かめた時刻（ミリ秒）, "tag": 札, "version": その札の版}。失敗したときは {"failedAt": 時刻}（1 時間は、もう試さない）。壊れていたら、確かめ直す。
+// 記録: {"at": 確かめた時刻（ミリ秒）, "tag": 札, "version": その札の版}。失敗したときは {"failedAt": 時刻}（5 分は、もう試さない）。壊れていたら、確かめ直す。
 import type { Toolbox } from "./toolbox.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RETRY_MS = 60 * 60 * 1000;
+// 失敗の後に、もう試さない時間。短い（遅い通信の一度の失敗で、1 時間も知らせを止めない）
+export const RETRY_MS = 5 * 60 * 1000;
+// npm view の上限。遅い通信（実機で 7〜12 秒）でも終わらせる。起動は待たせない（呼ぶ側が、先に進む。start.ts）
+export const LOOKUP_TIMEOUT_MS = 20_000;
 
 export type NewVersionDeps = {
   /** 今の sft の版 */
   current: string;
   /** 記録のファイル */
   stampFile: string;
+  /** 中断（起動が先に進んだら、問い合わせを止める。止めた場合は、失敗として記録しない） */
+  signal?: AbortSignal;
 };
 
 type Parsed = { nums: number[]; pre: (number | string)[] | null };
@@ -73,7 +78,10 @@ export async function newVersionNotice(box: Toolbox, deps: NewVersionDeps): Prom
     // 記録がない・壊れている: 確かめ直す
   }
   if (latest === null) {
-    const r = await box.run("npm", ["view", PACKAGE, "dist-tags", "--json"], { timeoutMs: 5_000 }).catch(() => null);
+    const r = await box
+      .run("npm", ["view", PACKAGE, "dist-tags", "--json"], { timeoutMs: LOOKUP_TIMEOUT_MS, signal: deps.signal })
+      .catch(() => null);
+    if (r?.aborted) return null; // 中断は失敗ではない（記録しない）
     latest = r !== null && r.code === 0 ? tagVersion(r.stdout, tag) : null;
     try {
       box.files.writeText(deps.stampFile, JSON.stringify(latest === null ? { failedAt: now } : { at: now, tag, version: latest }));

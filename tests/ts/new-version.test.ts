@@ -68,10 +68,12 @@ test("記録: 24 時間たてば問い合わせ直す・札が違えば使わな
   const future = mk({ at: now + day, tag: "next", version: "1.4.0-dev.5" });
   await newVersionNotice(future.box, cur);
   assert.equal(future.calls.length, 1);
-  const failed = mk({ failedAt: now - 60_000 });
+  const failed = mk({ failedAt: now - 60_000 }); // 5 分以内
   assert.equal(await newVersionNotice(failed.box, cur), null);
   assert.equal(failed.calls.length, 0);
-  const retry = mk({ failedAt: now - 2 * 60 * 60 * 1000 });
+  const soon = mk({ failedAt: now - 60_000 });
+  assert.equal(await newVersionNotice(soon.box, cur), null);
+  const retry = mk({ failedAt: now - 10 * 60 * 1000 });
   await newVersionNotice(retry.box, cur);
   assert.equal(retry.calls.length, 1);
   const off = fakeToolbox(() => result({ code: 1 }));

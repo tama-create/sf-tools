@@ -10,7 +10,15 @@ test("コミットメッセージの整形: コメント・前後の空行を除
   assert.equal(cleanCommitMessage("  # 空白つきコメント\n要約"), "要約");
 });
 
-type S = { branch?: string; staged?: boolean; unpushed?: string; mergeFail?: boolean; fetchFail?: boolean };
+type S = {
+  branch?: string;
+  staged?: boolean;
+  unpushed?: string;
+  mergeFail?: boolean;
+  fetchFail?: boolean;
+  noUpstream?: boolean;
+  pushFail?: boolean;
+};
 function world(s: S = {}, env: Record<string, string> = {}) {
   let added = false;
   const t = fakeToolbox(
@@ -25,6 +33,10 @@ function world(s: S = {}, env: Record<string, string> = {}) {
       if (a.includes("merge origin/main")) return result({ code: s.mergeFail ? 1 : 0, stdout: "CONFLICT" });
       if (a.includes(" add ")) added = true;
       if (a.includes("diff --cached --quiet")) return result({ code: s.staged && added ? 1 : 0 });
+      if (a.includes("@{u}") && a.startsWith("-C /repo rev-parse"))
+        return result({ code: s.noUpstream ? 128 : 0, stdout: "origin/feat\n" });
+      if (a.endsWith(" push") || a.includes(" push -u"))
+        return result({ code: s.pushFail ? 1 : 0, stderr: s.pushFail ? "fatal: denied\n" : "" });
       if (a.includes("rev-list")) return result({ stdout: `${s.unpushed ?? "0"}\n` });
       return result();
     },
@@ -100,4 +112,18 @@ test("エディタ: メッセージが空なら、コミットせず 0。ター�
   bad.files.set("msg.txt", "件名");
   assert.equal(await runPush(["-m", "msg.txt"], bad.box, bad.deps), 1);
   assert.equal(gitCalls(bad, "commit").length, 0);
+});
+
+test("上流のない新しいブランチ: push -u origin <ブランチ> で送る。失敗したら、理由を見せて 1（再実行で、未プッシュを送り直す）", async () => {
+  const t = world({ staged: true, noUpstream: true });
+  t.files.set("msg.txt", "件名");
+  assert.equal(await runPush(["-m", "msg.txt"], t.box, t.deps), 0);
+  assert.deepEqual(gitCalls(t, "push")[0]?.args, ["-C", "/repo", "push", "-u", "origin", "feat"]);
+  const fail = world({ staged: true, noUpstream: true, pushFail: true });
+  fail.files.set("msg.txt", "件名");
+  assert.equal(await runPush(["-m", "msg.txt"], fail.box, fail.deps), 1);
+  assert.ok(fail.err.join("\n").includes("fatal: denied"));
+  const again = world({ noUpstream: true, unpushed: "1" });
+  assert.equal(await runPush([], again.box, again.deps), 0);
+  assert.deepEqual(gitCalls(again, "push")[0]?.args, ["-C", "/repo", "push", "-u", "origin", "feat"]);
 });

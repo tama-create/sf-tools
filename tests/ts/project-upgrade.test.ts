@@ -90,3 +90,50 @@ test("upgrade: 同じ版なら何もしない。--check は、固定している
   assert.match(u.err.join("\n"), /固定している版: 1\.4\.0-dev\.5/);
   assert.match(u.err.join("\n"), /"next": "1\.4\.0-dev\.5"/);
 });
+
+test("upgrade: ロックが元からなければ、失敗のとき作りかけを消す。npm にない版は、確認の前に止める", async () => {
+  const t = setup({ installFail: true });
+  t.files.delete("sf-tools/package-lock.json");
+  const orig = t.box.run;
+  t.box.run = async (cmd, args, o) => {
+    if (cmd === "npm" && args[0] === "install") t.files.set("sf-tools/package-lock.json", "partial");
+    return orig(cmd, args, o);
+  };
+  assert.equal(await runProjectUpgrade(["1.4.0"], t.box, deps, always("yes")), 1);
+  assert.equal(t.files.get("sf-tools/package.json"), PKG);
+  assert.equal(t.files.has("sf-tools/package-lock.json"), false);
+  let asked = false;
+  const m = setup({ viewMissing: true });
+  assert.equal(
+    await runProjectUpgrade(["1.4.0"], m.box, deps, async () => {
+      asked = true;
+      return "yes";
+    }),
+    1,
+  );
+  assert.equal(asked, false);
+});
+
+test("upgrade: 環境ブランチ（develop・staging）・壊れた package.json（null）・注入的な版・古い版への警告", async () => {
+  const run = (args: string[], w: W = {}) => {
+    const t = setup(w);
+    return runProjectUpgrade(args, t.box, deps, always("yes")).then((c) => ({ c, t }));
+  };
+  const b = setup({ branch: "develop" });
+  b.files.set("sf-tools/config/branches.txt", "main\nstaging\ndevelop\n");
+  assert.equal(await runProjectUpgrade(["1.4.0"], b.box, deps, always("yes")), 1);
+  assert.equal(b.files.get("sf-tools/package.json"), PKG);
+  const n = setup();
+  n.files.set("sf-tools/package.json", "null");
+  assert.equal(await runProjectUpgrade(["1.4.0"], n.box, deps, always("yes")), 1);
+  for (const v of ["1.0.0; x", "-g", "1.0.0 --x", "1.0.0\n2"]) assert.equal((await run([v])).c, 1);
+  const d = await run(["1.3.0"]);
+  assert.equal(d.c, 0);
+  assert.match(d.t.err.join("\n"), /古い版に下げます/);
+});
+
+test("upgrade: --check で npm が失敗したら 2", async () => {
+  const t = fakeToolbox((c: Call) => (c.command === "npm" ? result({ code: 1 }) : result()));
+  t.files.set("sf-tools/package.json", PKG);
+  assert.equal(await runProjectUpgrade(["--check"], t.box, deps, always("yes")), 2);
+});

@@ -26,7 +26,7 @@ export async function cliUpdateNotice(box: Toolbox, stampFile: string): Promise<
     // 記録がない・壊れている: 確かめ直す
   }
   if (latest === null) {
-    const r = await box.run("npm", ["view", "@salesforce/cli", "version"], { timeoutMs: 10_000 }).catch(() => null);
+    const r = await box.run("npm", ["view", "@salesforce/cli", "version"], { timeoutMs: 5_000 }).catch(() => null);
     const v = r !== null && r.code === 0 ? r.stdout.trim() : "";
     latest = /^\d+\.\d+\.\d+$/.test(v) ? v : null;
     try {

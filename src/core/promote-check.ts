@@ -318,7 +318,12 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
         ),
         `PR #${prNumber} を取得できません（${repo}）。`,
       );
-      const pr = JSON.parse(view) as { head: string; branch: string; target: string; cross: boolean; url: string };
+      let pr: { head: string; branch: string; target: string; cross: boolean; url: string };
+      try {
+        pr = JSON.parse(view) as typeof pr;
+      } catch {
+        throw new CannotJudge(`PR #${prNumber} の情報を読めません（${repo}）。`);
+      }
       result.head = pr.head;
       result.branch = pr.branch;
       result.target = pr.target;

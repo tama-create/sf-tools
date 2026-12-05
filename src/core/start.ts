@@ -12,7 +12,7 @@
 //   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
 //   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
 //      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
-// なくしたもの: sf-tools の git pull と、24 時間ごとの CLI の更新（版の固定・人が sft update-cli を動かす: 設計 1.2 の 5・2.4）。
+// なくしたもの: sf-tools の git pull と、24 時間ごとの CLI の自動の更新（版の固定・人が sft update-cli を動かす: 設計 1.2 の 5・2.4）。更新の「知らせ」だけは、src/commands/start.ts が起動時に出す。
 //   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 4.1）。
 // sf の確認は、シェル版の sf-refresh.sh と同じく、doctor が毎回確かめる（Java は 24 時間省く）
 
@@ -154,7 +154,7 @@ export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
   const orgSwitched = async () => {
     const next = await connectedAlias(box);
     if (next === null || next === alias || !deps.log) return;
-    await session?.leave();
+    await session?.leave().catch((e: unknown) => box.output.err(`[WARNING] 前の組織のデバッグログの後始末に失敗しました: ${String(e)}`));
     alias = next;
     session = await deps.log(next).catch(() => null);
   };

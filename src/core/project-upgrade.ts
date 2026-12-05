@@ -1,14 +1,15 @@
 // sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。設計 4.3。新設）。
 //   1. 警告と確認（Actions の上でも省かない。環境ブランチの上では動かさない。追跡しているファイルに未コミットの変更があれば止める）
-//   2. その版が npm にあるか確かめる（npm view <名前>@<版> version）。ない版には書き換えない
+//   2. その版が npm にあるか確かめる（npm view <名前>@<版> version。読み取りのみ。確認の質問の前）。ない版には書き換えない。今より古い版へは、警告に書く
 //   3. sf-tools/package.json の依存の版を書き換え、sf-tools/package-lock.json を作り直す（npm install --package-lock-only --ignore-scripts）。
-//      失敗したら、package.json を元に戻して止める
+//      失敗・中断なら、package.json とロックを元に戻して止める（ロックが元からなければ、作りかけを消す）
 // コミット・プッシュはしない（update-workflows と同じ）。**ワークフローは、ここでは書き換えない**: 新しい版の雛形を知っているのは新しい版だけのため
 //   （設計 4.3 の「古い版から新しい版への受け渡し --finish」は、まだ作らない）。続きの手順を表示する:
 //   npm ci --prefix sf-tools --ignore-scripts → sft project update-workflows → 同じ作業ブランチで sft push → PR（develop → staging → main の順。一方通行の規則）
 // 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし）
 import type { Ask } from "./ai-answers.ts";
 import { branchList, isProtectedBranch } from "./branches.ts";
+import { isNewer } from "./new-version.ts";
 import type { Toolbox } from "./toolbox.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
@@ -53,6 +54,8 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
   } catch {
     throw new Stop(1, `${PKG} を読めません（JSON の形が正しくありません）。`);
   }
+  if (typeof pkg !== "object" || pkg === null || Array.isArray(pkg))
+    throw new Stop(1, `${PKG} を読めません（JSON の形が正しくありません）。`);
   const now = pkg.dependencies?.[PACKAGE];
   if (typeof now !== "string" || !VERSION_RE.test(now)) throw new Stop(1, `${PKG} に、${PACKAGE} の固定した版（1.2.3 の形）がありません。`);
 
@@ -81,9 +84,12 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
   if (st.stdout.trim() !== "")
     throw new Stop(1, "追跡しているファイルに、未コミットの変更があります。コミットするか退避してから、実行してください。");
 
+  // 存在の確認は読み取りのみ。質問の前に済ませる（ない版で、確認だけさせない）
+  if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
   for (const l of [
     "!!  force-* に固定した sf-tools の版を上げます",
     `    ${now} → ${version}（package.json・package-lock.json を書き換えます）`,
+    ...(isNewer(now, version) ? ["    注意: 今より古い版に下げます。段階ごとの版がそろわなくなるおそれがあります"] : []),
     "    CI/CD（リリース・検証）の動作が変わります。管理者以外は、実行しないでください",
   ])
     err(l);
@@ -91,18 +97,26 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
   if (a === "need") throw new Stop(20, "");
   if (a !== "yes") throw new Stop(1, "中断しました。");
 
-  if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
   const before = files.readText(PKG);
   const hadLock = files.exists(LOCK);
   const beforeLock = hadLock ? files.readText(LOCK) : "";
   const next = { ...pkg, dependencies: { ...pkg.dependencies, [PACKAGE]: version } };
-  files.writeText(PKG, `${JSON.stringify(next, null, 2)}\n`);
-  const r = await box.run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--prefix", "sf-tools"]).catch(() => null);
-  if (r === null || r.code !== 0) {
-    files.writeText(PKG, before);
-    if (hadLock) files.writeText(LOCK, beforeLock);
-    throw new Stop(1, "ロックファイルの作成に失敗したため、元に戻しました（npm install --package-lock-only --prefix sf-tools）。");
+  // 失敗でも中断でも、書き換え前に戻す（ロックが元からなければ、作りかけを消す）
+  let r: Awaited<ReturnType<Toolbox["run"]>> | null = null;
+  try {
+    files.writeText(PKG, `${JSON.stringify(next, null, 2)}\n`);
+    r = await box
+      .run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--prefix", "sf-tools"], { timeoutMs: 300_000 })
+      .catch(() => null);
+  } finally {
+    if (r === null || r.code !== 0) {
+      files.writeText(PKG, before);
+      if (hadLock) files.writeText(LOCK, beforeLock);
+      else if (files.exists(LOCK)) files.removeFile(LOCK);
+    }
   }
+  if (r === null || r.code !== 0)
+    throw new Stop(1, "ロックファイルの作成に失敗したため、元に戻しました（npm install --package-lock-only --prefix sf-tools）。");
   err(`[SUCCESS] ${PACKAGE} の固定を ${now} → ${version} に書き換えました（${PKG}・${LOCK}）。`);
   err("[INFO] 続きの手順（ワークフローは、新しい版の雛形で書き換えます。コミット・プッシュは、行いません）:");
   err("[INFO]   1. npm ci --prefix sf-tools --ignore-scripts");

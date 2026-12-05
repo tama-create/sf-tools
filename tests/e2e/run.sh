@@ -188,6 +188,20 @@ cp "${E2E_SCRIPT_DIR}/shims/code" "${SHIM_DIR}/code"  # run 不使用: 差し替
 for _n in start xdg-open open powershell.exe wslview; do cp "${E2E_SCRIPT_DIR}/shims/browser" "${SHIM_DIR}/${_n}"; done
 chmod +x "${SHIM_DIR}"/* 2>/dev/null || true  # run 不使用: 実行権限の付与（Windows は効果なし・意図的エラー無視）
 export E2E_SHIM_DIR="$SHIM_DIR"
+# sf-project の呼び出し先。既定は、シェル版（bin/sf-project.sh）。E2E_SFT（sft.js のパス）があれば、TypeScript 版（sft project create / add-tier）を、
+# 同じ引数で呼べる薄い入口（一時フォルダの中）にする: 引数なし・--owner/--project → create・--add-tier X → add-tier X。
+# E2E_SFT は、npm の公開物（@tama-create/sf-tools@next など）を、一時フォルダに入れたものを指す（e2e-ts.yml）
+SF_PROJECT_CMD="${SF_TOOLS_ROOT}/bin/sf-project.sh"
+if [[ -n "${E2E_SFT:-}" ]]; then
+    [[ -f "$E2E_SFT" ]] || die "E2E_SFT が見つかりません: ${E2E_SFT}"
+    SF_PROJECT_CMD="${E2E_TMP}/sf-project-ts.sh"
+    {
+        printf '#!/bin/bash\n'
+        printf 'if [[ "${1:-}" == "--add-tier" ]]; then shift; exec node "%s" project add-tier "$@"; fi\n' "$E2E_SFT"
+        printf 'exec node "%s" project create "$@"\n' "$E2E_SFT"
+    } > "$SF_PROJECT_CMD"
+    log "INFO" "  sf-project: TypeScript 版（${E2E_SFT}）"
+fi
 export E2E_SFDX_URL_FILE="${E2E_TMP}/sfdx-url.txt"
 printf '%s' "$E2E_SFDX_AUTH_URL" > "$E2E_SFDX_URL_FILE"
 chmod 600 "$E2E_SFDX_URL_FILE" 2>/dev/null || true  # run 不使用: ファイル権限保護（Windows は効果なし・意図的エラー無視）
@@ -243,7 +257,7 @@ _interrupt_first_run() {
     log "HEADER" "（中断→再開）1 回目: Phase 8 の push を、わざと失敗させます"
     { [[ -z "$ident" ]] || printf '%s\n' "$ident"; e2e_make_input "$LAYOUT"; } \
         | ( cd "$WORK" && E2E_REAL_GIT="$real_git" E2E_GIT_FAIL_MARK="$mark" PATH="${gdir}:${SHIM_DIR}:${PATH}" \
-            bash "${SF_TOOLS_ROOT}/bin/sf-project.sh" "$@" 2>&1 ) \
+            bash "${SF_PROJECT_CMD}" "$@" 2>&1 ) \
         | tee "$MID_OUT1"
     MID_RC1=${PIPESTATUS[1]}
     [[ -e "$mark" ]] && MID_PUSH_BLOCKED=1
@@ -274,14 +288,14 @@ _fresh_start() {
         log "HEADER" "sf-project を再開します（「続きをやる」を選びます）"
         # 再開の入力: [オーナーの選択・XXXX・確認] → 管理者向けの警告の確認 Y → 「続きをやる」1 → Phase 10 のログイン先（段階の数だけ 1）
         { [[ -z "$_ident_input" ]] || printf '%s\n' "$_ident_input"; printf '%s\n' "Y" "1"; local _i; for ((_i = 1; _i <= LAYOUT; _i++)); do printf '%s\n' "1"; done; } \
-            | ( cd "$WORK" && PATH="${SHIM_DIR}:${PATH}" bash "${SF_TOOLS_ROOT}/bin/sf-project.sh" ${_init_args[@]+"${_init_args[@]}"} 2>&1 ) \
+            | ( cd "$WORK" && PATH="${SHIM_DIR}:${PATH}" bash "${SF_PROJECT_CMD}" ${_init_args[@]+"${_init_args[@]}"} 2>&1 ) \
             | tee "$INIT_OUT"
         INIT_RC=${PIPESTATUS[1]}
         _elapsed "sf-project（再開）の終了"
         return 0
     fi
     { [[ -z "$_ident_input" ]] || printf '%s\n' "$_ident_input"; e2e_make_input "$LAYOUT"; } \
-        | ( cd "$WORK" && PATH="${SHIM_DIR}:${PATH}" bash "${SF_TOOLS_ROOT}/bin/sf-project.sh" ${_init_args[@]+"${_init_args[@]}"} 2>&1 ) \
+        | ( cd "$WORK" && PATH="${SHIM_DIR}:${PATH}" bash "${SF_PROJECT_CMD}" ${_init_args[@]+"${_init_args[@]}"} 2>&1 ) \
         | tee "$INIT_OUT"
     INIT_RC=${PIPESTATUS[1]}
     _elapsed "sf-project の終了"
@@ -659,7 +673,7 @@ _add_tier_check() {
     chk "add-tier: 実行前、管理者用のクローンは admin ブランチにいる" _admin_branch_is admin
     # 入力: 続行（Y）→ ログイン先（1 = login.salesforce.com。e2e では、認証 URL でログインするため、選んだ URL は、使われない）
     chk "add-tier: sf-project.sh --add-tier ${t} が成功した（組織への接続・ブランチ・PR）" \
-        e2e_run_sf_cmd "sf-init-add-tier" "$_ADMIN_CLONE" "Y\n1\n" "${SF_TOOLS_ROOT}/bin/sf-project.sh" --add-tier "$t" || return 0
+        e2e_run_sf_cmd "sf-init-add-tier" "$_ADMIN_CLONE" "Y\n1\n" "${SF_PROJECT_CMD}" --add-tier "$t" || return 0
     chk "add-tier: 終わったあとも、admin ブランチにいる（main に居座らない）" _admin_branch_is admin
     chk "add-tier: GitHub に ${t} ブランチができた" _has_branch "$t"
     chk "add-tier: Secret SF_CONSUMER_KEY_${sfx} が登録された" _has_secret "SF_CONSUMER_KEY_${sfx}"
@@ -787,7 +801,7 @@ if [[ "$INIT_RC" -eq 0 ]]; then
             _rerun_input="$(e2e_make_identity_input "$E2E_OWNER" "$PROJECT" | awk '{ printf "%s\\n", $0 }')q\n"; _rerun_args=()
         fi
         chk "完了済みのプロジェクトで、sf-project.sh をもう一度実行すると、完了済みの案内が出る（クローンで判定）" \
-            e2e_run_sf_cmd "sf-init-rerun" "$WORK" "$_rerun_input" "${SF_TOOLS_ROOT}/bin/sf-project.sh" ${_rerun_args[@]+"${_rerun_args[@]}"}
+            e2e_run_sf_cmd "sf-init-rerun" "$WORK" "$_rerun_input" "${SF_PROJECT_CMD}" ${_rerun_args[@]+"${_rerun_args[@]}"}
         chk "完了済みの案内の文言が出た（セットアップが、すでに完了しています）" grep -qF "セットアップが、すでに完了しています" "${E2E_TMP}/sf-init-rerun.out"
         chk "案内を終了（q）しても、状態ファイルは作られない（何も実行されていない）" _no_state_files
         chk "古い形のフォルダ（init / init-*）ができていない" _no_old_style_dirs

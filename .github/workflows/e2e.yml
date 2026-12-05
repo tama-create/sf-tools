@@ -50,6 +50,10 @@ on:
         type: choice
         options: [development, main]
         default: development
+      sft_version:
+        description: '空 = シェル版（今の通し検証）。入れると、sf-project だけ、公開した sft（npm の @tama-create/sf-tools。next または版）に差し替えて通す（TypeScript 版の確認。macOS のジョブは動かさない）'
+        type: string
+        default: ''
   # 週 1 回、main（利用者が実際に受け取るもの）に対して動かす。コードを変えていない間の、外側の変化
   # （sf の新しい版・Salesforce のリリース・Actions のイメージの更新・認証の期限切れ）の見張り。
   # 毎週月曜 03:00（日本時間）。schedule は、既定のブランチ（main）のワークフローで動く。失敗したら Slack に通知する（下の notify）
@@ -105,6 +109,22 @@ jobs:
           bash --version | head -1
           sf --version
 
+      # sft_version を入れたときだけ: 公開した sft を一時フォルダに入れ、run.sh の sf-project の呼び出しを、sft project create / add-tier に差し替える
+      # （tests/e2e/run.sh の E2E_SFT）。作った force-* は、この版を sf-tools/package.json に固定し、Actions も、この版を npm ci で入れる
+      - name: sft を入れる（TypeScript 版の確認のときだけ）
+        if: ${{ inputs.sft_version != '' }}
+        env:
+          SFT_VERSION: ${{ inputs.sft_version }}
+        run: |
+          dir="${RUNNER_TEMP}/sft"
+          mkdir -p "$dir"
+          cd "$dir"
+          npm init -y >/dev/null
+          npm install --ignore-scripts "@tama-create/sf-tools@${SFT_VERSION}"
+          sft_js="$dir/node_modules/@tama-create/sf-tools/bin/sft.js"
+          node "$sft_js" version
+          echo "E2E_SFT=$sft_js" >> "$GITHUB_ENV"
+
       - name: 鍵一式（fixture.env）を作る
         env:
           E2E_OWNER: ${{ secrets.E2E_OWNER }}
@@ -132,11 +152,17 @@ jobs:
           SF_LOG_LEVEL: debug   # 失敗したとき、原因（fetch failed の cause など）を、sf のログから取れるようにする
         run: |
           # 「続行しますか？」の確認に Y を答える（管理者が実際に行う操作と同じ流れ）
-          printf 'Y\n' | bash "$HOME/sf-tools/tests/e2e/run.sh"
+          # sft_version があるときは、sf-project への入力を、引数（--owner・--project）で渡す（シェル版の対話の入力を、使わないため）
+          if [[ -n "${E2E_SFT:-}" ]]; then
+            printf 'Y\n' | bash "$HOME/sf-tools/tests/e2e/run.sh" --with-args
+          else
+            printf 'Y\n' | bash "$HOME/sf-tools/tests/e2e/run.sh"
+          fi
 
       # run.sh が残したテスト用リポジトリ（--add-tier で staging まである）に対して、実環境のシナリオ（L2）を動かす。
       # dist-main（配布版の確認）は、「rr の直後だけ」の条件があるため、ここでは動かさない
       - name: e2e のシナリオを実行（実環境の L2）
+        if: ${{ inputs.sft_version == '' }}
         env:
           GH_TOKEN: ${{ secrets.E2E_GH_TOKEN }}
           E2E_ALLOW_ACTIONS: "1"
@@ -167,6 +193,7 @@ jobs:
   macos:
     name: e2e（macOS・クライアント側のみ）
     needs: windows
+    if: ${{ inputs.sft_version == '' }}
     runs-on: macos-latest
     timeout-minutes: 90
     environment: e2e

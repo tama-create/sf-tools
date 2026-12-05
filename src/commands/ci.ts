@@ -46,9 +46,17 @@ export const ciCommand: Command = {
   options: [
     { flag: "release-info", summary: "wf-release のリリース先の確認（BASE_REF・PR_TITLE_RAW・PR_NUMBER_RAW）" },
     { flag: "release-run", summary: "wf-release のリリース実行（SOURCE_BRANCH・BASE_REF）" },
-    { flag: "release-mark", summary: "リリースの印（commit status）を付ける（REPOSITORY・HEAD_SHA・BASE_REF・PR_NUMBER・RUN_ID）" },
+    {
+      flag: "release-mark",
+      summary:
+        "リリースの印（commit status）を付ける（REPOSITORY・HEAD_SHA・BASE_REF・PR_NUMBER・RUN_ID。MARK_ONLY=true は印だけ付ける: 呼ぶ前に R0〜R3 を確かめること）",
+    },
     { flag: "slack-release", summary: "Slack にリリースの結果を通知する（失敗しても、ステップは失敗にしない）" },
-    { flag: "sequence-branch", summary: "wf-sequence の対象ファイル確認（HEAD_REF・GITHUB_OUTPUT。環境ブランチは必ず確かめる）" },
+    {
+      flag: "sequence-branch",
+      summary:
+        "wf-sequence の対象ファイル確認（HEAD_REF・GITHUB_OUTPUT。環境ブランチと、版・ワークフローを変える PR（REPOSITORY・PR_NUMBER）は必ず確かめる）",
+    },
     {
       flag: "sequence-check",
       summary: "wf-sequence のマージ順序の検証（PR_NUMBER・FEATURE_REF。出力 feature・detail・env_branch・out_of_order）",
@@ -67,10 +75,15 @@ export const ciCommand: Command = {
       flag: "login",
       summary: "JWT で組織にログインする（SF_PRIVATE_KEY・SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL・ORG_ALIAS）。秘密鍵は、必ず消す",
     },
-    { flag: "check-branch", summary: "wf-validate の対象ファイル確認（環境変数 HEAD_REF・BASE_REF・GITHUB_OUTPUT）" },
     {
-      flag: "promote-check --pr <番号> [--only sequence|stack] [--json]",
-      summary: "一方通行のリリース（develop → staging → main）を確かめる",
+      flag: "check-branch",
+      summary:
+        "wf-validate・wf-release の対象ファイル確認（HEAD_REF・BASE_REF・GITHUB_OUTPUT。REPOSITORY・PR_NUMBER があれば、対象が空で版・ワークフローだけを変える PR に mark_only=true も出す）",
+    },
+    {
+      flag: "promote-check --pr <番号> [--only sequence|stack] [--tooling] [--json]",
+      summary:
+        "一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用）",
     },
     { flag: "promote-check --plan [--json]", summary: "手元のブランチの、次に出してよい段階を計算する" },
   ],

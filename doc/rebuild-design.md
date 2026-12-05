@@ -274,6 +274,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 - `actions/setup-node` の npm のキャッシュで、毎回の入れる時間を減らす。今の雛形は、npm の自動のキャッシュを、わざと使っていない。使うときは、`cache-dependency-path: sf-tools/package-lock.json` を必ず指定する（雛形の決まり。LWC の部品のロックファイルを鍵にしない）
 - **yml の中のシェルは、`sft ci <手順>` に移す**: 段階の読み取り（`tier-switch v1`）・リリースの印・Slack の通知・`node -e` の処理など。yml に残すのは、Actions の手順の並びと、`sft ci` の呼び出しだけ
   - 注意: 今は、軽いジョブ（対象のファイルの確認など）は、sf-tools を入れずに動く。移すと、そのジョブにも入れる時間が増える。段階 2 で、時間を測って、移すか・yml に短く残すかを、ジョブごとに決める（残すものは、ここに一覧で書く）
+- **雛形の書き換えの進め方（2026-12-05 決定）**: sft 版の yml は、公開前に実機で動かせないため、配らない場所 `templates-ts/.github/workflows/` に先に作り、静的な検査（`tests/ts/workflow-templates.test.ts`）まで通す。試しの版が npm に出て `force-test-ts` で緑を確かめてから、`templates/` と入れ替える（今のシェル版の force-* を、公開前に壊さない）。対象が空で、sft の版・ワークフローだけを変える PR は、wf-release の「印だけ付ける」ジョブが、組織へは出さずに印だけを付ける（4.3 の R1 の続き）
 - **検証環境**（今の `SF_TOOLS_BRANCH=development`）: 検証用の force-* は、`sf-tools/package.json` に、試しの版（`next`）を固定する。`development` が進むたびに、`sft project upgrade --next` で上げる（PR を 3 段階通す。今より手間が増えるのは、版を固定する以上、避けられない。手順を 1 コマンドにまとめて、軽くする）。`SF_TOOLS_BRANCH` はなくす
 
 ### 4.7 版をまたぐ約束（凍結するもの）

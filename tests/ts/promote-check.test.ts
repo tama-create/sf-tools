@@ -248,4 +248,14 @@ test("PR: 対象が空でも、sf-tools の版・ワークフローを変える 
   );
   assert.equal(configOnly.code, 0);
   assert.equal(configOnly.json?.skipped, true);
+  // マージ後（先端が出し先の祖先で、差分が空）でも、--tooling なら、前の段階の印を求める
+  const afterMerge = await run(
+    ["--pr", "7", "--tooling", "--json"],
+    setup({ pr: { branch: "feat", target: "staging" }, changed: [] }, empty),
+  );
+  assert.equal(afterMerge.code, 1);
+  assert.deepEqual(
+    violationsOf(afterMerge.json).map((v) => v.rule),
+    ["R1"],
+  );
 });

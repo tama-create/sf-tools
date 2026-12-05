@@ -45,6 +45,24 @@ test("対象ファイル確認: デプロイ対象なしは skip=true・あれ�
   assert.equal(outputOf(some.files), "skip=false\n");
 });
 
+test("対象ファイル確認: 対象が空でも、版・ワークフローを変える PR は skip=false（R1 の穴）。一覧を読めなければ、素通りさせない", async () => {
+  const run = async (gh: ReturnType<typeof result>) => {
+    const t = fakeToolbox((c) => (c.command === "gh" ? gh : c.args[0] === "show" ? result({ stdout: "main\n" }) : result()), [], {
+      HEAD_REF: "f",
+      GITHUB_OUTPUT: "out",
+      REPOSITORY: "o/force-x",
+      PR_NUMBER: "5",
+    });
+    t.files.set("sf-tools/release/f/deploy-target.txt", "# c\n");
+    await runSequenceBranch(t.box);
+    return outputOf(t.files);
+  };
+  assert.equal(await run(result({ stdout: "force-app/a.cls\nsf-tools/package-lock.json\n" })), "skip=false\n");
+  assert.equal(await run(result({ stdout: ".github/workflows/wf-release.yml\n" })), "skip=false\n");
+  assert.equal(await run(result({ stdout: "force-app/a.cls\nsf-tools/config/branches.txt\n" })), "skip=true\n");
+  assert.equal(await run(result({ code: 1 })), "skip=false\n");
+});
+
 test("破った規則の読み取り: 理由の改行は空白にし、読めなければ空", () => {
   const j = JSON.stringify({
     violations: [

@@ -50,6 +50,19 @@ test("リリースの印: 成功したら commit status を付ける（context�
   assert.ok(t.out[0]?.startsWith("::notice title=リリースの印"));
 });
 
+test("リリースの印: MARK_ONLY=true は、組織へのリリースがない旨の説明で付ける", async () => {
+  const t = fakeToolbox(() => result(), [], { ...MARK_ENV, MARK_ONLY: "true" });
+  assert.equal(await runReleaseMark(t.box), 0);
+  assert.match(t.calls[0]?.args.join(" ") ?? "", /description=PR #7 を staging に取り込みました（組織へのリリースはありません/);
+});
+
+test("リリースの印: MARK_ONLY のときの失敗は、組織へのリリースがない旨の文面", async () => {
+  const t = fakeToolbox(() => result({ code: 1 }), [], { ...MARK_ENV, MARK_ONLY: "true" });
+  assert.equal(await runReleaseMark(t.box), 1);
+  assert.match(t.out[0] ?? "", /（組織へのリリースはありません）/);
+  assert.doesNotMatch(t.out[0] ?? "", /リリースは成功しましたが/);
+});
+
 test("リリースの印: 3 回まで試し、だめなら失敗（1）。途中で成功すれば 0", async () => {
   const never = fakeToolbox(() => result({ code: 1 }), [], MARK_ENV);
   assert.equal(await runReleaseMark(never.box), 1);

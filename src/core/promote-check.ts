@@ -1,6 +1,9 @@
 // sft ci promote-check: 一方通行のリリース（develop → staging → main）の確認。シェル版の bin/sf-promote-check.sh の移し先
 // （doc/rebuild-design.md 11.2 の段階 2。規則の正本は doc/one-way-promotion-design.md 3.2）。読み取りのみ（組織・GitHub を変えない）。
 // 判定は promote.ts。ここは、gh・git から事実を集めて、判定に渡す（外との出入りは、道具の箱だけを通す: 7.2）。
+// 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json]
+// --tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印（R1）を求める（R2 は、対象が空のため見ない）。
+//   マージ後の「印だけ付ける」ジョブ用: マージ後は PR の先端が出し先の祖先になり、差分で変更を読めないため、呼ぶ側が API で確かめた結果として受け取る。確認は増える側にだけ働く
 // 終了コード: 0 = すべて満たす（またはスキップ）／ 1 = 破った／ 2 = 判断できない（R0）。--json の形は、シェル版と同じ（凍結: 4.7）
 import { tierList } from "./branches.ts";
 import { originRepo } from "./origin.ts";
@@ -68,6 +71,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
   let only: "" | "sequence" | "stack" = "";
   let onlySet = false;
   let json = false;
+  let tooling = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (a === "--pr") {
@@ -87,6 +91,9 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       only = v;
       onlySet = true;
       i++;
+    } else if (a === "--tooling") {
+      // マージ後（印だけ付けるジョブ）は、先端がマージ先の祖先になり、差分で版・ワークフローの変更を読めない。呼ぶ側が API で確かめた結果として受け取る
+      tooling = true;
     } else if (a === "--json") {
       json = true;
     } else if (a === "--verbose" || a === "-v") {
@@ -97,6 +104,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
   }
   if (mode === "") return fail2("--pr <番号> か --plan を指定してください。");
   if (mode !== "pr" && onlySet) return fail2("--only は --pr と一緒に使います。");
+  if (mode !== "pr" && tooling) return fail2("--tooling は --pr と一緒に使います。");
   const checkR1 = only !== "stack";
   const checkR2 = only !== "sequence";
   const checkR3 = only !== "stack";
@@ -326,14 +334,15 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       if (!isEnvBranch(pr.branch)) {
         // 対象が空でも、sf-tools の版・ワークフローを変える PR は、前の段階の印を求める（R1 だけ。部品がないため R2 は要らない）
         const empty = targetsEmpty(pr.branch);
-        if (empty) {
+        // 移動（rename）は、削除と追加の 2 行にして、移動前のパスも見る（ci-check-branch の API の判定と同じ）
+        if (empty && !tooling) {
           await must(git("fetch", "--quiet", "origin", pr.target), `origin の ${pr.target} を取得できません。`);
           const changed = await must(
-            git("diff", "--name-only", `origin/${pr.target}...HEAD`),
+            git("diff", "--name-only", "--no-renames", `origin/${pr.target}...HEAD`),
             `${pr.target} との差分の一覧を取得できません。`,
           );
-          const tooling = changed.split("\n").filter((f) => isToolingPath(f.trim()));
-          if (tooling.length === 0) {
+          const toolingFiles = changed.split("\n").filter((f) => isToolingPath(f.trim()));
+          if (toolingFiles.length === 0) {
             log("INFO", "対象が空です（deploy-target.txt・remove-target.txt）。リリースしないため、確かめません。");
             result.skipped = true;
             emit(true);
@@ -341,7 +350,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
           }
           log(
             "INFO",
-            `対象は空ですが、sf-tools の版・ワークフローを変えています（${tooling.slice(0, 3).join(", ")}${tooling.length > 3 ? " ほか" : ""}）。前の段階の印を確かめます。`,
+            `対象は空ですが、sf-tools の版・ワークフローを変えています（${toolingFiles.slice(0, 3).join(", ")}${toolingFiles.length > 3 ? " ほか" : ""}）。前の段階の印を確かめます。`,
           );
         }
         if (checkR1) {

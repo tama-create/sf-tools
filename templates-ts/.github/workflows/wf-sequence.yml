@@ -1,0 +1,150 @@
+# ==============================================================================
+# wf-sequence.yml - Salesforce マージ順序チェック（sft 版。doc/rebuild-design.md 4.6）
+# ==============================================================================
+# main / staging への PR で、一方通行のリリース（develop → staging → main に、同じコミットのまま上げる。
+# doc/one-way-promotion-design.md）の順序を確かめる。判定の本体は sft ci sequence-check（中で sft ci promote-check --only sequence = R0・R1・R3 を呼ぶ）。
+# 段階の並びは、常に origin/main の sf-tools/config/branches.txt から読む。
+#   - 順序外（R1: PR の先端のコミットに、前の段階のリリースの印がない）・環境ブランチからの PR（R3）・判断できない（R0）: ジョブ
+#     「順序チェック」を失敗にする（警告だけにはしない。Hotfix の例外もない）
+#   順序外・環境ブランチのときは、PR の会話欄にコメントを投稿し（同じ PR では、既存のコメントを更新する）、Slack に通知する。
+# シェル版（templates/.github/workflows/wf-sequence.yml）との違い: yml の中のシェルを `sft ci <手順>` に移した。
+# 対象が空でも、sft の版（sf-tools/package.json・package-lock.json）と .github/workflows/ を変える PR は、順序チェックを
+# 実行する（設計 4.3 の R1。変更の一覧は gh api で読み、読めなければ素通りさせない）。
+# Actions の画面での名前は「[sequence] マージ順序チェック」（最上位の name:）。
+#
+# 【起動の条件】
+#   - pull_request（opened / synchronize / reopened）で、マージ先が main または staging のとき
+#   - 起動しない場合: develop など、main / staging 以外への PR。edited・closed・直接の push・コンフリクトのある PR
+#
+# 【ジョブ】
+#   1. 対象ファイル確認（check-branch）: sft ci sequence-branch。順序チェックが必要かを判定し、出力 skip を返す。常に実行する
+#   2. 順序チェック（check-promotion-order）: check-branch のあと。skip が true のときは、スキップされる
+#   ジョブ名「対象ファイル確認」「順序チェック」は、ブランチ保護の必須チェック（名前の正本は lib/project.sh の
+#   required_status_check_names）。ジョブ名（name:）を変えると、PR をマージできなくなる。スキップされたジョブは、必須チェック
+#   としては成功として扱われる
+#
+# 【処理の流れ】
+#   対象ファイル確認: 1. PR のマージ結果を取得 2. sft を入れる 3. sft ci sequence-branch
+#     （環境ブランチからの PR は skip=false。対象が空なら skip=true。ただし、版・ワークフローを変える PR は skip=false）
+#   順序チェック:
+#     1. PR の先端のコミットを、全履歴で force-promote-check に取得  2. sft を入れる（force-promote-check の中の sf-tools に。PR の先端の版）
+#     3. sft ci sequence-check（出力 feature・detail・env_branch・out_of_order。0 でなければ失敗）
+#     4. （順序外・環境ブランチのとき。常に）sft ci slack-sequence（失敗しても、ステップは失敗にしない）
+#     5. （常に）sft ci sequence-comment（目印 <!-- sf-tools:sequence --> のコメントを更新）
+#
+# 【必要な Secrets / Variables】
+#   Secrets: SLACK_BOT_TOKEN（任意）  Variables: SLACK_CHANNEL_ID（任意）
+#   自動の GITHUB_TOKEN（permissions: contents: read・pull-requests: write・statuses: read・actions: read）
+#
+# 【補足】
+#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: 設計 4.7）
+#   - 一方通行の印（commit status の context・path）の形は、版をまたいで凍結（設計 4.7）。前の段階の別の版の wf-release が付けた印を読む
+# ==============================================================================
+name: "[sequence] マージ順序チェック"
+on:
+  pull_request:
+    branches:
+      - main
+      - staging
+
+env:
+  # sft の入口（絶対パス。working-directory を変えるステップからも呼ぶため）
+  SFT: node ${{ github.workspace }}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+
+jobs:
+  check-branch:
+    name: 対象ファイル確認
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    permissions:
+      contents: read
+      pull-requests: read   # 変更するファイルの一覧（版・ワークフローの変更の確認）を読むため
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: sf-tools/package-lock.json
+      - name: 自動化ツール（sft）を入れる
+        run: npm ci --prefix sf-tools --ignore-scripts
+      - id: check
+        name: デプロイ対象ファイルを確認
+        env:
+          # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: $SFT ci sequence-branch
+
+  check-promotion-order:
+    name: 順序チェック
+    needs: check-branch
+    if: needs.check-branch.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # 順序外・環境ブランチの ⛔ のコメントを、PR の会話欄に投稿するため（PR を読むのにも使う）
+      statuses: read         # リリースの印（commit status）を読むため
+      actions: read          # 印を付けた wf-release の実行を確かめるため
+    steps:
+      # 一方通行の確認は、PR の先端のコミットを全履歴で取得した作業ツリーで行う
+      #（作業ツリーを分けるためのフォルダ force-promote-check に取得する）
+      - name: ソースコードを取得
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: force-promote-check
+          fetch-depth: 0
+
+      # sft は、PR のマージ結果ではなく、先端のコミットの sf-tools/package.json の版を入れる
+      #（sf-tools は、force-promote-check の中。このジョブの SFT も、その中の sf-tools を指す）
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: force-promote-check/sf-tools/package-lock.json
+      - name: 自動化ツール（sft）を入れる
+        run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
+
+      - name: マージ順序を検証
+        id: sequence_check
+        working-directory: force-promote-check
+        env:
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # ブランチ名は、シェルに直接埋め込まず、環境変数で受け取る
+          FEATURE_REF: ${{ github.event.pull_request.head.ref }}
+        run: $SFT ci sequence-check
+
+      - name: Slack に順序未確認を通知
+        if: always() && (steps.sequence_check.outputs.out_of_order == 'true' || steps.sequence_check.outputs.env_branch == 'true')
+        env:
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+          ENV_BRANCH: ${{ steps.sequence_check.outputs.env_branch }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+          FEATURE_RAW: ${{ steps.sequence_check.outputs.feature }}
+          DETAIL_RAW: ${{ steps.sequence_check.outputs.detail }}
+          PR_TITLE_RAW: ${{ github.event.pull_request.title || '' }}
+          PR_NUMBER_RAW: ${{ github.event.pull_request.number || '' }}
+          PR_URL_RAW: ${{ github.event.pull_request.html_url || '' }}
+          BASE_RAW: ${{ github.event.pull_request.base.ref }}
+        run: $SFT ci slack-sequence
+
+      - name: 順序の結果を PR に投稿
+        if: always() && github.event_name == 'pull_request' && (steps.sequence_check.outputs.out_of_order != '' || steps.sequence_check.outputs.env_branch == 'true')
+        env:
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ENV_BRANCH: ${{ steps.sequence_check.outputs.env_branch }}
+          OUT_OF_ORDER: ${{ steps.sequence_check.outputs.out_of_order }}
+          FEATURE: ${{ steps.sequence_check.outputs.feature }}
+          DETAIL: ${{ steps.sequence_check.outputs.detail }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: $SFT ci sequence-comment

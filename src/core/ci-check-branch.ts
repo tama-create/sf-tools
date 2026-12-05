@@ -1,8 +1,45 @@
 // sft ci check-branch: wf-validate の「対象ファイル確認」ジョブの中身。templates/.github/workflows/wf-validate.yml の
 // 該当ステップ（tier-switch v1 と、デプロイ対象ファイルの確認）の移し先（doc/rebuild-design.md 4.6・11.2 の段階 2）。
 // 入力は環境変数 HEAD_REF（PR の元のブランチ）・BASE_REF（マージ先）。結果は GITHUB_OUTPUT に skip=true|false で書く。
+// wf-release の「リリース対象確認」も、同じ手順を使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
+// （と GH_TOKEN）があれば、対象が空で skip=true のとき、PR が変えるファイルに版・ワークフロー（sf-tools/package.json・
+// package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の「印だけ付ける」ジョブが使う。設計 4.3）。
 // 終了コード: 0 = 判定できた（skip の値を見る）／ 1 = main を取得できない（段階が分からないまま進めない）
+import { isToolingPath } from "./promote.ts";
 import type { Toolbox } from "./toolbox.ts";
+
+/** GitHub の「PR のファイルの一覧」の上限（これ以上の PR は、一覧が切れているかもしれない） */
+const GITHUB_FILES_LIMIT = 3000;
+
+export type ToolingChange = { state: "yes" | "no" | "unknown"; path: string };
+
+/**
+ * PR が変えるファイルに、版・ワークフローのもの（isToolingPath。設計 4.3）があるか。入力は環境変数 REPOSITORY・PR_NUMBER
+ * （どちらかが空なら、判定せず "no" = これまでの動き）。gh が失敗したら "unknown"（呼ぶ側が、素通りも・印も出さない側に倒す）
+ */
+export async function toolingChange(box: Toolbox): Promise<ToolingChange> {
+  const repo = box.env("REPOSITORY") ?? "";
+  const number = box.env("PR_NUMBER") ?? "";
+  if (repo === "" || number === "") return { state: "no", path: "" };
+  const r = await box
+    // 移動（rename）の前のパスも見る。この API は、3000 ファイルまでしか返さない（それ以上は、確かめられないので unknown）
+    .run("gh", [
+      "api",
+      "--paginate",
+      `repos/${repo}/pulls/${number}/files?per_page=100`,
+      "--jq",
+      ".[] | .filename, (.previous_filename // empty)",
+    ])
+    .catch(() => null);
+  if (r === null || r.code !== 0) return { state: "unknown", path: "" };
+  const paths = r.stdout
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l !== "");
+  const path = paths.find((l) => isToolingPath(l));
+  if (path === undefined && paths.length >= GITHUB_FILES_LIMIT) return { state: "unknown", path: "" };
+  return path === undefined ? { state: "no", path: "" } : { state: "yes", path };
+}
 
 export type TierSwitch = { known: boolean; tiers: string[]; warnings: string[] };
 
@@ -94,6 +131,17 @@ export async function runCheckBranch(box: Toolbox): Promise<number> {
   if (!hasContent(box, deploy) && !hasContent(box, remove)) {
     setSkip(true);
     say(`デプロイ対象なし（${deploy} / ${remove} に内容なし）のためスキップします。`);
+    // 版・ワークフローだけを変える PR は、組織へは何も出さないが、次の段階が R1 で止まらないよう、リリースの印だけは付ける
+    // （wf-release の「印だけ付ける」ジョブが見る。REPOSITORY・PR_NUMBER があるときだけ。変更の一覧を読めなければ、印は付けない）
+    const tooling = await toolingChange(box);
+    if (tooling.state === "yes") {
+      if (outFile) box.files.appendText(outFile, "mark_only=true\n");
+      say(`${tooling.path} を変える PR のため、組織へは出さず、リリースの印だけを付けます。`);
+    } else if (tooling.state === "unknown") {
+      say(
+        "::warning::変更の一覧を読めないため、リリースの印は付けません（版・ワークフローの PR なら、この実行を Re-run jobs してください）。",
+      );
+    }
   } else {
     setSkip(false);
   }

@@ -1,7 +1,9 @@
 // wf-sequence.yml の中のシェルの移し先（sft ci sequence-branch・sequence-check・slack-sequence・sequence-comment）。
 // 入力は環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
-// 結果は GITHUB_OUTPUT に書く（なければ、画面に出す）
-import { hasContent } from "./ci-check-branch.ts";
+// 結果は GITHUB_OUTPUT に書く（なければ、画面に出す）。
+// sequence-branch は、対象が空でも、環境ブランチと、版・ワークフローを変える PR（REPOSITORY・PR_NUMBER で変更の一覧を読む。読めなければ素通りさせない）は、
+// 順序チェックを行う（skip=false。設計 4.3 の R1）
+import { hasContent, toolingChange } from "./ci-check-branch.ts";
 import { jst, postSlack, slackEscape } from "./ci-release-steps.ts";
 import { EXIT } from "./exit-codes.ts";
 import { type PromoteDeps, runPromoteCheck } from "./promote-check.ts";
@@ -44,6 +46,16 @@ export async function runSequenceBranch(box: Toolbox): Promise<number> {
   const deploy = `sf-tools/release/${head}/deploy-target.txt`;
   const remove = `sf-tools/release/${head}/remove-target.txt`;
   if (!hasContent(box, deploy) && !hasContent(box, remove)) {
+    // 対象が空でも、sft の版（package.json・ロックファイル）やワークフローを変える PR は、前の段階の印を求める（R1。設計 4.3）。
+    // 変更の一覧を読めなければ、素通りさせない（skip=false）
+    const tooling = await toolingChange(box);
+    if (tooling.state !== "no") {
+      setOutput(box, "skip", "false");
+      box.output.out(
+        `デプロイ対象はありませんが、${tooling.state === "yes" ? `${tooling.path} を変える` : "変更の一覧を読めない"} PR のため、順序チェックを実行します。`,
+      );
+      return EXIT.ok;
+    }
     setOutput(box, "skip", "true");
     box.output.out(`デプロイ対象なし（${deploy} / ${remove} に内容なし）のためスキップします。`);
   } else {

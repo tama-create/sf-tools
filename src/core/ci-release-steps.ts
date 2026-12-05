@@ -1,4 +1,5 @@
 // wf-release.yml の中のシェルの移し先（sft ci release-info・release-run・release-mark・slack-release）。
+// release-mark は、MARK_ONLY=true のとき、組織へは出さずに印だけを付ける（版・ワークフローの PR。呼ぶ前に R0〜R3 を確かめること）。
 // 入力は、環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
 // 終了コード: 0 = 成功／ 1 = 失敗（release-mark は、印を付けられなかったとき。やり直しは「Re-run jobs」）
 import { EXIT } from "./exit-codes.ts";
@@ -67,9 +68,11 @@ export async function runReleaseRun(box: Toolbox, deps: ReleaseDeps): Promise<nu
 }
 
 /**
- * 「リリースの印を付ける」: リリースが成功したときだけ、PR の先端のコミットに commit status（context sf-tools/released-<段階>）を付ける。
- * 次の段階の一方通行の確認（R1）が、この印を見る（doc/one-way-promotion-design.md 3.1）。付けられなければ 3 回まで試し、だめなら失敗にする
- * （組織には出ているが印がない状態。次の段階が R1 で止まる側に倒れる）
+ * 「リリースの印を付ける」: PR の先端のコミットに、commit status（context sf-tools/released-<段階>）を付ける。
+ * 次の段階の一方通行の確認（R1）が、この印を見る（doc/one-way-promotion-design.md 3.1）。付けられなければ 3 回まで試し、だめなら失敗にする。
+ *   - 通常: リリースが成功したあとに呼ぶ。失敗は、組織には出ているが印がない状態（次の段階が R1 で止まる側に倒れる）。やり直しは「Re-run jobs」
+ *   - MARK_ONLY=true: デプロイ対象がなく、版・ワークフローだけを変える PR。組織へは何も出していない。呼ぶ前に、wf-release が R0〜R3 を確かめる
+ *     （確かめずに付けると、前の段階を通っていない PR に、印を与えてしまう）
  */
 export async function runReleaseMark(box: Toolbox): Promise<number> {
   const repo = box.env("REPOSITORY") ?? "";
@@ -82,7 +85,11 @@ export async function runReleaseMark(box: Toolbox): Promise<number> {
     return EXIT.failure;
   }
   const runUrl = `https://github.com/${repo}/actions/runs/${runId}`;
-  const desc = `PR #${pr} を ${base} の組織にリリースしました（${jst(box.clock.now(), false)}）`;
+  // MARK_ONLY=true: デプロイ対象がない版・ワークフローの PR。組織へは出していないが、次の段階が R1 で止まらないよう、印だけ付ける
+  const desc =
+    box.env("MARK_ONLY") === "true"
+      ? `PR #${pr} を ${base} に取り込みました（組織へのリリースはありません: 版・ワークフローの PR。${jst(box.clock.now(), false)}）`
+      : `PR #${pr} を ${base} の組織にリリースしました（${jst(box.clock.now(), false)}）`;
   for (let i = 1; i <= 3; i++) {
     const r = await box
       .run("gh", [
@@ -107,7 +114,7 @@ export async function runReleaseMark(box: Toolbox): Promise<number> {
     await box.clock.sleep(i * 5000);
   }
   box.output.out(
-    `::error title=リリースの印を付けられません::組織へのリリースは成功しましたが、${sha.slice(0, 7)} に sf-tools/released-${base} を付けられませんでした。この実行を「Re-run jobs」でやり直してください。`,
+    `::error title=リリースの印を付けられません::${box.env("MARK_ONLY") === "true" ? "（組織へのリリースはありません）" : "組織へのリリースは成功しましたが、"}${sha.slice(0, 7)} に sf-tools/released-${base} を付けられませんでした。この実行を「Re-run jobs」でやり直してください。`,
   );
   return EXIT.failure;
 }

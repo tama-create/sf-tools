@@ -242,3 +242,15 @@ test("ターゲットファイルがコミット前なら、PR を勧めない�
   assert.equal(await runPr(["--create", "--title", "t", "--body-file", "body.md"], c.box, c.deps, yes), 1);
   assert.ok(!c.calls.some((x) => x.args.join(" ").startsWith("pr create")));
 });
+
+test("最初の段階が次の PR 先のときは、なぜ最初からかを案内する（新しいコミットは未リリース）。2 段目以降では出さない", async () => {
+  const first = world();
+  await runPr([], first.box, first.deps, async () => "no");
+  assert.match(
+    first.err.join("\n"),
+    /この先端のコミット a{7}は、まだ develop に出ていません（新しいコミットを積むと、前のコミットが出済みでも、develop → staging → main の順に、最初の段階から出します）/,
+  );
+  const second = world({ marks: ["develop"] });
+  await runPr([], second.box, second.deps, async () => "no");
+  assert.doesNotMatch(second.err.join("\n"), /まだ develop に出ていません/);
+});

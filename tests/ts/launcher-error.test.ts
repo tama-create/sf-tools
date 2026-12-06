@@ -232,3 +232,13 @@ test("ランチャー: 60 秒ごとの判定し直しで、表示が変わらな
   assert.equal(text.match(/>> LAUNCHER <</g)?.length, 2, "最初の 1 回と、結果が変わったときの 1 回だけ");
   assert.match(text, /▸ staging/);
 });
+
+test("見出し: 最初の段階が次の PR 先なら、「このコミットは未リリース」と添える（2 段目以降には添えない）", () => {
+  const first = statusLines({ ...base, nextStatus: `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop staging main\n` }, plain);
+  assert.match(first.lines[1] ?? "", /▸ develop \(次のPR・このコミットは未リリース\)/);
+  const second = statusLines(
+    { ...base, nextStatus: `HEAD=${HEAD}\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n` },
+    plain,
+  );
+  assert.match(second.lines[1] ?? "", /▸ staging \(次のPR\)/);
+});

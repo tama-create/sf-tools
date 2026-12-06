@@ -185,6 +185,14 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
   }
   box.output.err("");
 
+  // 次の PR 先の理由: 印は「このコミット」に付くため、新しいコミットを積むと、前のコミットが出済みでも、最初の段階から出し直しになる
+  if (!plan.skipped && plan.next !== "none" && plan.prOpen === "" && plan.tiers[0] === plan.next) {
+    const short = head !== null && head.code === 0 ? ` ${head.stdout.trim().slice(0, 7)}` : "";
+    log(
+      "INFO",
+      `この先端のコミット${short}は、まだ ${plan.next} に出ていません（新しいコミットを積むと、前のコミットが出済みでも、${plan.tiers.join(" → ")} の順に、最初の段階から出します）。`,
+    );
+  }
   if (plan.skipped) {
     log("INFO", "ターゲットファイル（deploy-target.txt・remove-target.txt）に対象がないため、出すものがありません。");
     return EXIT.ok;

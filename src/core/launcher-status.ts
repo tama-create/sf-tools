@@ -246,7 +246,10 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
       rel = st.tiers
         .map((t, i) => {
           if (st.next === "none" || i < nidx) return paint.green(`✓ ${t}`);
-          if (i === nidx) return paint.boldCyan(st.pr !== "" ? `▸ ${t} (PR #${st.pr} 発行中)` : `▸ ${t} (次のPR)`);
+          if (i === nidx)
+            return paint.boldCyan(
+              st.pr !== "" ? `▸ ${t} (PR #${st.pr} 発行中)` : nidx === 0 ? `▸ ${t} (次のPR・このコミットは未リリース)` : `▸ ${t} (次のPR)`,
+            );
           return paint.dim(`× ${t}`);
         })
         .join(` ${paint.dim("⇒")} `);

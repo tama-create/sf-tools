@@ -378,6 +378,25 @@ _gha_run() {  # 引数: 設定する環境変数（K=V）...。ほかの Actions
         is_real_github_actions && echo YES || echo NO" 2>&1
 }
 
+# シェルの冒頭コメントのブロック（1 つ目から 3 つ目の「# ==」の行まで）に、# で始まらない行がない。
+# 途中の行の # が抜けると、その行がコマンドとして実行され、command not found になる（bash -n では見つからない。2026-12-07 に 03_repo_create.sh で起きた）
+test_header_comment_lines_commented() {
+    echo ""
+    echo -e "${CLR_HEAD}[TEST] 冒頭コメントのブロックに、# のない行がない${CLR_RST}"
+    local f bad="" n=0 awk_prog='/^# ==/{k++} k<3 && NR>1 && $0 != "" && $0 !~ /^#/ {print FILENAME ":" NR; exit} k>=3{exit}'
+    for f in "$SF_TOOLS_DIR"/bin/*.sh "$SF_TOOLS_DIR"/lib/*.sh "$SF_TOOLS_DIR"/phases/*/*.sh "$SF_TOOLS_DIR"/hooks/* "$SF_TOOLS_DIR"/tests/e2e/*.sh; do
+        [[ -f "$f" ]] && head -1 "$f" | grep -q '^#!.*sh' || continue
+        n=$((n + 1))
+        bad="${bad}$(awk "$awk_prog" "$f")"
+    done
+    [[ -z "$bad" ]] && pass "冒頭コメントのブロックに、# のない行がない（${n} 本）" || fail "冒頭コメントのブロックに、# のない行がない" "$bad"
+    # 検査自体が働くこと: # のない行を足したファイルは見つける
+    local t; t=$(mktemp)
+    printf '#!/bin/bash\n# ====\n# 題\n# ====\n# 説明\n    抜けた行\n# ====\n' > "$t"
+    [[ -n "$(awk "$awk_prog" "$t")" ]] && pass "検査は、# のない行を見つける" || fail "検査は、# のない行を見つける"
+    rm -f "$t"
+}
+
 test_is_real_github_actions() {
     echo ""
     echo -e "${CLR_HEAD}[TEST] is_real_github_actions: GITHUB_ACTIONS=true と、ランナーが設定する値がそろったときだけ Actions 上と判定する${CLR_RST}"
@@ -1997,6 +2016,7 @@ test_env_log
 test_is_gitbash
 test_detect_runtime
 test_is_real_github_actions
+test_header_comment_lines_commented
 test_is_reserved_org_alias
 test_open_browser_gitbash
 test_open_browser_wsl_quote

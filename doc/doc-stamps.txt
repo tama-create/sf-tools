@@ -100,7 +100,7 @@ site/reference/structure.html | bin/sf-hook.sh | 2813268542-3264 | b9b100a
 site/reference/structure.html | bin/sf-refresh.sh | 3748795163-8693 | b9b100a
 site/admin/setup.html | phases/init/01_check_env.sh | 830591585-2320 | b9b100a
 site/admin/setup.html | phases/init/02_project_info.sh | 350571697-2816 | b9b100a
-site/admin/setup.html | phases/init/03_repo_create.sh | 3458341808-3150 | b1695d4
+site/admin/setup.html | phases/init/03_repo_create.sh | 3280044469-3152 | 5139b93
 site/admin/setup.html | phases/init/05_setup_branches.sh | 591334992-1665 | b9b100a
 site/admin/setup.html | phases/init/08_initial_commit.sh | 2622503649-2834 | b9b100a
 site/admin/setup.html | phases/init/09_repo_rules.sh | 3398291496-3327 | b9b100a

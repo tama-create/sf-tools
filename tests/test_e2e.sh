@@ -1922,6 +1922,16 @@ CEOF
     assert_file_not_contains "$wf" "branches: [development]" "e2e.yml: push の絞り込み（branches）が残っていない"
     assert_file_not_contains "$wf" "  paths:"            "e2e.yml: push の絞り込み（paths）が残っていない（対象のパスの正本は tests/e2e/needs-e2e.sh）"
     assert_file_contains     "$wf" "  workflow_dispatch:" "e2e.yml: 手動で動かせる（rr の最初に、Claude が動かす）"
+    # sft_version は、npm の版・タグだけ受け付ける（URL などで npm 以外から入れさせない）。yml の正規表現そのものを取り出して確かめる
+    local _re _v
+    _re=$(awk '/SFT_VERSION" =~/{s=$0; sub(/.*=~ /,"",s); sub(/ \]\].*/,"",s); print s; exit}' "$wf")
+    [[ -n "$_re" ]] && pass "e2e.yml: sft_version の検査の正規表現がある" || fail "e2e.yml: sft_version の検査の正規表現がある"
+    for _v in next latest 1.4.0 1.4.0-dev.17 10.20.30-rc.1; do
+        [[ "$_v" =~ $_re ]] && pass "e2e.yml: sft_version に ${_v} を受け付ける" || fail "e2e.yml: sft_version に ${_v} を受け付ける"
+    done
+    for _v in "http://127.0.0.1:1/x.tgz" "file:../x" "git+https://github.com/o/r.git" "github:o/r" "1.4" "1.4.0 --foo" "next;id" "" "../x" "1.4.0-"; do
+        [[ "$_v" =~ $_re ]] && fail "e2e.yml: sft_version に「${_v}」を断る" || pass "e2e.yml: sft_version に「${_v}」を断る"
+    done
     assert_file_contains     "$wf" "  schedule:"          "e2e.yml: 定期実行は、そのまま残す"
     # e2e の対象のパス: リリース・削除の流れに関係しない 6 ファイルは、除外する（e2e は、1 回で、テスト用の組織の無料枠を約 40 分ぶん使うため）。
     #   対象のパスと除外の一覧の正本は tests/e2e/needs-e2e.sh。CLAUDE.md・dev-guide.md・dev-reference.md の説明（6 ファイルの名前）と、そろえておく

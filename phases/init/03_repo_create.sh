@@ -31,7 +31,7 @@
 #   - 可視性は、常に Private
 #   - sf-tools/templates/ が、雛形の唯一の正本（force-template リポジトリは廃止済み）
 #   - templates/ には、force-* にそのまま置くもの（同じ名前・同じ場所）だけを入れる。手順 4 は、除外なしで丸ごとコピーするため。
-    例外は gitignore.template だけ（npm が .gitignore を公開物に入れないため別の名前で持ち、コピーのあとに .gitignore へ戻す）。
+#     例外は gitignore.template だけ（npm が .gitignore を公開物に入れないため別の名前で持ち、コピーのあとに .gitignore へ戻す）。
 #     sf-refresh.sh が名前や場所を変えて使うコピー元（release/<ブランチ名>/ の雛形・.gitmessage の雛形）は、
 #     sf-tools/config/install/ に置く（tests/test_sf-refresh.sh の test_templates_only_force_files が確かめる）
 #   - core.longpaths=true は、この Phase でクローンしたときだけ付け、クローンの設定に残る（Windows のパスの長さの上限対策。

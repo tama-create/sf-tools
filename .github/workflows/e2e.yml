@@ -51,7 +51,7 @@ on:
         options: [development, main]
         default: development
       sft_version:
-        description: '空 = シェル版（今の通し検証）。入れると、sf-project だけ、公開した sft（npm の @tama-create/sf-tools。next または版）に差し替えて通す（TypeScript 版の確認。macOS のジョブは動かさない）'
+        description: '空 = シェル版（今の通し検証）。入れると、sf-project だけ、公開した sft（npm の @tama-create/sf-tools。next・latest・版（例 1.4.0-dev.17）だけ）に差し替えて通す（TypeScript 版の確認。macOS のジョブは動かさない）'
         type: string
         default: ''
   # 週 1 回、main（利用者が実際に受け取るもの）に対して動かす。コードを変えていない間の、外側の変化
@@ -122,6 +122,12 @@ jobs:
         env:
           SFT_VERSION: ${{ inputs.sft_version }}
         run: |
+          # npm の版（例 1.4.0-dev.17）か、タグ（next・latest）だけ受け付ける。URL・ファイル・git の指定は、npm 以外から
+          # コードを入れて、この環境の秘密（E2E_*）の下で動かせてしまうため断る（2026-12-07 のレビューの指摘）
+          if ! [[ "$SFT_VERSION" =~ ^(next|latest|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::sft_version は、next・latest・版（例 1.4.0-dev.17）だけ指定できます"
+            exit 1
+          fi
           dir="${RUNNER_TEMP}/sft"
           mkdir -p "$dir"
           cd "$dir"

@@ -181,3 +181,13 @@ export function layoutTiers(layers: number): Tier[] | null {
 
 /** 組織の ID の形式か（00D + 12〜15 文字）。取得できたものがこの形でなければ、取得できなかったものとして扱う */
 export const isOrgId = (id: string): boolean => /^00D[A-Za-z0-9]{12,15}$/.test(id);
+
+/**
+ * 鍵一式の場所の指定を、いま動いている OS の道具が読める形にする。鍵一式は、Git Bash の形（/c/home）で書かれていることがあり、
+ * Windows の Node は、そのままでは読めない。Windows だけ、/c/... を C:/... にする。それ以外・すでに C:/ の形のものは、そのまま
+ */
+export function nativePath(p: string, platform: string = process.platform): string {
+  if (platform !== "win32") return p;
+  const m = /^\/([a-zA-Z])(\/.*)?$/.exec(p);
+  return m === null ? p : `${(m[1] as string).toUpperCase()}:${m[2] ?? "/"}`;
+}

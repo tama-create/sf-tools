@@ -17,6 +17,7 @@ import {
   isValidSfdxUrl,
   layoutTiers,
   maskLine,
+  nativePath,
   newProjectName,
   parseFixture,
   tierAlias,
@@ -182,4 +183,14 @@ test("段階: 認証 URL・エイリアス・あるか・層数ごとの並び�
   assert.ok(isOrgId("00Daj00001GmISLEA3") && isOrgId("00Daj00001GmISL"));
   assert.equal(isOrgId("00Daj0000"), false);
   assert.equal(isOrgId("[REDACTED]"), false);
+});
+
+test("場所の指定: Windows だけ、Git Bash の形（/c/home）を C:/home にする。ほかの OS・すでに C:/ の形はそのまま", () => {
+  assert.equal(nativePath("/c/home", "win32"), "C:/home");
+  assert.equal(nativePath("/D/work/x", "win32"), "D:/work/x");
+  assert.equal(nativePath("/c", "win32"), "C:/");
+  assert.equal(nativePath("C:/home", "win32"), "C:/home");
+  assert.equal(nativePath("/home/me", "win32"), "/home/me", "ドライブ文字でない（2 文字以上）ものは、そのまま");
+  assert.equal(nativePath("/c/home", "darwin"), "/c/home");
+  assert.equal(nativePath("/c/home", "linux"), "/c/home");
 });

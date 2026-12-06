@@ -4,16 +4,24 @@ import { test } from "node:test";
 import {
   actionsAllowed,
   checkFixture,
+  E2E_ADMIN_ALIAS,
   guardEnv,
+  isOrgId,
   isTargetApex,
   isTargetEca,
   isTargetJwtDir,
   isTargetProject,
   isTargetRepo,
   isTargetTmp,
+  isTier,
   isValidSfdxUrl,
+  layoutTiers,
   maskLine,
   newProjectName,
+  parseFixture,
+  tierAlias,
+  tierAvailable,
+  tierUrl,
 } from "../e2e/guards.ts";
 
 const URL_OK = "force://PlatformCLI::5Aep861abcDEF@example.my.salesforce.com";
@@ -129,4 +137,49 @@ test("秘密の伏せ字: 鍵一式の値・認証 URL のリフレッシュト�
   assert.doesNotMatch(maskLine(`url ${URL_OK}`, env), /5Aep861abcDEF/);
   assert.doesNotMatch(maskLine("ghp_abcdefghijklmnop1234", {}), /abcdefghijklmnop1234/);
   assert.equal(maskLine("何もない行", env), "何もない行");
+});
+
+test("鍵一式のファイル: KEY=VALUE・引用符・コメント・export を読む。コマンドは実行しない", () => {
+  const text = [
+    "# 見出し",
+    "E2E_OWNER=my-org   # コメント",
+    'E2E_HOME_ROOT="/c/home"',
+    "E2E_GH_USER='me'",
+    "export E2E_PAT_TOKEN=ghp_x#notcomment",
+    "  E2E_SLACK_CHANNEL_ID=C1  ",
+    "$(rm -rf /)",
+    "bad line",
+    "",
+  ].join("\n");
+  assert.deepEqual(parseFixture(text), {
+    E2E_OWNER: "my-org",
+    E2E_HOME_ROOT: "/c/home",
+    E2E_GH_USER: "me",
+    E2E_PAT_TOKEN: "ghp_x#notcomment",
+    E2E_SLACK_CHANNEL_ID: "C1",
+  });
+  assert.deepEqual(parseFixture("A=1\r\nB=2\r\n"), { A: "1", B: "2" });
+});
+
+test("段階: 認証 URL・エイリアス・あるか・層数ごとの並び・組織 ID の形式", () => {
+  const env = { E2E_SFDX_AUTH_URL: URL_OK, E2E_SFDX_AUTH_URL_STG: URL_OK };
+  assert.equal(tierUrl(env, "main"), URL_OK);
+  assert.equal(tierUrl(env, "develop"), "");
+  assert.equal(tierUrl(env, "prod"), null);
+  assert.deepEqual(
+    [tierAlias("main"), tierAlias("staging"), tierAlias("develop"), tierAlias("x")],
+    [E2E_ADMIN_ALIAS, `${E2E_ADMIN_ALIAS}-stg`, `${E2E_ADMIN_ALIAS}-dev`, null],
+  );
+  assert.deepEqual(
+    [tierAvailable(env, "main"), tierAvailable(env, "staging"), tierAvailable(env, "develop"), tierAvailable(env, "x")],
+    [true, true, false, false],
+  );
+  assert.deepEqual(
+    [layoutTiers(1), layoutTiers(2), layoutTiers(3), layoutTiers(4)],
+    [["main"], ["staging", "main"], ["develop", "staging", "main"], null],
+  );
+  assert.ok(isTier("staging") && !isTier("prod"));
+  assert.ok(isOrgId("00Daj00001GmISLEA3") && isOrgId("00Daj00001GmISL"));
+  assert.equal(isOrgId("00Daj0000"), false);
+  assert.equal(isOrgId("[REDACTED]"), false);
 });

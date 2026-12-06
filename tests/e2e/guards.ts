@@ -102,3 +102,82 @@ export function maskLine(line: string, env: Env): string {
   out = out.replace(/(force:\/\/[^:@ ]*:[^:@ ]*:)[^@ ]*@/g, "$1***masked***@");
   return maskSecrets(out);
 }
+
+// ------------------------------------------------------------------------------
+// 鍵一式のファイルの読み取り・段階（main / staging / develop）ごとのテスト用組織
+// ------------------------------------------------------------------------------
+
+/** 削除・一覧用にログインするときの一時エイリアス（main）。staging は -stg・develop は -dev を付ける */
+export const E2E_ADMIN_ALIAS = "sf-tools-e2e-admin";
+
+export type Tier = "main" | "staging" | "develop";
+const TIERS: readonly string[] = ["main", "staging", "develop"];
+export const isTier = (name: string): name is Tier => TIERS.includes(name);
+
+/**
+ * 鍵一式のファイル（KEY=VALUE の行。# 以降はコメント。値は '…' か "…" で囲んでもよい）を、読む。
+ * シェルの source と違い、コマンドは実行しない（読み取りだけ）。行の形が違うものは、読み飛ばす
+ */
+export function parseFixture(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "").trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const m = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
+    if (m === null) continue;
+    let value = (m[2] as string).trim();
+    const quoted = /^(["'])(.*?)\1/.exec(value);
+    // 囲んだ値は、閉じる引用符までを値にする（あとのコメントは捨てる）。囲んでいない値は、空白＋# からをコメントとして捨てる
+    value = quoted !== null ? (quoted[2] as string) : value.replace(/\s+#.*$/, "");
+    out[m[1] as string] = value;
+  }
+  return out;
+}
+
+/** 段階の認証 URL（なければ空）。不明な段階は null */
+export function tierUrl(env: Env, tier: string): string | null {
+  switch (tier) {
+    case "main":
+      return env.E2E_SFDX_AUTH_URL ?? "";
+    case "staging":
+      return env.E2E_SFDX_AUTH_URL_STG ?? "";
+    case "develop":
+      return env.E2E_SFDX_AUTH_URL_DEV ?? "";
+    default:
+      return null;
+  }
+}
+
+/** 段階の、管理用ログインのエイリアス。不明な段階は null */
+export function tierAlias(tier: string): string | null {
+  switch (tier) {
+    case "main":
+      return E2E_ADMIN_ALIAS;
+    case "staging":
+      return `${E2E_ADMIN_ALIAS}-stg`;
+    case "develop":
+      return `${E2E_ADMIN_ALIAS}-dev`;
+    default:
+      return null;
+  }
+}
+
+/** その段階のテスト用組織が、鍵一式にあるか */
+export const tierAvailable = (env: Env, tier: string): boolean => (tierUrl(env, tier) ?? "") !== "";
+
+/** 通し検証で使う段階の一覧（develop → staging → main の順）。層数は 1（main）・2（+ staging）・3（+ develop）。それ以外は null */
+export function layoutTiers(layers: number): Tier[] | null {
+  switch (layers) {
+    case 1:
+      return ["main"];
+    case 2:
+      return ["staging", "main"];
+    case 3:
+      return ["develop", "staging", "main"];
+    default:
+      return null;
+  }
+}
+
+/** 組織の ID の形式か（00D + 12〜15 文字）。取得できたものがこの形でなければ、取得できなかったものとして扱う */
+export const isOrgId = (id: string): boolean => /^00D[A-Za-z0-9]{12,15}$/.test(id);

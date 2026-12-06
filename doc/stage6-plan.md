@@ -1,0 +1,67 @@
+# 段階 6（切り替え）の作業計画
+
+> 2026-12-06 作成。設計の正本は `doc/rebuild-design.md` の 11 章。ここは、その実施の順序・棚卸し・各段階の「終わった」の条件を書く。
+> 方針（2026-12-06 決定）: **先に TypeScript の道具と CI を揃え、最後にシェルを消す。** それまで、シェルを消さず、rr（main への配布）も止めたままにする。
+
+## 1. 棚卸し（2026-12-06 時点）
+
+### 1.1 消すシェルのファイル（git 管理で 150 本）
+
+| 場所 | 本数 | 内容 |
+|---|---|---|
+| `bin/` | 20 | シェル版のコマンド（`sf-*.sh`）。TS 版は `sft`（`src/commands/`） |
+| `lib/` | 15 | 共通ライブラリ。TS 版は `src/core/`・`src/io/` |
+| `phases/` | 34 | `sf-project.sh` などの部品 |
+| `tests/` | 81 | シェルの単体テスト 69・e2e の道具 10・結合テストの部品 2 |
+
+### 1.2 TypeScript に移す開発の道具（5,094 行）
+
+| 道具 | 行数 | 役割 | 移し先の案 |
+|---|---|---|---|
+| `tests/e2e/lib.sh` | 1,072 | e2e の共通部品 | `tests/e2e/lib.ts` |
+| `tests/e2e/scenario.sh` | 1,222 | 実環境のシナリオ | `tests/e2e/scenario.ts` |
+| `tests/e2e/run.sh` | 935 | 通し検証の本体 | `tests/e2e/run.ts` |
+| `tests/e2e/bootstrap.sh` | 346 | e2e の土台づくり | `tests/e2e/bootstrap.ts` |
+| `tests/e2e/doctor.sh` | 249 | e2e を動かせる環境の確認 | `tests/e2e/doctor.ts` |
+| `tests/e2e/cleanup.sh`・`ci-*.sh` | 248 | 後始末・CI の準備・通知 | `tests/e2e/*.ts` |
+| `tests/e2e/needs-e2e.sh` | 76 | rr の前の「e2e が要るか」の判定 | `tools/needs-e2e.ts`（対象のパスを TS 版に合わせる） |
+| `tests/docs-stamp.sh` | 150 | 文書の印の確認・更新 | `tools/docs-stamp.ts` |
+| `tests/run_tests.sh` | 663 | テストの実行（分割・変更分だけ） | `npm test` と `node --test` に置き換え（分割は CI のマトリクス） |
+
+実行は `node <ファイル>.ts`（Node 24 は型を取り除いて動かせる）。外部のパッケージは増やさない。
+
+### 1.3 CI の切り替え
+
+- `test.yml`: シェルの全件テスト（3 OS・分割）と shellcheck → 削除。TS の検査は `test-ts.yml` に集約済み。
+- `e2e.yml`: シェルの道具を呼んでいる → TS の道具を呼ぶ形に書き換え。
+- 必須チェック（Ruleset `protect-main` の 11 個）の名前が、ジョブ名と一致している必要がある（`doc/dev-reference.md` 9.5）。シェルのジョブを消すときは、Ruleset も同時に更新する。
+
+### 1.4 雛形・文書
+
+- `templates/`（シェル版のワークフロー）→ `templates-ts/` に入れ替える（設計 4.6）。入れ替えるまで、シェル版の `sf-project.sh` は `templates/` を読む。
+- `CLAUDE.md`・`README.md`・`doc/*.md`・`site/`・`templates` の `CLAUDE.md`・`AGENTS.md` を TS 版の言葉に書き直す。
+
+## 2. 順序
+
+| 順 | 作業 | 終わった条件 |
+|---|---|---|
+| A | 小さい道具を移す: `needs-e2e`・`docs-stamp` | TS 版が動き、テストがあり、CLAUDE.md・文書がそれを指す |
+| B | `tests/run_tests.sh` を `npm test` に集約し、CI を TS のみで緑にする（シェルのテストは、まだ消さない） | `test-ts.yml` だけで、3 OS が緑 |
+| C | e2e の道具を移す（lib → bootstrap・doctor・cleanup → run → scenario）。1 本ごとに、実機で動きを確かめる | TS 版の e2e が、テスト用の組織で緑（121 件以上） |
+| D | `e2e.yml` を TS の道具に切り替える | Actions の e2e が緑 |
+| E | `templates/` を `templates-ts/` に入れ替える | `sft project create`・`update-workflows`・e2e が緑 |
+| F | force-test-win・force-test-mac を `sft project upgrade` で新しい作りにする | 2 つの実機で、1 日の作業（check → dryrun → deploy → Push & PR）が通る |
+| G | シェルの 150 本と、`test.yml`・shellcheck・`.shellcheckrc` を消す。Ruleset の必須チェックを更新する | リポジトリのシェルが 0 本（雛形の `.git/hooks` の数行を除く） |
+| H | 文書・CLAUDE.md・AGENTS.md を書き直す | 文書の印の検査が緑 |
+| I | 1.0.0 の公開の準備（`private` を外す・版・`latest` の札・包みの中身を目で確かめる）。**公開は TAMAさんの操作** | 公開の直前の状態まで用意して報告 |
+
+- A〜E は、シェルの毎日の使い方を壊さない（足すだけ・読み先を変えるだけ）。
+- F は、実機（組織）に触れる。変える前に、変更内容を TAMAさんに見せる。
+- G と I は、取り戻しにくい。G は F の確認のあと、I は G のあとに、それぞれ別の確認を取る。
+- 各区切り（A・C・E・G）で、独立した確認（レビュー）を入れる。
+
+## 3. 注意
+
+- e2e は、テスト用の組織の Actions の無料枠（月 2,000 分）を使う。C・D の確認は、手元で必要な分だけ動かし、Actions の e2e は、D の終わりと E・F の終わりにだけ動かす。
+- 手元の Windows は、プロセスの起動が 1 回約 1 秒かかる。e2e の移し替えでは、呼び出しを同時に動かせるところを同時にする。
+- 移し替えの途中で、シェル版の e2e が必要になった場合に備えて、G まではシェルの道具を消さない。

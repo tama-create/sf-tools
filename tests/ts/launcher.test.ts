@@ -210,7 +210,7 @@ test("項目は、表の menu の順。VS Code では切り替えの組を出さ
   const box = fakeToolbox().box;
   assert.deepEqual(
     launcherItems(commands, box).map((i) => i.label),
-    ["Check", "Dryrun", "Deploy", "Push", "SwitchOrg"],
+    ["Check", "Dryrun", "Deploy", "Push & PR", "SwitchOrg"],
   );
   const vs = fakeToolbox(undefined, [], { TERM_PROGRAM: "vscode" }).box;
   assert.equal(

@@ -1,7 +1,7 @@
 // ランチャーの Branch の行: 判定が失敗した・終わらなかったとき、「確かめています」のまま残さず、理由を出す
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makePaint, parseGitStatus, parseNextError, statusLines } from "../../src/core/launcher-status.ts";
+import { makePaint, parseGitStatus, parseNextError, parsePrevStatus, statusLines } from "../../src/core/launcher-status.ts";
 import { type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 
@@ -101,4 +101,26 @@ test("ランチャー: 開く前に始めた判定を引き継ぐ（もう一度
   const text = t.err.join("\n");
   assert.match(text, /確かめています/);
   assert.match(text, /▸ main/); // 終わったら、入力を待ったまま、描き直す
+});
+
+test("前回の結果: 同じブランチで 1 日以内なら、先端が違っても出す（判定中・判定後の注記つき）。別のブランチ・古いものは出さない", () => {
+  const NOW = 1_800_000_000_000;
+  const old = "c".repeat(40);
+  const file = (branch: string, at: number) =>
+    `HEAD=${old}\nBRANCH=${branch}\nAT=${at}\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n`;
+  assert.equal(parsePrevStatus(file("JOB-1", NOW - 1000), "JOB-1", NOW)?.next, "staging");
+  assert.equal(parsePrevStatus(file("JOB-2", NOW - 1000), "JOB-1", NOW), null); // 別のブランチ
+  assert.equal(parsePrevStatus(file("JOB-1", NOW - 25 * 3600 * 1000), "JOB-1", NOW), null); // 古すぎる
+  assert.equal(parsePrevStatus(file("JOB-1", NOW + 5000), "JOB-1", NOW), null); // 未来の時刻
+  assert.equal(parsePrevStatus(`HEAD=${old}\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n`, "JOB-1", NOW), null); // 印がない
+  const prev = parsePrevStatus(file("JOB-1", NOW - 1000), "JOB-1", NOW);
+  const checking = statusLines({ ...base, nextStatus: file("JOB-1", NOW - 1000), prev, checking: true }, plain);
+  assert.match(checking.lines[1] ?? "", /✓ develop ⇒ ▸ staging \(次のPR\) ⇒ × main {2}（前回の結果。更新中…）/);
+  assert.equal(checking.wantCheck, true);
+  const idle = statusLines({ ...base, nextStatus: file("JOB-1", NOW - 1000), prev }, plain);
+  assert.match(idle.lines[1] ?? "", /（前回の結果）$/);
+  // 今の先端の判定が失敗しているときは、前回の結果より理由を優先する
+  const failed = statusLines({ ...base, nextStatus: null, prev, error: "手元が違います" }, plain);
+  assert.match(failed.lines[1] ?? "", /確認できません: 手元が違います/);
+  assert.doesNotMatch(failed.lines[1] ?? "", /前回の結果/);
 });

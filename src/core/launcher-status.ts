@@ -145,6 +145,21 @@ export function parseNextError(text: string | null, head: string): string {
   return t.length > 100 ? `${t.slice(0, 100)}…` : t;
 }
 
+const PREV_MAX_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 前回の結果（先端のコミットが今と違うもの）。同じブランチ（BRANCH=）で、1 日以内（AT=）のものだけ。
+ * 起動の直後に、前回の結果を出して、判定が終われば差し替えるために使う（形・段階の検査は parseNextStatus と同じ）
+ */
+export function parsePrevStatus(text: string | null, branch: string, nowMs: number): NextStatus | null {
+  if (text === null || branch === "") return null;
+  const kv = keyValues(text);
+  const at = Number(kv.get("AT") ?? "");
+  if (kv.get("BRANCH") !== branch || !Number.isFinite(at) || nowMs - at < 0 || nowMs - at > PREV_MAX_MS) return null;
+  const head = kv.get("HEAD") ?? "";
+  return /^[0-9a-f]{7,64}$/.test(head) ? parseNextStatus(text, head) : null;
+}
+
 /** sf-tools/logs/next-status.txt を読む。先端のコミットと違う・形が違う（段階は 10 個まで・PR は 9 桁まで）ときは null */
 export function parseNextStatus(text: string | null, head: string): NextStatus | null {
   if (text === null || head === "") return null;
@@ -173,6 +188,8 @@ export type StatusInput = {
   envBranches: readonly string[];
   /** 裏の判定が動いているか */
   checking: boolean;
+  /** 前回の結果（先端のコミットは違う）。今の結果が出るまで、「前回の結果」として出す。なければ省略 */
+  prev?: NextStatus | null;
   /** 裏の判定が終わらなかった・失敗したときの理由（なければ空・省略）。「確かめています」のまま残さず、理由を出す */
   error?: string;
   /** 使える前回の結果があっても、判定をやり直すか（Enter の再表示）。前回の結果は、待つあいだ出し続ける */
@@ -209,8 +226,14 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
   let st = parseNextStatus(input.nextStatus, input.git.head);
   // 判定は対象のファイルの中身にもよる。先端のコミットが同じでも、空・空でないが変わっていたら、古い結果は使わない
   if (st && input.targetsEmpty != null && st.skipped !== input.targetsEmpty) st = null;
+  // 今の先端の結果がなければ、前回の結果（同じブランチ・1 日以内）を出す。今の先端の判定が失敗しているときは、その理由を優先する
+  let usedPrev = false;
+  if (!st && input.prev && !((input.error ?? "") !== "" && !input.checking)) {
+    st = input.prev;
+    usedPrev = true;
+  }
   let rel: string;
-  let wantCheck = false;
+  let wantCheck = usedPrev;
   if (st && input.refresh) wantCheck = true; // 前回の結果を出しながら、裏で判定し直す
   if (st?.skipped) {
     rel = `出すものなし（ターゲットファイル sf-tools/release/${branch}/ が空）`;
@@ -238,7 +261,8 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
         ? paint.yellow(`（確認できません: ${why}）`) + paint.dim(" Enter で確かめ直す")
         : ask;
   }
-  if (st && input.checking) rel += `  ${paint.dim("（更新中…）")}`;
+  if (st && input.checking) rel += `  ${paint.dim(usedPrev ? "（前回の結果。更新中…）" : "（更新中…）")}`;
+  else if (usedPrev) rel += `  ${paint.dim("（前回の結果）")}`;
   lines.push(`${PAD}Branch: ${rel}`);
   return { lines, wantCheck };
 }

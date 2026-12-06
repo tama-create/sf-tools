@@ -2,7 +2,7 @@
 // （doc/rebuild-design.md 11.2 の段階 2。規則の正本は doc/one-way-promotion-design.md 3.2）。読み取りのみ（組織・GitHub を変えない）。
 // 判定は promote.ts。ここは、gh・git から事実を集めて、判定に渡す（外との出入りは、道具の箱だけを通す: 7.2）。
 // 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json] [--quick]
-// --quick: 表示用。R2（積み重ね。マージ済みの PR ごとに gh・git を呼ぶため遅い）を省く。次の段階・PR の有無・対象が空かだけを求める
+// --quick: 表示用。R2（積み重ね。マージ済みの PR ごとに gh・git を呼ぶため遅い）を省く。直近 60 秒以内に取得していれば、git fetch も省く（sf-tools/logs/last-fetch.txt）。次の段階・PR の有無・対象が空かだけを求める
 // --tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印（R1）を求める（R2 は、対象が空のため見ない）。
 //   マージ後の「印だけ付ける」ジョブ用: マージ後は PR の先端が出し先の祖先になり、差分で変更を読めないため、呼ぶ側が API で確かめた結果として受け取る。確認は増える側にだけ働く
 // 終了コード: 0 = すべて満たす（またはスキップ）／ 1 = 破った／ 2 = 判断できない（R0）。--json の形は、シェル版と同じ（凍結: 4.7）
@@ -38,6 +38,9 @@ export type PromoteDeps = {
 };
 
 const BRANCH_LIST_FILE = "sf-tools/config/branches.txt";
+/** 表示用の判定（--quick）が、直近に取得した時刻（ミリ秒）と手元のブランチを残すファイル（git 管理外）。60 秒以内なら、git fetch を省く */
+const FETCH_STAMP = "./sf-tools/logs/last-fetch.txt";
+const FETCH_FRESH_MS = 60_000;
 
 /** 起動でき、終了コードが 0 だったか（起動できなかったときは null） */
 function succeeded(r: { code: number; stdout: string } | null): r is { code: number; stdout: string } {
@@ -161,13 +164,24 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
     const originP = originRepo(box);
     const headP = git("rev-parse", "HEAD");
     const symP = mode === "plan" ? git("symbolic-ref", "--quiet", "--short", "HEAD") : null;
-    const fetchMainP = git("fetch", "--quiet", "origin", "main");
+    // 表示用（--quick）は、直近 60 秒以内に取得していたら、取得を省く（Windows は 1 回 3 秒前後かかる）。取得した時刻と手元のブランチは FETCH_STAMP に残す
+    const nowMs = box.clock.now().getTime();
+    const stamp = quick && mode === "plan" && box.files.exists(FETCH_STAMP) ? box.files.readText(FETCH_STAMP).split("'+B+'n") : [];
+    const mainFresh = stamp.length >= 2 && nowMs - Number(stamp[0]) >= 0 && nowMs - Number(stamp[0]) < FETCH_FRESH_MS;
+    const skipped = { code: 0, stdout: "" };
+    const fetchMainP = mainFresh ? Promise.resolve(skipped) : git("fetch", "--quiet", "origin", "main");
     // 手元のブランチの取得も、同時に始める（環境ブランチのときは、使わずに捨てる）
     const fetchBranchP =
       symP === null
         ? null
         : symP
-            .then((r) => (r.code === 0 ? git("fetch", "--quiet", "origin", r.stdout.trim()) : { code: 1, stdout: "" }))
+            .then((r) =>
+              r.code !== 0
+                ? { code: 1, stdout: "" }
+                : mainFresh && stamp[1] === r.stdout.trim()
+                  ? skipped
+                  : git("fetch", "--quiet", "origin", r.stdout.trim()),
+            )
             .catch(() => ({ code: 1, stdout: "" }));
     for (const q of [insideP, originP, headP, symP, fetchMainP, fetchBranchP]) q?.catch(() => undefined); // 待たないうちの失敗を、未処理にしない
     await must(insideP, "Git リポジトリの中ではありません。");
@@ -416,6 +430,14 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
         fetchBranchP ?? git("fetch", "--quiet", "origin", result.branch),
         `origin の ${result.branch} を取得できません（push していない可能性があります）。`,
       );
+      if (quick && !mainFresh) {
+        try {
+          box.files.makeDir("./sf-tools/logs");
+          box.files.writeText(FETCH_STAMP, `${nowMs}'+B+'n${result.branch}'+B+'n`);
+        } catch {
+          // 省くための印のため、書けなくても続ける
+        }
+      }
       // 開いている PR は、全段階分を 1 回で取り、段階の判定（印の確認）と同時に動かす
       const openP = gh(
         "pr",

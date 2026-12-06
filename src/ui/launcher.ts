@@ -13,6 +13,7 @@ import {
   makePaint,
   parseGitStatus,
   parseNextError,
+  parsePrevStatus,
   statusLines,
   targetOrg,
   uncommittedTargets,
@@ -131,6 +132,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         org: targetOrg(readOrNull(box, ".sf/config.json")),
         apexlog: readOrNull(box, "logs/apex/.status"),
         nextStatus: nextStatusText, // 判定し直すあいだも、前回の結果を出す（「更新中」を添える）
+        prev: parsePrevStatus(nextStatusText, git.branch, box.clock.now().getTime()),
         error: parseNextError(nextStatusText, git.head) || (timedOut ? "時間切れ（判定が終わりませんでした）" : ""),
         targetsEmpty: empty,
         uncommitted: uncommittedTargets(statusText, git.branch),

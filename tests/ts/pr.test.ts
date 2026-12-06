@@ -119,7 +119,7 @@ test("develop 済みなら、次は staging（前の段階の動作確認を聞�
   assert.match(asked[0] ?? "", /^develop の組織で、動作を確かめ終えましたか？ staging にPRを出しますか？/);
   assert.equal(w.opened.length, 0);
   const status = w.files.get("./sf-tools/logs/next-status.txt") ?? "";
-  assert.match(status, /^HEAD=a+\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n$/);
+  assert.match(status, /^HEAD=a+\nBRANCH=feat\nAT=\d+\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n$/);
 });
 
 test("--status: 表示も確認もせず、結果だけ書く", async () => {

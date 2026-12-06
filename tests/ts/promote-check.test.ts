@@ -314,3 +314,19 @@ test("PR: 対象のファイルの片方だけがなくても、あるほうで�
   assert.equal(e.code, 0);
   assert.equal(e.json?.skipped, true);
 });
+
+test("--plan --quick: 直近 60 秒以内に取得していたら、git fetch を省く（--quick でないときは、必ず取得する）", async () => {
+  const s = setup({ currentBranch: "feat", marks: { [HEAD]: ["develop"] } }, TARGETS);
+  const fetches = () => s.calls.filter((c) => c.command === "git" && c.args[0] === "fetch").length;
+  assert.equal((await run(["--plan", "--json", "--quick"], s)).code, 0);
+  assert.equal(fetches(), 2); // main と、手元のブランチ
+  assert.ok(s.files.has("./sf-tools/logs/last-fetch.txt"));
+  assert.equal((await run(["--plan", "--json", "--quick"], s)).code, 0);
+  assert.equal(fetches(), 2); // 省いた
+  assert.equal((await run(["--plan", "--json"], s)).code, 0);
+  assert.equal(fetches(), 4); // 表示用でなければ、必ず取得する
+  // 古い印・別のブランチでは省かない
+  s.files.set("./sf-tools/logs/last-fetch.txt", "1\nfeat\n");
+  assert.equal((await run(["--plan", "--json", "--quick"], s)).code, 0);
+  assert.equal(fetches(), 6);
+});

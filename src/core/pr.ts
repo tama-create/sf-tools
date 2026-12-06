@@ -144,7 +144,7 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
       box.files.makeDir("./sf-tools/logs");
       box.files.writeText(
         NEXT_STATUS_FILE,
-        `HEAD=${head.stdout.trim()}\nNEXT=${plan.next}\nPR=${plan.prOpen}\nSKIPPED=${plan.skipped}\nTIERS=${plan.tiers.join(" ")}\n`,
+        `HEAD=${head.stdout.trim()}\nBRANCH=${current}\nAT=${box.clock.now().getTime()}\nNEXT=${plan.next}\nPR=${plan.prOpen}\nSKIPPED=${plan.skipped}\nTIERS=${plan.tiers.join(" ")}\n`,
       );
       statusWritten = true;
     } catch {

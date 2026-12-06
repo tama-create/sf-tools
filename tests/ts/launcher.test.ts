@@ -125,7 +125,7 @@ test("番号で動かし、結果を 1 行で出し、メニューに戻る。�
   assert.match(text, /\[1\] Check {7}c/);
   assert.match(text, /\n {2}──────────\n {2}\[3\] SwitchOrg/);
   assert.match(text, /終了しました/);
-  assert.equal(t.prompts.filter((p) => p.includes("番号を入力 (1-3 / q で終了)")).length, 6);
+  assert.equal(t.prompts.filter((p) => p.includes("番号を入力 (1-3 / Enter で再表示 / q で終了)")).length, 6);
 });
 
 test("入力の終わりで 0。引数・force-* の外は 1", async () => {
@@ -172,6 +172,31 @@ test("裏の判定: 先端ごとに 1 回だけ頼み、終わったら、入力
   const text = t.err.join("\n");
   assert.match(text, /確かめています/);
   assert.equal(t.prompts.length, 1); // 描き直しても、入力は待ったまま
+});
+
+test("Enter だけ: メニューを描き直し、保存した結果があっても判定し直す。項目は動かさない", async () => {
+  for (const enter of ["", "\r"]) {
+    const t = gitBox([enter, "q"]);
+    t.files.set("sf-tools/logs/next-status.txt", `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop main\n`);
+    let started = 0;
+    const log: string[] = [];
+    const startPrStatus = async () => {
+      started++;
+    };
+    const code = await runLauncher([], t.box, {
+      items: items(log),
+      folderName: "force-x",
+      color: false,
+      tick: () => never(),
+      startPrStatus,
+    });
+    assert.equal(code, 0);
+    assert.equal(started, 1);
+    assert.deepEqual(log, []);
+    const text = t.err.join("\n");
+    assert.equal(text.match(/>> LAUNCHER <</g)?.length, 2);
+    assert.match(text, /確かめています/);
+  }
 });
 
 test("項目は、表の menu の順。VS Code では切り替えの組を出さない", () => {

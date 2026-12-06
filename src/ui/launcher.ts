@@ -1,6 +1,8 @@
 // ランチャー（sft を引数なしで、force-* の中で打ったときのメニュー）。phases/start/launcher.sh の移し先（doc/rebuild-design.md 6.1）。
 // 項目は、サブコマンドの表（menu を持つもの）から作る。番号のキーを押すとすぐ動き（Enter は要らない）、終わるとメニューに戻る。
 // q と入力の終わりで終了（0）。範囲外の数字・ほかのキーは聞き直す。Ctrl+C は、メニューの中では無効（誤って閉じない: 6.3）。
+// 何も打たずに Enter: メニューを描き直し、裏の判定をやり直す（PR のマージは先端のコミットを変えないため、保存した結果では次の段階に変わらない）。
+// 判定が動いているあいだの Enter は、描き直すだけ（2 つ同時には動かさない）。
 // 見出し（core/launcher-status.ts）は、メニューを描くたびに作る。入力を 5 秒ずつ待ち、デバッグログの状態（準備中・取得中）が
 // 変わった・裏の判定（sft pr --status）が終わったら、コマンドを動かさずに描き直す（待っている入力は、そのまま続ける）。
 // 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
@@ -52,11 +54,13 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
   }
   const { items } = deps;
   const prNumber = items.findIndex((i) => i.name === "pr") + 1;
-  const prompt = `  番号を入力 (1-${items.length} / q で終了): `;
+  const prompt = `  番号を入力 (1-${items.length} / Enter で再表示 / q で終了): `;
   /** 裏の判定を最後に頼んだときの、先端のコミットと対象のファイルの空・空でない */
   let checkedKey = "";
   let checking = false;
   let checkDone = false;
+  /** Enter で頼まれた判定のやり直し（次に描くとき、保存した結果を使わずに判定する） */
+  let recheck = false;
 
   const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
   const targetsEmpty = (branch: string): boolean | null => {
@@ -81,12 +85,15 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     const git = parseGitStatus(statusText);
     const empty = targetsEmpty(git.branch);
     const key = `${git.head} ${empty}`;
+    const fresh = recheck && !checking && deps.startPrStatus !== null;
+    if (fresh) checkedKey = "";
+    recheck = false;
     const { lines, wantCheck } = statusLines(
       {
         git,
         org: targetOrg(readOrNull(box, ".sf/config.json")),
         apexlog: readOrNull(box, "logs/apex/.status"),
-        nextStatus: readOrNull(box, "sf-tools/logs/next-status.txt"),
+        nextStatus: fresh ? null : readOrNull(box, "sf-tools/logs/next-status.txt"),
         targetsEmpty: empty,
         uncommitted: uncommittedTargets(statusText, git.branch),
         envBranches: envBranches(),
@@ -122,7 +129,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     let shown = apexlogState(readOrNull(box, "logs/apex/.status"));
     let pending = box.input.readKey(prompt);
     let chosen: LauncherItem | null = null;
-    while (chosen === null) {
+    while (chosen === null && !recheck) {
       const got = await Promise.race([pending.then((key) => ({ key })), deps.tick().then(() => null)]);
       if (got === null) {
         // 待ち切れ: 準備中・取得中の状態が変わった・裏の判定が終わったら、描き直す（本数・期限の更新では描き直さない）
@@ -146,11 +153,16 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         err("");
         return 0;
       }
+      if (key === "" || key === "\r" || key === "\n") {
+        recheck = true;
+        continue;
+      }
       const n = /^[1-9]$/.test(key) ? Number(key) : 0;
       const item = n >= 1 && n <= items.length ? items[n - 1] : undefined;
       if (item) chosen = item;
       else pending = box.input.readKey(prompt); // 範囲外・ほかのキー・Ctrl+C は聞き直す
     }
+    if (chosen === null) continue; // Enter: 描き直す
     err("");
     err(paint.green(`  ▶ sft ${chosen.name}`));
     err("");

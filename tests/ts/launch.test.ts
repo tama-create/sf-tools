@@ -9,6 +9,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { decidePlan, PACKAGE_NAME, type PinFacts, REGISTRY_PREFIX } from "../../src/core/delegate.ts";
+import { launchInClone } from "../../src/io/job-deps.ts";
 import { CTRL_C } from "../../src/io/keys.ts";
 import { readVersion } from "../../src/io/package-version.ts";
 import { findPinnedProject } from "../../src/io/pinned-project.ts";
@@ -478,4 +479,26 @@ test("本物の起動: 固定のない場所では全体の版が動く。版が
     assert.match(error.stderr ?? "", /固定した版/);
     return true;
   });
+});
+
+test("sft job のクローン後: 固定した版へ、引数なしで渡す（job の引数は残さない）", async () => {
+  const p = makeProject("job-clone");
+  const cwd = process.cwd();
+  const argv = [...process.argv];
+  const delegated = process.env[DELEGATED];
+  const loaded: { entry: string; args: string[] }[] = [];
+  try {
+    process.argv.splice(2, process.argv.length, "job", "--name", "X");
+    const code = await launchInClone(fakeToolbox().box, p.project, async (entry) => {
+      loaded.push({ entry, args: process.argv.slice(2) });
+      return 0;
+    });
+    assert.equal(code, 0);
+    assert.deepEqual(loaded, [{ entry: realpathSync.native(p.entry), args: [] }]);
+  } finally {
+    process.chdir(cwd);
+    process.argv.splice(0, process.argv.length, ...argv);
+    if (delegated === undefined) delete process.env[DELEGATED];
+    else process.env[DELEGATED] = delegated;
+  }
 });

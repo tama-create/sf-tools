@@ -161,7 +161,8 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
       const n = /^[1-9]$/.test(key) ? Number(key) : 0;
       const item = n >= 1 && n <= items.length ? items[n - 1] : undefined;
       if (item) chosen = item;
-      else if (/^[ -~]$/.test(key)) pending = box.input.readKey(prompt); // 範囲外の文字は、打った文字を出して、聞き直す
+      else if (/^[ -~]$/.test(key))
+        pending = box.input.readKey(prompt); // 範囲外の文字は、打った文字を出して、聞き直す
       else pending = box.input.readKey(""); // 矢印・端末からの通知・Ctrl+C など、文字でないものは、黙って読み捨てる（プロンプトを重ねない）
     }
     if (chosen === null) continue; // Enter: 描き直す

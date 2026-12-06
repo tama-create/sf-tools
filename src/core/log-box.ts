@@ -5,6 +5,11 @@
 //   - 外のコマンドは、[CMD] の行（引数）と、[OUT] の行（出力）と、終了コードを書く（画面には出さない）
 //   - 伏せ字: maskSecrets に加えて、--client-id の値（コンシューマーキー）を伏せる。標準入力に渡した値（Token など）は書かない
 //   - ログが書けなくても、コマンドは止めない（ログは補助）
+//   - 毎日のコマンド（check・dryrun・deploy・release・push・pr）は commandLogged で、sf-tools/logs/<サブコマンド>.log に残す。
+//     書くのは、画面に出した行（標準出力・標準エラー）と、[CMD] の行と、終了コードだけ。外のコマンドの出力は書かない
+//     （画面に出さない応答には、接続の確認の中身など、形の分からない秘密がありうるため）
+
+import type { Command } from "./command.ts";
 import { fileLine, type LogLevel, prefixLines, stripTermCodes, timestamp } from "./log-format.ts";
 import { maskSecrets } from "./mask.ts";
 import type { Toolbox } from "./toolbox.ts";
@@ -32,7 +37,20 @@ export function logEntry(ts: string, line: string): string | null {
   return fileLine(ts, level, level === "HEADER" ? text.trim() : text);
 }
 
-export function fileLoggedBox(box: Toolbox, file: string, name: string): Toolbox {
+/** 実行のたびに sf-tools/logs/<サブコマンド>.log を書くコマンドにする。sf-tools/ のない場所と、pr --status（裏の判定）では書かない */
+export function commandLogged(command: Command): Command {
+  return {
+    ...command,
+    run: (args, box) => {
+      if (!box.files.isDir("sf-tools") || args.includes("--status")) return command.run(args, box);
+      const file = `sf-tools/logs/${command.name}.log`;
+      return command.run(args, fileLoggedBox(box, file, `sft ${command.name}`, { screenOnly: true }));
+    },
+  };
+}
+
+/** screenOnly: 標準出力の行も書き、外のコマンドの出力は書かない */
+export function fileLoggedBox(box: Toolbox, file: string, name: string, options: { screenOnly?: boolean } = {}): Toolbox {
   let ok = true;
   const write = (text: string) => {
     if (!ok || text === "") return;
@@ -51,27 +69,34 @@ export function fileLoggedBox(box: Toolbox, file: string, name: string): Toolbox
   }
   const now = () => timestamp(box.clock.now());
   write(`[${now()}] [INFO] ${name} を開始しました\n`);
+  const record = (line: string) => {
+    const ts = now();
+    for (const l of line.split("\n")) write(logEntry(ts, l) ?? "");
+  };
   return {
     ...box,
     output: {
-      out: (line) => box.output.out(line),
+      out: (line) => {
+        box.output.out(line);
+        if (options.screenOnly) record(line);
+      },
       err: (line) => {
         box.output.err(line);
-        const ts = now();
-        for (const l of line.split("\n")) write(logEntry(ts, l) ?? "");
+        record(line);
       },
     },
-    run: async (command, args, options) => {
+    run: async (command, args, runOptions) => {
       write(fileLine(now(), "CMD", `[${name}] ${commandText(command, args)}`));
       try {
-        const r = await box.run(command, args, options);
+        const r = await box.run(command, args, runOptions);
         const ts = now();
         // 出力に含まれうる、秘密を入れる引数の値（コンシューマーキー）も伏せる。Actions のログ全体（gh run view --log）は、大きいので記録しない
         const secrets = args.filter((_, i) => i > 0 && SECRET_ARGS.has(args[i - 1] as string) && (args[i] as string) !== "");
         const quiet = args.includes("--log") || args.includes("--log-failed");
         let text = maskSecrets(stripTermCodes(r.output));
         for (const s of secrets) text = text.split(s).join("***masked***");
-        write(quiet ? `[${ts}] [OUT] （Actions のログ全体は、記録しません）\n` : prefixLines(`[${ts}] [OUT] `, text));
+        if (!options.screenOnly)
+          write(quiet ? `[${ts}] [OUT] （Actions のログ全体は、記録しません）\n` : prefixLines(`[${ts}] [OUT] `, text));
         if (r.code !== 0) write(`[${ts}] [OUT] （終了コード ${r.code}${r.timedOut ? "・時間切れ" : ""}${r.aborted ? "・中断" : ""}）\n`);
         return r;
       } catch (e) {

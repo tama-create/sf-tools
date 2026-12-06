@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commandText, fileLoggedBox, logEntry } from "../../src/core/log-box.ts";
+import type { Command } from "../../src/core/command.ts";
+import { commandLogged, commandText, fileLoggedBox, logEntry } from "../../src/core/log-box.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 test("画面の行: 段階の印はそのまま、印のない行は INFO。空の行・罫線は書かない。秘密は伏せる", () => {
@@ -57,4 +58,32 @@ test("ログが書けなくても、コマンドは止めない", async () => {
   );
   box.output.err("[INFO] a");
   assert.equal((await box.run("git", ["status"])).code, 0);
+});
+
+test("毎日のコマンドの記録: 画面の行と [CMD] だけを書き、外のコマンドの出力は書かない。pr --status と sf-tools のない場所では書かない", async () => {
+  const command: Command = {
+    name: "pr",
+    summary: "",
+    options: [],
+    users: ["human"],
+    exitCodes: [],
+    questions: [],
+    run: async (_args, box) => {
+      await box.run("sf", ["org", "display", "--json"]);
+      box.output.out("[SUCCESS] 画面の行");
+      box.output.err("token ghp_abcdefgh12345678");
+      return 0;
+    },
+  };
+  const t = fakeToolbox(() => result({ stdout: "SECRET-OUTPUT" }));
+  await commandLogged(command).run([], t.box);
+  assert.equal(t.files.size, 0);
+  t.files.set("sf-tools/config/branches.txt", "main\n");
+  await commandLogged(command).run(["--status"], t.box);
+  assert.equal(t.files.size, 1);
+  await commandLogged(command).run([], t.box);
+  const text = t.files.get("sf-tools/logs/pr.log") ?? "";
+  assert.match(text, /\[CMD\] Command: \[sft pr\] sf org display --json/);
+  assert.match(text, /\[SUCCESS\] 画面の行/);
+  assert.doesNotMatch(text, /SECRET-OUTPUT|abcdefgh12345678/);
 });

@@ -4,7 +4,8 @@
 //           ブランチの上にいなければ「（ブランチの上にいません）」（と組織）だけ
 //   Log の WARNING があれば「⚠ Log: …」をもう 1 行。環境ブランチの上なら「⚠ 環境ブランチの上です…」で終わる
 //   2 行目: 「Branch: <段階の並び>」（sf-tools/logs/next-status.txt。HEAD= が今の先端と同じで、形が正しく、
-//           SKIPPED= が今の対象のファイル（作業ツリー）の空・空でないと合うときだけ使う。コミット前に対象を書いたら判定し直す）。
+//           SKIPPED= が今の対象のファイル（作業ツリー）の空・空でないと合うときだけ使う）。
+//           対象を書いたファイルにコミット前の変更があるときは「コミット前の変更があります」（次の PR 先は出さない・判定も頼まない）
 //           使えないときは、裏の判定（sft pr --status）を頼み、動いているあいだは「（確かめています…）」、
 //           終わった・頼めないときは「（<番号> PullRequest で確かめる）」
 // 表示する値は cleanText で掃除する（制御文字・幅のない文字・文字の向きを変える文字・BOM を除き、画面を崩させない）
@@ -57,6 +58,22 @@ export function parseGitStatus(text: string): GitState {
     else changes++;
   }
   return { branch: branch === "(detached)" ? "" : branch, head: head === "(initial)" ? "" : head, changes };
+}
+
+/** git status --porcelain=v2 の出力で、このブランチの対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるか */
+export function uncommittedTargets(statusText: string, branch: string): boolean {
+  if (branch === "") return false;
+  const targets = ["deploy-target.txt", "remove-target.txt"].map((f) => `sf-tools/release/${branch}/${f}`);
+  // パスより前の欄の数（1: 変更・2: 名前の変更・u: 衝突・?: 追跡していない）
+  const skip: Record<string, number> = { "1": 8, "2": 9, u: 10, "?": 1 };
+  return statusText.split("\n").some((raw) => {
+    const fields = raw.replace(/\r$/, "").split(" ");
+    const n = skip[fields[0] ?? ""];
+    if (n === undefined) return false;
+    const path = fields.slice(n).join(" ").split("\t")[0] ?? "";
+    // 追跡していないフォルダは「sf-tools/release/」のように、まとめて出る
+    return targets.some((t) => t === path || (path.endsWith("/") && t.startsWith(path)));
+  });
 }
 
 /** .sf/config.json の target-org（読めなければ空。掃除して、60 文字を超えたら切って … を付ける） */
@@ -139,6 +156,8 @@ export type StatusInput = {
   nextStatus: string | null;
   /** 今の対象のファイル（作業ツリー）が両方とも空か。ファイルがなく比べられないときは null・省略 */
   targetsEmpty?: boolean | null;
+  /** 対象のファイルに、コミット前の変更があるか（uncommittedTargets） */
+  uncommitted?: boolean;
   /** 環境ブランチ（branches.txt の行。main は常に含める） */
   envBranches: readonly string[];
   /** 裏の判定が動いているか */
@@ -166,6 +185,11 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
   if (branch === "") return { lines, wantCheck: false };
   if (branch === "main" || input.envBranches.includes(branch)) {
     lines.push(`${PAD}${paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います")}`);
+    return { lines, wantCheck: false };
+  }
+  // 対象を書いてもコミット前は、PR に入らないので、次の PR 先を出さない
+  if (input.uncommitted && input.targetsEmpty === false) {
+    lines.push(`${PAD}Branch: ${paint.yellow("コミット前の変更があります（Push のあとで確かめます）")}`);
     return { lines, wantCheck: false };
   }
   const ask = paint.dim(`（${input.prNumber} PullRequest で確かめる）`);

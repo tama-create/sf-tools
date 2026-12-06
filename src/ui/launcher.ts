@@ -6,7 +6,7 @@
 // 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
 // なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
 // 組織への接続・doctor・デバッグログの取得は、開く前に src/core/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
-import { apexlogState, makePaint, parseGitStatus, statusLines, targetOrg } from "../core/launcher-status.ts";
+import { apexlogState, makePaint, parseGitStatus, statusLines, targetOrg, uncommittedTargets } from "../core/launcher-status.ts";
 import { countTargets } from "../core/promote-check.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 
@@ -77,7 +77,8 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
 
   const draw = async (): Promise<void> => {
     const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
-    const git = parseGitStatus(st !== null && st.code === 0 ? st.stdout : "");
+    const statusText = st !== null && st.code === 0 ? st.stdout : "";
+    const git = parseGitStatus(statusText);
     const empty = targetsEmpty(git.branch);
     const key = `${git.head} ${empty}`;
     const { lines, wantCheck } = statusLines(
@@ -87,6 +88,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         apexlog: readOrNull(box, "logs/apex/.status"),
         nextStatus: readOrNull(box, "sf-tools/logs/next-status.txt"),
         targetsEmpty: empty,
+        uncommitted: uncommittedTargets(statusText, git.branch),
         envBranches: envBranches(),
         checking: checking || (wantCheckFor(git.head, key) && deps.startPrStatus !== null), // これから始める分も「確かめています」
         prNumber,

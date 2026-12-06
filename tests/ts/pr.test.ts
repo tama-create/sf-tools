@@ -17,7 +17,7 @@ test("origin の URL: 認証情報・ssh の形・.git を直す。slug は GitH
   assert.equal(repoSlug("https://github.com/o/.."), null);
 });
 
-type W = { marks?: string[]; prOpen?: string; branch?: string };
+type W = { marks?: string[]; prOpen?: string; branch?: string; dirty?: string };
 function world(w: W = {}) {
   const t = fakeToolbox((c: Call) => {
     const a = c.args.join(" ");
@@ -27,6 +27,7 @@ function world(w: W = {}) {
       if (a.startsWith("symbolic-ref --short HEAD")) return result({ stdout: `${w.branch ?? "feat"}\n` });
       if (a === "symbolic-ref --quiet --short HEAD") return result({ stdout: `${w.branch ?? "feat"}\n` });
       if (a === "fetch --quiet origin main" || a.startsWith("fetch --quiet origin ")) return result();
+      if (a.startsWith("status --porcelain -- ")) return result({ stdout: w.dirty ?? "" });
       if (a.startsWith("show origin/main:")) return result({ stdout: "main\nstaging\ndevelop\n" });
       if (a === "rev-parse HEAD" || a.startsWith("rev-parse -q --verify HEAD")) return result({ stdout: `${HEAD}\n` });
       if (a.startsWith("rev-parse origin/")) return result({ stdout: `${HEAD}\n` });
@@ -158,4 +159,16 @@ test("発行済み・全段階済み・対象が空・AI の確認待ち・保�
   const prot = world({ branch: "main" });
   prot.files.set("sf-tools/config/branches.txt", "main\n");
   assert.equal(await runPr([], prot.box, prot.deps, yes), 1);
+});
+
+test("ターゲットファイルがコミット前なら、PR を勧めない（--create はエラー）", async () => {
+  const dirty = "?? sf-tools/release/feat/deploy-target.txt\n";
+  const w = world({ dirty });
+  assert.equal(await runPr([], w.box, w.deps, yes), 0);
+  assert.deepEqual(w.opened, []);
+  assert.match(w.err.join("\n"), /コミットしていない変更があります/);
+  const c = world({ dirty });
+  c.files.set("body.md", "b");
+  assert.equal(await runPr(["--create", "--title", "t", "--body-file", "body.md"], c.box, c.deps, yes), 1);
+  assert.ok(!c.calls.some((x) => x.args.join(" ").startsWith("pr create")));
 });

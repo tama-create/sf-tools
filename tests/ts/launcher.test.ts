@@ -13,6 +13,7 @@ import {
   parseNextStatus,
   statusLines,
   targetOrg,
+  uncommittedTargets,
 } from "../../src/core/launcher-status.ts";
 import { type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
@@ -82,6 +83,18 @@ TIERS=develop main
   const filled = statusLines({ ...base, nextStatus, targetsEmpty: false }, plain);
   assert.match(filled.lines[1] ?? "", /PullRequest で確かめる/);
   assert.equal(filled.wantCheck, true);
+});
+
+test("見出し: 対象のファイルがコミット前なら、次の PR 先を出さない", () => {
+  assert.equal(uncommittedTargets("? sf-tools/release/JOB-1/\n", "JOB-1"), true);
+  assert.equal(uncommittedTargets("1 .M N... 100644 100644 100644 a b sf-tools/release/JOB-1/deploy-target.txt\n", "JOB-1"), true);
+  assert.equal(uncommittedTargets("? force-app/x.cls\n? sf-tools/release/JOB-2/\n", "JOB-1"), false);
+  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false, prNumber: 5 };
+  const nextStatus = `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop main\n`;
+  const r = statusLines({ ...base, nextStatus, targetsEmpty: false, uncommitted: true }, plain);
+  assert.match(r.lines[1] ?? "", /コミット前の変更があります/);
+  assert.doesNotMatch(r.lines[1] ?? "", /次のPR/);
+  assert.equal(r.wantCheck, false);
 });
 
 function items(log: string[], codes: Record<string, number> = {}): LauncherItem[] {

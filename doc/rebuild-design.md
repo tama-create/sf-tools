@@ -333,6 +333,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 ### 5.3 ログ
 
 - 場所: force-* の `sf-tools/logs/<サブコマンド>.log`（今と同じ）
+- 毎日のコマンド（check・dryrun・deploy・release・push・pr）は、画面に出した行・[CMD] の行・終了コードを書く。**外のコマンドの出力は書かない**（今のシェル版と違う点。画面に出さない応答に、形の分からない秘密がありうるため）
 - 1 行の形は、今と同じにする（AI が読む: `doc/ai-dev-loop.md`）
 - 失敗したときは、git・node・sf・sf-tools の版を、ログに 1 行書く（今の `_log_env_tools`。sf-tools の版が足される）
 

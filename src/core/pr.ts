@@ -1,6 +1,7 @@
 // sft pr: 次の段階へ PR を出す（出し先を確かめる。シェル版の sf-pr.sh の移し先）。
 // 判断は、一方通行のリリースの確認（promote-check --plan。doc/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
 // --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす）。
+// 対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるときは、PR を勧めない（--create はエラー）。
 // 終了コード: 0 = 正常／ 1 = エラー（決まりを破っている・判断できない・中断など）／ 20 = 確認待ち（AI 操作で、pr.create の答えがない）
 import type { Ask } from "./ai-answers.ts";
 import { branchList, isProtectedBranch } from "./branches.ts";
@@ -132,6 +133,18 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
     if (!statusWritten) return die(`判定の結果を書けませんでした: ${NEXT_STATUS_FILE}`);
     log("SUCCESS", `判定の結果を書きました（${NEXT_STATUS_FILE}。次の段階: ${plan.next}）`);
     return EXIT.ok;
+  }
+
+  // 対象のファイルにコミット前の変更があるときは、PR に入らないので、次の PR 先を勧めない
+  if (!plan.skipped) {
+    const targets = ["deploy-target.txt", "remove-target.txt"].map((f) => `sf-tools/release/${current}/${f}`);
+    const dirty = await box.run("git", ["status", "--porcelain", "--", ...targets]).catch(() => null);
+    if (dirty !== null && dirty.code === 0 && dirty.stdout.trim() !== "") {
+      const fact = "ターゲットファイルに、コミットしていない変更があります（PR に入りません）。先に Push してください。";
+      if (create) return die(fact);
+      log("WARNING", fact);
+      return EXIT.ok;
+    }
   }
 
   // --- 表示（段階は、下から順） ---

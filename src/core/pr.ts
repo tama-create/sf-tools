@@ -1,6 +1,8 @@
 // sft pr: 次の段階へ PR を出す（出し先を確かめる。シェル版の sf-pr.sh の移し先）。
 // 判断は、一方通行のリリースの確認（promote-check --plan。doc/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
-// --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす。速くするため、R2 の確認は省く = promote-check --quick）。
+// --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。
+// --auto: sft push の最後に呼ぶ。出し先は判定のとおり。題名は作業ブランチ名・本文はコミットの一覧で、gh で作る（gh が使えなければ、従来どおりブラウザで PR 作成画面を開く）。
+//   レビュアーは、sf-tools/config/reviewers.txt（1 行に 1 人の GitHub ユーザー名・# はコメント）があれば作成後に付ける（付けられなくても PR は残す）。なければ指定しない（CODEOWNERS があれば GitHub が自動で指定する）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす。速くするため、R2 の確認は省く = promote-check --quick）。
 // 対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるときは、PR を勧めない（--create はエラー）。
 // 終了コード: 0 = 正常／ 1 = エラー（決まりを破っている・判断できない・中断など）／ 20 = 確認待ち（AI 操作で、pr.create の答えがない）
 import type { Ask } from "./ai-answers.ts";
@@ -67,6 +69,7 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
   };
 
   let create = false;
+  let auto = false;
   let status = false;
   let title: string | null = null;
   let bodyFile: string | null = null;
@@ -74,6 +77,7 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
     const a = args[i] as string;
     if (a === "-v" || a === "--verbose") continue;
     if (a === "--create") create = true;
+    else if (a === "--auto") auto = true;
     else if (a === "--status") status = true;
     else if (a === "--title") {
       if (i + 1 >= args.length) return die("--title には、PR の題名を指定してください。");
@@ -83,7 +87,8 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
       bodyFile = args[++i] as string;
     } else return die(`不明なオプションです: ${a}`);
   }
-  if (status && create) return die("--status は、--create と一緒には使えません。");
+  if (status && (create || auto)) return die("--status は、--create・--auto と一緒には使えません。");
+  if (create && auto) return die("--create と --auto は、一緒には使えません。");
   if (create) {
     if (title === null) return die("--create には、--title が要ります。");
     if (bodyFile === null) return die("--create には、--body-file が要ります。");
@@ -195,22 +200,45 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
   const remote = await box.run("git", ["remote", "get-url", "origin"]).catch(() => null);
   const repoUrl = remote !== null && remote.code === 0 ? normalizeOriginUrl(remote.stdout) : "";
   if (repoUrl === "") return die("origin の URL を取得できません。");
-  if (create) {
-    const slug = repoSlug(repoUrl);
+  const slug = repoSlug(repoUrl);
+  // --auto: gh が使える（入っていて、ログイン済み）ときだけ gh で作る。使えなければ、ブラウザの画面に落とす
+  let ghReady = false;
+  if (auto && slug !== null) ghReady = ((await box.run("gh", ["auth", "status"]).catch(() => null))?.code ?? 1) === 0;
+  if (create || ghReady) {
     if (slug === null)
       return die(`origin が GitHub のリポジトリ（https://github.com/<OWNER>/<REPO>）の形ではないため、PR を作れません: ${repoUrl}`);
-    log("INFO", `PR を作ります（${slug}・${plan.next} ← ${current}）: ${title}`);
+    let prTitle = title ?? current;
+    let content = `--body-file=${bodyFile}`;
+    if (auto) {
+      prTitle = current;
+      const subjects = await box.run("git", ["log", "-n", "30", "--format=%s", `origin/${plan.next}..HEAD`]).catch(() => null);
+      const list = subjects !== null && subjects.code === 0 ? subjects.stdout.split("\n").filter((l) => l.trim() !== "") : [];
+      content = `--body=${list.length > 0 ? `変更の要約（コミット）:\n\n${list.map((l) => `- ${l}`).join("\n")}\n` : `${current} の変更です。`}`;
+    }
+    log("INFO", `PR を作ります（${slug}・${plan.next} ← ${current}）: ${prTitle}`);
     const made = await box
-      .run("gh", ["pr", "create", "--repo", slug, "--base", plan.next, "--head", current, `--title=${title}`, `--body-file=${bodyFile}`], {
-        input: "",
-      })
+      .run("gh", ["pr", "create", "--repo", slug, "--base", plan.next, "--head", current, `--title=${prTitle}`, content], { input: "" })
       .catch(() => null);
     if (made === null || made.code !== 0) {
       log("ERROR", "gh pr create の出力:");
       for (const l of (made?.output ?? "").split("\n")) if (l !== "") log("ERROR", `  ${l}`);
       return die("PR を作れませんでした（gh pr create）。");
     }
-    log("SUCCESS", `PR を作りました: ${made.stdout.trim().split("\n").pop()}`);
+    const prUrl = made.stdout.trim().split("\n").pop() ?? "";
+    log("SUCCESS", `PR を作りました: ${prUrl}`);
+    if (auto) {
+      // レビュアー: 設定ファイルの GitHub ユーザー名（形が正しいものだけ）。付けられなくても PR は残す
+      const file = "sf-tools/config/reviewers.txt";
+      const names = (box.files.exists(file) ? box.files.readText(file) : "")
+        .split("\n")
+        .map((l) => l.replace(/\r$/, "").trim())
+        .filter((l) => /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(l));
+      if (names.length > 0 && /^https:\/\/github\.com\//.test(prUrl)) {
+        const r = await box.run("gh", ["pr", "edit", prUrl, "--add-reviewer", names.join(",")]).catch(() => null);
+        if (r !== null && r.code === 0) log("INFO", `レビュアーを指定しました: ${names.join(", ")}`);
+        else log("WARNING", `レビュアーを指定できませんでした（PR は作成済みです）: ${names.join(", ")}`);
+      }
+    }
     return EXIT.ok;
   }
   const url = `${repoUrl}/compare/${plan.next}...${current}?expand=1`;

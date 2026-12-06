@@ -1,4 +1,5 @@
 // sft pr: 次の段階へ PR を出す（出し先を確かめる）。本体は src/core/pr.ts
+// ランチャーの項目にはしない（PR は、Push の最後に出す。Push 済みで PR だけ出し直したいときに、このコマンドを使う）
 import { createAsk } from "../core/ai-answers.ts";
 import type { Command } from "../core/command.ts";
 import { runPr } from "../core/pr.ts";
@@ -13,13 +14,16 @@ export const prCommand: Command = {
     { flag: "--create", summary: "ブラウザを開かずに、gh pr create で PR を作る（--title と --body-file が要る）" },
     { flag: "--title <題名>", summary: "PR の題名（--create のときだけ）" },
     { flag: "--body-file <ファイル>", summary: "PR の本文のファイル（--create のときだけ）" },
+    {
+      flag: "--auto",
+      summary: "出し先を確かめて聞き、Y なら gh で PR を作る（題名はブランチ名・本文はコミットの一覧。sft push の最後に呼ばれる）",
+    },
     { flag: "--status", summary: "判定して next-status.txt を書くだけ（ランチャーが裏で動かす）" },
     { flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" },
   ],
   users: ["human", "ai"],
   exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、pr.create の答えがない）" }],
   questions: ["pr.create"],
-  menu: { label: "PullRequest", order: 5, description: "次の段階へプルリクエストを出す（出し先を確かめる）", group: 1 },
   run: async (args, box) => {
     let ask: ReturnType<typeof createAsk>;
     try {

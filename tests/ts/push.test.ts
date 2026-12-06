@@ -127,3 +127,28 @@ test("上流のない新しいブランチ: push -u origin <ブランチ> で送
   assert.equal(await runPush([], again.box, again.deps), 0);
   assert.deepEqual(gitCalls(again, "push")[0]?.args, ["-C", "/repo", "push", "-u", "origin", "feat"]);
 });
+
+test("push のあと: offerPr を呼ぶ（人の操作のときだけ）。PR が出せなくても、push の結果は 0", async () => {
+  let offered = 0;
+  const offer = (rc: number) => async () => {
+    offered++;
+    return rc;
+  };
+  const w = world({ staged: true });
+  assert.equal(await runPush(["-m", "m.txt"], w.box, { ...w.deps, offerPr: offer(0) }), 1); // -m のファイルがない
+  w.files.set("m.txt", "件名");
+  assert.equal(await runPush(["-m", "m.txt"], w.box, { ...w.deps, offerPr: offer(1) }), 0);
+  assert.equal(offered, 1);
+  assert.match(w.err.join("\n"), /PR は出していません（push は済んでいます）/);
+  // 未プッシュだけの push のあとも聞く
+  const ahead = world({ unpushed: "1" });
+  assert.equal(await runPush([], ahead.box, { ...ahead.deps, offerPr: offer(0) }), 0);
+  assert.equal(offered, 2);
+  // AI 操作・失敗した push のあとは聞かない
+  const ai = world({ unpushed: "1" }, { SF_TOOLS_AI: "1" });
+  ai.files.set("m.txt", "件名");
+  assert.equal(await runPush(["-m", "m.txt"], ai.box, { ...ai.deps, offerPr: offer(0) }), 0);
+  const bad = world({ unpushed: "1", pushFail: true });
+  assert.equal(await runPush([], bad.box, { ...bad.deps, offerPr: offer(0) }), 1);
+  assert.equal(offered, 2);
+});

@@ -1,6 +1,7 @@
 // sft push: カレント配下をコミットしてプッシュする（シェル版の sf-push.sh の移し先）。
 // origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流のない新しいブランチは、git push -u origin <ブランチ> で上流を設定。失敗したら、git の出力を見せて 1）。
 // カレント配下に変更がなく、未プッシュのコミットがあれば、push だけ行う。AI 操作（SF_TOOLS_AI=1）で -m がなければ、確認待ち（終了コード 20）で、取り込みの前に止める。
+// push が成功したら（人が動かすときだけ）、最後に次の段階への PR を出すか聞き、Y なら gh で作る（sft pr --auto。GitHub の画面には触れない。PR が出せなくても、push の結果は成功のまま）。
 // 終了コード: 0 = 正常（何もせず終了した場合を含む）／ 1 = エラー／ 20 = 確認待ち
 import { branchList, isProtectedBranch } from "./branches.ts";
 import { runCheck } from "./check.ts";
@@ -13,6 +14,8 @@ export type PushDeps = {
   makeTempDir: () => string;
   removeDir: (path: string) => void;
   capability: () => ReadonlyMap<string, CapabilityRow> | null;
+  /** push のあと、次の段階への PR を出す案内（sft pr --auto）。AI 操作・省略のときは行わない。戻り値が 0 以外でも、push の結果は変えない */
+  offerPr?: () => Promise<number>;
 };
 
 /**
@@ -91,6 +94,12 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
   const pathspec = prefix === "" ? "." : prefix.replace(/\/$/, "");
 
   // push: 上流のない新しいブランチは、上流を設定して送る（-u）。失敗したら、git の出力（理由）を見せる
+  // push のあと: PR を出す案内。AI 操作では行わない（確認待ちで、push 済みのまま止まらないように）
+  const offerPr = async (): Promise<void> => {
+    if (deps.offerPr === undefined || box.env("SF_TOOLS_AI") === "1") return;
+    const rc = await deps.offerPr().catch(() => 1);
+    if (rc !== 0) log("WARNING", "PR は出していません（push は済んでいます）。出し直すときは sft pr を実行してください。");
+  };
   const hasUpstream = async (): Promise<boolean> =>
     (await gitIn(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").catch(() => null))?.code === 0;
   const pushNow = async (): Promise<boolean> => {
@@ -123,6 +132,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
       log("INFO", `未プッシュのコミットが ${unpushed} 件あります。コミットはせず、プッシュだけ行います。`);
       if (!(await pushNow())) return die("git push に失敗しました。");
       log("SUCCESS", "未プッシュのコミットのプッシュが完了しました。");
+      await offerPr();
       return EXIT.ok;
     }
     log("WARNING", "現在のディレクトリ配下に、コミット対象の変更がありません。");
@@ -155,6 +165,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     log("INFO", "git push を実行します。");
     if (!(await pushNow())) return die("git push に失敗しました（コミットは済んでいます。直したら、もう一度 sft push で送れます）。");
     log("SUCCESS", "カレント配下のコミット・プッシュが完了しました。");
+    await offerPr();
     return EXIT.ok;
   } finally {
     deps.removeDir(tmp);

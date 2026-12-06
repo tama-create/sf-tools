@@ -56,7 +56,7 @@ test("next-status.txt: 先端のコミット・形が合うときだけ使う", 
 });
 
 test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブランチ・確かめる案内", () => {
-  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main", "staging"], checking: false, prNumber: 5 };
+  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main", "staging"], checking: false };
   const status = (next: string, pr = "") => `HEAD=${HEAD}\nNEXT=${next}\nPR=${pr}\nSKIPPED=false\nTIERS=develop staging main\n`;
   let r = statusLines({ ...base, nextStatus: status("staging", "7") }, plain);
   assert.equal(r.lines[0], "  >> LAUNCHER <<   JOB-1 @ dev ／ 変更 2 件");
@@ -66,18 +66,18 @@ test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブ
   assert.match(r.lines[1] ?? "", /✓ main {2}\(全段階にリリース済み\)$/);
   r = statusLines({ ...base, nextStatus: null }, plain);
   assert.equal(r.wantCheck, true);
-  assert.match(r.lines[1] ?? "", /（5 PullRequest で確かめる）/);
+  assert.match(r.lines[1] ?? "", /（Enter で確かめる）/);
   assert.match(statusLines({ ...base, nextStatus: null, checking: true }, plain).lines[1] ?? "", /確かめています/);
   r = statusLines({ ...base, git: { ...base.git, branch: "staging" }, nextStatus: null }, plain);
   assert.match(r.lines[1] ?? "", /環境ブランチの上です/);
   r = statusLines({ ...base, git: { branch: "", head: "", changes: 0 }, nextStatus: null, apexlog: "STATE=stopped\n" }, plain);
   assert.deepEqual(r.lines, ["  >> LAUNCHER <<   （ブランチの上にいません） ／ dev ／ Log: 止まっています。sft で取り始めます"]);
   r = statusLines({ ...base, nextStatus: `HEAD=${HEAD}\nNEXT=x\nSKIPPED=false\nTIERS=a a\n` }, plain);
-  assert.match(r.lines[1] ?? "", /PullRequest で確かめる/);
+  assert.match(r.lines[1] ?? "", /Enter で確かめる/);
 });
 
 test("見出し: コミット前に対象を書いたら、同じ先端でも「出すものなし」の古い結果は使わない", () => {
-  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false, prNumber: 5 };
+  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false };
   const nextStatus = `HEAD=${HEAD}
 NEXT=develop
 PR=
@@ -88,7 +88,7 @@ TIERS=develop main
   assert.match(same.lines[1] ?? "", /出すものなし/);
   assert.equal(same.wantCheck, false);
   const filled = statusLines({ ...base, nextStatus, targetsEmpty: false }, plain);
-  assert.match(filled.lines[1] ?? "", /PullRequest で確かめる/);
+  assert.match(filled.lines[1] ?? "", /Enter で確かめる/);
   assert.equal(filled.wantCheck, true);
 });
 
@@ -96,7 +96,7 @@ test("見出し: 対象のファイルがコミット前なら、次の PR 先�
   assert.equal(uncommittedTargets("? sf-tools/release/JOB-1/\n", "JOB-1"), true);
   assert.equal(uncommittedTargets("1 .M N... 100644 100644 100644 a b sf-tools/release/JOB-1/deploy-target.txt\n", "JOB-1"), true);
   assert.equal(uncommittedTargets("? force-app/x.cls\n? sf-tools/release/JOB-2/\n", "JOB-1"), false);
-  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false, prNumber: 5 };
+  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false };
   const nextStatus = `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop main\n`;
   const r = statusLines({ ...base, nextStatus, targetsEmpty: false, uncommitted: true }, plain);
   assert.match(r.lines[1] ?? "", /コミット前の変更があります/);
@@ -210,7 +210,7 @@ test("項目は、表の menu の順。VS Code では切り替えの組を出さ
   const box = fakeToolbox().box;
   assert.deepEqual(
     launcherItems(commands, box).map((i) => i.label),
-    ["Check", "Dryrun", "Deploy", "Push", "PullRequest", "SwitchOrg"],
+    ["Check", "Dryrun", "Deploy", "Push", "SwitchOrg"],
   );
   const vs = fakeToolbox(undefined, [], { TERM_PROGRAM: "vscode" }).box;
   assert.equal(

@@ -1,12 +1,18 @@
 // sft push: カレント配下をコミットしてプッシュする（本体は src/core/push.ts）
+
+import { createAsk } from "../core/ai-answers.ts";
 import type { Command } from "../core/command.ts";
+import { runPr } from "../core/pr.ts";
 import { runPush } from "../core/push.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
+import { openBrowser } from "../io/open-browser.ts";
+import { realPromoteDeps } from "../io/promote-deps.ts";
 import { realTempDeps } from "../io/temp-dir.ts";
+import { askYesNo } from "../ui/confirm.ts";
 
 export const pushCommand: Command = {
   name: "push",
-  summary: "カレント配下をコミットしてプッシュする",
+  summary: "カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる）",
   options: [
     { flag: "-m, --message FILE", summary: "VS Code を開かず、FILE の内容をコミットのメッセージにする（AI 操作で使う）" },
     { flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" },
@@ -15,5 +21,17 @@ export const pushCommand: Command = {
   exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、-m がない）" }],
   questions: ["push.message"],
   menu: { label: "Push", order: 4, description: "変更をコミット & プッシュ", group: 1 },
-  run: (args, box) => runPush(args, box, { ...realTempDeps("sf-push-"), capability: () => loadCapabilityTable(box.env) }),
+  run: (args, box) =>
+    runPush(args, box, {
+      ...realTempDeps("sf-push-"),
+      capability: () => loadCapabilityTable(box.env),
+      // push のあと、次の段階への PR を聞いて、gh で作る（出し先は sft pr と同じ判定）
+      offerPr: () =>
+        runPr(
+          ["--auto"],
+          box,
+          { promote: realPromoteDeps(box), openBrowser },
+          createAsk(box, "pr", (q) => askYesNo(box.input, q)),
+        ),
+    }),
 };

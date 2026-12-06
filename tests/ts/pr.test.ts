@@ -17,7 +17,7 @@ test("origin の URL: 認証情報・ssh の形・.git を直す。slug は GitH
   assert.equal(repoSlug("https://github.com/o/.."), null);
 });
 
-type W = { marks?: string[]; prOpen?: string; branch?: string; dirty?: string };
+type W = { marks?: string[]; prOpen?: string; branch?: string; dirty?: string; ghAuth?: boolean };
 function world(w: W = {}) {
   const t = fakeToolbox((c: Call) => {
     const a = c.args.join(" ");
@@ -28,6 +28,7 @@ function world(w: W = {}) {
       if (a === "symbolic-ref --quiet --short HEAD") return result({ stdout: `${w.branch ?? "feat"}\n` });
       if (a === "fetch --quiet origin main" || a.startsWith("fetch --quiet origin ")) return result();
       if (a.startsWith("status --porcelain -- ")) return result({ stdout: w.dirty ?? "" });
+      if (a.startsWith("log -n 30")) return result({ stdout: "fix: b\nfeat: a\n" });
       if (a.startsWith("show origin/main:")) return result({ stdout: "main\nstaging\ndevelop\n" });
       if (a === "rev-parse HEAD" || a.startsWith("rev-parse -q --verify HEAD")) return result({ stdout: `${HEAD}\n` });
       if (a.startsWith("rev-parse origin/")) return result({ stdout: `${HEAD}\n` });
@@ -59,6 +60,8 @@ function world(w: W = {}) {
         });
       if (a.startsWith("pr list") && a.includes("--state merged")) return result({ stdout: "" });
       if (a.startsWith("pr list") && a.includes("--state open")) return result({ stdout: w.prOpen ?? "" });
+      if (a === "auth status") return result({ code: w.ghAuth === false ? 1 : 0 });
+      if (a.startsWith("pr edit")) return result();
       if (a.startsWith("pr create")) return result({ stdout: "https://github.com/o/force-a/pull/9\n" });
     }
     return result({ code: 1, stderr: `想定外: ${c.command} ${a}` });
@@ -155,6 +158,56 @@ test("--create: gh pr create で PR を作る（ブラウザは開かない）",
     "--body-file=body.md",
   ]);
   assert.equal(w.opened.length, 0);
+});
+
+test("--auto: 出し先を聞き、Y なら gh で作る（題名はブランチ名・本文はコミットの一覧・ブラウザは開かない）", async () => {
+  const w = world();
+  assert.equal(await runPr(["--auto"], w.box, w.deps, yes), 0);
+  const call = w.calls.find((c) => c.command === "gh" && c.args[1] === "create");
+  assert.deepEqual(call?.args, [
+    "pr",
+    "create",
+    "--repo",
+    "o/force-a",
+    "--base",
+    "develop",
+    "--head",
+    "feat",
+    "--title=feat",
+    "--body=変更の要約（コミット）:\n\n- fix: b\n- feat: a\n",
+  ]);
+  assert.equal(w.opened.length, 0);
+  assert.equal(
+    w.calls.some((c) => c.command === "gh" && c.args[1] === "edit"),
+    false,
+  ); // reviewers.txt がなければ、レビュアーは指定しない
+});
+
+test("--auto: N なら何も作らない。gh が使えない（未ログイン）なら、従来どおりブラウザの画面", async () => {
+  const w = world();
+  assert.equal(await runPr(["--auto"], w.box, w.deps, async () => "no"), 0);
+  assert.equal(
+    w.calls.some((c) => c.command === "gh" && c.args[1] === "create"),
+    false,
+  );
+  const n = world({ ghAuth: false });
+  assert.equal(await runPr(["--auto"], n.box, n.deps, yes), 0);
+  assert.equal(
+    n.calls.some((c) => c.command === "gh" && c.args[1] === "create"),
+    false,
+  );
+  assert.equal(n.opened.length, 1);
+  assert.match(n.opened[0] ?? "", /compare\/develop\.\.\.feat/);
+});
+
+test("--auto: reviewers.txt があれば、作成後にレビュアーを付ける（形が正しい名前だけ）。付けられなくても成功", async () => {
+  const w = world();
+  w.files.set("sf-tools/config/reviewers.txt", "# 担当\nalice\nbad name\nbob-2\n");
+  assert.equal(await runPr(["--auto"], w.box, w.deps, yes), 0);
+  const edit = w.calls.find((c) => c.command === "gh" && c.args[1] === "edit");
+  assert.deepEqual(edit?.args, ["pr", "edit", "https://github.com/o/force-a/pull/9", "--add-reviewer", "alice,bob-2"]);
+  assert.equal(await runPr(["--auto", "--create"], w.box, w.deps, yes), 1);
+  assert.equal(await runPr(["--auto", "--status"], w.box, w.deps, yes), 1);
 });
 
 test("発行済み・全段階済み・対象が空・AI の確認待ち・保護ブランチ", async () => {

@@ -7,7 +7,7 @@
 //           SKIPPED= が今の対象のファイル（作業ツリー）の空・空でないと合うときだけ使う）。
 //           対象を書いたファイルにコミット前の変更があるときは「コミット前の変更があります」（次の PR 先は出さない・判定も頼まない）
 //           使えないときは、裏の判定（sft pr --status）を頼み、動いているあいだは「（確かめています…）」、
-//           終わった・頼めないときは「（<番号> PullRequest で確かめる）」
+//           終わった・頼めないときは「（Enter で確かめる）」
 // 表示する値は cleanText で掃除する（制御文字・幅のない文字・文字の向きを変える文字・BOM を除き、画面を崩させない）
 
 /** 色を付ける関数の組（色なしなら、そのまま返す） */
@@ -166,8 +166,6 @@ export type StatusInput = {
   checking: boolean;
   /** 使える前回の結果があっても、判定をやり直すか（Enter の再表示）。前回の結果は、待つあいだ出し続ける */
   refresh?: boolean;
-  /** PullRequest の番号（案内に使う） */
-  prNumber: number;
 };
 
 const PAD = " ".repeat(19); // 「  >> LAUNCHER <<   」と同じ幅
@@ -196,7 +194,7 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
     lines.push(`${PAD}Branch: ${paint.yellow("コミット前の変更があります（Push のあとで確かめます）")}`);
     return { lines, wantCheck: false };
   }
-  const ask = paint.dim(`（${input.prNumber} PullRequest で確かめる）`);
+  const ask = paint.dim("（Enter で確かめる）");
   let st = parseNextStatus(input.nextStatus, input.git.head);
   // 判定は対象のファイルの中身にもよる。先端のコミットが同じでも、空・空でないが変わっていたら、古い結果は使わない
   if (st && input.targetsEmpty != null && st.skipped !== input.targetsEmpty) st = null;

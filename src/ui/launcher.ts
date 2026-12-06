@@ -53,7 +53,6 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     return 1;
   }
   const { items } = deps;
-  const prNumber = items.findIndex((i) => i.name === "pr") + 1;
   const prompt = `  番号を入力 (1-${items.length} / Enter で再表示 / q で終了): `;
   /** 裏の判定を最後に頼んだときの、先端のコミットと対象のファイルの空・空でない */
   let checkedKey = "";
@@ -99,7 +98,6 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         envBranches: envBranches(),
         checking: checking || (wantCheckFor(git.head, key) && deps.startPrStatus !== null), // これから始める分も「確かめています」
         refresh: fresh,
-        prNumber,
       },
       paint,
     );

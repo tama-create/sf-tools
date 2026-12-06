@@ -1,0 +1,4 @@
+{
+  "//": "TypeScript 版の e2e の部品（.ts）は ES module。シェル版の部品（tests/e2e/shims/win-shim.js）は CommonJS のため、shims/package.json で戻す",
+  "type": "module"
+}

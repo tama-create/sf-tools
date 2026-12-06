@@ -106,10 +106,22 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
   if (isProtectedBranch(current, list.branches)) return die(`${current} は保護ブランチ（${listFile}）のため、実行できません。`);
 
   log("INFO", "どの段階まで出たかを確かめています（promote-check --plan）...");
-  // --status は、前回の結果を、新しい結果が出るまで残す（ランチャーが、待つあいだ前回の結果を出せる）。判断できなかったときだけ消す
+  // --status は、前回の結果を、新しい結果が出るまで残す（ランチャーが、待つあいだ前回の結果を出せる）。判断できなかったときは、結果を消して、理由（ERROR=）を書く
   if (!status) box.files.removeFile(NEXT_STATUS_FILE);
-  const dieStatus = (text: string): number => {
+  // 判断できなかったとき: --status は、理由を ERROR= に書く（ランチャーが「確認できません: 理由」と出せるように。何も書かないと、確かめ直しても同じ表示のまま、理由が見えない）。対話の実行は、結果を消すだけ
+  const dieStatus = async (text: string): Promise<number> => {
     box.files.removeFile(NEXT_STATUS_FILE);
+    if (status) {
+      const h = await box.run("git", ["rev-parse", "-q", "--verify", "HEAD"]).catch(() => null);
+      if (h !== null && h.code === 0) {
+        try {
+          box.files.makeDir("./sf-tools/logs");
+          box.files.writeText(NEXT_STATUS_FILE, `HEAD=${h.stdout.trim()}\nERROR=${text.replace(/[\r\n]+/g, " ").slice(0, 300)}\n`);
+        } catch {
+          // 表示用のため、書けなくても続ける
+        }
+      }
+    }
     return die(text);
   };
   const lines: string[] = [];

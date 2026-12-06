@@ -8,7 +8,15 @@
 // 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
 // なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
 // 組織への接続・doctor・デバッグログの取得は、開く前に src/core/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
-import { apexlogState, makePaint, parseGitStatus, statusLines, targetOrg, uncommittedTargets } from "../core/launcher-status.ts";
+import {
+  apexlogState,
+  makePaint,
+  parseGitStatus,
+  parseNextError,
+  statusLines,
+  targetOrg,
+  uncommittedTargets,
+} from "../core/launcher-status.ts";
 import { countTargets } from "../core/promote-check.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 
@@ -30,6 +38,8 @@ export type LauncherDeps = {
   tick: () => Promise<void>;
   /** 裏の判定（sft pr --status）を始める。終われば解決する。頼めなければ null */
   startPrStatus: (() => Promise<unknown>) | null;
+  /** 裏の判定の時間切れ（90 秒。省略なら待ち続ける）。先に解決したら、判定は終わらなかったものとして理由つきで出す */
+  checkTimeout?: () => Promise<void>;
 };
 
 const LINE = "──────────────────────────────────────────────────";
@@ -60,6 +70,8 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
   let checkDone = false;
   /** Enter で頼まれた判定のやり直し（次に描くとき、保存した結果を使わずに判定する） */
   let recheck = false;
+  /** 裏の判定が時間切れで終わったか（次に判定を始めるまで） */
+  let timedOut = false;
 
   const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
   const targetsEmpty = (branch: string): boolean | null => {
@@ -84,6 +96,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     const git = parseGitStatus(statusText);
     const empty = targetsEmpty(git.branch);
     const key = `${git.head} ${empty}`;
+    const nextStatusText = readOrNull(box, "sf-tools/logs/next-status.txt");
     const fresh = recheck && !checking && deps.startPrStatus !== null;
     if (fresh) checkedKey = "";
     recheck = false;
@@ -92,7 +105,8 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         git,
         org: targetOrg(readOrNull(box, ".sf/config.json")),
         apexlog: readOrNull(box, "logs/apex/.status"),
-        nextStatus: readOrNull(box, "sf-tools/logs/next-status.txt"), // 判定し直すあいだも、前回の結果を出す（「更新中」を添える）
+        nextStatus: nextStatusText, // 判定し直すあいだも、前回の結果を出す（「更新中」を添える）
+        error: parseNextError(nextStatusText, git.head) || (timedOut ? "時間切れ（判定が終わりませんでした）" : ""),
         targetsEmpty: empty,
         uncommitted: uncommittedTargets(statusText, git.branch),
         envBranches: envBranches(),
@@ -105,8 +119,18 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     if (wantCheck && wantCheckFor(git.head, key) && deps.startPrStatus !== null) {
       checkedKey = key;
       checking = true;
-      deps
-        .startPrStatus()
+      timedOut = false;
+      const limit = deps.checkTimeout;
+      Promise.race([
+        deps.startPrStatus(),
+        ...(limit
+          ? [
+              limit().then(() => {
+                timedOut = true;
+              }),
+            ]
+          : []),
+      ])
         .catch(() => undefined)
         .finally(() => {
           checking = false;

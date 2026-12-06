@@ -64,6 +64,7 @@ export async function openLauncher(
     })),
     folderName: basename(process.cwd()),
     color: process.stderr.isTTY === true && box.env("NO_COLOR") === undefined,
+    checkTimeout: () => new Promise((resolve) => setTimeout(resolve, 90000).unref()),
     tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),
     startPrStatus: pr ? () => pr.run(["--status"], quiet) : null,
   });

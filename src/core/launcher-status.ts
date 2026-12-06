@@ -7,7 +7,7 @@
 //           SKIPPED= が今の対象のファイル（作業ツリー）の空・空でないと合うときだけ使う）。
 //           対象を書いたファイルにコミット前の変更があるときは「コミット前の変更があります」（次の PR 先は出さない・判定も頼まない）
 //           使えないときは、裏の判定（sft pr --status）を頼み、動いているあいだは「（確かめています…）」、
-//           終わった・頼めないときは「（Enter で確かめる）」
+//           終わった・頼めないときは「（Enter で確かめる）」。判定が失敗した・終わらなかったときは、理由つきの「（確認できません: …）」
 // 表示する値は cleanText で掃除する（制御文字・幅のない文字・文字の向きを変える文字・BOM を除き、画面を崩させない）
 
 /** 色を付ける関数の組（色なしなら、そのまま返す） */
@@ -136,6 +136,15 @@ export type NextStatus = { next: string; pr: string; skipped: boolean; tiers: st
 
 const NAME_RE = /^[A-Za-z0-9._/-]{1,40}$/;
 
+/** next-status.txt の ERROR=（判断できなかった理由）。先端のコミットが今と同じときだけ。掃除して 100 文字で切る。なければ空 */
+export function parseNextError(text: string | null, head: string): string {
+  if (text === null || head === "") return "";
+  const kv = keyValues(text);
+  if (kv.get("HEAD") !== head) return "";
+  const t = cleanText(kv.get("ERROR") ?? "");
+  return t.length > 100 ? `${t.slice(0, 100)}…` : t;
+}
+
 /** sf-tools/logs/next-status.txt を読む。先端のコミットと違う・形が違う（段階は 10 個まで・PR は 9 桁まで）ときは null */
 export function parseNextStatus(text: string | null, head: string): NextStatus | null {
   if (text === null || head === "") return null;
@@ -164,6 +173,8 @@ export type StatusInput = {
   envBranches: readonly string[];
   /** 裏の判定が動いているか */
   checking: boolean;
+  /** 裏の判定が終わらなかった・失敗したときの理由（なければ空・省略）。「確かめています」のまま残さず、理由を出す */
+  error?: string;
   /** 使える前回の結果があっても、判定をやり直すか（Enter の再表示）。前回の結果は、待つあいだ出し続ける */
   refresh?: boolean;
 };
@@ -220,7 +231,12 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
     }
   } else {
     wantCheck = true;
-    rel = input.checking ? paint.dim("（確かめています…）") : ask;
+    const why = input.error ?? "";
+    rel = input.checking
+      ? paint.dim("（確かめています…）")
+      : why !== ""
+        ? paint.yellow(`（確認できません: ${why}）`) + paint.dim(" Enter で確かめ直す")
+        : ask;
   }
   if (st && input.checking) rel += `  ${paint.dim("（更新中…）")}`;
   lines.push(`${PAD}Branch: ${rel}`);

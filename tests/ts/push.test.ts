@@ -152,3 +152,21 @@ test("push のあと: offerPr を呼ぶ（人の操作のときだけ）。PR �
   assert.equal(await runPush([], bad.box, { ...bad.deps, offerPr: offer(0) }), 1);
   assert.equal(offered, 2);
 });
+
+test("変更も未プッシュもなくても、offerPr を呼ぶ（develop にマージしたあと staging へ出すときなど）", async () => {
+  let offered = 0;
+  const none = world({});
+  assert.equal(
+    await runPush([], none.box, {
+      ...none.deps,
+      offerPr: async () => {
+        offered++;
+        return 0;
+      },
+    }),
+    0,
+  );
+  assert.equal(offered, 1);
+  assert.equal(gitCalls(none, "commit").length, 0);
+  assert.equal(gitCalls(none, "push").length, 0);
+});

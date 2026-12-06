@@ -124,3 +124,70 @@ test("前回の結果: 同じブランチで 1 日以内なら、先端が違っ
   assert.match(failed.lines[1] ?? "", /確認できません: 手元が違います/);
   assert.doesNotMatch(failed.lines[1] ?? "", /前回の結果/);
 });
+
+const STATUS = `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop staging main\n`;
+const oneItem = (ran: string[]): LauncherItem[] => [
+  {
+    name: "push",
+    label: "Push",
+    description: "p",
+    group: 0,
+    run: async () => {
+      ran.push("push");
+      return 0;
+    },
+  },
+];
+
+test("ランチャー: 項目を動かしたあとは、前回の結果を出したまま、判定し直す（push・PR の作成で状況が変わるため）", async () => {
+  const t = fakeToolbox((c: Call) => (c.args[0] === "status" ? result({ stdout: GIT }) : result()), ["1", "q"]);
+  t.files.set("sf-tools/logs/next-status.txt", STATUS);
+  const ran: string[] = [];
+  let started = 0;
+  const code = await runLauncher([], t.box, {
+    items: oneItem(ran),
+    folderName: "force-x",
+    color: false,
+    tick: () => new Promise<void>(() => {}),
+    startPrStatus: async () => {
+      started++;
+    },
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(ran, ["push"]);
+  assert.equal(started, 1); // 項目を動かしたあとの 1 回（最初の描画では、保存した結果があるので、始めない）
+  assert.match(t.err.join("\n"), /更新中/);
+});
+
+test("ランチャー: 60 秒たつと、Enter を待たずに判定し直す（ブラウザで PR をマージして戻ったとき）", async () => {
+  const t = fakeToolbox((c: Call) => (c.args[0] === "status" ? result({ stdout: GIT }) : result()));
+  t.files.set("sf-tools/logs/next-status.txt", STATUS);
+  let now = 1_800_000_000_000;
+  t.box.clock = { now: () => new Date(now), sleep: async () => {} };
+  let release: (k: string | null) => void = () => {};
+  t.box.input.readKey = () =>
+    new Promise((r) => {
+      release = r;
+    });
+  let started = 0;
+  let ticks = 0;
+  const tick = async () => {
+    ticks++;
+    if (ticks === 1) now += 30_000; // 30 秒: まだやり直さない
+    if (ticks === 2) now += 31_000; // 61 秒: やり直す
+    if (ticks === 4) release("q");
+    if (ticks > 4) return new Promise<void>(() => {});
+    await new Promise((r) => setImmediate(r));
+  };
+  const code = await runLauncher([], t.box, {
+    items: oneItem([]),
+    folderName: "force-x",
+    color: false,
+    tick,
+    startPrStatus: async () => {
+      started++;
+    },
+  });
+  assert.equal(code, 0);
+  assert.equal(started, 1);
+});

@@ -45,6 +45,8 @@ export type LauncherDeps = {
   earlyCheck?: { promise: Promise<unknown>; done: () => boolean };
 };
 
+/** 裏の判定を、この時間ごとにやり直す（60 秒） */
+const RECHECK_MS = 60_000;
 const LINE = "──────────────────────────────────────────────────";
 const readOrNull = (box: Toolbox, path: string): string | null => {
   try {
@@ -76,6 +78,8 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
   /** 裏の判定が時間切れで終わったか（次に判定を始めるまで） */
   let timedOut = false;
   let earlyUsed = false;
+  /** 裏の判定を最後に始めた時刻（ミリ秒）。GitHub 側の変化（PR のマージなど）に追いつくため、一定時間ごとに判定し直す */
+  let lastCheckAt = box.clock.now().getTime();
 
   const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
   const targetsEmpty = (branch: string): boolean | null => {
@@ -147,6 +151,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
       checkedKey = key;
       checking = true;
       timedOut = false;
+      lastCheckAt = box.clock.now().getTime();
       const limit = deps.checkTimeout;
       Promise.race([
         deps.startPrStatus(),
@@ -185,7 +190,13 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         // 待ち切れ: 準備中・取得中の状態が変わった・裏の判定が終わったら、描き直す（本数・期限の更新では描き直さない）
         const now = apexlogState(readOrNull(box, "logs/apex/.status"));
         const logChanged = (shown === "starting" || shown === "collecting") && now !== shown;
-        if (logChanged || checkDone) {
+        // 一定時間たったら、判定をやり直す（ブラウザで PR をマージして戻ったときなど。Enter を待たずに、前回の結果を出したまま更新する）
+        const stale = !checking && deps.startPrStatus !== null && box.clock.now().getTime() - lastCheckAt >= RECHECK_MS;
+        if (stale) {
+          recheck = true;
+          lastCheckAt = box.clock.now().getTime(); // 判定が始まらない場合（環境ブランチなど）に、毎回描き直さない
+        }
+        if (logChanged || checkDone || stale) {
           checkDone = false;
           await draw();
           shown = now;
@@ -225,6 +236,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
       err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
       rc = 1;
     }
+    recheck = true; // 項目を動かすと、状況が変わることがある（push・PR の作成など）。次に描くとき、前回の結果を出したまま判定し直す
     err("");
     err(
       rc === 0

@@ -1,7 +1,7 @@
 // sft push: カレント配下をコミットしてプッシュする（シェル版の sf-push.sh の移し先）。
 // origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流のない新しいブランチは、git push -u origin <ブランチ> で上流を設定。失敗したら、git の出力を見せて 1）。
 // カレント配下に変更がなく、未プッシュのコミットがあれば、push だけ行う。AI 操作（SF_TOOLS_AI=1）で -m がなければ、確認待ち（終了コード 20）で、取り込みの前に止める。
-// push が成功したら（人が動かすときだけ）、最後に次の段階への PR を出すか聞き、Y なら gh で作る（sft pr --auto。GitHub の画面には触れない。PR が出せなくても、push の結果は成功のまま）。
+// push が成功したら・コミットも push もするものがなかったときも（人が動かすときだけ）、最後に次の段階への PR を出すか聞き、Y なら gh で作る（sft pr --auto。GitHub の画面には触れない。PR が出せなくても、push の結果は成功のまま）。
 // 終了コード: 0 = 正常（何もせず終了した場合を含む）／ 1 = エラー／ 20 = 確認待ち
 import { branchList, isProtectedBranch } from "./branches.ts";
 import { runCheck } from "./check.ts";
@@ -136,6 +136,8 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
       return EXIT.ok;
     }
     log("WARNING", "現在のディレクトリ配下に、コミット対象の変更がありません。");
+    // 変更がなくても、次の段階への PR が要ることがある（develop にマージしたあと、staging へ出すときなど）。出し先と PR の有無は、sft pr が確かめる
+    await offerPr();
     return EXIT.ok;
   }
 

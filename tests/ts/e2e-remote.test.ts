@@ -4,11 +4,13 @@ import { test } from "node:test";
 import type { RunResult } from "../../src/core/toolbox.ts";
 import { E2E_ADMIN_ALIAS } from "../e2e/guards.ts";
 import {
+  apexCount,
   apexDestructiveXml,
   currentAlias,
   deleteApex,
   deleteEca,
   deleteRepo,
+  deployHello,
   ecaDestructiveXml,
   jsonValues,
   listTargetApex,
@@ -126,4 +128,42 @@ test("削除のデプロイ: 一時フォルダに一式を書いて sf を動�
   await assert.rejects(deleteEca(guard.ctx, "Other_App"), /削除対象外/);
   assert.equal(guard.calls.length, 0);
   assert.equal(guard.removed.length, 0);
+});
+
+test("Hello World のデプロイ: 許可された 2 つの名前だけ。マニフェストと本文を一時フォルダに書き、指定したテストだけを実行し、フォルダを消す", async () => {
+  const w = world([() => ok("")], { env: { E2E_OWNER: "my-org", E2E_TIER: "staging" } });
+  assert.equal(await deployHello(w.ctx), true);
+  const args = w.calls[0]?.args ?? [];
+  assert.deepEqual(args.slice(0, 5), ["project", "deploy", "start", "--metadata-dir", "."]);
+  assert.equal(args[args.indexOf("--target-org") + 1], `${E2E_ADMIN_ALIAS}-stg`);
+  assert.equal(args[args.indexOf("--tests") + 1], "SfToolsE2eHelloTest");
+  assert.ok(args.includes("RunSpecifiedTests"));
+  assert.equal(w.calls[0]?.cwd, "T/e2e-eca-del.abC123");
+  assert.match(
+    w.files.get("T/e2e-eca-del.abC123/package.xml") ?? "",
+    /<members>SfToolsE2eHello<\/members>\s*<members>SfToolsE2eHelloTest<\/members>/,
+  );
+  assert.match(w.files.get("T/e2e-eca-del.abC123/classes/SfToolsE2eHello.cls") ?? "", /Hello, World!/);
+  assert.ok(w.files.has("T/e2e-eca-del.abC123/classes/SfToolsE2eHelloTest.cls-meta.xml"));
+  assert.deepEqual(w.removed, ["T/e2e-eca-del.abC123"]);
+  assert.equal(await deployHello(world([fail]).ctx), false);
+  await assert.rejects(deployHello(w.ctx, "Other", "SfToolsE2eHelloTest"), /デプロイ対象外/);
+  await assert.rejects(deployHello(world([() => ok("")], { guardOk: false }).ctx), /ガードを通っていない/);
+});
+
+test("Apex クラスの件数: totalSize を読む。失敗は null で、理由（先頭 6 行・伏せ字）を警告に出す。対象外の名前は例外", async () => {
+  assert.equal(await apexCount(world([() => ok('{"result": {"totalSize": 2}}')]).ctx, "SfToolsE2eHello"), 2);
+  assert.equal(await apexCount(world([() => ok('{"result": {"totalSize": 0}}')]).ctx, "SfToolsE2eHello"), 0);
+  assert.equal(await apexCount(world([() => ok("{}")]).ctx, "SfToolsE2eHello"), null);
+  const logs: string[] = [];
+  const bad = world([() => ({ ...fail(), stdout: "l1\n\nl2\nl3\nl4\nl5\nl6\nl7", stderr: "force://X::tokenvalue@host" })], {
+    log: (l, t) => void logs.push(`${l}:${t}`),
+  });
+  assert.equal(await apexCount(bad.ctx, "SfToolsE2eHello"), null);
+  assert.equal(logs.length, 1 + 6);
+  assert.ok(!logs.join("\n").includes("l7"));
+  await assert.rejects(apexCount(bad.ctx, "SomeOther"), /対象外/);
+  const q = world([() => ok('{"result": {"totalSize": 1}}')], { env: { E2E_OWNER: "my-org", E2E_TIER: "develop" } });
+  await apexCount(q.ctx, "SfToolsE2eHelloTest");
+  assert.equal(q.calls[0]?.args[q.calls[0].args.indexOf("--target-org") + 1], `${E2E_ADMIN_ALIAS}-dev`);
 });

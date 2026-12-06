@@ -99,3 +99,38 @@ test("Deploy も、Check・Dryrun と同じ記録（sf-tools/logs/deploy.log）�
   assert.match(text, /sft deploy を開始しました/);
   assert.match(text, /強制デプロイを開始します/);
 });
+
+test("毎日のコマンドの記録は、前回までを残して追記する。大きくなったら、新しい側の半分だけ残す（project 系は、毎回新しく書く）", async () => {
+  const command: Command = {
+    name: "push",
+    summary: "",
+    options: [],
+    users: ["human"],
+    exitCodes: [],
+    questions: [],
+    run: async (_args, box) => {
+      box.output.err("[INFO] 今回");
+      return 0;
+    },
+  };
+  const t = fakeToolbox();
+  t.files.set("sf-tools/config/branches.txt", "main\n");
+  await commandLogged(command).run([], t.box);
+  await commandLogged(command).run([], t.box);
+  const text = t.files.get("sf-tools/logs/push.log") ?? "";
+  assert.equal(text.match(/sft push を開始しました/g)?.length, 2);
+  // 大きいとき: 新しい側の半分から、行の区切りで残す
+  const big = `${"古い行\n".repeat(60000)}最後の行\n`;
+  t.files.set("sf-tools/logs/push.log", big);
+  await commandLogged(command).run([], t.box);
+  const after = t.files.get("sf-tools/logs/push.log") ?? "";
+  assert.ok(after.length < big.length);
+  assert.match(after, /最後の行\n/);
+  assert.match(after, /今回/);
+  // project 系（keep なし）は、毎回新しく書く
+  const p = fileLoggedBox(t.box, "sf-tools/logs/x.log", "sft x");
+  p.output.err("[INFO] a");
+  const q = fileLoggedBox(t.box, "sf-tools/logs/x.log", "sft x");
+  q.output.err("[INFO] b");
+  assert.equal((t.files.get("sf-tools/logs/x.log") ?? "").match(/sft x を開始しました/g)?.length, 1);
+});

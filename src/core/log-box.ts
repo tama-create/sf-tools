@@ -1,5 +1,6 @@
 // コマンドの記録をログファイルに残す道具の箱（シェル版の sf-project.log・verify.log の移し先。doc/rebuild-design.md 5.3）。
-//   - 始めに空にする（実行ごとに新しく書く。シェル版の LOG_MODE=NEW と同じ）
+//   - 始めに空にする（実行ごとに新しく書く。シェル版の LOG_MODE=NEW と同じ）。毎日のコマンド（commandLogged）だけは、前回までの記録を残して追記する
+//     （大きくなったら、新しい側の約半分だけ残す）
 //   - 画面（標準エラー）に出した行を、時刻と段階を付けて書く。[INFO] などの段階の印がない行は INFO として書く。
 //     空の行と、罫線だけの行は書かない
 //   - 外のコマンドは、[CMD] の行（引数）と、[OUT] の行（出力）と、終了コードを書く（画面には出さない）
@@ -44,13 +45,26 @@ export function commandLogged(command: Command): Command {
     run: (args, box) => {
       if (!box.files.isDir("sf-tools") || args.includes("--status")) return command.run(args, box);
       const file = `sf-tools/logs/${command.name}.log`;
-      return command.run(args, fileLoggedBox(box, file, `sft ${command.name}`, { screenOnly: true }));
+      return command.run(args, fileLoggedBox(box, file, `sft ${command.name}`, { screenOnly: true, keep: true }));
     },
   };
 }
 
-/** screenOnly: 標準出力の行も書き、外のコマンドの出力は書かない */
-export function fileLoggedBox(box: Toolbox, file: string, name: string, options: { screenOnly?: boolean } = {}): Toolbox {
+/** ログが、これ（文字数）を超えたら、新しい側の半分だけ残す */
+const KEEP_MAX = 200_000;
+
+/** 前回までの記録（keep のとき）。大きければ、新しい側の半分を、行の区切りから残す */
+function previousLog(box: Toolbox, file: string): string {
+  if (!box.files.exists(file)) return "";
+  const text = box.files.readText(file);
+  if (text.length <= KEEP_MAX) return text;
+  const tail = text.slice(text.length - KEEP_MAX / 2);
+  const cut = tail.indexOf("\n");
+  return cut < 0 ? "" : tail.slice(cut + 1);
+}
+
+/** screenOnly: 標準出力の行も書き、外のコマンドの出力は書かない。keep: 始めに空にせず、前回までの記録に追記する */
+export function fileLoggedBox(box: Toolbox, file: string, name: string, options: { screenOnly?: boolean; keep?: boolean } = {}): Toolbox {
   let ok = true;
   const write = (text: string) => {
     if (!ok || text === "") return;
@@ -63,7 +77,7 @@ export function fileLoggedBox(box: Toolbox, file: string, name: string, options:
   try {
     const folder = file.replace(/[^\\/]*$/, "");
     if (folder !== "") box.files.makeDir(folder);
-    box.files.writeText(file, "");
+    box.files.writeText(file, options.keep ? previousLog(box, file) : "");
   } catch {
     ok = false;
   }

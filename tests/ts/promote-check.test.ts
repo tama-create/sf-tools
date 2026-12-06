@@ -320,7 +320,8 @@ test("--plan --quick: 直近 60 秒以内に取得していたら、git fetch �
   const fetches = () => s.calls.filter((c) => c.command === "git" && c.args[0] === "fetch").length;
   assert.equal((await run(["--plan", "--json", "--quick"], s)).code, 0);
   assert.equal(fetches(), 2); // main と、手元のブランチ
-  assert.ok(s.files.has("./sf-tools/logs/last-fetch.txt"));
+  // 書き込みの形（実ファイルでも読めるよう、改行は本物の改行）: 「時刻（ミリ秒）」「ブランチ」の 2 行
+  assert.match(s.files.get("./sf-tools/logs/last-fetch.txt") ?? "", /^\d+\nfeat\n$/);
   assert.equal((await run(["--plan", "--json", "--quick"], s)).code, 0);
   assert.equal(fetches(), 2); // 省いた
   assert.equal((await run(["--plan", "--json"], s)).code, 0);

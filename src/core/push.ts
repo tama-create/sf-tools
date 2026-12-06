@@ -136,6 +136,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
       return EXIT.ok;
     }
     log("WARNING", "現在のディレクトリ配下に、コミット対象の変更がありません。");
+    log("INFO", "コミットも push もするものがないため、次の段階への PR の確認だけ行います。");
     // 変更がなくても、次の段階への PR が要ることがある（develop にマージしたあと、staging へ出すときなど）。出し先と PR の有無は、sft pr が確かめる
     await offerPr();
     return EXIT.ok;

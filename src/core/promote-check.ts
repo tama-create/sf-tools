@@ -166,7 +166,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
     const symP = mode === "plan" ? git("symbolic-ref", "--quiet", "--short", "HEAD") : null;
     // 表示用（--quick）は、直近 60 秒以内に取得していたら、取得を省く（Windows は 1 回 3 秒前後かかる）。取得した時刻と手元のブランチは FETCH_STAMP に残す
     const nowMs = box.clock.now().getTime();
-    const stamp = quick && mode === "plan" && box.files.exists(FETCH_STAMP) ? box.files.readText(FETCH_STAMP).split("'+B+'n") : [];
+    const stamp = quick && mode === "plan" && box.files.exists(FETCH_STAMP) ? box.files.readText(FETCH_STAMP).split("\n") : [];
     const mainFresh = stamp.length >= 2 && nowMs - Number(stamp[0]) >= 0 && nowMs - Number(stamp[0]) < FETCH_FRESH_MS;
     const skipped = { code: 0, stdout: "" };
     const fetchMainP = mainFresh ? Promise.resolve(skipped) : git("fetch", "--quiet", "origin", "main");
@@ -433,7 +433,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       if (quick && !mainFresh) {
         try {
           box.files.makeDir("./sf-tools/logs");
-          box.files.writeText(FETCH_STAMP, `${nowMs}'+B+'n${result.branch}'+B+'n`);
+          box.files.writeText(FETCH_STAMP, `${nowMs}\n${result.branch}\n`);
         } catch {
           // 省くための印のため、書けなくても続ける
         }

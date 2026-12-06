@@ -8,6 +8,7 @@
 //   4. .status を starting にして、裏（同じプロセスの中）で準備と取得役を始める
 // 裏の準備（start --auto）: 本番・種類を確認できない組織は取らない。答えの組織 ID を照らし合わせる（違えば答えを消す）。
 //   DebugLevel・TraceFlag（自動の規則: log-start.ts の ensureTraceFlag の auto）・.state・.status。
+//   記録のあとに、組織に取り残された期限切れの sft の TraceFlag も掃除する（sweepStaleTraceFlags。有効なものは触らない）。
 //   取らない判断は STATE=skipped、失敗は 30 秒後に 1 回だけやり直し、だめなら STATE=error（どちらも REASON に理由）。
 //   準備ができたら取得役（log-collector.ts）になる。同じ組織の取得役が、別の sft で動いていれば、30 秒ごとに入れ替わりを待つ
 // leave（ランチャーを閉じたあと）: 裏を止めて待ち、持ち主の一覧から自分を外す。生きている持ち主が残れば何もしない。

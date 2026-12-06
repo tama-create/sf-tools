@@ -34,6 +34,13 @@ test("掃除・git の状況・組織・デバッグログの表示", () => {
     text: "取得中 (18:00/3本)・別の sf-start から引き継ぎ",
     warn: "",
   });
+  // 最後の取得（LAST_FETCH の HH:MM）。形が違えば出さない
+  const nl = "\n";
+  assert.equal(
+    apexlogSummary(["STATE=collecting", "EXPIRES_AT=14:58", "COUNT_TODAY=16", "LAST_FETCH=10:31", ""].join(nl), plain).text,
+    "取得中 (14:58/16本・最後の取得 10:31)",
+  );
+  assert.equal(apexlogSummary(["STATE=collecting", "COUNT_TODAY=1", "LAST_FETCH=x", ""].join(nl), plain).text, "取得中 (1本)");
   assert.equal(apexlogSummary("STATE=error\nREASON=期限切れ\nWARNING=w\n", plain).text, "取れていません（期限切れ）");
   assert.deepEqual(apexlogSummary("STATE=?\nWARNING=w\n", plain), { text: "", warn: "" });
   assert.equal(makePaint(true).green("x"), "\u001b[0;32mx\u001b[0m");

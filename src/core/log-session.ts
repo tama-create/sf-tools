@@ -11,7 +11,7 @@
 //   取らない判断は STATE=skipped、失敗は 30 秒後に 1 回だけやり直し、だめなら STATE=error（どちらも REASON に理由）。
 //   準備ができたら取得役（log-collector.ts）になる。同じ組織の取得役が、別の sft で動いていれば、30 秒ごとに入れ替わりを待つ
 // leave（ランチャーを閉じたあと）: 裏を止めて待ち、持ち主の一覧から自分を外す。生きている持ち主が残れば何もしない。
-//   誰もいなければ、CLOSING を書いて、TraceFlag を消し・.state の TRACE_FLAG_ID を空に・.status を stopped にし、印・名乗りを消す
+//   誰もいなければ、CLOSING を書いて、TraceFlag を消し（あわせて、組織に取り残された期限切れの sft の TraceFlag も消す。有効なものは触らない）・.state の TRACE_FLAG_ID を空に・.status を stopped にし、印・名乗りを消す
 // 裏の表示は、画面に出さず、sf-tools/logs/sf-log.log に書く（ランチャーの画面を崩さない）
 // 裏の準備の前に、sf の更新（sft update-cli・sf-update-cli.sh）が動いていれば、終わるまで最大 10 分待つ（sf の入れ替えの途中に、sf を呼ばない。
 //   シェル版の wait_sf_upgrade と同じ。.status の WARNING に、待っていることを書く。待つあいだに中断されたら、準備をやめる）
@@ -22,7 +22,7 @@ import { type CollectorDeps, claimCollector, runCollector, TICK_MS } from "./log
 import { fmtZ, note, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
 import { ID_RE, kvGet, kvSet } from "./log-select.ts";
 import { ensureDebugLevel, ensureTraceFlag, errName, isGone, NOTICE_TEXT, recordStart, Stop, sf } from "./log-start.ts";
-import { readOrgUser } from "./log-status.ts";
+import { parseTraceFlags, readOrgUser } from "./log-status.ts";
 import { orgLocalReleaseCheck } from "./org.ts";
 import type { Toolbox } from "./toolbox.ts";
 
@@ -170,6 +170,7 @@ async function autoStart(box: Toolbox, deps: SessionDeps, org: string, ownerPres
       auto: { ownerPresent },
     });
     await recordStart(box, deps, { org, userId: user.userId, state, tf });
+    await sweepStaleTraceFlags(box, org, user.userId); // 前に取り残された、期限切れの TraceFlag
     return true;
   } catch (e) {
     if (!(e instanceof Stop)) throw e;
@@ -247,6 +248,53 @@ async function background(box: Toolbox, deps: SessionDeps, org: string, signal: 
   }
 }
 
+/**
+ * 組織に残った、期限切れの sft の TraceFlag（USER_DEBUG・DebugLevel が sf_tools_log_*）を消す。取り残し（ランチャーを閉じられずに終わった跡）の掃除。
+ * 消すのは、期限切れのものだけ（有効なもの・これから始まるものは、ほかの取得役のものかもしれないので、触らない）。
+ * 失敗しても、止めない（掃除は補助。消せたら本数を返す）
+ */
+export async function sweepStaleTraceFlags(box: Toolbox, org: string, userId: string): Promise<number> {
+  if (org === "" || !ID_RE.test(userId)) return 0;
+  const q = await box
+    .run("sf", [
+      "data",
+      "query",
+      "--use-tooling-api",
+      "--target-org",
+      org,
+      "--json",
+      "--query",
+      `SELECT Id, LogType, StartDate, ExpirationDate, DebugLevel.DeveloperName FROM TraceFlag WHERE TracedEntityId = '${userId}'`,
+    ])
+    .catch(() => null);
+  if (q === null || q.code !== 0) return 0;
+  const rows = parseTraceFlags(q.stdout, box.clock.now().getTime());
+  if (rows === null) return 0;
+  let n = 0;
+  for (const r of rows) {
+    if (r.state !== "expired" || r.type !== "USER_DEBUG") continue;
+    if (r.level !== "sf_tools_log_standard" && r.level !== "sf_tools_log_detail") continue;
+    const d = await sf(box, [
+      "data",
+      "delete",
+      "record",
+      "--use-tooling-api",
+      "--sobject",
+      "TraceFlag",
+      "--record-id",
+      r.id,
+      "--target-org",
+      org,
+      "--json",
+    ]);
+    if (d.ok) {
+      n++;
+      note(box, "INFO", `期限切れの TraceFlag を消しました（${r.id}・組織: ${org}）`);
+    }
+  }
+  return n;
+}
+
 /** 後始末（leave の最後の 1 人）。TraceFlag を消し、手元の記録を stopped にする */
 async function cleanup(box: Toolbox, deps: SessionDeps): Promise<boolean> {
   const state = read(box, STATE_F);
@@ -274,6 +322,7 @@ async function cleanup(box: Toolbox, deps: SessionDeps): Promise<boolean> {
       return false;
     }
   }
+  await sweepStaleTraceFlags(box, org, kvGet(state, "USER_ID")); // 取り残しの、期限切れの自分の TraceFlag（自分の分を消したあとに、別に）
   await stateSet({ box, deps }, STATE_F, { TRACE_FLAG_ID: "" });
   await stateSet({ box, deps }, STATUS_F, {
     STATE: "stopped",

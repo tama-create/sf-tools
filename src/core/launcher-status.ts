@@ -112,11 +112,13 @@ export function apexlogSummary(text: string | null, paint: Paint): { text: strin
   const cnt = cleanText(kv.get("COUNT_TODAY") ?? "");
   const reason = cleanText(kv.get("REASON") ?? "");
   const warn = cleanText(kv.get("WARNING") ?? "");
+  const lf = cleanText(kv.get("LAST_FETCH") ?? "");
+  const last = /^\d{2}:\d{2}$/.test(lf) ? `・最後の取得 ${lf}` : "";
   const took = kv.get("TAKEOVER") === "1" ? "・別の sf-start から引き継ぎ" : "";
   const r = reason !== "" ? `（${reason}）` : "";
   switch (kv.get("STATE")) {
     case "collecting":
-      return { text: paint.boldGreen(`取得中 (${at !== "" ? `${at}/` : ""}${cnt || "0"}本)${took}`), warn };
+      return { text: paint.boldGreen(`取得中 (${at !== "" ? `${at}/` : ""}${cnt || "0"}本${last})${took}`), warn };
     case "starting":
       return { text: paint.boldCyan("準備中"), warn };
     case "skipped":

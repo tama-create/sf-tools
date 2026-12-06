@@ -87,3 +87,15 @@ test("毎日のコマンドの記録: 画面の行と [CMD] だけを書き、�
   assert.match(text, /\[SUCCESS\] 画面の行/);
   assert.doesNotMatch(text, /SECRET-OUTPUT|abcdefgh12345678/);
 });
+
+test("Deploy も、Check・Dryrun と同じ記録（sf-tools/logs/deploy.log）を残す", async () => {
+  const { commands } = await import("../../src/commands/index.ts");
+  const deploy = commands.find((c) => c.name === "deploy");
+  assert.ok(deploy);
+  const t = fakeToolbox(() => result({ code: 1, stdout: "", stderr: "" }));
+  t.files.set("sf-tools/config/branches.txt", "main\n");
+  await deploy.run([], t.box); // ブランチを取れず、すぐ中断する（それでも、記録は残る）
+  const text = t.files.get("sf-tools/logs/deploy.log") ?? "";
+  assert.match(text, /sft deploy を開始しました/);
+  assert.match(text, /強制デプロイを開始します/);
+});

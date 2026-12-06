@@ -171,3 +171,42 @@ test("sf の更新が動いていれば、終わるまで待つ（.status に書
     false,
   );
 });
+
+const expired = (id: string, level: string) => ({
+  ...flag(id, level),
+  StartDate: fmtZ(NOW - 7200_000),
+  ExpirationDate: fmtZ(NOW - 3600_000),
+});
+
+test("掃除: 閉じるとき、組織に残った期限切れの sft の TraceFlag も消す。有効なもの・sft 以外のものは触らない", async () => {
+  const s = setup(
+    {
+      flags: [
+        expired("7tf000000000021", "sf_tools_log_standard"),
+        expired("7tf000000000022", "sf_tools_log_detail"),
+        expired("7tf000000000023", "SFDC_DevConsole"),
+      ],
+    },
+    ["y"],
+  );
+  const session = await beginLog(s.box, s.deps, "dev");
+  await settle(s.waits);
+  await session?.leave();
+  const deleted = s.calls
+    .filter((c) => c.args[1] === "delete" && c.args.includes("TraceFlag"))
+    .map((c) => c.args[c.args.indexOf("--record-id") + 1]);
+  assert.ok(deleted.includes("7tf000000000021"));
+  assert.ok(deleted.includes("7tf000000000022"));
+  assert.ok(!deleted.includes("7tf000000000023")); // sft 以外のログ設定は、期限が切れていても触らない
+  assert.match(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+});
+
+test("掃除: 別の取得役の有効な TraceFlag は、消さない（引き継ぎ以外で）", async () => {
+  // 有効な TraceFlag が sf-tools のものなら、自動の取り始めが引き継ぐ（既存の規則）。ここでは、期限切れだけが対象であることを確かめる
+  const s = setup({ flags: [expired("7tf000000000031", "sf_tools_log_standard")] }, ["y"]);
+  const session = await beginLog(s.box, s.deps, "dev");
+  await settle(s.waits);
+  const active = s.calls.filter((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009"));
+  assert.equal(active.length, 0); // 動いているあいだに、自分の有効な TraceFlag を消さない
+  await session?.leave();
+});

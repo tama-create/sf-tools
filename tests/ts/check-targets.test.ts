@@ -24,7 +24,8 @@ test("問題なし: 存在するファイル・[members] の書式", () => {
   });
   assert.equal(r.errors, 0);
   assert.match(r.text, /deploy-target\.txt: 問題なし/);
-  assert.match(r.text, /remove-target\.txt: 何も書かれていません/);
+  assert.match(r.text, /\[INFO\] remove-target\.txt: 何も書かれていません/); // 空は異常ではない（WARNING にしない）
+  assert.doesNotMatch(r.text, /\[WARNING\]/);
 });
 
 test("エラー: 外を指すパス・存在しないパス・書式の誤り・広いフォルダ", () => {

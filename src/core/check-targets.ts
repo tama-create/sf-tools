@@ -99,7 +99,7 @@ function checkTargetFile(c: Checker, file: string, label: string): void {
       capabilityCheck(c, label, lineno, clean, typeOfPath(clean));
     }
   }
-  if (entries === 0) box.output.err(`[WARNING] ${label}: 何も書かれていません。`);
+  if (entries === 0) box.output.err(`[INFO] ${label}: 何も書かれていません。`);
   else if (c.errors === start) box.output.err(`[SUCCESS] ${label}: 問題なし。`);
 }
 

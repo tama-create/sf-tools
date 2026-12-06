@@ -1,6 +1,6 @@
 // ランチャー（sft を引数なしで、force-* の中で打ったときのメニュー）。phases/start/launcher.sh の移し先（doc/rebuild-design.md 6.1）。
 // 項目は、サブコマンドの表（menu を持つもの）から作る。番号のキーを押すとすぐ動き（Enter は要らない）、終わるとメニューに戻る。
-// q と入力の終わりで終了（0）。範囲外の数字・ほかのキーは聞き直す。Ctrl+C は、メニューの中では無効（誤って閉じない: 6.3）。
+// q と入力の終わりで終了（0）。範囲外の文字は聞き直す。矢印・端末からの通知・Ctrl+C など文字でないものは、黙って読み捨てる（プロンプトを重ねない。Ctrl+C は、メニューの中では無効: 誤って閉じない: 6.3）。
 // 何も打たずに Enter: メニューを描き直し、裏の判定をやり直す（PR のマージは先端のコミットを変えないため、保存した結果では次の段階に変わらない）。
 // 判定が動いているあいだの Enter は、描き直すだけ（2 つ同時には動かさない）。
 // 見出し（core/launcher-status.ts）は、メニューを描くたびに作る。入力を 5 秒ずつ待ち、デバッグログの状態（準備中・取得中）が
@@ -161,7 +161,8 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
       const n = /^[1-9]$/.test(key) ? Number(key) : 0;
       const item = n >= 1 && n <= items.length ? items[n - 1] : undefined;
       if (item) chosen = item;
-      else pending = box.input.readKey(prompt); // 範囲外・ほかのキー・Ctrl+C は聞き直す
+      else if (/^[ -~]$/.test(key)) pending = box.input.readKey(prompt); // 範囲外の文字は、打った文字を出して、聞き直す
+      else pending = box.input.readKey(""); // 矢印・端末からの通知・Ctrl+C など、文字でないものは、黙って読み捨てる（プロンプトを重ねない）
     }
     if (chosen === null) continue; // Enter: 描き直す
     err("");

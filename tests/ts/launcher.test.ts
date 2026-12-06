@@ -125,7 +125,7 @@ test("番号で動かし、結果を 1 行で出し、メニューに戻る。�
   assert.match(text, /\[1\] Check {7}c/);
   assert.match(text, /\n {2}──────────\n {2}\[3\] SwitchOrg/);
   assert.match(text, /終了しました/);
-  assert.equal(t.prompts.filter((p) => p.includes("番号を入力 (1-3 / Enter で再表示 / q で終了)")).length, 6);
+  assert.equal(t.prompts.filter((p) => p.includes("番号を入力 (1-3 / Enter で再表示 / q で終了)")).length, 5); // Ctrl+C など文字でないものは、プロンプトを重ねない
 });
 
 test("入力の終わりで 0。引数・force-* の外は 1", async () => {

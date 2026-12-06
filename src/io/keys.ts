@@ -170,7 +170,11 @@ export function terminalInput(source: Source = process.stdin, sink: Sink = proce
       sink.write(prompt);
       const key = await next(raw);
       // 端末のキー 1 つは画面に出ないので、打った文字を出して改行する
-      if (raw) sink.write(key !== null && /^[ -~]$/.test(key) ? `${key}\n` : "\n");
+      // プロンプトなしで呼ばれたとき（読み捨ての聞き直し）、文字でないものでは、何も出さない（改行を重ねない）
+      if (raw) {
+        if (key !== null && /^[ -~]$/.test(key)) sink.write(`${key}\n`);
+        else if (prompt !== "") sink.write("\n");
+      }
       return key;
     },
   };

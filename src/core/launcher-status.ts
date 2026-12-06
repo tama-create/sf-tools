@@ -162,6 +162,8 @@ export type StatusInput = {
   envBranches: readonly string[];
   /** 裏の判定が動いているか */
   checking: boolean;
+  /** 使える前回の結果があっても、判定をやり直すか（Enter の再表示）。前回の結果は、待つあいだ出し続ける */
+  refresh?: boolean;
   /** PullRequest の番号（案内に使う） */
   prNumber: number;
 };
@@ -198,6 +200,7 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
   if (st && input.targetsEmpty != null && st.skipped !== input.targetsEmpty) st = null;
   let rel: string;
   let wantCheck = false;
+  if (st && input.refresh) wantCheck = true; // 前回の結果を出しながら、裏で判定し直す
   if (st?.skipped) {
     rel = `出すものなし（ターゲットファイル sf-tools/release/${branch}/ が空）`;
   } else if (st) {
@@ -219,6 +222,7 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
     wantCheck = true;
     rel = input.checking ? paint.dim("（確かめています…）") : ask;
   }
+  if (st && input.checking) rel += `  ${paint.dim("（更新中…）")}`;
   lines.push(`${PAD}Branch: ${rel}`);
   return { lines, wantCheck };
 }

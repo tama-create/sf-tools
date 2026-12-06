@@ -1,7 +1,8 @@
 // sft ci promote-check: 一方通行のリリース（develop → staging → main）の確認。シェル版の bin/sf-promote-check.sh の移し先
 // （doc/rebuild-design.md 11.2 の段階 2。規則の正本は doc/one-way-promotion-design.md 3.2）。読み取りのみ（組織・GitHub を変えない）。
 // 判定は promote.ts。ここは、gh・git から事実を集めて、判定に渡す（外との出入りは、道具の箱だけを通す: 7.2）。
-// 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json]
+// 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json] [--quick]
+// --quick: 表示用。R2（積み重ね。マージ済みの PR ごとに gh・git を呼ぶため遅い）を省く。次の段階・PR の有無・対象が空かだけを求める
 // --tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印（R1）を求める（R2 は、対象が空のため見ない）。
 //   マージ後の「印だけ付ける」ジョブ用: マージ後は PR の先端が出し先の祖先になり、差分で変更を読めないため、呼ぶ側が API で確かめた結果として受け取る。確認は増える側にだけ働く
 // 終了コード: 0 = すべて満たす（またはスキップ）／ 1 = 破った／ 2 = 判断できない（R0）。--json の形は、シェル版と同じ（凍結: 4.7）
@@ -73,6 +74,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
   let onlySet = false;
   let json = false;
   let tooling = false;
+  let quick = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (a === "--pr") {
@@ -95,6 +97,9 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
     } else if (a === "--tooling") {
       // マージ後（印だけ付けるジョブ）は、先端がマージ先の祖先になり、差分で版・ワークフローの変更を読めない。呼ぶ側が API で確かめた結果として受け取る
       tooling = true;
+    } else if (a === "--quick") {
+      // 表示用（ランチャーの見出し）: 次の段階と PR の有無だけを求め、時間のかかる R2（積み重ね）の確認は省く
+      quick = true;
     } else if (a === "--json") {
       json = true;
     } else if (a === "--verbose" || a === "-v") {
@@ -105,6 +110,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
   }
   if (mode === "") return fail2("--pr <番号> か --plan を指定してください。");
   if (mode !== "pr" && onlySet) return fail2("--only は --pr と一緒に使います。");
+  if (mode !== "plan" && quick) return fail2("--quick は --plan と一緒に使います。");
   if (mode !== "pr" && tooling) return fail2("--tooling は --pr と一緒に使います。");
   const checkR1 = only !== "stack";
   const checkR2 = only !== "sequence";
@@ -404,7 +410,12 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       }
       result.skipped = targetsEmpty(result.branch);
       const marks: boolean[] = [];
-      for (const t of tiersUp) marks.push(await markOrStop(headNow, t));
+      // 段階ごとの印の確認は、互いに関係がないので、同時に問い合わせる（gh の往復を待つ時間を、1 回分にする）
+      const got = await Promise.allSettled(tiersUp.map((t) => markOrStop(headNow, t)));
+      for (const g of got) {
+        if (g.status === "rejected") throw g.reason;
+        marks.push(g.value);
+      }
       const next = nextTier(tiersUp, marks, headNow.slice(0, 7));
       if (!next.ok) throw new CannotJudge(next.error);
       result.nextTier = next.next;
@@ -430,7 +441,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
           "PR の一覧を取得できません。",
         );
         result.prOpen = open.trim();
-        if (!result.skipped) await checkR2Rule(result.branch, headNow, next.next);
+        if (!result.skipped && !quick) await checkR2Rule(result.branch, headNow, next.next);
       }
       log("INFO", `次に出してよい段階: ${next.next}${result.prOpen ? `（開いている PR: #${result.prOpen}）` : ""}`);
     }

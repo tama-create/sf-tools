@@ -125,6 +125,18 @@ test("--status: 表示も確認もせず、結果だけ書く", async () => {
   assert.ok(w.files.has("./sf-tools/logs/next-status.txt"));
 });
 
+test("--status: 前回の結果は新しい結果が出るまで残す。判断できなかったときだけ消す", async () => {
+  const w = world();
+  w.files.set("./sf-tools/logs/next-status.txt", "HEAD=old\n");
+  const ask: Ask = async () => "no";
+  assert.equal(await runPr(["--status"], w.box, w.deps, ask), 0);
+  assert.notEqual(w.files.get("./sf-tools/logs/next-status.txt"), "HEAD=old\n");
+  const bad = world({ marks: ["staging"] }); // 飛ばした印 = 判断できない
+  bad.files.set("./sf-tools/logs/next-status.txt", "HEAD=old\n");
+  assert.equal(await runPr(["--status"], bad.box, bad.deps, ask), 1);
+  assert.equal(bad.files.has("./sf-tools/logs/next-status.txt"), false);
+});
+
 test("--create: gh pr create で PR を作る（ブラウザは開かない）", async () => {
   const w = world();
   w.files.set("body.md", "本文");

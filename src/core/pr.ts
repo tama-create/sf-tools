@@ -1,6 +1,6 @@
 // sft pr: 次の段階へ PR を出す（出し先を確かめる。シェル版の sf-pr.sh の移し先）。
 // 判断は、一方通行のリリースの確認（promote-check --plan。doc/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
-// --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす）。
+// --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす。速くするため、R2 の確認は省く = promote-check --quick）。
 // 対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるときは、PR を勧めない（--create はエラー）。
 // 終了コード: 0 = 正常／ 1 = エラー（決まりを破っている・判断できない・中断など）／ 20 = 確認待ち（AI 操作で、pr.create の答えがない）
 import type { Ask } from "./ai-answers.ts";
@@ -101,19 +101,24 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
   if (isProtectedBranch(current, list.branches)) return die(`${current} は保護ブランチ（${listFile}）のため、実行できません。`);
 
   log("INFO", "どの段階まで出たかを確かめています（promote-check --plan）...");
-  box.files.removeFile(NEXT_STATUS_FILE);
+  // --status は、前回の結果を、新しい結果が出るまで残す（ランチャーが、待つあいだ前回の結果を出せる）。判断できなかったときだけ消す
+  if (!status) box.files.removeFile(NEXT_STATUS_FILE);
+  const dieStatus = (text: string): number => {
+    box.files.removeFile(NEXT_STATUS_FILE);
+    return die(text);
+  };
   const lines: string[] = [];
   const capture: Toolbox = { ...box, output: { out: (l) => lines.push(l), err: (l) => box.output.err(l) } };
-  const rc = await runPromoteCheck(["--plan", "--json"], capture, deps.promote);
+  const rc = await runPromoteCheck(status ? ["--plan", "--json", "--quick"] : ["--plan", "--json"], capture, deps.promote);
   const plan = readPlan(lines[lines.length - 1] ?? "");
   if (rc === 1) {
     log("ERROR", "一方通行のリリースの決まりを破っているため、PR を勧めません:");
     for (const d of plan?.violations ?? []) log("ERROR", `  ${d}`);
-    return die("決まりを破っています（doc/one-way-promotion-design.md）。");
+    return dieStatus("決まりを破っています（doc/one-way-promotion-design.md）。");
   }
-  if (rc !== 0) return die(`次のPR先を判断できません: ${plan?.error || `promote-check の結果を読めません（終了コード ${rc}）`}`);
+  if (rc !== 0) return dieStatus(`次のPR先を判断できません: ${plan?.error || `promote-check の結果を読めません（終了コード ${rc}）`}`);
   if (plan === null || plan.next === "" || plan.tiers.length === 0)
-    return die("次のPR先を判断できません: promote-check の結果を読めません。");
+    return dieStatus("次のPR先を判断できません: promote-check の結果を読めません。");
 
   const head = await box.run("git", ["rev-parse", "-q", "--verify", "HEAD"]).catch(() => null);
   let statusWritten = false;
@@ -130,7 +135,7 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
     }
   }
   if (status) {
-    if (!statusWritten) return die(`判定の結果を書けませんでした: ${NEXT_STATUS_FILE}`);
+    if (!statusWritten) return dieStatus(`判定の結果を書けませんでした: ${NEXT_STATUS_FILE}`);
     log("SUCCESS", `判定の結果を書きました（${NEXT_STATUS_FILE}。次の段階: ${plan.next}）`);
     return EXIT.ok;
   }

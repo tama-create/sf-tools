@@ -219,6 +219,21 @@ test("--plan: 印のない最初の段階が、次の出し先", async () => {
   assert.equal(all.json?.next_tier, "none");
 });
 
+test("--plan --quick: R2（マージ済みの PR の一覧・作業ツリー）を見ずに、次の段階だけ求める。--pr とは使えない", async () => {
+  const world: World = {
+    currentBranch: "feat",
+    marks: { [HEAD]: ["develop"] },
+    merged: [{ number: 3, oid: OLD, cross: false }],
+  };
+  const s = setup(world, TARGETS, { ".": ["ApexClass:A"], "tmp/wt-3": ["ApexClass:A", "ApexClass:Gone"] });
+  const r = await run(["--plan", "--json", "--quick"], s);
+  assert.equal(r.code, 0);
+  assert.equal(r.json?.next_tier, "staging");
+  assert.ok(!s.calls.some((c) => c.args.join(" ").startsWith("pr list --repo o/force-a --state merged")), "R2 の一覧を取らない");
+  assert.ok(!s.calls.some((c) => c.args[0] === "worktree"), "作業ツリーを作らない");
+  assert.equal((await run(["--pr", "7", "--quick"], setup({ pr: { branch: "feat", target: "staging" } }, TARGETS))).code, 2);
+});
+
 test("--plan: 環境ブランチの上は R3（1）・push していない・飛ばした印は判断できない（2）", async () => {
   assert.equal((await run(["--plan"], setup({ currentBranch: "main" }, TARGETS))).code, 1);
   assert.equal((await run(["--plan"], setup({ originHead: OLD }, TARGETS))).code, 2);

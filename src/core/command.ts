@@ -30,7 +30,7 @@ export type Command = {
   questions: readonly string[];
   /**
    * 画面（ランチャー・VS Code の拡張機能）に出すときの名前・順番・短い説明。出さないコマンドは省く（11.2）。
-   * group は、線を引いて分ける組（0 = 日々の作業・1 = 組織の切り替えなど）
+   * group は、線を引いて分ける組（0 = 確かめる・リリースする・1 = 保存して PR を出す・2 = 組織の切り替えなど。VS Code のターミナルでは 2 以上を出さない）
    */
   menu?: { label: string; order: number; description: string; group: number };
   /** 外との出入りは、渡された道具の箱だけを使う（7.2） */

@@ -19,7 +19,7 @@ export const prCommand: Command = {
   users: ["human", "ai"],
   exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、pr.create の答えがない）" }],
   questions: ["pr.create"],
-  menu: { label: "PullRequest", order: 5, description: "次の段階へプルリクエストを出す（出し先を確かめる）", group: 0 },
+  menu: { label: "PullRequest", order: 5, description: "次の段階へプルリクエストを出す（出し先を確かめる）", group: 1 },
   run: async (args, box) => {
     let ask: ReturnType<typeof createAsk>;
     try {

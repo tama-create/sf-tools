@@ -93,11 +93,12 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         git,
         org: targetOrg(readOrNull(box, ".sf/config.json")),
         apexlog: readOrNull(box, "logs/apex/.status"),
-        nextStatus: fresh ? null : readOrNull(box, "sf-tools/logs/next-status.txt"),
+        nextStatus: readOrNull(box, "sf-tools/logs/next-status.txt"), // 判定し直すあいだも、前回の結果を出す（「更新中」を添える）
         targetsEmpty: empty,
         uncommitted: uncommittedTargets(statusText, git.branch),
         envBranches: envBranches(),
         checking: checking || (wantCheckFor(git.head, key) && deps.startPrStatus !== null), // これから始める分も「確かめています」
+        refresh: fresh,
         prNumber,
       },
       paint,

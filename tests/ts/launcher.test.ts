@@ -105,7 +105,7 @@ function items(log: string[], codes: Record<string, number> = {}): LauncherItem[
   return [
     { name: "check", label: "Check", description: "c", group: 0, run: runOf("check") },
     { name: "pr", label: "PullRequest", description: "p", group: 0, run: runOf("pr") },
-    { name: "switch-org", label: "SwitchOrg", description: "s", group: 1, run: runOf("switch") },
+    { name: "switch-org", label: "SwitchOrg", description: "s", group: 2, run: runOf("switch") },
   ];
 }
 
@@ -195,7 +195,7 @@ test("Enter だけ: メニューを描き直し、保存した結果があって
     assert.deepEqual(log, []);
     const text = t.err.join("\n");
     assert.equal(text.match(/>> LAUNCHER <</g)?.length, 2);
-    assert.match(text, /確かめています/);
+    assert.match(text, /更新中/);
   }
 });
 
@@ -228,11 +228,11 @@ test("SwitchOrg が成功したら、組織の切り替えを知らせる（失�
   assert.equal(told, 1);
 });
 
-test("項目 Start: 切り替えの組（group 1）の先頭に入る。VS Code のターミナル・開き直しの手段がないときは入らない", () => {
-  const mk = (run: () => Promise<number>) => ({ name: "start", group: 1, run });
+test("項目 Start: 切り替えの組（group 2）の先頭に入る。VS Code のターミナル・開き直しの手段がないときは入らない", () => {
+  const mk = (run: () => Promise<number>) => ({ name: "start", group: 2, run });
   const items = [
     { name: "pr", group: 0, run: async () => 0 },
-    { name: "switch-org", group: 1, run: async () => 0 },
+    { name: "switch-org", group: 2, run: async () => 0 },
   ];
   const t = fakeToolbox(() => result(), [], {});
   const names = (x: { name: string }[]) => x.map((i) => i.name);

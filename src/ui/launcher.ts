@@ -47,6 +47,16 @@ export type LauncherDeps = {
 
 /** 裏の判定を、この時間ごとにやり直す（60 秒） */
 const RECHECK_MS = 60_000;
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
+/** 描いた内容の比べ用: 色を除き、「更新中」の点灯・消灯の違いを除く（結果が変わらないなら、描き直さない） */
+export function comparable(text: string): string {
+  return text
+    .replace(ANSI, "")
+    .replace(/（前回の結果。更新中…）/g, "（前回の結果）")
+    .replace(/ {2}（更新中…）/g, "");
+}
+
 const LINE = "──────────────────────────────────────────────────";
 const readOrNull = (box: Toolbox, path: string): string | null => {
   try {
@@ -98,7 +108,11 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
       .filter((l) => l !== "" && !l.startsWith("#"));
   };
 
-  const draw = async (): Promise<void> => {
+  /** 最後に描いた内容（comparable）。変わらないときは、タイマーによる描き直しを省く */
+  let lastDrawn = "";
+
+  /** onlyIfChanged: 描く内容が前回と同じなら、何も出さない（判定は動かす）。描いたかどうかを返す */
+  const draw = async (onlyIfChanged = false): Promise<boolean> => {
     const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
     const statusText = st !== null && st.code === 0 ? st.stdout : "";
     const git = parseGitStatus(statusText);
@@ -169,15 +183,17 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
           checkDone = true;
         });
     }
-    err("");
-    err(paint.dim(`  ${LINE}`));
-    for (const l of lines) err(l);
-    err(paint.dim(`  ${LINE}`));
+    const block: string[] = ["", paint.dim(`  ${LINE}`), ...lines, paint.dim(`  ${LINE}`)];
     items.forEach((item, i) => {
-      if (i > 0 && item.group !== items[i - 1]?.group) err(paint.dim("  ──────────"));
-      err(`  ${paint.cyan(`[${i + 1}]`)} ${paint.bold(item.label.padEnd(11))} ${paint.dim(item.description)}`);
+      if (i > 0 && item.group !== items[i - 1]?.group) block.push(paint.dim("  ──────────"));
+      block.push(`  ${paint.cyan(`[${i + 1}]`)} ${paint.bold(item.label.padEnd(11))} ${paint.dim(item.description)}`);
     });
-    err(paint.dim(`  ${LINE}`));
+    block.push(paint.dim(`  ${LINE}`));
+    const same = comparable(block.join("\n"));
+    if (onlyIfChanged && same === lastDrawn) return false; // 画面が変わらないのに、メニューを流さない
+    lastDrawn = same;
+    for (const l of block) err(l);
+    return true;
   };
   for (;;) {
     await draw();
@@ -198,9 +214,9 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         }
         if (logChanged || checkDone || stale) {
           checkDone = false;
-          await draw();
+          const printed = await draw(true); // 表示が変わらなければ、何も出さない（判定の更新中の点灯・消灯だけでは、描き直さない）
           shown = now;
-          err(prompt);
+          if (printed) err(prompt);
         }
         continue;
       }

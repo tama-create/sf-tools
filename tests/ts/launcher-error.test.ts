@@ -191,3 +191,44 @@ test("ランチャー: 60 秒たつと、Enter を待たずに判定し直す（
   assert.equal(code, 0);
   assert.equal(started, 1);
 });
+
+test("ランチャー: 60 秒ごとの判定し直しで、表示が変わらなければ、メニューを描き直さない。変わったときだけ描き直す", async () => {
+  const t = fakeToolbox((c: Call) => (c.args[0] === "status" ? result({ stdout: GIT }) : result()));
+  t.files.set("sf-tools/logs/next-status.txt", STATUS);
+  let now = 1_800_000_000_000;
+  t.box.clock = { now: () => new Date(now), sleep: async () => {} };
+  let release: (k: string | null) => void = () => {};
+  t.box.input.readKey = () =>
+    new Promise((r) => {
+      release = r;
+    });
+  let ticks = 0;
+  let started = 0;
+  const tick = async () => {
+    ticks++;
+    if (ticks === 1) now += 61_000; // 判定し直し（更新中の点灯）
+    if (ticks === 2) now += 0; // 判定が終わる（結果は同じ）
+    if (ticks === 4) {
+      // 結果が変わる（次の段階が進む）
+      t.files.set("sf-tools/logs/next-status.txt", `HEAD=${HEAD}\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n`);
+      now += 61_000;
+    }
+    if (ticks === 7) release("q");
+    if (ticks > 7) return new Promise<void>(() => {});
+    await new Promise((r) => setImmediate(r));
+  };
+  const code = await runLauncher([], t.box, {
+    items: oneItem([]),
+    folderName: "force-x",
+    color: false,
+    tick,
+    startPrStatus: async () => {
+      started++;
+    },
+  });
+  assert.equal(code, 0);
+  assert.ok(started >= 2);
+  const text = t.err.join("\n");
+  assert.equal(text.match(/>> LAUNCHER <</g)?.length, 2, "最初の 1 回と、結果が変わったときの 1 回だけ");
+  assert.match(text, /▸ staging/);
+});

@@ -8,9 +8,10 @@
 # （手順の中身は src/core/ci-*.ts）。sf-tools は、git clone ではなく、force-* の sf-tools/package.json の版を npm で入れる。
 #
 # 【起動の条件】
-#   - pull_request の opened / synchronize / reopened。マージ先のブランチは問わない
-#   - 起動しない場合: PR のタイトル・本文・マージ先の変更（edited）、マージ・クローズ、ブランチへの直接の push、
-#     コンフリクトのある PR。workflow_dispatch・schedule はない
+#   - pull_request の opened / synchronize / reopened / edited。マージ先のブランチは問わない
+#   - edited は、マージ先を変えたとき、新しいマージ先の組織で検証し直すため。タイトル・本文だけの変更でも動く。
+#     ジョブの if で絞らない（スキップされたジョブは必須チェックで成功の扱いになり、タイトルを直すだけで、失敗した結果が隠れるため）
+#   - 起動しない場合: マージ・クローズ、ブランチへの直接の push、コンフリクトのある PR。workflow_dispatch・schedule はない
 #
 # 【ジョブ】
 #   1. 対象ファイル確認（check-branch）: sft ci check-branch。デプロイ対象があるかを判定し、出力 skip を返す。常に実行する
@@ -47,7 +48,7 @@
 name: "[validate] デプロイ前検証"
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
 
 env:
   # sft の入口（絶対パス。working-directory を変えるステップからも呼ぶため）

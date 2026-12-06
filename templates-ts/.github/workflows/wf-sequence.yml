@@ -13,8 +13,10 @@
 # Actions の画面での名前は「[sequence] マージ順序チェック」（最上位の name:）。
 #
 # 【起動の条件】
-#   - pull_request（opened / synchronize / reopened）で、マージ先が main または staging のとき
-#   - 起動しない場合: develop など、main / staging 以外への PR。edited・closed・直接の push・コンフリクトのある PR
+#   - pull_request（opened / synchronize / reopened / edited）で、マージ先が main または staging のとき
+#   - edited は、マージ先を main / staging に変えたときにも確かめるため。タイトル・本文だけの変更でも動く（ジョブの if で絞らない:
+#     スキップされたジョブは必須チェックで成功の扱いになり、失敗した結果が隠れるため）
+#   - 起動しない場合: develop など、main / staging 以外への PR。closed・直接の push・コンフリクトのある PR
 #
 # 【ジョブ】
 #   1. 対象ファイル確認（check-branch）: sft ci sequence-branch。順序チェックが必要かを判定し、出力 skip を返す。常に実行する
@@ -43,6 +45,7 @@
 name: "[sequence] マージ順序チェック"
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches:
       - main
       - staging

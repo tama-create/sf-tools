@@ -311,15 +311,23 @@ test("PR の先端の取得（force-promote-check）は、全履歴で取る", (
   }
 });
 
-test("起動条件: release は closed のみ・main/staging/develop のみ。validate は opened・synchronize・reopened のみ", () => {
+test("起動条件: release は closed のみ・main/staging/develop のみ。validate は opened・synchronize・reopened・edited", () => {
   const rel = /(?:^|\n)on:\n([\s\S]*?)\n\S/.exec(body("wf-release.yml"))?.[1] ?? "";
   assert.match(rel, /types: \[closed\]/);
   const branches = [...(/branches:\n((?: {6}- .*\n?)+)/.exec(rel)?.[1] ?? "").matchAll(/- (\S+)/g)].map((m) => m[1]?.replace(/['"]/g, ""));
   assert.ok(branches.length >= 1 && branches.every((x) => ["main", "staging", "develop"].includes(x ?? "")), String(branches));
-  assert.match(body("wf-validate.yml"), /types: \[opened, synchronize, reopened\]/);
+  assert.match(body("wf-validate.yml"), /types: \[opened, synchronize, reopened, edited\]/);
 });
 
 test("複数行の run の検査が、空振りしていない（一致が 1 件以上ある）", () => {
   const n = files.reduce((a, f) => a + [...body(f).matchAll(/run: \|\n((?: {10}.*\n?)+)/g)].length, 0);
   assert.ok(n >= 1, "インデントが変わり、検査の対象が 0 件になった");
+});
+
+test("PR の検証は、マージ先の変更（edited）でも動く。edited をジョブの条件で絞らない（スキップは成功の扱いになるため）", () => {
+  for (const f of ["wf-validate.yml", "wf-sequence.yml"]) {
+    const b = body(f);
+    assert.match(b, /^ +types: \[opened, synchronize, reopened, edited\]$/m, f);
+    assert.doesNotMatch(b, /github\.event\.(action|changes)/, f);
+  }
 });

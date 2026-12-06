@@ -7,7 +7,7 @@
 import type { Ask } from "./ai-answers.ts";
 import { contentLines } from "./branches.ts";
 import { chooseLoginUrl } from "./login-url.ts";
-import { type OrgKind, orgKind, parseOrgInfo } from "./org.ts";
+import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "./org.ts";
 import { originRepo } from "./origin.ts";
 import type { Toolbox } from "./toolbox.ts";
 import { base64 } from "./verify-gh.ts";
@@ -255,7 +255,8 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
   const rest = args.filter((a) => a !== "-v" && a !== "--verbose");
   if (rest.length > 0) throw new Stop(1, `不明なオプションです: ${rest[0]}`);
   const err = (s: string): void => box.output.err(s);
-  if (box.env("GITHUB_ACTIONS") !== "true") {
+  // 警告と確認を省くのは、本物の Actions だけ（GITHUB_ACTIONS=true だけでは外れない）
+  if (!isRealGithubActions(box)) {
     for (const l of ["!!  GitHub Secrets を更新します。", "    誤った値を設定すると CI/CD が停止します。"]) err(l);
     if (!(await yes(ask, "続行しますか？"))) throw new Stop(1, "中断しました。");
   }
@@ -265,7 +266,7 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
   const ownerProblem = await ghOwnerProblem(box, origin.owner);
   if (ownerProblem !== null) throw new Stop(1, ownerProblem);
   err(`[INFO] リポジトリ: ${full}`);
-  if (box.env("GITHUB_ACTIONS") !== "true") {
+  if (!isRealGithubActions(box)) {
     const sf = await box.run("sf", ["--version"]).catch(() => null);
     if (sf === null || sf.code !== 0)
       throw new Stop(1, "sf の終了コードが 0 ではないため、処理を中断しました（npm 版の Salesforce CLI が前提です）。");
@@ -336,7 +337,7 @@ export async function runUpdateSecret(
   ask: Ask,
 ): Promise<number> {
   try {
-    if (box.env("GITHUB_ACTIONS") !== "true" && !deps.folderName.startsWith("force-"))
+    if (!isRealGithubActions(box) && !deps.folderName.startsWith("force-"))
       throw new Stop(1, `force-* フォルダで実行してください（今いるフォルダ: ${deps.folderName}）。`);
     return await updateSecret(args, box, deps, ask);
   } catch (e) {

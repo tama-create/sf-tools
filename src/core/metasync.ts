@@ -6,6 +6,7 @@
 //   4 = 秘密の疑いで止めた／ 5 = 公開リポジトリ（または確認できない）で止めた
 import { EXIT } from "./exit-codes.ts";
 import { maskSecrets } from "./mask.ts";
+import { isRealGithubActions } from "./org.ts";
 import { originRepo } from "./origin.ts";
 import type { Toolbox } from "./toolbox.ts";
 
@@ -61,7 +62,8 @@ function slackSafe(text: string): string {
 
 export async function runMetasync(args: readonly string[], box: Toolbox, deps: MetasyncDeps): Promise<number> {
   const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
-  const isActions = box.env("GITHUB_ACTIONS") === "true";
+  // 本物の Actions だけ、管理者向けの警告・確認を省く（GITHUB_ACTIONS=true だけでは外れない。org.ts の isRealGithubActions）
+  const isActions = isRealGithubActions(box);
   let dryRun = false;
   let assumeYes = false;
   let allowMass = false;

@@ -25,12 +25,13 @@
 #   デプロイ検証:
 #     1. PR のマージ結果を取得  2. Node.js 24  3. Salesforce CLI（npm install -g @salesforce/cli）
 #     4. sft を入れる（npm ci --prefix sf-tools。npm のキャッシュは sf-tools/package-lock.json を鍵にする）
-#     5. sft ci select-org（マージ先 main → *_PROD、staging → *_STG、それ以外 → *_DEV。GITHUB_ENV に書く）
-#     6. sft ci login（JWT。秘密鍵は、必ず消す）
-#     7. sf-tools/release/branch_name.txt に、ソースブランチ名を書く
-#     7.5 PR の先端のコミットを、全履歴で force-promote-check に取得する
-#     7.6 その force-promote-check/sf-tools にも sft を入れる（npm ci --prefix force-promote-check/sf-tools --ignore-scripts。PR が版を変えても、確認は PR 側の sft で動く）
-#     8. sft ci validate-stack（一方通行の確認 R0・R2。出力 stack_exit）→ sft ci validate-release（出力 exit_code）
+#     5. PR の先端のコミットを、全履歴で force-promote-check に取得する
+#     6. その force-promote-check/sf-tools にも sft を入れる（npm ci --prefix force-promote-check/sf-tools --ignore-scripts。PR が版を変えても、確認は PR 側の sft で動く）
+#     7. sft ci validate-stack（一方通行の確認 R0・R2。出力 stack_exit）。PR の先端の sft は、組織にログインする前に動かして終える
+#     8. sft ci select-org（マージ先 main → *_PROD、staging → *_STG、それ以外 → *_DEV。GITHUB_ENV に書く）
+#     8.5 sft ci login（JWT。秘密鍵は、必ず消す）
+#     8.6 sf-tools/release/branch_name.txt に、ソースブランチ名を書く
+#     8.7 sft ci validate-release（出力 exit_code。STACK_EXIT を見る）
 #     9. （常に）sft ci validate-comment（PR にコメント）
 #    10. （常に）sft ci validate-gate（exit_code で終了。空は 1）
 #
@@ -107,6 +108,31 @@ jobs:
       - name: 自動化ツール（sft）を入れる
         run: npm ci --prefix sf-tools --ignore-scripts
 
+      # 一方通行の確認用に、PR の先端のコミット（head.sha）を、全履歴で取得する
+      #（作業ツリーを分けるためのフォルダ force-promote-check に取得する）。
+      # PR の先端の sft（PR の作者が書き換えられる）は、組織にログインする前に、動かして終える
+      # （ログイン後だと、組織の認証情報がある環境で、PR のコードが動くため）
+      - name: 一方通行の確認用に、PR の先端のコミットを取得
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: force-promote-check
+          fetch-depth: 0
+
+      # force-promote-check（PR の先端のコミット）の中の sft は、そのコミットの sf-tools/package.json の版に固定されているため、
+      # その版を、そこにも入れる（入れないと、固定した版が入っていないとして止まる）
+      - name: 自動化ツール（sft）を、PR の先端のコミットにも入れる
+        run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
+
+      - name: 一方通行の確認（積み重ね）
+        id: stack
+        working-directory: force-promote-check
+        env:
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: $SFT ci validate-stack
+
       - name: 接続先組織を選択（マージ先ブランチに応じて切り替え）
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
@@ -134,29 +160,6 @@ jobs:
           mkdir -p sf-tools/release
           printf '%s\n' "$SOURCE_BRANCH" > sf-tools/release/branch_name.txt
           echo "対象ブランチ: ${SOURCE_BRANCH}"
-
-      # 一方通行の確認用に、PR の先端のコミット（head.sha）を、全履歴で取得する
-      #（作業ツリーを分けるためのフォルダ force-promote-check に取得する）
-      - name: 一方通行の確認用に、PR の先端のコミットを取得
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: force-promote-check
-          fetch-depth: 0
-
-      # force-promote-check（PR の先端のコミット）の中の sft は、そのコミットの sf-tools/package.json の版に固定されているため、
-      # その版を、そこにも入れる（入れないと、固定した版が入っていないとして止まる）
-      - name: 自動化ツール（sft）を、PR の先端のコミットにも入れる
-        run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
-
-      - name: 一方通行の確認（積み重ね）
-        id: stack
-        working-directory: force-promote-check
-        env:
-          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: $SFT ci validate-stack
 
       - name: Salesforce にデプロイ検証を実行（反映なし）
         id: sf_validate

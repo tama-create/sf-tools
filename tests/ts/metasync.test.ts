@@ -96,8 +96,24 @@ test("引数の誤り: -y は --dry-run と一緒だけ・不明なオプショ�
   assert.equal(await runMetasync(["-y"], world().box, deps()), 1);
   assert.equal(await runMetasync(["--zzz"], world().box, deps()), 1);
   const actions = world();
-  const box = { ...actions.box, env: (n: string) => (n === "GITHUB_ACTIONS" ? "true" : actions.box.env(n)) };
+  const REAL: Record<string, string> = {
+    GITHUB_ACTIONS: "true",
+    GITHUB_RUN_ID: "1",
+    GITHUB_REPOSITORY: "o/force-a",
+    GITHUB_WORKFLOW: "wf",
+    RUNNER_OS: "Linux",
+  };
+  const box = { ...actions.box, env: (n: string) => REAL[n] ?? actions.box.env(n) };
   assert.equal(await runMetasync(["--allow-mass-delete"], box, deps()), 1);
+});
+
+test("GITHUB_ACTIONS=true だけでは、本物の Actions とみなさない（--allow-mass-delete を拒否しない）", async () => {
+  const t = world();
+  const box = { ...t.box, env: (n: string) => (n === "GITHUB_ACTIONS" ? "true" : t.box.env(n)) };
+  // 本物なら引数の段階で終了コード 1。偽物は、その拒否を通り、あとの段階（管理者の確認）へ進む
+  const d = deps();
+  const code = await runMetasync(["--allow-mass-delete", "--dry-run", "-y"], box, d);
+  assert.notEqual(code, 1, "引数の段階では止まらない");
 });
 
 test("公開リポジトリ: 取得せずに、終了コード 5 で止める（Slack にも通知）", async () => {

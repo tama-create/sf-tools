@@ -28,8 +28,9 @@
 #     1. この PR のマージのコミット（merge_commit_sha）を、全履歴で取得（あとの PR の変更を混ぜない）
 #     2. Node.js 24・Salesforce CLI・sft（npm ci --prefix sf-tools --ignore-scripts）
 #     3. sft ci release-info（リリース先を、ログと Actions の要約に出す）
-#     4. sft ci select-org → login（マージ先 main → prod、staging → staging、develop → develop のエイリアス）
-#     5. PR の先端のコミットを force-promote-check に取得し、その sf-tools にも sft を入れて、sft ci promote-check --pr（R0〜R3。破っていれば、組織へは出さない）
+#     4. PR の先端のコミットを force-promote-check に取得し、その sf-tools にも sft を入れて、sft ci promote-check --pr（R0〜R3。破っていれば、組織へは出さない。
+#        PR の先端の sft は、組織にログインする前に動かして終える）
+#     5. sft ci select-org → login（マージ先 main → prod、staging → staging、develop → develop のエイリアス）
 #     6. sft ci release-run（branch_name.txt を書いて、release --release --no-open --target <別名>）
 #     7. sft ci release-mark（成功したときだけ。3 回まで試し、だめなら失敗）
 #     8. （常に）sft ci slack-release（失敗しても、ステップは失敗にしない）
@@ -133,29 +134,9 @@ jobs:
           PR_NUMBER_RAW: ${{ github.event.pull_request.number || '' }}
         run: $SFT ci release-info
 
-      - name: 接続先組織を選択（マージ先ブランチに応じて切り替え）
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          SF_CONSUMER_KEY_PROD: ${{ secrets.SF_CONSUMER_KEY_PROD }}
-          SF_USERNAME_PROD: ${{ vars.SF_USERNAME_PROD }}
-          SF_INSTANCE_URL_PROD: ${{ vars.SF_INSTANCE_URL_PROD }}
-          SF_CONSUMER_KEY_STG: ${{ secrets.SF_CONSUMER_KEY_STG }}
-          SF_USERNAME_STG: ${{ vars.SF_USERNAME_STG }}
-          SF_INSTANCE_URL_STG: ${{ vars.SF_INSTANCE_URL_STG }}
-          SF_CONSUMER_KEY_DEV: ${{ secrets.SF_CONSUMER_KEY_DEV }}
-          SF_USERNAME_DEV: ${{ vars.SF_USERNAME_DEV }}
-          SF_INSTANCE_URL_DEV: ${{ vars.SF_INSTANCE_URL_DEV }}
-        run: $SFT ci select-org
-
-      - name: Salesforce 組織にログイン
-        env:
-          SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
-          # main → prod・staging → staging・develop → develop（sft release --target のエイリアス）
-          ORG_ALIAS: ${{ github.event.pull_request.base.ref == 'main' && 'prod' || github.event.pull_request.base.ref == 'staging' && 'staging' || 'develop' }}
-        run: $SFT ci login
-
       # 一方通行の確認（最後の守り）: PR の先端のコミットを別のフォルダ（force-promote-check。作業ツリーを分けるための名前）に取得し、R0〜R3 をすべて確かめる。
-      # 破っていれば、ここでジョブを失敗にし、組織へは出さない
+      # 破っていれば、ここでジョブを失敗にし、組織へは出さない。
+      # PR の先端の sft は、組織にログインする前に、動かして終える（ログイン後だと、組織の認証情報がある環境で、PR のコードが動くため）
       - name: 一方通行の確認用に、PR の先端のコミットを取得
         uses: actions/checkout@v7
         with:
@@ -176,6 +157,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: $SFT ci promote-check --pr "$PR_NUMBER"
+
+      - name: 接続先組織を選択（マージ先ブランチに応じて切り替え）
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          SF_CONSUMER_KEY_PROD: ${{ secrets.SF_CONSUMER_KEY_PROD }}
+          SF_USERNAME_PROD: ${{ vars.SF_USERNAME_PROD }}
+          SF_INSTANCE_URL_PROD: ${{ vars.SF_INSTANCE_URL_PROD }}
+          SF_CONSUMER_KEY_STG: ${{ secrets.SF_CONSUMER_KEY_STG }}
+          SF_USERNAME_STG: ${{ vars.SF_USERNAME_STG }}
+          SF_INSTANCE_URL_STG: ${{ vars.SF_INSTANCE_URL_STG }}
+          SF_CONSUMER_KEY_DEV: ${{ secrets.SF_CONSUMER_KEY_DEV }}
+          SF_USERNAME_DEV: ${{ vars.SF_USERNAME_DEV }}
+          SF_INSTANCE_URL_DEV: ${{ vars.SF_INSTANCE_URL_DEV }}
+        run: $SFT ci select-org
+
+      - name: Salesforce 組織にログイン
+        env:
+          SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
+          # main → prod・staging → staging・develop → develop（sft release --target のエイリアス）
+          ORG_ALIAS: ${{ github.event.pull_request.base.ref == 'main' && 'prod' || github.event.pull_request.base.ref == 'staging' && 'staging' || 'develop' }}
+        run: $SFT ci login
 
       - name: Salesforce にリリースを実行
         env:

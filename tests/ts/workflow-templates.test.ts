@@ -311,6 +311,19 @@ test("PR の先端の取得（force-promote-check）は、全履歴で取る", (
   }
 });
 
+test("PR の先端の sft は、組織にログインする前に動かす（release のジョブ・validate のジョブ）", () => {
+  for (const [f, mustRun] of [
+    ["wf-validate.yml", /\$SFT ci validate-stack/],
+    ["wf-release.yml", /\$SFT ci promote-check --pr/],
+  ] as const) {
+    const b = body(f);
+    const login = b.indexOf("$SFT ci login");
+    const tip = b.search(mustRun);
+    assert.ok(login > 0 && tip > 0, `${f}: ログインか PR の先端の確認が見つからない`);
+    assert.ok(tip < login, `${f}: PR の先端の sft が、組織のログインより後ろで動く`);
+  }
+});
+
 test("起動条件: release は closed のみ・main/staging/develop のみ。validate は opened・synchronize・reopened・edited", () => {
   const rel = /(?:^|\n)on:\n([\s\S]*?)\n\S/.exec(body("wf-release.yml"))?.[1] ?? "";
   assert.match(rel, /types: \[closed\]/);

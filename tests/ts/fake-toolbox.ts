@@ -10,13 +10,14 @@ export function result(partial: Partial<RunResult> = {}): RunResult {
 }
 
 /** keys: 順に返す入力。なくなったら null（入力の終わり） */
-export function fakeToolbox(respond: (call: Call) => RunResult = () => result(), keys: string[] = []) {
+export function fakeToolbox(respond: (call: Call) => RunResult = () => result(), keys: string[] = [], env: Record<string, string> = {}) {
   const prompts: string[] = [];
   const calls: Call[] = [];
   const files = new Map<string, string>();
   const out: string[] = [];
   const err: string[] = [];
   const box: Toolbox = {
+    env: (name) => env[name],
     run: async (command, args, options) => {
       const call = { command, args, options };
       calls.push(call);
@@ -38,11 +39,37 @@ export function fakeToolbox(respond: (call: Call) => RunResult = () => result(),
       },
       exists: (path) => files.has(path),
       makeDir: () => {},
+      removeFile: (path) => {
+        files.delete(path);
+      },
+      isDir: (path) => [...files.keys()].some((k) => k.startsWith(`${path.replace(/\/$/, "")}/`)),
+      walkFiles: (root) =>
+        root === "."
+          ? [...files.keys()].sort()
+          : [...files.keys()]
+              .filter((k) => k.startsWith(`${root}/`))
+              .map((k) => k.slice(root.length + 1))
+              .sort(),
+      listDir: (path) => {
+        const prefix = `${path}/`;
+        const names = new Set<string>();
+        for (const key of files.keys()) if (key.startsWith(prefix)) names.add(key.slice(prefix.length).split("/")[0] as string);
+        return [...names];
+      },
     },
-    clock: { now: () => new Date(2026, 11, 1, 9, 5, 7) },
+    clock: { now: () => new Date(2026, 11, 1, 9, 5, 7), sleep: async () => {} },
     output: { out: (line) => out.push(line), err: (line) => err.push(line) },
     input: {
       readKey: async (prompt) => {
+        prompts.push(prompt);
+        return keys.shift() ?? null;
+      },
+      readLine: async (prompt) => {
+        prompts.push(prompt);
+        return keys.shift() ?? null;
+      },
+      // 秘密の入力も、同じ列から順に返す（"no-tty" を入れると、端末でないときを試せる）
+      readSecret: async (prompt) => {
         prompts.push(prompt);
         return keys.shift() ?? null;
       },

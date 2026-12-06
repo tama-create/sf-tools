@@ -33,6 +33,7 @@ temp_*
 # Dependency directories
 node_modules/
 package-lock.json
+!sf-tools/package-lock.json
 
 # ApexPMD cache
 .pmdCache

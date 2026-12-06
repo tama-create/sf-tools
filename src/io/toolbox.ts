@@ -1,5 +1,5 @@
 // 本物の道具の箱（doc/rebuild-design.md 7.2）
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { Toolbox } from "../core/toolbox.ts";
 import { terminalInput } from "./keys.ts";
 import { run } from "./run.ts";
@@ -7,6 +7,7 @@ import { run } from "./run.ts";
 export function realToolbox(): Toolbox {
   return {
     run,
+    env: (name) => process.env[name],
     // ログは書いた順を保つため、同期で書く（同期にしてはいけないのは、コマンドの起動: 6.3）
     files: {
       readText: (path) => readFileSync(path, "utf8"),
@@ -16,12 +17,48 @@ export function realToolbox(): Toolbox {
       makeDir: (path) => {
         mkdirSync(path, { recursive: true });
       },
+      isDir: (path) => {
+        try {
+          return statSync(path).isDirectory();
+        } catch {
+          return false;
+        }
+      },
+      walkFiles: (root) => {
+        const found: string[] = [];
+        const walk = (rel: string): void => {
+          let entries: import("node:fs").Dirent[];
+          try {
+            entries = readdirSync(rel === "" ? root : `${root}/${rel}`, { withFileTypes: true });
+          } catch {
+            return;
+          }
+          for (const e of entries) {
+            if (e.name === ".git" || e.name === "node_modules") continue;
+            const child = rel === "" ? e.name : `${rel}/${e.name}`;
+            if (e.isDirectory()) walk(child);
+            else found.push(child);
+          }
+        };
+        walk("");
+        return found.sort();
+      },
+      removeFile: (path) => {
+        rmSync(path, { force: true });
+      },
+      listDir: (path) => {
+        try {
+          return readdirSync(path);
+        } catch {
+          return [];
+        }
+      },
     },
-    clock: { now: () => new Date() },
+    clock: { now: () => new Date(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
     output: {
       out: (line) => console.log(line),
       err: (line) => console.error(line),
     },
-    input: terminalInput(),
+    input: terminalInput(process.stdin, process.stderr, { stdinSecret: process.env.SFT_SECRET_STDIN === "1" }),
   };
 }

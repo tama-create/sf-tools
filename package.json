@@ -14,7 +14,14 @@
   },
   "files": [
     "bin/sft.js",
-    "dist/"
+    "dist/",
+    "lib/apexlog.js",
+    "lib/metasync.js",
+    "lib/typecheck.js",
+    "lib/package.json",
+    "config/",
+    "templates/",
+    "templates-ts/"
   ],
   "engines": {
     "node": ">=24"

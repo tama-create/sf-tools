@@ -1,0 +1,162 @@
+// sft push: カレント配下をコミットしてプッシュする（シェル版の sf-push.sh の移し先）。
+// origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流のない新しいブランチは、git push -u origin <ブランチ> で上流を設定。失敗したら、git の出力を見せて 1）。
+// カレント配下に変更がなく、未プッシュのコミットがあれば、push だけ行う。AI 操作（SF_TOOLS_AI=1）で -m がなければ、確認待ち（終了コード 20）で、取り込みの前に止める。
+// 終了コード: 0 = 正常（何もせず終了した場合を含む）／ 1 = エラー／ 20 = 確認待ち
+import { branchList, isProtectedBranch } from "./branches.ts";
+import { runCheck } from "./check.ts";
+import { EXIT } from "./exit-codes.ts";
+import type { CapabilityRow } from "./metadata-types.ts";
+import type { Toolbox } from "./toolbox.ts";
+
+export type PushDeps = {
+  /** 一時フォルダを作って、その場所を返す（コミットメッセージの入力ファイル用） */
+  makeTempDir: () => string;
+  removeDir: (path: string) => void;
+  capability: () => ReadonlyMap<string, CapabilityRow> | null;
+};
+
+/**
+ * コミットメッセージの整形: 行末の CR を除き、# で始まる行（前の空白は可）を除き、先頭と末尾の空行（空白だけの行を含む）を除く。
+ * 途中の空行（件名と本文の間など）は残す（空白だけの行は、空行にする）。残りが空なら ""
+ */
+export function cleanCommitMessage(text: string): string {
+  const out: string[] = [];
+  let blank = 0;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (/^\s*#/.test(line)) continue;
+    if (/^\s*$/.test(line)) {
+      if (out.length > 0) blank++;
+      continue;
+    }
+    for (let i = 0; i < blank; i++) out.push("");
+    blank = 0;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+const TEMPLATE = [
+  "# 1行目に要約を書いてください。",
+  "# 例: deploy-target.txt を更新",
+  "#",
+  "# 必要なら詳細を下に書いてください。",
+  "",
+].join("\n");
+
+export async function runPush(args: readonly string[], box: Toolbox, deps: PushDeps): Promise<number> {
+  const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
+  const die = (text: string): number => {
+    log("ERROR", text);
+    return EXIT.failure;
+  };
+
+  let messageFile = "";
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (a === "-m" || a === "--message") {
+      const v = args[i + 1] ?? "";
+      if (v === "" || v.startsWith("-")) return die("-m（--message）に、メッセージのファイルがありません。");
+      messageFile = v;
+      i++;
+    } else if (a === "-v" || a === "--verbose") continue;
+    else return die(`不明なオプションです: ${a}`);
+  }
+  if (messageFile !== "") {
+    if (!box.files.exists(messageFile) || box.files.isDir(messageFile)) return die(`-m のファイルを読めません: ${messageFile}`);
+  } else if (box.env("SF_TOOLS_AI") === "1") {
+    // AI 操作: VS Code での入力はできない。取り込み・ステージの前に、確認待ちで止める（doc/ai-operation-design.md 4.5）
+    log("ERROR", "[確認待ち] push.message: コミットのメッセージがありません（AI 操作では、-m <ファイル> で渡します）");
+    return EXIT.needAnswer;
+  }
+
+  const gitIn = async (root: string, ...a: string[]) => box.run("git", ["-C", root, ...a]);
+  const top = await box.run("git", ["rev-parse", "--show-toplevel"]).catch(() => null);
+  if (top === null || top.code !== 0) return die("現在のディレクトリから Git リポジトリを見つけられません。");
+  const root = top.stdout.trim();
+
+  const sym = await gitIn(root, "symbolic-ref", "--quiet", "--short", "HEAD").catch(() => null);
+  if (sym === null || sym.code !== 0) {
+    const short = await gitIn(root, "rev-parse", "--short", "HEAD").catch(() => null);
+    if (short === null || short.code !== 0) return die("Git のブランチ名を取得できません。");
+    return die(`HEAD がブランチを指していません（detached HEAD: ${short.stdout.trim()}）。`);
+  }
+  const branch = sym.stdout.trim();
+  // サブディレクトリから動かしても読めるよう、リポジトリのルートから読む（保護ブランチの判定を、cwd で緩めない）
+  const listFile = `${root}/sf-tools/config/branches.txt`;
+  const list = branchList(box.files.exists(listFile) ? box.files.readText(listFile) : null);
+  if (isProtectedBranch(branch, list.branches)) return die(`${branch} は保護ブランチです（ここでは、コミットもプッシュも行いません）。`);
+
+  const prefix = ((await box.run("git", ["rev-parse", "--show-prefix"]).catch(() => null))?.stdout ?? "").trim();
+  const pathspec = prefix === "" ? "." : prefix.replace(/\/$/, "");
+
+  // push: 上流のない新しいブランチは、上流を設定して送る（-u）。失敗したら、git の出力（理由）を見せる
+  const hasUpstream = async (): Promise<boolean> =>
+    (await gitIn(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").catch(() => null))?.code === 0;
+  const pushNow = async (): Promise<boolean> => {
+    const r = (await hasUpstream()) ? await gitIn(root, "push") : await gitIn(root, "push", "-u", "origin", branch);
+    if (r.code === 0) return true;
+    if (r.output !== "") box.output.err(r.output.trimEnd());
+    return false;
+  };
+
+  log("HEADER", "カレント配下のコミット・プッシュを開始します (sf-push)");
+  log("INFO", `対象: ${branch}`);
+
+  if (branch !== "main") {
+    log("INFO", "origin/main を取り込みます。");
+    if ((await gitIn(root, "fetch", "origin", "main")).code !== 0) return die("git fetch に失敗しました。");
+    const merged = await gitIn(root, "merge", "origin/main", "--no-edit");
+    if (merged.code !== 0) {
+      if (merged.output !== "") box.output.err(merged.output.trimEnd());
+      await gitIn(root, "merge", "--abort").catch(() => null);
+      return die("origin/main とのマージに失敗しました。");
+    }
+  }
+
+  if ((await gitIn(root, "add", "--all", "--", pathspec)).code !== 0) return die("git add に失敗しました。");
+  if ((await gitIn(root, "diff", "--cached", "--quiet", "--", pathspec)).code === 0) {
+    // 上流がなければ（新しいブランチ）、origin/main より進んだ分を、未プッシュとみなす（送っていない失敗の、やり直しのため）
+    const counted = await gitIn(root, "rev-list", "--count", (await hasUpstream()) ? "@{u}..HEAD" : "origin/main..HEAD").catch(() => null);
+    const unpushed = counted !== null && counted.code === 0 ? Number(counted.stdout.trim()) : 0;
+    if (Number.isInteger(unpushed) && unpushed > 0) {
+      log("INFO", `未プッシュのコミットが ${unpushed} 件あります。コミットはせず、プッシュだけ行います。`);
+      if (!(await pushNow())) return die("git push に失敗しました。");
+      log("SUCCESS", "未プッシュのコミットのプッシュが完了しました。");
+      return EXIT.ok;
+    }
+    log("WARNING", "現在のディレクトリ配下に、コミット対象の変更がありません。");
+    return EXIT.ok;
+  }
+
+  log("INFO", "ターゲットファイルを検証します（sft check）。");
+  if (runCheck([], box, deps.capability()) !== 0) return die("ターゲットファイルの検証に失敗しました。コミットを中止します。");
+
+  const tmp = deps.makeTempDir();
+  try {
+    const file = `${tmp}/commit-msg.txt`;
+    box.files.writeText(file, TEMPLATE);
+    if (messageFile !== "") {
+      log("INFO", `コミットメッセージを、-m のファイルから読みます: ${messageFile}`);
+      box.files.writeText(file, box.files.readText(messageFile));
+    } else {
+      log("INFO", "VS Code でコミットメッセージ入力画面を開きます。");
+      const code = await box.run("code", ["--new-window", "--wait", file], { allowCmdShell: true }).catch(() => null);
+      if (code === null || code.code !== 0) return die("VS Code の起動に失敗しました。");
+    }
+    const message = cleanCommitMessage(box.files.readText(file));
+    if (message === "") {
+      log("INFO", "コミットメッセージが未入力のため、何もせず終了します。");
+      return EXIT.ok;
+    }
+    box.files.writeText(file, `${message}\n`);
+    log("INFO", "git commit を実行します。");
+    if ((await gitIn(root, "commit", "-F", file)).code !== 0) return die("git commit に失敗しました。");
+    log("INFO", "git push を実行します。");
+    if (!(await pushNow())) return die("git push に失敗しました（コミットは済んでいます。直したら、もう一度 sft push で送れます）。");
+    log("SUCCESS", "カレント配下のコミット・プッシュが完了しました。");
+    return EXIT.ok;
+  } finally {
+    deps.removeDir(tmp);
+  }
+}

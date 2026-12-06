@@ -122,13 +122,13 @@ test_changed_untracked() {
     git -C "$repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m rm
 
     # 雛形（ワークフロー以外）を変えたら、雛形を確かめるテストを選ぶ
-    mkdir -p "$repo/templates/.github/workflows" && echo "x" > "$repo/templates/.gitignore"
+    mkdir -p "$repo/templates/.github/workflows" && echo "x" > "$repo/templates/gitignore.template"
     out=$(SF_TEST_SKIP_INTEGRATION="" SF_TEST_NO_WSL=1 SF_TEST_LIST_ONLY=1 bash "$repo/tests/run_tests.sh" --changed 2>/dev/null)
     local t   # 並びは sort のロケールで変わりうるため、1 つずつ確かめる
     for t in test_common.sh test_sf-refresh.sh test_sf-project.sh test_sf-project2.sh test_sf-project3.sh; do
-        assert_output_contains "$out" "$t" "雛形（templates/.gitignore）を変えたら、${t} を選ぶ"
+        assert_output_contains "$out" "$t" "雛形（templates/gitignore.template）を変えたら、${t} を選ぶ"
     done
-    rm -f "$repo/templates/.gitignore"
+    rm -f "$repo/templates/gitignore.template"
 
     # 雛形のワークフローは、個別の対応だけ（雛形のテストを、まとめて選ばない）
     echo "x" > "$repo/templates/.github/workflows/wf-sequence.yml"

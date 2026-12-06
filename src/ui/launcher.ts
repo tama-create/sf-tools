@@ -1,0 +1,156 @@
+// ランチャー（sft を引数なしで、force-* の中で打ったときのメニュー）。phases/start/launcher.sh の移し先（doc/rebuild-design.md 6.1）。
+// 項目は、サブコマンドの表（menu を持つもの）から作る。番号のキーを押すとすぐ動き（Enter は要らない）、終わるとメニューに戻る。
+// q と入力の終わりで終了（0）。範囲外の数字・ほかのキーは聞き直す。Ctrl+C は、メニューの中では無効（誤って閉じない: 6.3）。
+// 見出し（core/launcher-status.ts）は、メニューを描くたびに作る。入力を 5 秒ずつ待ち、デバッグログの状態（準備中・取得中）が
+// 変わった・裏の判定（sft pr --status）が終わったら、コマンドを動かさずに描き直す（待っている入力は、そのまま続ける）。
+// 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
+// なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
+// 組織への接続・doctor・デバッグログの取得は、開く前に src/core/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
+import { apexlogState, makePaint, parseGitStatus, statusLines, targetOrg } from "../core/launcher-status.ts";
+import type { Toolbox } from "../core/toolbox.ts";
+
+export type LauncherItem = {
+  /** サブコマンドの名前（▶ の行に出す） */
+  name: string;
+  label: string;
+  description: string;
+  /** 線を引いて分ける組（日々の作業 = 0・切り替え = 1） */
+  group: number;
+  run: () => Promise<number>;
+};
+
+export type LauncherDeps = {
+  items: readonly LauncherItem[];
+  folderName: string;
+  color: boolean;
+  /** 次の見直しまで待つ（5 秒。プロセスの終わりを止めない） */
+  tick: () => Promise<void>;
+  /** 裏の判定（sft pr --status）を始める。終われば解決する。頼めなければ null */
+  startPrStatus: (() => Promise<unknown>) | null;
+};
+
+const LINE = "──────────────────────────────────────────────────";
+const readOrNull = (box: Toolbox, path: string): string | null => {
+  try {
+    return box.files.exists(path) ? box.files.readText(path) : null;
+  } catch {
+    return null;
+  }
+};
+
+export async function runLauncher(args: readonly string[], box: Toolbox, deps: LauncherDeps): Promise<number> {
+  const paint = makePaint(deps.color);
+  const err = (l: string) => box.output.err(l);
+  if (args.length > 0) {
+    err(paint.yellow("  ⚠ 引数は付けません"));
+    return 1;
+  }
+  if (!deps.folderName.startsWith("force-")) {
+    err(paint.yellow("  ⚠ force-* ディレクトリ内で実行してください。"));
+    return 1;
+  }
+  const { items } = deps;
+  const prNumber = items.findIndex((i) => i.name === "pr") + 1;
+  const prompt = `  番号を入力 (1-${items.length} / q で終了): `;
+  let checkedHead = "";
+  let checking = false;
+  let checkDone = false;
+
+  const wantCheckFor = (head: string) => head !== "" && head !== checkedHead;
+  const envBranches = (): string[] => {
+    const text = readOrNull(box, "sf-tools/config/branches.txt") ?? "";
+    return text
+      .split("\n")
+      .map((l) => l.replace(/\r$/, "").trim())
+      .filter((l) => l !== "" && !l.startsWith("#"));
+  };
+
+  const draw = async (): Promise<void> => {
+    const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
+    const git = parseGitStatus(st !== null && st.code === 0 ? st.stdout : "");
+    const { lines, wantCheck } = statusLines(
+      {
+        git,
+        org: targetOrg(readOrNull(box, ".sf/config.json")),
+        apexlog: readOrNull(box, "logs/apex/.status"),
+        nextStatus: readOrNull(box, "sf-tools/logs/next-status.txt"),
+        envBranches: envBranches(),
+        checking: checking || (wantCheckFor(git.head) && deps.startPrStatus !== null), // これから始める分も「確かめています」
+        prNumber,
+      },
+      paint,
+    );
+    // 使える結果がない → 裏で判定する（先端のコミットごとに 1 回。失敗しても繰り返さない）
+    if (wantCheck && wantCheckFor(git.head) && deps.startPrStatus !== null) {
+      checkedHead = git.head;
+      checking = true;
+      deps
+        .startPrStatus()
+        .catch(() => undefined)
+        .finally(() => {
+          checking = false;
+          checkDone = true;
+        });
+    }
+    err("");
+    err(paint.dim(`  ${LINE}`));
+    for (const l of lines) err(l);
+    err(paint.dim(`  ${LINE}`));
+    items.forEach((item, i) => {
+      if (i > 0 && item.group !== items[i - 1]?.group) err(paint.dim("  ──────────"));
+      err(`  ${paint.cyan(`[${i + 1}]`)} ${paint.bold(item.label.padEnd(11))} ${paint.dim(item.description)}`);
+    });
+    err(paint.dim(`  ${LINE}`));
+  };
+  for (;;) {
+    await draw();
+    let shown = apexlogState(readOrNull(box, "logs/apex/.status"));
+    let pending = box.input.readKey(prompt);
+    let chosen: LauncherItem | null = null;
+    while (chosen === null) {
+      const got = await Promise.race([pending.then((key) => ({ key })), deps.tick().then(() => null)]);
+      if (got === null) {
+        // 待ち切れ: 準備中・取得中の状態が変わった・裏の判定が終わったら、描き直す（本数・期限の更新では描き直さない）
+        const now = apexlogState(readOrNull(box, "logs/apex/.status"));
+        const logChanged = (shown === "starting" || shown === "collecting") && now !== shown;
+        if (logChanged || checkDone) {
+          checkDone = false;
+          await draw();
+          shown = now;
+          err(prompt);
+        }
+        continue;
+      }
+      const { key } = got;
+      if (key === null) {
+        err("");
+        return 0;
+      }
+      if (key === "q" || key === "Q") {
+        err(paint.dim("  終了しました"));
+        err("");
+        return 0;
+      }
+      const n = /^[1-9]$/.test(key) ? Number(key) : 0;
+      const item = n >= 1 && n <= items.length ? items[n - 1] : undefined;
+      if (item) chosen = item;
+      else pending = box.input.readKey(prompt); // 範囲外・ほかのキー・Ctrl+C は聞き直す
+    }
+    err("");
+    err(paint.green(`  ▶ sft ${chosen.name}`));
+    err("");
+    let rc: number;
+    try {
+      rc = await chosen.run();
+    } catch (e) {
+      err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
+      rc = 1;
+    }
+    err("");
+    err(
+      rc === 0
+        ? paint.boldGreen(`  ✓ ${chosen.label}: 終わりました（成功）`)
+        : paint.boldRed(`  ✗ ${chosen.label}: 失敗、または中断しました（終了コード ${rc}）`),
+    );
+  }
+}

@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { commandText, fileLoggedBox, logEntry } from "../../src/core/log-box.ts";
+import { fakeToolbox, result } from "./fake-toolbox.ts";
+
+test("画面の行: 段階の印はそのまま、印のない行は INFO。空の行・罫線は書かない。秘密は伏せる", () => {
+  const ts = "2026-12-01 09:05:07";
+  assert.equal(logEntry(ts, "[WARNING]   古い"), `[${ts}] [WARNING]   古い\n`);
+  assert.equal(logEntry(ts, "  作るもの : acme"), `[${ts}] [INFO] 作るもの : acme\n`);
+  assert.equal(logEntry(ts, "[HEADER] 同期"), `\n[${ts}] [=== 同期 ===]\n`);
+  assert.equal(logEntry(ts, ""), null);
+  assert.equal(logEntry(ts, "════════"), null);
+  assert.equal(logEntry(ts, "║  ║"), null);
+  assert.match(logEntry(ts, "token ghp_abcdef123") ?? "", /ghp_\*\*\*masked\*\*\*/);
+});
+
+test("コマンドの行: --client-id の値と、知っている形の秘密を伏せる", () => {
+  assert.equal(
+    commandText("sf", ["org", "login", "jwt", "--client-id", "3MVGabc", "-o", "x"]),
+    "sf org login jwt --client-id ***masked*** -o x",
+  );
+  assert.match(commandText("git", ["clone", "https://u:ghp_x1@github.com/a/b"]), /\*\*\*masked\*\*\*@github.com/);
+});
+
+test("実行ごとに新しく書く。画面の行・コマンド・出力・終了コードを残し、標準入力の値は書かない", async () => {
+  const t = fakeToolbox((c) => (c.command === "gh" ? result({ code: 1, stdout: "not found\n" }) : result({ stdout: "ok\n" })));
+  t.files.set("L/x.log", "前回\n");
+  const box = fileLoggedBox(t.box, "L/x.log", "sft project verify");
+  box.output.err("[INFO] 始めます");
+  await box.run("git", ["status"]);
+  await box.run("gh", ["secret", "set", "S"], { input: "TOPSECRET" });
+  const log = t.files.get("L/x.log") ?? "";
+  assert.doesNotMatch(log, /前回/);
+  assert.match(log, /\[INFO\] sft project verify を開始しました/);
+  assert.match(log, /\[INFO\] 始めます/);
+  assert.match(log, /\[CMD\] Command: \[sft project verify\] git status/);
+  assert.match(log, /\[OUT\] ok/);
+  assert.match(log, /\[OUT\] （終了コード 1）/);
+  assert.doesNotMatch(log, /TOPSECRET/);
+  assert.deepEqual(t.err, ["[INFO] 始めます"]);
+});
+
+test("ログが書けなくても、コマンドは止めない", async () => {
+  const t = fakeToolbox();
+  const box = fileLoggedBox(
+    {
+      ...t.box,
+      files: {
+        ...t.box.files,
+        appendText: () => {
+          throw new Error("EACCES");
+        },
+      },
+    },
+    "L/x.log",
+    "x",
+  );
+  box.output.err("[INFO] a");
+  assert.equal((await box.run("git", ["status"])).code, 0);
+});

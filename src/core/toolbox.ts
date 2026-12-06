@@ -47,10 +47,20 @@ export type Files = {
   appendText: (path: string, text: string) => void;
   exists: (path: string) => boolean;
   makeDir: (path: string) => void;
+  /** ファイルを消す。なくても、エラーにしない */
+  removeFile: (path: string) => void;
+  /** フォルダか */
+  isDir: (path: string) => boolean;
+  /** root の下のファイルを、root からの相対パス（/ 区切り・並べ替え済み）で返す。.git と node_modules の中は見ない */
+  walkFiles: (root: string) => string[];
+  /** フォルダの直下の名前の一覧（ファイルもフォルダも）。フォルダがなければ空 */
+  listDir: (path: string) => string[];
 };
 
 export type Clock = {
   now: () => Date;
+  /** 指定のミリ秒、待つ（一時的な失敗のやり直しなど） */
+  sleep: (ms: number) => Promise<void>;
 };
 
 export type Input = {
@@ -59,9 +69,18 @@ export type Input = {
    * Ctrl+C は、文字コード 3 の 1 文字
    */
   readKey: (prompt: string) => Promise<string | null>;
+  /** 問いを出して、Enter までの 1 行を返す（端末でも 1 行。前後の空白は除く）。入力が終わっていれば null */
+  readLine: (prompt: string) => Promise<string | null>;
+  /**
+   * 表示しない入力（打った文字の代わりに * を出す。画面にもログにも出さない: 設計 5.5）。Enter で終わる。
+   * 端末でなければ、表示を止められないので受け付けず "no-tty"。Ctrl+C は文字コード 3 の 1 文字。入力が終わっていれば null
+   */
+  readSecret: (prompt: string) => Promise<string | null | "no-tty">;
 };
 
 export type Toolbox = {
+  /** 環境変数の値（なければ undefined）。Actions の入力（HEAD_REF など）の受け取りに使う */
+  env: (name: string) => string | undefined;
   run: Runner;
   files: Files;
   clock: Clock;

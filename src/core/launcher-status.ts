@@ -1,0 +1,195 @@
+// ランチャーの見出し（メニューの上の数行）を作る。phases/start/launcher.sh の print_status・apexlog_summary・clean_into の移し先。
+// 読み取りのみ。通信しない。ファイルの中身・git の出力は、呼ぶ側が読んで渡す（core は Node 専用の機能を使わない: 3.4）。
+//   1 行目: 「  >> LAUNCHER <<   <ブランチ> @ <組織> ／ 変更 N 件 ／ Log: <デバッグログの状態>」（ないものは出さない）
+//           ブランチの上にいなければ「（ブランチの上にいません）」（と組織）だけ
+//   Log の WARNING があれば「⚠ Log: …」をもう 1 行。環境ブランチの上なら「⚠ 環境ブランチの上です…」で終わる
+//   2 行目: 「Branch: <段階の並び>」（sf-tools/logs/next-status.txt。HEAD= が今の先端と同じで、形が正しいときだけ使う）。
+//           使えないときは、裏の判定（sft pr --status）を頼み、動いているあいだは「（確かめています…）」、
+//           終わった・頼めないときは「（<番号> PullRequest で確かめる）」
+// 表示する値は cleanText で掃除する（制御文字・幅のない文字・文字の向きを変える文字・BOM を除き、画面を崩させない）
+
+/** 色を付ける関数の組（色なしなら、そのまま返す） */
+export type Paint = Record<
+  "bold" | "green" | "cyan" | "yellow" | "red" | "dim" | "boldGreen" | "boldCyan" | "boldRed",
+  (s: string) => string
+>;
+
+export function makePaint(color: boolean): Paint {
+  const wrap = (code: string) => (s: string) => (color ? `\u001b[${code}m${s}\u001b[0m` : s);
+  return {
+    bold: wrap("1"),
+    green: wrap("0;32"),
+    cyan: wrap("0;36"),
+    yellow: wrap("0;33"),
+    red: wrap("0;31"),
+    dim: wrap("2"),
+    boldGreen: wrap("1;32"),
+    boldCyan: wrap("1;36"),
+    boldRed: wrap("1;31"),
+  };
+}
+
+/** 画面を崩す文字を除く: 制御文字（C0・DEL・C1）・幅のない文字 U+200B〜200F・向きを変える文字 U+202A〜202E・U+2066〜2069・BOM */
+export function cleanText(value: string): string {
+  let out = "";
+  for (const ch of value) {
+    const c = ch.codePointAt(0) ?? 0;
+    if (c <= 0x1f || (c >= 0x7f && c <= 0x9f)) continue;
+    if ((c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfeff) continue;
+    out += ch;
+  }
+  return out;
+}
+
+export type GitState = { branch: string; head: string; changes: number };
+
+/** git status --porcelain=v2 --branch の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行） */
+export function parseGitStatus(text: string): GitState {
+  let branch = "";
+  let head = "";
+  let changes = 0;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (line.startsWith("# branch.oid ")) head = line.slice("# branch.oid ".length);
+    else if (line.startsWith("# branch.head ")) branch = line.slice("# branch.head ".length);
+    else if (line === "" || line.startsWith("#")) continue;
+    else changes++;
+  }
+  return { branch: branch === "(detached)" ? "" : branch, head: head === "(initial)" ? "" : head, changes };
+}
+
+/** .sf/config.json の target-org（読めなければ空。掃除して、60 文字を超えたら切って … を付ける） */
+export function targetOrg(json: string | null): string {
+  if (json === null) return "";
+  try {
+    const v = (JSON.parse(json) as Record<string, unknown>)["target-org"];
+    if (typeof v !== "string") return "";
+    const t = cleanText(v);
+    return t.length > 60 ? `${t.slice(0, 60)}…` : t;
+  } catch {
+    return "";
+  }
+}
+
+function keyValues(text: string): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    const i = line.indexOf("=");
+    if (i > 0) m.set(line.slice(0, i), line.slice(i + 1));
+  }
+  return m;
+}
+
+/** デバッグログの状態（logs/apex/.status の STATE）。なければ空 */
+export function apexlogState(text: string | null): string {
+  return text === null ? "" : (keyValues(text).get("STATE") ?? "");
+}
+
+/** デバッグログの状態の短い表示（doc/sf-log-design.md 5.4）。知らない STATE・ファイルがないときは、何も出さない */
+export function apexlogSummary(text: string | null, paint: Paint): { text: string; warn: string } {
+  if (text === null) return { text: "", warn: "" };
+  const kv = keyValues(text);
+  const at = cleanText(kv.get("EXPIRES_AT") ?? "");
+  const cnt = cleanText(kv.get("COUNT_TODAY") ?? "");
+  const reason = cleanText(kv.get("REASON") ?? "");
+  const warn = cleanText(kv.get("WARNING") ?? "");
+  const took = kv.get("TAKEOVER") === "1" ? "・別の sf-start から引き継ぎ" : "";
+  const r = reason !== "" ? `（${reason}）` : "";
+  switch (kv.get("STATE")) {
+    case "collecting":
+      return { text: paint.boldGreen(`取得中 (${at !== "" ? `${at}/` : ""}${cnt || "0"}本)${took}`), warn };
+    case "starting":
+      return { text: paint.boldCyan("準備中"), warn };
+    case "skipped":
+      return { text: paint.yellow(`取っていません${r}`), warn };
+    case "error":
+      return { text: paint.boldRed(`取れていません${r}`), warn };
+    case "stopped":
+      return { text: paint.yellow(`止まっています${r}。sft で取り始めます`), warn };
+    default:
+      return { text: "", warn: "" };
+  }
+}
+
+export type NextStatus = { next: string; pr: string; skipped: boolean; tiers: string[] };
+
+const NAME_RE = /^[A-Za-z0-9._/-]{1,40}$/;
+
+/** sf-tools/logs/next-status.txt を読む。先端のコミットと違う・形が違う（段階は 10 個まで・PR は 9 桁まで）ときは null */
+export function parseNextStatus(text: string | null, head: string): NextStatus | null {
+  if (text === null || head === "") return null;
+  const kv = keyValues(text);
+  const next = kv.get("NEXT") ?? "";
+  const tiersText = kv.get("TIERS") ?? "";
+  const skipped = kv.get("SKIPPED") ?? "";
+  if (kv.get("HEAD") !== head || !NAME_RE.test(next)) return null;
+  const tiers = tiersText.split(" ");
+  if (tiers.length > 10 || !tiers.every((t) => NAME_RE.test(t))) return null;
+  if (skipped !== "true" && skipped !== "false") return null;
+  const pr = kv.get("PR") ?? "";
+  return { next, pr: /^[0-9]{1,9}$/.test(pr) ? pr : "", skipped: skipped === "true", tiers };
+}
+
+export type StatusInput = {
+  git: GitState;
+  org: string;
+  apexlog: string | null;
+  nextStatus: string | null;
+  /** 環境ブランチ（branches.txt の行。main は常に含める） */
+  envBranches: readonly string[];
+  /** 裏の判定が動いているか */
+  checking: boolean;
+  /** PullRequest の番号（案内に使う） */
+  prNumber: number;
+};
+
+const PAD = " ".repeat(19); // 「  >> LAUNCHER <<   」と同じ幅
+
+/** 見出しの行と、裏の判定を頼むか（使える next-status.txt がなく、ブランチの上にいるとき） */
+export function statusLines(input: StatusInput, paint: Paint): { lines: string[]; wantCheck: boolean } {
+  const lines: string[] = [];
+  const branch = cleanText(input.git.branch);
+  const { org } = input;
+  const log = apexlogSummary(input.apexlog, paint);
+  const sep = ` ${paint.dim("／")} `;
+  let parts =
+    branch !== ""
+      ? `${paint.bold(branch)}${org !== "" ? ` @ ${org}` : ""}${sep}変更 ${input.git.changes} 件`
+      : `${paint.yellow("（ブランチの上にいません）")}${org !== "" ? `${sep}${org}` : ""}`;
+  if (log.text !== "") parts += `${sep}Log: ${log.text}`;
+  lines.push(`  ${paint.bold(">> LAUNCHER <<")}   ${parts}`);
+  if (log.warn !== "") lines.push(`${PAD}${paint.yellow(`⚠ Log: ${log.warn}`)}`);
+  if (branch === "") return { lines, wantCheck: false };
+  if (branch === "main" || input.envBranches.includes(branch)) {
+    lines.push(`${PAD}${paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います")}`);
+    return { lines, wantCheck: false };
+  }
+  const ask = paint.dim(`（${input.prNumber} PullRequest で確かめる）`);
+  const st = parseNextStatus(input.nextStatus, input.git.head);
+  let rel: string;
+  let wantCheck = false;
+  if (st?.skipped) {
+    rel = `出すものなし（ターゲットファイル sf-tools/release/${branch}/ が空）`;
+  } else if (st) {
+    const dup = new Set(st.tiers).size !== st.tiers.length;
+    const nidx = st.tiers.indexOf(st.next);
+    if (dup || (st.next !== "none" && nidx < 0)) {
+      rel = ask; // 段階の重複・次の段階が一覧にない（形の崩れ）
+    } else {
+      rel = st.tiers
+        .map((t, i) => {
+          if (st.next === "none" || i < nidx) return paint.green(`✓ ${t}`);
+          if (i === nidx) return paint.boldCyan(st.pr !== "" ? `▸ ${t} (PR #${st.pr} 発行中)` : `▸ ${t} (次のPR)`);
+          return paint.dim(`× ${t}`);
+        })
+        .join(` ${paint.dim("⇒")} `);
+      if (st.next === "none") rel += `  ${paint.green("(全段階にリリース済み)")}`;
+    }
+  } else {
+    wantCheck = true;
+    rel = input.checking ? paint.dim("（確かめています…）") : ask;
+  }
+  lines.push(`${PAD}Branch: ${rel}`);
+  return { lines, wantCheck };
+}

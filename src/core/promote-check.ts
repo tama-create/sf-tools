@@ -1,0 +1,457 @@
+// sft ci promote-check: 一方通行のリリース（develop → staging → main）の確認。シェル版の bin/sf-promote-check.sh の移し先
+// （doc/rebuild-design.md 11.2 の段階 2。規則の正本は doc/one-way-promotion-design.md 3.2）。読み取りのみ（組織・GitHub を変えない）。
+// 判定は promote.ts。ここは、gh・git から事実を集めて、判定に渡す（外との出入りは、道具の箱だけを通す: 7.2）。
+// 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json]
+// --tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印（R1）を求める（R2 は、対象が空のため見ない）。
+//   マージ後の「印だけ付ける」ジョブ用: マージ後は PR の先端が出し先の祖先になり、差分で変更を読めないため、呼ぶ側が API で確かめた結果として受け取る。確認は増える側にだけ働く
+// 終了コード: 0 = すべて満たす（またはスキップ）／ 1 = 破った／ 2 = 判断できない（R0）。--json の形は、シェル版と同じ（凍結: 4.7）
+import { tierList } from "./branches.ts";
+import { originRepo } from "./origin.ts";
+import {
+  type CommitStatus,
+  checkMarkRun,
+  envBranches,
+  isToolingPath,
+  missingParts,
+  nextTier,
+  PROMOTE_EXIT,
+  type PromoteResult,
+  prevTier,
+  promoteJson,
+  type RunInfo,
+  selectMarkStatus,
+} from "./promote.ts";
+import type { Toolbox } from "./toolbox.ts";
+
+/** 外の部品（一時フォルダ・マニフェストの作成）。手元の実体は src/io/、テストは偽物 */
+export type PromoteDeps = {
+  /** 一時フォルダを作って、その場所を返す */
+  makeTempDir: () => string;
+  /** 一時フォルダを消す（なくてもよい） */
+  removeDir: (path: string) => void;
+  /**
+   * 作業ツリー dir で、ブランチ branch のリリースのフォルダから、宣言した部品（種類:メンバー。* を含む）を作る。
+   * 作れない・空なら null（lib/manifest.sh の manifest_build と pairsAll）
+   */
+  buildPairs: (dir: string, branch: string) => Promise<string[] | null>;
+};
+
+const BRANCH_LIST_FILE = "sf-tools/config/branches.txt";
+
+/** 起動でき、終了コードが 0 だったか（起動できなかったときは null） */
+function succeeded(r: { code: number; stdout: string } | null): r is { code: number; stdout: string } {
+  return r !== null && r.code === 0;
+}
+
+/** 判断できない（R0）。投げて、いちばん外で受ける */
+class CannotJudge extends Error {}
+
+/** deploy-target.txt・remove-target.txt の、実質的な行の数。ファイルがなければ null */
+function countTargets(box: Toolbox, path: string): number | null {
+  if (!box.files.exists(path)) return null;
+  let n = 0;
+  for (const raw of box.files.readText(path).split("\n")) {
+    const line = raw.replace(/\r/g, "").trim();
+    if (line === "" || line.startsWith("#") || line === "[files]" || line === "[members]") continue;
+    n++;
+  }
+  return n;
+}
+
+export async function runPromoteCheck(args: readonly string[], box: Toolbox, deps: PromoteDeps): Promise<number> {
+  const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
+  const fail2 = (text: string): number => {
+    log("ERROR", text);
+    return PROMOTE_EXIT.cannotJudge;
+  };
+
+  // --- 引数 ---
+  let mode: "pr" | "plan" | "" = "";
+  let prNumber = "";
+  let only: "" | "sequence" | "stack" = "";
+  let onlySet = false;
+  let json = false;
+  let tooling = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (a === "--pr") {
+      if (mode !== "") return fail2("--pr と --plan は、どちらか 1 つです。");
+      const v = args[i + 1] ?? "";
+      if (!/^[1-9][0-9]*$/.test(v)) return fail2("--pr には、PR の番号（1 以上の整数）を指定してください。");
+      mode = "pr";
+      prNumber = v;
+      i++;
+    } else if (a === "--plan") {
+      if (mode !== "") return fail2("--pr と --plan は、どちらか 1 つです。");
+      mode = "plan";
+    } else if (a === "--only") {
+      if (onlySet) return fail2("--only は 1 回だけ指定できます。");
+      const v = args[i + 1] ?? "";
+      if (v !== "sequence" && v !== "stack") return fail2(`--only の値は sequence か stack です: ${v === "" ? "（空）" : v}`);
+      only = v;
+      onlySet = true;
+      i++;
+    } else if (a === "--tooling") {
+      // マージ後（印だけ付けるジョブ）は、先端がマージ先の祖先になり、差分で版・ワークフローの変更を読めない。呼ぶ側が API で確かめた結果として受け取る
+      tooling = true;
+    } else if (a === "--json") {
+      json = true;
+    } else if (a === "--verbose" || a === "-v") {
+      // 画面の詳細は、道具の箱が決める
+    } else {
+      return fail2(`不明なオプションです: ${a}`);
+    }
+  }
+  if (mode === "") return fail2("--pr <番号> か --plan を指定してください。");
+  if (mode !== "pr" && onlySet) return fail2("--only は --pr と一緒に使います。");
+  if (mode !== "pr" && tooling) return fail2("--tooling は --pr と一緒に使います。");
+  const checkR1 = only !== "stack";
+  const checkR2 = only !== "sequence";
+  const checkR3 = only !== "stack";
+
+  const result: PromoteResult = {
+    mode,
+    ok: false,
+    skipped: false,
+    branch: "",
+    head: "",
+    target: "",
+    nextTier: "",
+    prOpen: "",
+    tiers: [],
+    violations: [],
+    error: "",
+  };
+  const emit = (ok: boolean) => {
+    if (!json) return;
+    box.output.out(promoteJson({ ...result, ok }));
+  };
+  const violation = (rule: "R1" | "R2" | "R3", detail: string) => {
+    result.violations.push({ rule, detail });
+    log("ERROR", `[${rule}] ${detail}`);
+  };
+
+  const temp = deps.makeTempDir();
+  const worktrees: string[] = [];
+  try {
+    log("HEADER", "一方通行のリリースを確かめます (sf-promote-check)");
+    const git = async (...a: string[]) => box.run("git", a);
+    const gh = async (...a: string[]) => box.run("gh", a);
+    const must = async (r: Promise<{ code: number; stdout: string }>, why: string): Promise<string> => {
+      let got: { code: number; stdout: string };
+      try {
+        got = await r;
+      } catch {
+        throw new CannotJudge(why);
+      }
+      if (got.code !== 0) throw new CannotJudge(why);
+      return got.stdout;
+    };
+
+    // --- R0 の前提: リポジトリ・段階 ---
+    await must(git("rev-parse", "--is-inside-work-tree"), "Git リポジトリの中ではありません。");
+    const origin = await originRepo(box);
+    if (origin.kind === "none") throw new CannotJudge("origin の URL を取得できません。");
+    if (origin.kind === "notGithub") throw new CannotJudge("origin が GitHub のリポジトリではありません。");
+    const repo = `${origin.owner}/${origin.repo}`;
+    const repoLc = repo.toLowerCase();
+
+    await must(git("fetch", "--quiet", "origin", "main"), "origin の main を取得できません。");
+    const branchesTxt = await must(git("show", `origin/main:${BRANCH_LIST_FILE}`), `origin/main の ${BRANCH_LIST_FILE} を読めません。`);
+    const tiers = tierList(branchesTxt, { strict: true, fileName: BRANCH_LIST_FILE });
+    if (!tiers.ok) {
+      log("ERROR", tiers.error);
+      throw new CannotJudge(`段階の構成を判断できません（origin/main の ${BRANCH_LIST_FILE}）。`);
+    }
+    const tiersUp: string[] = [...tiers.tiers].reverse(); // develop → staging → main（下の段階から）
+    result.tiers = tiersUp;
+    const topTier = "main";
+    const envList = envBranches(branchesTxt);
+    const isEnvBranch = (b: string) => envList.includes(b);
+
+    // --- リリースの印: 0 = ある / 1 = ない / 2 = 判断できない ---
+    const hasMark = async (sha: string, tier: string): Promise<0 | 1 | 2> => {
+      const r = await gh(
+        "api",
+        "--paginate",
+        `repos/${repo}/commits/${sha}/statuses?per_page=100`,
+        "--jq",
+        ".[] | {context, createdAt: .created_at, state, creator: .creator.login, targetUrl: .target_url}",
+      ).catch(() => null);
+      if (!succeeded(r)) return 2;
+      const statuses: CommitStatus[] = [];
+      for (const line of r.stdout.split("\n")) {
+        if (line.trim() === "") continue;
+        try {
+          statuses.push(JSON.parse(line) as CommitStatus);
+        } catch {
+          return 2;
+        }
+      }
+      const sel = selectMarkStatus(statuses, repo, sha, tier);
+      if (sel.kind === "none") {
+        if (sel.warning) log("WARNING", sel.warning);
+        return 1;
+      }
+      if (sel.kind === "unknown") return 2;
+      const run = await gh(
+        "api",
+        `repos/${repo}/actions/runs/${sel.runId}`,
+        "--jq",
+        "{repository: .repository.full_name, path, event, conclusion, headSha: .head_sha}",
+      ).catch(() => null);
+      if (!succeeded(run)) return 2;
+      let info: RunInfo;
+      try {
+        info = JSON.parse(run.stdout) as RunInfo;
+      } catch {
+        return 2;
+      }
+      const checked = checkMarkRun(info, repo, sha, tier);
+      if (checked.trusted) return 0;
+      log("WARNING", checked.warning);
+      return 1;
+    };
+    const markOrStop = async (sha: string, tier: string): Promise<boolean> => {
+      const m = await hasMark(sha, tier);
+      if (m === 2) throw new CannotJudge(`${sha.slice(0, 7)} の ${tier} の印を確かめられません。`);
+      return m === 0;
+    };
+
+    // 対象のファイルが両方とも「実質的な行なし」なら true。ファイルがないときは null（check-branch は、ないものを「対象なし」として通すため、
+    // 版・ワークフローだけを変える PR は、ないままマージされる。呼ぶ側が、その場合だけ「空」として扱う）
+    const targetsState = (branch: string): boolean | null => {
+      const dir = `sf-tools/release/${branch}`;
+      const a = countTargets(box, `${dir}/deploy-target.txt`);
+      const b = countTargets(box, `${dir}/remove-target.txt`);
+      // 両方ないときだけ null。片方だけないときは、ないほうを 0 件として数える（ci-check-branch の hasContent と同じ意味）
+      if (a === null && b === null) return null;
+      return (a ?? 0) + (b ?? 0) === 0;
+    };
+    const targetsEmpty = (branch: string): boolean => {
+      const st = targetsState(branch);
+      if (st === null) throw new CannotJudge(`sf-tools/release/${branch}/ の deploy-target.txt・remove-target.txt がありません。`);
+      return st;
+    };
+
+    // --- R2: 積み重ね ---
+    const checkR2Rule = async (branch: string, head: string, tier: string): Promise<void> => {
+      log("INFO", `R2（積み重ね）: ${branch} から ${tier} へ前に出したリリースの部品が、今回に含まれるかを確かめます...`);
+      const listed = await must(
+        gh(
+          "pr",
+          "list",
+          "--repo",
+          repo,
+          "--state",
+          "merged",
+          "--head",
+          branch,
+          "--base",
+          tier,
+          "--limit",
+          "1000",
+          "--json",
+          "number,headRefOid,isCrossRepository",
+          "--jq",
+          ".[] | {number, oid: .headRefOid, cross: .isCrossRepository}",
+        ),
+        `${branch} → ${tier} のマージ済みの PR を取得できません。`,
+      );
+      const prs = listed
+        .split("\n")
+        .filter((l) => l.trim() !== "")
+        .map((l) => {
+          try {
+            return JSON.parse(l) as { number: number; oid: string; cross: boolean };
+          } catch {
+            throw new CannotJudge(`${branch} → ${tier} のマージ済みの PR の一覧を読めません。`);
+          }
+        });
+      if (prs.length >= 1000) throw new CannotJudge(`${branch} → ${tier} のマージ済みの PR が 1000 件以上あり、すべてを確かめられません。`);
+      const current = await deps.buildPairs(".", branch);
+      if (!current || current.length === 0) throw new CannotJudge(`今回（${head.slice(0, 7)}）のマニフェストを作れません（または空）。`);
+      for (const pr of prs) {
+        if (pr.cross) continue; // フォークからの PR は対象にしない
+        if (pr.oid === head) continue; // 同じコミット
+        if (!(await markOrStop(pr.oid, tier))) continue; // tier に出ていない（リリースに失敗した PR など）
+        if (tier !== topTier && (await markOrStop(pr.oid, topTier))) continue; // 1 周が終わった（main まで届いた）
+        const have = await git("cat-file", "-e", `${pr.oid}^{commit}`).catch(() => ({ code: 1 }));
+        if (have.code !== 0) {
+          const fetched = await git("fetch", "--quiet", "origin", pr.oid).catch(() => ({ code: 1 }));
+          if (fetched.code !== 0)
+            throw new CannotJudge(`前のリリース（PR #${pr.number}・${pr.oid.slice(0, 7)}）のコミットを取得できません。`);
+        }
+        const wt = `${temp}/wt-${pr.number}`;
+        const added = await git("worktree", "add", "--quiet", "--detach", wt, pr.oid).catch(() => ({ code: 1 }));
+        if (added.code !== 0) throw new CannotJudge(`前のリリース（PR #${pr.number}）の作業ツリーを作れません。`);
+        worktrees.push(wt);
+        const previous = await deps.buildPairs(wt, branch);
+        if (!previous || previous.length === 0) {
+          throw new CannotJudge(`前のリリース（PR #${pr.number}・${pr.oid.slice(0, 7)}）のマニフェストを作れません（または空）。`);
+        }
+        const missing = missingParts(previous, current);
+        if (missing.length > 0) {
+          violation(
+            "R2",
+            `前に ${tier} へ出したリリース（PR #${pr.number}・${pr.oid.slice(0, 7)}）の部品が、今回の deploy-target.txt・remove-target.txt にありません: ${missing.join(", ")}`,
+          );
+        }
+      }
+    };
+
+    // --- メイン ---
+    const headNow = (await must(git("rev-parse", "HEAD"), "HEAD を読めません。")).trim();
+
+    if (mode === "pr") {
+      const view = await must(
+        gh(
+          "pr",
+          "view",
+          prNumber,
+          "--repo",
+          repo,
+          "--json",
+          "headRefOid,headRefName,baseRefName,isCrossRepository,url",
+          "--jq",
+          "{head: .headRefOid, branch: .headRefName, target: .baseRefName, cross: .isCrossRepository, url}",
+        ),
+        `PR #${prNumber} を取得できません（${repo}）。`,
+      );
+      let pr: { head: string; branch: string; target: string; cross: boolean; url: string };
+      try {
+        pr = JSON.parse(view) as typeof pr;
+      } catch {
+        throw new CannotJudge(`PR #${prNumber} の情報を読めません（${repo}）。`);
+      }
+      result.head = pr.head;
+      result.branch = pr.branch;
+      result.target = pr.target;
+      if (!pr.url.toLowerCase().endsWith(`github.com/${repoLc}/pull/${prNumber}`))
+        throw new CannotJudge(`PR のリポジトリが、origin（${repo}）と違います: ${pr.url}`);
+      if (pr.cross) throw new CannotJudge("フォークからの PR です（force-* では受け付けません）。");
+      if (headNow !== pr.head)
+        throw new CannotJudge(`作業ツリーの HEAD（${headNow.slice(0, 7)}）が、PR の先端のコミット（${pr.head.slice(0, 7)}）と違います。`);
+      if (!tiersUp.includes(pr.target)) {
+        log("INFO", `${pr.target} は段階ではありません（origin/main の ${BRANCH_LIST_FILE}）。確かめるものはありません。`);
+        result.skipped = true;
+        emit(true);
+        return PROMOTE_EXIT.ok;
+      }
+      log("INFO", `PR #${prNumber}: ${pr.branch}（${pr.head.slice(0, 7)}）→ ${pr.target}`);
+      if (checkR3 && isEnvBranch(pr.branch)) {
+        violation("R3", `環境ブランチ ${pr.branch} から、直接 ${pr.target} へは出せません（開発のブランチから出してください）。`);
+      }
+      if (!isEnvBranch(pr.branch)) {
+        // 対象が空でも、sf-tools の版・ワークフローを変える PR は、前の段階の印を求める（R1 だけ。部品がないため R2 は要らない）
+        // ファイルがないときは、版・ワークフローを変える PR（--tooling か、差分に含まれる）に限り、「空」として扱う。ほかは、判断できない（2）
+        const state = targetsState(pr.branch);
+        const empty = state ?? true;
+        // 移動（rename）は、削除と追加の 2 行にして、移動前のパスも見る（ci-check-branch の API の判定と同じ）
+        if (empty && !tooling) {
+          await must(git("fetch", "--quiet", "origin", pr.target), `origin の ${pr.target} を取得できません。`);
+          const changed = await must(
+            git("diff", "--name-only", "--no-renames", `origin/${pr.target}...HEAD`),
+            `${pr.target} との差分の一覧を取得できません。`,
+          );
+          const toolingFiles = changed.split("\n").filter((f) => isToolingPath(f.trim()));
+          if (toolingFiles.length === 0 && state === null) {
+            throw new CannotJudge(`sf-tools/release/${pr.branch}/ の deploy-target.txt・remove-target.txt がありません。`);
+          }
+          if (toolingFiles.length === 0) {
+            log("INFO", "対象が空です（deploy-target.txt・remove-target.txt）。リリースしないため、確かめません。");
+            result.skipped = true;
+            emit(true);
+            return PROMOTE_EXIT.ok;
+          }
+          log(
+            "INFO",
+            `対象は空ですが、sf-tools の版・ワークフローを変えています（${toolingFiles.slice(0, 3).join(", ")}${toolingFiles.length > 3 ? " ほか" : ""}）。前の段階の印を確かめます。`,
+          );
+        }
+        if (checkR1) {
+          const prev = prevTier(tiersUp, pr.target);
+          if (prev !== null && !(await markOrStop(pr.head, prev))) {
+            violation(
+              "R1",
+              `${pr.head.slice(0, 7)} は、まだ ${prev} に出ていません（${prev} へのリリースが成功した、同じコミットだけを ${pr.target} へ出せます）。${prev} に出したあとに、このブランチへ変更を足していないか確かめてください。`,
+            );
+          }
+        }
+        if (checkR2 && !empty) await checkR2Rule(pr.branch, pr.head, pr.target);
+      }
+    } else {
+      // --plan: 手元のブランチ
+      const sym = await git("symbolic-ref", "--quiet", "--short", "HEAD").catch(() => ({ code: 1, stdout: "" }));
+      if (sym.code !== 0) throw new CannotJudge("ブランチの上にいません（detached HEAD）。");
+      result.branch = sym.stdout.trim();
+      result.head = headNow;
+      if (isEnvBranch(result.branch)) {
+        violation("R3", `環境ブランチ ${result.branch} の上にいます（開発のブランチで実行してください）。`);
+        emit(false);
+        return PROMOTE_EXIT.violated;
+      }
+      await must(
+        git("fetch", "--quiet", "origin", result.branch),
+        `origin の ${result.branch} を取得できません（push していない可能性があります）。`,
+      );
+      const remote = (await must(git("rev-parse", `origin/${result.branch}`), `origin/${result.branch} を読めません。`)).trim();
+      if (remote !== headNow) {
+        throw new CannotJudge(
+          `手元（${headNow.slice(0, 7)}）と origin/${result.branch}（${remote.slice(0, 7)}）が違います（push していない変更があるか、取り込んでいない変更があります）。`,
+        );
+      }
+      result.skipped = targetsEmpty(result.branch);
+      const marks: boolean[] = [];
+      for (const t of tiersUp) marks.push(await markOrStop(headNow, t));
+      const next = nextTier(tiersUp, marks, headNow.slice(0, 7));
+      if (!next.ok) throw new CannotJudge(next.error);
+      result.nextTier = next.next;
+      result.target = next.next;
+      if (next.next !== "none") {
+        const open = await must(
+          gh(
+            "pr",
+            "list",
+            "--repo",
+            repo,
+            "--state",
+            "open",
+            "--head",
+            result.branch,
+            "--base",
+            next.next,
+            "--json",
+            "number",
+            "--jq",
+            ".[0].number // empty",
+          ),
+          "PR の一覧を取得できません。",
+        );
+        result.prOpen = open.trim();
+        if (!result.skipped) await checkR2Rule(result.branch, headNow, next.next);
+      }
+      log("INFO", `次に出してよい段階: ${next.next}${result.prOpen ? `（開いている PR: #${result.prOpen}）` : ""}`);
+    }
+
+    if (result.violations.length > 0) {
+      log("ERROR", `一方通行のリリースの決まりを破っています（${result.violations.length} 件。doc/one-way-promotion-design.md）。`);
+      emit(false);
+      return PROMOTE_EXIT.violated;
+    }
+    log("SUCCESS", "一方通行のリリースの決まりを満たしています。");
+    emit(true);
+    return PROMOTE_EXIT.ok;
+  } catch (e) {
+    if (e instanceof CannotJudge) {
+      result.error = e.message;
+      log("ERROR", `[R0] 判断できません: ${e.message}`);
+      emit(false);
+      return PROMOTE_EXIT.cannotJudge;
+    }
+    throw e;
+  } finally {
+    for (const w of worktrees) await box.run("git", ["worktree", "remove", "--force", w]).catch(() => undefined);
+    deps.removeDir(temp);
+  }
+}

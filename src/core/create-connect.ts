@@ -1,0 +1,530 @@
+// sft project create の Phase 6〜10（phases/init/06〜10 の移し先）。
+//   6. GitHub の Token: Classic の PAT（repo・workflow）を作るページを開き、貼り付けてもらって確かめる（ログイン名・X-OAuth-Scopes・
+//      リポジトリの管理者）。3 回まで。Secret PAT_TOKEN に標準入力で登録し、Phase 8 の push のため、状態ファイルに PAT_TOKEN_VALUE を追記する
+//   7. Slack: App の作り方を出してページを開く → Bot Token（xoxb-。* で表示）→ Secret SLACK_BOT_TOKEN。チャンネル ID（C… / G…）→
+//      Variable SLACK_CHANNEL_ID。Bot の招待（/invite @sf-notify-<XXXX>）を案内して Enter を待つ
+//   8. 初回のコミット: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
+//      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
+//      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
+//   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
+//      必須のチェックは、ジョブ名だけ）・開発版のときだけ Variable SF_TOOLS_BRANCH=development。失敗は WARNING で続ける
+//  10. Salesforce の接続: ~/.sf-jwt/<REPO_NAME>/server.key・server.crt（あれば再利用を聞く。発行先が空なら証明書だけ作り直す）→
+//      SF_PRIVATE_KEY（base64 の 1 行。標準入力）→ 段階ごとに registerJwtSecretEca（eca.ts）。前回完了した段階は飛ばす（進捗の記録と、
+//      Secret SF_CONSUMER_KEY_<接尾辞> があるとき。鍵を作り直したときは飛ばさない）
+
+import { requiredStatusCheckNames } from "./branches.ts";
+import { BRANCHES_REL, nonMainBranches, repoBox } from "./create-setup.ts";
+import { appendState, type CreateCtx, CreateStop, confirmYes, dropStateLines, exec, must, state } from "./create-state.ts";
+import { setupHooks } from "./doctor.ts";
+import { registerJwtSecretEca } from "./eca.ts";
+import type { Toolbox } from "./toolbox.ts";
+import { base64 } from "./verify-gh.ts";
+
+const lines = (box: Toolbox, ls: string[]) => {
+  for (const l of ls) box.output.err(l);
+};
+
+/** Classic の PAT の作成ページ（説明・権限・期限を、URL で入れておく） */
+export const patNewUrl = (project: string) =>
+  `https://github.com/settings/tokens/new?description=sf-metasync-${project}&scopes=repo,workflow&default_expires_at=none`;
+
+/** Token を確かめる。使えなければ、理由と直し方を出して false（Token は GH_TOKEN で渡し、引数に出さない） */
+export async function verifyPat(box: Toolbox, token: string, repo: string, project: string): Promise<boolean> {
+  const w = (s: string) => box.output.err(`[WARNING] ${s}`);
+  const env = { GH_TOKEN: token };
+  const url = patNewUrl(project);
+  const login = (await exec(box, "gh", ["api", "user", "--jq", ".login"], { env }))?.stdout.trim() ?? "";
+  if (login === "") {
+    w(
+      "Token を確認できませんでした。コピーした Token が、途中で切れていないか、確認してください（有効期限切れ・通信の失敗の可能性もあります）。",
+    );
+    return false;
+  }
+  const head = (await exec(box, "gh", ["api", "user", "--include"], { env }))?.stdout.replace(/\r/g, "") ?? "";
+  const scopeLine = head.split("\n").find((l) => /^x-oauth-scopes:/i.test(l));
+  const scopes = scopeLine === undefined ? "" : scopeLine.replace(/^[^:]*:\s*/, "").replace(/ /g, "");
+  if (scopes === "") {
+    w(`この Token は、種類が違います（Classic の Token が必要です）。作成ページから、作り直してください: ${url}`);
+    return false;
+  }
+  const list = scopes.split(",");
+  for (const need of ["repo", "workflow"])
+    if (!list.includes(need)) {
+      w(
+        `この Token には、「${need}」の権限がありません。作成ページで、${need} にチェックが入っていることを確認して、作り直してください: ${url}`,
+      );
+      return false;
+    }
+  const admin = (await exec(box, "gh", ["api", `repos/${repo}`, "--jq", ".permissions.admin"], { env }))?.stdout.trim() ?? "";
+  if (admin !== "true") {
+    w(
+      `この Token は ${login} さんのものですが、${repo} の管理者ではありません。${repo.split("/")[0]}（組織の場合は、その組織の管理者）のアカウントで、作り直してください: ${url}`,
+    );
+    return false;
+  }
+  box.output.err(`[SUCCESS] Token を確認できました（${login} さんの Token / 権限: ${scopes}）。`);
+  return true;
+}
+
+export async function phasePatToken(ctx: CreateCtx): Promise<void> {
+  const box = ctx.admin;
+  const s = state(ctx, "REPO_FULL_NAME", "PROJECT_NAME");
+  const repo = s.REPO_FULL_NAME as string;
+  const project = s.PROJECT_NAME as string;
+  const owner = repo.split("/")[0] ?? "";
+  const url = patNewUrl(project);
+  box.output.err("[HEADER] PAT_TOKEN の設定");
+  lines(box, [
+    "",
+    "  GitHub の Token（アクセス用の合言葉）を作って、登録します。",
+    "  自動で動くワークフローが、このリポジトリを更新するために必要です。",
+    "  （sf-tools が公開リポジトリであることとは、関係ありません）",
+    "",
+    `  【作るアカウント】 ${owner}`,
+    "      ・組織のリポジトリの場合は、その組織の管理者のアカウントです",
+    "      ・ブラウザが別のアカウントでログインしている場合は、先に、切り替えてください",
+    "",
+    "  いま、ブラウザで Token の作成ページを開きます。やることは 3 つです。",
+    "    1. ページの一番下の「Generate token」ボタンを押す",
+    "         （入力済みの内容は、そのままで構いません）",
+    `           Note: sf-metasync-${project} / Expiration: No expiration / Scopes: repo, workflow`,
+    "    2. 表示された Token（ghp_ で始まる文字列）を、コピーする",
+    "         ※ Token は、この 1 回しか表示されません",
+    "    3. このターミナルに戻って、貼り付けて、Enter を押す",
+    "         ※ 貼り付けると、文字の数だけ * が並びます（Token の中身は、画面に出ません）。そのまま Enter を押してください",
+    "         ※ Git Bash は、右クリックで貼り付けます（Shift+Insert でも貼り付けられます）",
+    "",
+    "  ブラウザが開かない場合は、次の URL を開いてください:",
+    `    ${url}`,
+    "",
+    "  （以前に作って、保存してある Token があれば、それを貼り付けても構いません）",
+    "",
+  ]);
+  await ctx.deps.openBrowser(url).catch(() => undefined);
+  let token = "";
+  for (let attempt = 1; ; attempt++) {
+    const v = await ctx.deps.prompts.secret("  ▶ ここに Token を貼り付けて、Enter を押してください（* で表示されます・q で中断）：");
+    if (v === "quit") throw new CreateStop(1, "中断しました。");
+    box.output.err("[INFO] Token を受け取りました。GitHub に問い合わせて、確認しています...");
+    if (await verifyPat(box, v, repo, project)) {
+      token = v;
+      break;
+    }
+    if (attempt >= 3) throw new CreateStop(1, `PAT_TOKEN の検証に ${attempt} 回失敗しました。`);
+    box.output.err(
+      `[WARNING] もう一度、貼り付けてください（あと ${3 - attempt} 回）。Token を作り直した場合は、新しい Token を貼り付けてください。`,
+    );
+  }
+  box.output.err("");
+  await must(box, "gh", ["secret", "set", "PAT_TOKEN", "-R", repo], "PAT_TOKEN の登録に失敗しました。", { input: token });
+  // Phase 8 の push で使う（Phase 8 が push のあとに消す。後処理でも消す）
+  appendState(ctx, "PAT_TOKEN_VALUE", token);
+  box.output.err("[SUCCESS] 完了: PAT_TOKEN の設定 OK。");
+}
+
+export async function phaseSlack(ctx: CreateCtx): Promise<void> {
+  const box = ctx.admin;
+  const s = state(ctx, "REPO_FULL_NAME", "PROJECT_NAME");
+  const repo = s.REPO_FULL_NAME as string;
+  const project = s.PROJECT_NAME as string;
+  const { prompts } = ctx.deps;
+  box.output.err("[HEADER] Slack 連携の設定");
+  lines(box, [
+    "",
+    "  ブラウザで Slack API ページを開きます。",
+    "  以下の手順で Bot Token を取得してください:",
+    "",
+    "    1. 「Create New App」→「From scratch」をクリック",
+    "    2. 以下を設定して「Create App」をクリック:",
+    `       App Name  : sf-notify-${project}`,
+    "       Workspace : 通知先のワークスペースを選択",
+    "    3. 左メニュー「OAuth & Permissions」をクリック",
+    "    4. 「ボットトークンのスコープ」→「OAuth スコープを追加する」をクリック",
+    "       chat:write と入力して追加",
+    "    5. 左メニュー「Install App」→「Install to <ワークスペース名>」をクリック",
+    "    6. 「許可する」をクリック",
+    "       → 「Installed App Settings」ページが表示される",
+    "    7. ページ内「Bot User OAuth Token」（xoxb-...）をコピー",
+    "",
+  ]);
+  await ctx.deps.openBrowser("https://api.slack.com/apps").catch(() => undefined);
+  if (!(await prompts.enter("Bot Token を取得したら Enter を押してください..."))) throw new CreateStop(1, "中断しました。");
+  let token = "";
+  for (;;) {
+    const v = await prompts.secret("  Bot User OAuth Token を貼り付けてください（* で表示されます・q で中断）：");
+    if (v === "quit") throw new CreateStop(1, "中断しました。");
+    if (/^xoxb-[A-Za-z0-9-]+$/.test(v)) {
+      token = v;
+      break;
+    }
+    box.output.err("[WARNING] Bot User OAuth Token の形式ではありません（xoxb- で始まる文字列です）。入力し直してください。");
+  }
+  box.output.err("");
+  await must(box, "gh", ["secret", "set", "SLACK_BOT_TOKEN", "-R", repo], "SLACK_BOT_TOKEN の登録に失敗しました。", { input: token });
+  box.output.err("[SUCCESS] SLACK_BOT_TOKEN を登録しました。");
+  lines(box, [
+    "",
+    "  通知先 Slack チャンネルの ID を入力します。",
+    "",
+    "  通知先は、このプロジェクトを使う全員が参加する共有チャンネルにしてください。",
+    "  チャンネルがまだ無い場合は、Slack で先に作成しておいてください（既存のチャンネルでも構いません）。",
+    "  ダイレクトメッセージ（DM）は、本人にしか届かないため使えません。",
+    "",
+    "  確認方法: チャンネルを開く → チャンネル名をクリック → 最下部に「チャンネル ID」",
+    "            C から始まる文字列（例: C01ABCDEFGH）",
+    "",
+  ]);
+  // 通知が共有されない D（DM）・U（ユーザー）などは受け付けない
+  let channel = "";
+  for (;;) {
+    const v = await prompts.text("  チャンネル ID（q で中断）：");
+    if (v === "quit") throw new CreateStop(1, "中断しました。");
+    if (/^[CG][A-Z0-9]{8,}$/.test(v)) {
+      channel = v;
+      break;
+    }
+    box.output.err(
+      `[WARNING] 「${v}」はチャンネル ID の形式ではありません（チャンネル ID は C または G で始まります。D はダイレクトメッセージ、U はユーザーの ID で、通知先には使えません）。入力し直してください。`,
+    );
+  }
+  await must(box, "gh", ["variable", "set", "SLACK_CHANNEL_ID", "-R", repo], "SLACK_CHANNEL_ID の登録に失敗しました。", { input: channel });
+  box.output.err("[SUCCESS] SLACK_CHANNEL_ID を登録しました。");
+  box.output.err("");
+  box.output.err("[WARNING] 【重要】Slack チャンネルへの Bot 招待が必要です");
+  lines(box, [
+    "  通知先チャンネルで以下のコマンドを実行してください:",
+    "",
+    `    /invite @sf-notify-${project}`,
+    "",
+    "  Bot がチャンネルに参加していないと通知が届きません。",
+    "  また、通知を見る人は、このチャンネルに参加してください。",
+    "",
+  ]);
+  if (!(await prompts.enter("Bot の招待が完了したら Enter を押してください..."))) throw new CreateStop(1, "中断しました。");
+  box.output.err("[SUCCESS] 完了: Slack 連携の設定 OK。");
+}
+
+/**
+ * PAT で push するための git の設定（引数の前に付ける）。認証ヘルパーを空にしてから、環境変数 SF_INIT_PUSH_TOKEN を返すヘルパーだけにする
+ * （Token は URL・引数・.git/config に入らない。ヘルパーは git 付属の sh が動かす）
+ */
+export const PUSH_AUTH = [
+  "-c",
+  "credential.helper=",
+  "-c",
+  'credential.helper=!f() { echo username=x-access-token; echo "password=$SF_INIT_PUSH_TOKEN"; }; f',
+];
+
+export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
+  const s = state(ctx, "REPO_DIR", "REPO_FULL_NAME");
+  const token = s.PAT_TOKEN_VALUE ?? "";
+  if (token === "") throw new CreateStop(1, "PAT_TOKEN_VALUE が未設定です。Phase 6 が完了しているか確認してください。");
+  const repo = repoBox(ctx, s.REPO_DIR as string);
+  const err = (l: string) => repo.output.err(l);
+  err("[HEADER] 初回コミット＆プッシュ");
+  err("[INFO] 初回コミット＆プッシュを実行中...");
+  await must(repo, "git", ["add", "-A"], "git add に失敗しました。");
+  if ((await exec(repo, "git", ["diff", "--cached", "--quiet"]))?.code === 0)
+    err("[INFO] コミットする変更がありません。コミットをスキップします。");
+  else {
+    err("[INFO] 変更ファイル:");
+    for (const l of ((await exec(repo, "git", ["status", "--short"]))?.stdout ?? "").split("\n").filter((x) => x !== "")) err(`  ${l}`);
+    // --no-verify を付けない（Phase 4 で入れた pre-commit フックを動かす）
+    await must(repo, "git", ["commit", "-m", "chore: sf-tools 初期セットアップ"], "git commit に失敗しました。");
+  }
+  const env = { SF_INIT_PUSH_TOKEN: token, GIT_TERMINAL_PROMPT: "0" };
+  // .github/workflows/ を含むため、workflow の権限を持つ PAT で push する（gh の OAuth は workflow の権限を持たない）
+  await must(repo, "git", [...PUSH_AUTH, "push", "--no-verify", "origin", "main"], "git push に失敗しました。", { env });
+  const text = repo.files.exists(BRANCHES_REL) ? repo.files.readText(BRANCHES_REL) : "";
+  for (const b of nonMainBranches(text)) {
+    if ((await exec(repo, "git", [...PUSH_AUTH, "ls-remote", "--exit-code", "--heads", "origin", b], { env }))?.code === 0) {
+      err(`[INFO] ${b} — スキップ（既に存在）`);
+      continue;
+    }
+    await must(repo, "git", ["checkout", "-B", b], `${b} ブランチの作成に失敗しました。`);
+    await must(repo, "git", [...PUSH_AUTH, "push", "--no-verify", "-u", "origin", b], `${b} ブランチのプッシュに失敗しました。`, { env });
+    await must(repo, "git", ["checkout", "main"], "main への切り替えに失敗しました。");
+    err(`[SUCCESS] ${b} ブランチを作成しました。`);
+  }
+  // push が終わったら、Token を状態ファイルに残さない（消せなければ止める）
+  try {
+    dropStateLines(ctx.admin, ctx.envFile, /^PAT_TOKEN_VALUE=/);
+  } catch {
+    throw new CreateStop(1, `状態ファイルから PAT_TOKEN_VALUE の行を削除できませんでした: ${ctx.adminDir}/${ctx.envFile}`);
+  }
+  if ((state(ctx).PAT_TOKEN_VALUE ?? "") !== "")
+    throw new CreateStop(1, `状態ファイルに PAT_TOKEN_VALUE の行が残っています: ${ctx.adminDir}/${ctx.envFile}`);
+  err("[SUCCESS] 初回コミット＆プッシュ完了。");
+  // フックを入れ直す（この Phase の push は --no-verify のため、フックを動かしていない）
+  await setupHooks(repo, ctx.deps.doctor);
+  err("[SUCCESS] 完了: 初回コミット＆プッシュ OK。");
+}
+
+/** Ruleset の本文（protect-main / protect-staging。必須のチェックは、ワークフローの「ジョブ名」だけ。integration_id 15368 = GitHub Actions） */
+export function rulesetBody(name: string, branch: string): string {
+  return JSON.stringify(
+    {
+      name,
+      target: "branch",
+      enforcement: "active",
+      conditions: { ref_name: { include: [`refs/heads/${branch}`], exclude: [] } },
+      bypass_actors: [{ actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" }],
+      rules: [
+        { type: "deletion" },
+        { type: "non_fast_forward" },
+        {
+          type: "required_status_checks",
+          parameters: {
+            strict_required_status_checks_policy: false,
+            do_not_enforce_on_create: false,
+            required_status_checks: requiredStatusCheckNames().map((context) => ({ context, integration_id: 15368 })),
+          },
+        },
+      ],
+    },
+    null,
+    2,
+  );
+}
+
+/** 同名の Ruleset を消す（再実行のため）。一覧を読めない・数字以外の行があれば、消さずに WARNING */
+export async function deleteExistingRuleset(box: Toolbox, repo: string, name: string): Promise<void> {
+  const r = await exec(box, "gh", ["api", `repos/${repo}/rulesets`, "--paginate", "--jq", `.[] | select(.name=="${name}") | .id`]);
+  if (r === null || r.code !== 0) {
+    box.output.err(`[WARNING] 既存の ${name} を確認できなかったため、削除をスキップします（プランの制限などの可能性があります）。`);
+    return;
+  }
+  const ids = r.stdout
+    .replace(/\r/g, "")
+    .split("\n")
+    .filter((l) => l !== "");
+  if (ids.some((id) => !/^[0-9]+$/.test(id))) {
+    box.output.err(`[WARNING] 既存の ${name} を確認できなかったため、削除をスキップします（想定外の応答です）。`);
+    return;
+  }
+  for (const id of ids) {
+    if ((await exec(box, "gh", ["api", "--method", "DELETE", `repos/${repo}/rulesets/${id}`]))?.code === 0)
+      box.output.err(`[INFO] 既存の ${name} (id: ${id}) を削除しました。`);
+    else box.output.err(`[WARNING] 既存の ${name} (id: ${id}) の削除に失敗しました。`);
+  }
+}
+
+export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
+  const box = ctx.admin;
+  const err = (l: string) => box.output.err(l);
+  const s = state(ctx, "REPO_FULL_NAME");
+  const repo = s.REPO_FULL_NAME as string;
+  err("[HEADER] GitHub リポジトリ設定・Ruleset の適用");
+  err("[INFO] [1/4] リポジトリ基本設定を適用中...");
+  const edit = await exec(box, "gh", [
+    "repo",
+    "edit",
+    repo,
+    "--default-branch",
+    "main",
+    "--enable-issues",
+    "--enable-projects",
+    "--enable-wiki",
+    "--enable-discussions=false",
+    "--enable-merge-commit",
+    "--enable-squash-merge",
+    "--enable-rebase-merge",
+    "--delete-branch-on-merge=false",
+  ]);
+  if (edit?.code === 0) err("[SUCCESS] リポジトリ基本設定を適用しました。");
+  else err("[WARNING] リポジトリ基本設定の適用に失敗しました。手動で設定してください。");
+  // 失敗を WARNING にする理由: 無料プランの Private リポジトリなど、Ruleset が使えない場合があるため
+  for (const [i, branch] of [
+    [2, "main"],
+    [3, "staging"],
+  ] as const) {
+    const name = `protect-${branch}`;
+    err(`[INFO] [${i}/4] Ruleset: ${name} を作成中...`);
+    await deleteExistingRuleset(box, repo, name);
+    const r = await exec(box, "gh", ["api", "--method", "POST", `repos/${repo}/rulesets`, "--input", "-"], {
+      input: rulesetBody(name, branch),
+    });
+    if (r?.code === 0) err(`[SUCCESS] ${name} を作成しました。`);
+    else err(`[WARNING] ${name} の作成に失敗しました（無料プランでは利用不可の場合があります）。`);
+  }
+  if ((s.SF_TOOLS_BRANCH || "main") === "development") {
+    err("[INFO] [4/4] SF_TOOLS_BRANCH=development を GitHub Variable に登録中...");
+    if ((await exec(box, "gh", ["variable", "set", "SF_TOOLS_BRANCH", "--body", "development", "-R", repo]))?.code === 0)
+      err("[SUCCESS] SF_TOOLS_BRANCH=development を登録しました。GitHub Actions は sf-tools development ブランチを使用します。");
+    else {
+      err("[WARNING] SF_TOOLS_BRANCH の登録に失敗しました。手動で設定してください:");
+      err(`[WARNING]   gh variable set SF_TOOLS_BRANCH --body "development" -R "${repo}"`);
+    }
+  } else err("[INFO] [4/4] SF_TOOLS_BRANCH: 配布版（main）のため、登録しません。");
+  err("[SUCCESS] 完了: GitHub リポジトリ設定・Ruleset の適用 OK。");
+}
+
+const OPENSSL_ENV = { MSYS_NO_PATHCONV: "1" };
+
+/** 証明書の発行先（subject）: "ok" 入っている / "empty" 空 / "unreadable" 読めない */
+async function certSubject(box: Toolbox, crt: string): Promise<"ok" | "empty" | "unreadable"> {
+  const r = await exec(box, "openssl", ["x509", "-in", crt, "-noout", "-subject"], { env: OPENSSL_ENV });
+  if (r === null || r.code !== 0) return "unreadable";
+  return r.stdout.replace(/^subject=/, "").replace(/\s/g, "") === "" ? "empty" : "ok";
+}
+
+/** 秘密鍵から、発行先つきの自己署名証明書（10 年）を作る（Node から直接 openssl を動かすので、-subj は / のままでよい） */
+const issueCert = (box: Toolbox, key: string, crt: string, repoName: string) =>
+  exec(box, "openssl", ["req", "-new", "-x509", "-days", "3650", "-key", key, "-out", crt, "-subj", `/CN=sf-jwt-${repoName}`], {
+    env: OPENSSL_ENV,
+  });
+
+/** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の sf-tools の Mac・Linux の不具合の直し） */
+export async function ensureCertSubject(box: Toolbox, dir: string, repoName: string): Promise<void> {
+  const crt = `${dir}/server.crt`;
+  if ((await certSubject(box, crt)) !== "empty") return;
+  box.output.err("[WARNING] 既存の証明書の発行先（subject）が空です。このままでは、Salesforce が「証明書ではありません」と拒否します。");
+  box.output.err(`[WARNING]   秘密鍵はそのままで、証明書だけを作り直します: ${crt}`);
+  const tmp = `${crt}.tmp`;
+  const r = await issueCert(box, `${dir}/server.key`, tmp, repoName);
+  if (r === null || r.code !== 0) {
+    box.files.removeFile(tmp);
+    throw new CreateStop(1, "証明書の再発行に失敗しました。");
+  }
+  if ((await certSubject(box, tmp)) !== "ok") {
+    box.files.removeFile(tmp);
+    throw new CreateStop(1, "再発行した証明書の発行先（subject）が空、または読み取れません。");
+  }
+  box.files.writeText(crt, box.files.readText(tmp));
+  box.files.removeFile(tmp);
+  box.output.err("[SUCCESS] 証明書を作り直しました（秘密鍵は、そのままです）。");
+}
+
+/** JWT 用の秘密鍵（RSA 2048・PKCS#1）と証明書（自己署名・3650 日・CN=sf-jwt-<REPO_NAME>）を作る。両方あれば、発行先だけを直す */
+export async function generateJwtCert(box: Toolbox, restrict: (p: string) => void, dir: string, repoName: string): Promise<void> {
+  const err = (l: string) => box.output.err(l);
+  try {
+    box.files.makeDir(dir);
+  } catch {
+    throw new CreateStop(1, `JWT 用証明書の保存先を作成できません: ${dir}`);
+  }
+  restrict(dir);
+  const key = `${dir}/server.key`;
+  const crt = `${dir}/server.crt`;
+  if (box.files.exists(key) && box.files.exists(crt)) {
+    err(`[INFO] 既存の証明書を使用します（スキップ）: ${dir}/`);
+    err(`[INFO]   秘密鍵: ${key}`);
+    err(`[INFO]   証明書: ${crt}`);
+    await ensureCertSubject(box, dir, repoName);
+    return;
+  }
+  err(`[INFO] JWT 用証明書を生成中: ${dir}/`);
+  const tmp = `${key}.tmp`;
+  const g = await exec(box, "openssl", ["genrsa", "-out", tmp, "2048"], { env: OPENSSL_ENV });
+  if (g === null || g.code !== 0)
+    throw new CreateStop(1, "秘密鍵の生成に失敗しました。openssl がインストールされているか確認してください。");
+  // OpenSSL 3.x の genrsa は PKCS#8 を出すため、-traditional で PKCS#1 にする（Salesforce の JWT は PKCS#1 を求める）。1.x は元から PKCS#1
+  const t = await exec(box, "openssl", ["rsa", "-traditional", "-in", tmp, "-out", key], { env: OPENSSL_ENV });
+  try {
+    if (t === null || t.code !== 0) box.files.writeText(key, box.files.readText(tmp));
+    box.files.removeFile(tmp);
+  } catch {
+    throw new CreateStop(1, `秘密鍵の保存に失敗しました: ${key}`);
+  }
+  const c = await issueCert(box, key, crt, repoName);
+  if (c === null || c.code !== 0) throw new CreateStop(1, "証明書の生成に失敗しました。");
+  // openssl は、発行先が空でも成功を返す（Salesforce が拒否するため、ここで確かめる）
+  if ((await certSubject(box, crt)) !== "ok")
+    throw new CreateStop(1, `生成した証明書の発行先（subject）が空、または読み取れません: ${crt}`);
+  restrict(key);
+  err("[SUCCESS] 証明書を生成しました。");
+  err(`[INFO]   秘密鍵: ${key}`);
+  err(`[INFO]   証明書: ${crt}`);
+}
+
+const TIERS = [
+  { min: 1, alias: "prod", suffix: "PROD", tier: "main", label: "メイン組織" },
+  { min: 2, alias: "staging", suffix: "STG", tier: "staging", label: "ステージング組織" },
+  { min: 3, alias: "develop", suffix: "DEV", tier: "develop", label: "開発組織" },
+] as const;
+
+export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
+  const box = ctx.admin;
+  const err = (l: string) => box.output.err(l);
+  const s = state(ctx, "REPO_FULL_NAME", "REPO_NAME");
+  const repo = s.REPO_FULL_NAME as string;
+  const repoName = s.REPO_NAME as string;
+  const count = Number(s.BRANCH_COUNT || "1") || 1;
+  const dir = `${ctx.deps.home}/.sf-jwt/${repoName}`;
+  let tierResume = ctx.tierResume;
+  err("[HEADER] JWT 認証情報の設定");
+  err("[HEADER] JWT 用証明書を生成します。");
+  if (box.files.exists(`${dir}/server.key`) && box.files.exists(`${dir}/server.crt`)) {
+    err(`[INFO] 既存の証明書が見つかりました: ${dir}/`);
+    if (await confirmYes(ctx.ask, "  既存の証明書を再利用しますか？（N を選ぶと再生成します）")) {
+      err("[INFO]   既存の証明書を使用します。");
+      await ensureCertSubject(box, dir, repoName);
+    } else {
+      box.files.removeFile(`${dir}/server.key`);
+      box.files.removeFile(`${dir}/server.crt`);
+      await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
+      // 秘密鍵が新しくなる。前回完了した段階を飛ばすと、その組織のアプリに古い証明書が残るため、全部設定し直す
+      if (tierResume) {
+        tierResume = false;
+        err("[INFO]   証明書を作り直したため、前回、設定が完了した段階も、設定しなおします。");
+      }
+    }
+  } else await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
+
+  err("[HEADER] 外部クライアントアプリケーションは自動で作成します。");
+  err("[INFO]   各組織で、ブラウザでのログインが必要です（接続ユーザー＝管理者権限のユーザー）。");
+  err("[INFO]   アプリの作成・証明書の登録・ポリシーとプロファイルの設定・コンシューマー鍵の取得は、sft が自動で行います。");
+
+  err("[HEADER] SF_PRIVATE_KEY を GitHub Secrets に登録します。");
+  // 値はログ・画面に出さない（CR を除いて base64 の 1 行にし、標準入力で渡す）
+  const keyText = box.files.readText(`${dir}/server.key`).replace(/\r/g, "");
+  await must(box, "gh", ["secret", "set", "SF_PRIVATE_KEY", "-R", repo], "SF_PRIVATE_KEY の登録に失敗しました。", {
+    input: base64(keyText),
+  });
+  err("[SUCCESS] SF_PRIVATE_KEY を登録しました。");
+
+  err("[HEADER] 各組織の JWT 認証情報を設定します。");
+  for (const t of TIERS) {
+    if (count < t.min) continue;
+    if (await tierDone(ctx, tierResume, repo, t.suffix)) {
+      err(
+        `[INFO]   ${t.label}（${t.suffix}）は、前回、設定が完了しているため、スキップします（付け替えるときは、sft project reconnect <段階>）。`,
+      );
+      continue;
+    }
+    await registerJwtSecretEca(box, ctx.deps, ctx.ask, {
+      repo,
+      suffix: t.suffix,
+      tier: t.tier,
+      label: t.label,
+      alias: t.alias,
+      keyFile: `${dir}/server.key`,
+      certFile: `${dir}/server.crt`,
+    });
+    // この段階が終わったことを記録する（途中で失敗しても、終わった段階をやり直さないため）
+    if (tierResume) {
+      try {
+        box.files.appendText(ctx.progressFile, `SF_INIT_DONE_TIER_${t.suffix}=1\n`);
+      } catch {
+        err("[WARNING]   進捗の記録に失敗しました（次回、この段階を、やり直します）。");
+      }
+    }
+  }
+  err("[SUCCESS] 完了: JWT 認証情報の設定 OK。");
+}
+
+/** 前回、この段階を終えたか（進捗の記録があり、Secret SF_CONSUMER_KEY_<接尾辞> が今もある。一覧を読めなければ、やり直す） */
+async function tierDone(ctx: CreateCtx, resume: boolean, repo: string, suffix: string): Promise<boolean> {
+  const box = ctx.admin;
+  if (!resume || !box.files.exists(ctx.progressFile)) return false;
+  if (!box.files.readText(ctx.progressFile).replace(/\r/g, "").split("\n").includes(`SF_INIT_DONE_TIER_${suffix}=1`)) return false;
+  const r = await exec(box, "gh", ["secret", "list", "-R", repo]);
+  if (r === null || r.code !== 0) {
+    box.output.err(`[INFO]   Secret の一覧を確認できないため、${suffix} の段階は、スキップせずに、実行します。`);
+    return false;
+  }
+  return r.stdout
+    .replace(/\r/g, "")
+    .split("\n")
+    .some((l) => l.split(/\s+/)[0] === `SF_CONSUMER_KEY_${suffix}`);
+}

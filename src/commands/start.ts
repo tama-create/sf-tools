@@ -13,7 +13,7 @@ import type { Toolbox } from "../core/toolbox.ts";
 import { realSessionDeps } from "../io/log-deps.ts";
 import { readVersion } from "../io/package-version.ts";
 import { loginPrompts } from "../ui/prompt.ts";
-import { openLauncher } from "./launcher.ts";
+import { openLauncher, startEarlyCheck } from "./launcher.ts";
 
 /** 知らせを待つ上限（これを超えたら、先に進む） */
 const NOTICE_WAIT_MS = 2_000;
@@ -49,23 +49,31 @@ export async function openStart(box: Toolbox, commands: readonly Command[]): Pro
 
 /** 起動の本体（接続・doctor・ランチャー） */
 async function startMain(box: Toolbox, commands: readonly Command[], doctor: Command | undefined): Promise<number> {
+  // Branch の判定は、組織への接続・doctor より先に始める（メニューが出るときに、終わっているか、終わりかけにする）
+  const early = startEarlyCheck(commands, box);
   return runStart(box, {
     folderName: basename(process.cwd()),
     prompts: loginPrompts(box.input),
     doctor: () => (doctor ? doctor.run([], box) : Promise.resolve(0)),
     launcher: (orgSwitched) =>
-      openLauncher(commands, box, orgSwitched, async () => {
-        // ランチャーの中の Start: 接続・VS Code・doctor をやり直す（ランチャーは開き直さない）。
-        // ログインし直して組織が変わったら、組織の切り替えと同じく、デバッグログの取得を新しい組織に移す
-        const code = await runStart(box, {
-          folderName: basename(process.cwd()),
-          prompts: loginPrompts(box.input),
-          doctor: () => (doctor ? doctor.run([], box) : Promise.resolve(0)),
-          launcher: () => Promise.resolve(0),
-        });
-        if (code === 0) await orgSwitched();
-        return code;
-      }),
+      openLauncher(
+        commands,
+        box,
+        orgSwitched,
+        async () => {
+          // ランチャーの中の Start: 接続・VS Code・doctor をやり直す（ランチャーは開き直さない）。
+          // ログインし直して組織が変わったら、組織の切り替えと同じく、デバッグログの取得を新しい組織に移す
+          const code = await runStart(box, {
+            folderName: basename(process.cwd()),
+            prompts: loginPrompts(box.input),
+            doctor: () => (doctor ? doctor.run([], box) : Promise.resolve(0)),
+            launcher: () => Promise.resolve(0),
+          });
+          if (code === 0) await orgSwitched();
+          return code;
+        },
+        early,
+      ),
     log: (org) => beginLog(box, realSessionDeps(box), org),
   });
 }

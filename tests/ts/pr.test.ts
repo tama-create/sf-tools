@@ -59,7 +59,10 @@ function world(w: W = {}) {
           }),
         });
       if (a.startsWith("pr list") && a.includes("--state merged")) return result({ stdout: "" });
-      if (a.startsWith("pr list") && a.includes("--state open")) return result({ stdout: w.prOpen ?? "" });
+      if (a.startsWith("pr list") && a.includes("--state open"))
+        return result({
+          stdout: w.prOpen === undefined ? "" : ["develop", "staging", "main"].map((base) => `${base} ${w.prOpen}`).join("\n"),
+        });
       if (a === "auth status") return result({ code: w.ghAuth === false ? 1 : 0 });
       if (a.startsWith("pr edit")) return result();
       if (a.startsWith("pr create")) return result({ stdout: "https://github.com/o/force-a/pull/9\n" });

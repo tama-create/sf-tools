@@ -56,3 +56,49 @@ test("ランチャー: 判定が終わらなければ、時間切れの理由を
   assert.equal(started, 2); // 最初と、Enter のやり直し
   assert.match(t.err.join("\n"), /確認できません: 時間切れ/);
 });
+
+test("ランチャー: 開く前に始めた判定を引き継ぐ（もう一度始めない）。終われば、自動で描き直す", async () => {
+  const t = fakeToolbox((c: Call) => (c.args[0] === "status" ? result({ stdout: GIT }) : result()));
+  let release: (k: string | null) => void = () => {};
+  t.box.input.readKey = () =>
+    new Promise((r) => {
+      release = r;
+    });
+  const items: LauncherItem[] = [{ name: "check", label: "Check", description: "c", group: 0, run: async () => 0 }];
+  let started = 0;
+  let finishEarly: () => void = () => {};
+  let finished = false;
+  const promise = new Promise<void>((r) => {
+    finishEarly = () => {
+      finished = true;
+      r();
+    };
+  });
+  let ticks = 0;
+  const tick = async () => {
+    ticks++;
+    if (ticks === 1) {
+      t.files.set("sf-tools/logs/next-status.txt", `HEAD=${HEAD}\nNEXT=main\nPR=\nSKIPPED=false\nTIERS=main\n`);
+      finishEarly(); // 判定が終わる
+    }
+    if (ticks === 3) release("q");
+    if (ticks > 3) return new Promise<void>(() => {});
+    await new Promise((r) => setImmediate(r));
+  };
+  const code = await runLauncher([], t.box, {
+    items,
+    folderName: "force-x",
+    color: false,
+    tick,
+    startPrStatus: () => {
+      started++;
+      return Promise.resolve();
+    },
+    earlyCheck: { promise, done: () => finished },
+  });
+  assert.equal(code, 0);
+  assert.equal(started, 0);
+  const text = t.err.join("\n");
+  assert.match(text, /確かめています/);
+  assert.match(text, /▸ main/); // 終わったら、入力を待ったまま、描き直す
+});

@@ -156,14 +156,28 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
     };
 
     // --- R0 の前提: リポジトリ・段階 ---
-    await must(git("rev-parse", "--is-inside-work-tree"), "Git リポジトリの中ではありません。");
-    const origin = await originRepo(box);
+    // 互いに関係しない読み取りは、先に同時に動かす（Windows は、プロセスの起動に 1 回約 1 秒かかる。順に待たず、判定を速くする）
+    const insideP = git("rev-parse", "--is-inside-work-tree");
+    const originP = originRepo(box);
+    const headP = git("rev-parse", "HEAD");
+    const symP = mode === "plan" ? git("symbolic-ref", "--quiet", "--short", "HEAD") : null;
+    const fetchMainP = git("fetch", "--quiet", "origin", "main");
+    // 手元のブランチの取得も、同時に始める（環境ブランチのときは、使わずに捨てる）
+    const fetchBranchP =
+      symP === null
+        ? null
+        : symP
+            .then((r) => (r.code === 0 ? git("fetch", "--quiet", "origin", r.stdout.trim()) : { code: 1, stdout: "" }))
+            .catch(() => ({ code: 1, stdout: "" }));
+    for (const q of [insideP, originP, headP, symP, fetchMainP, fetchBranchP]) q?.catch(() => undefined); // 待たないうちの失敗を、未処理にしない
+    await must(insideP, "Git リポジトリの中ではありません。");
+    const origin = await originP;
     if (origin.kind === "none") throw new CannotJudge("origin の URL を取得できません。");
     if (origin.kind === "notGithub") throw new CannotJudge("origin が GitHub のリポジトリではありません。");
     const repo = `${origin.owner}/${origin.repo}`;
     const repoLc = repo.toLowerCase();
 
-    await must(git("fetch", "--quiet", "origin", "main"), "origin の main を取得できません。");
+    await must(fetchMainP, "origin の main を取得できません。");
     const branchesTxt = await must(git("show", `origin/main:${BRANCH_LIST_FILE}`), `origin/main の ${BRANCH_LIST_FILE} を読めません。`);
     const tiers = tierList(branchesTxt, { strict: true, fileName: BRANCH_LIST_FILE });
     if (!tiers.ok) {
@@ -308,7 +322,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
     };
 
     // --- メイン ---
-    const headNow = (await must(git("rev-parse", "HEAD"), "HEAD を読めません。")).trim();
+    const headNow = (await must(headP, "HEAD を読めません。")).trim();
 
     if (mode === "pr") {
       const view = await must(
@@ -389,7 +403,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       }
     } else {
       // --plan: 手元のブランチ
-      const sym = await git("symbolic-ref", "--quiet", "--short", "HEAD").catch(() => ({ code: 1, stdout: "" }));
+      const sym = await (symP as NonNullable<typeof symP>).catch(() => ({ code: 1, stdout: "" }));
       if (sym.code !== 0) throw new CannotJudge("ブランチの上にいません（detached HEAD）。");
       result.branch = sym.stdout.trim();
       result.head = headNow;
@@ -399,9 +413,25 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
         return PROMOTE_EXIT.violated;
       }
       await must(
-        git("fetch", "--quiet", "origin", result.branch),
+        fetchBranchP ?? git("fetch", "--quiet", "origin", result.branch),
         `origin の ${result.branch} を取得できません（push していない可能性があります）。`,
       );
+      // 開いている PR は、全段階分を 1 回で取り、段階の判定（印の確認）と同時に動かす
+      const openP = gh(
+        "pr",
+        "list",
+        "--repo",
+        repo,
+        "--state",
+        "open",
+        "--head",
+        result.branch,
+        "--json",
+        "number,baseRefName",
+        "--jq",
+        '.[] | [.baseRefName, (.number | tostring)] | join(" ")',
+      );
+      openP.catch(() => undefined);
       const remote = (await must(git("rev-parse", `origin/${result.branch}`), `origin/${result.branch} を読めません。`)).trim();
       if (remote !== headNow) {
         throw new CannotJudge(
@@ -421,26 +451,12 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
       result.nextTier = next.next;
       result.target = next.next;
       if (next.next !== "none") {
-        const open = await must(
-          gh(
-            "pr",
-            "list",
-            "--repo",
-            repo,
-            "--state",
-            "open",
-            "--head",
-            result.branch,
-            "--base",
-            next.next,
-            "--json",
-            "number",
-            "--jq",
-            ".[0].number // empty",
-          ),
-          "PR の一覧を取得できません。",
-        );
-        result.prOpen = open.trim();
+        const open =
+          (await must(openP, "PR の一覧を取得できません。"))
+            .split("\n")
+            .map((l) => l.trim().split(" "))
+            .find((f) => f[0] === next.next)?.[1] ?? "";
+        result.prOpen = open;
         if (!result.skipped && !quick) await checkR2Rule(result.branch, headNow, next.next);
       }
       log("INFO", `次に出してよい段階: ${next.next}${result.prOpen ? `（開いている PR: #${result.prOpen}）` : ""}`);

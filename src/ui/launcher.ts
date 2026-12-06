@@ -40,6 +40,8 @@ export type LauncherDeps = {
   startPrStatus: (() => Promise<unknown>) | null;
   /** 裏の判定の時間切れ（90 秒。省略なら待ち続ける）。先に解決したら、判定は終わらなかったものとして理由つきで出す */
   checkTimeout?: () => Promise<void>;
+  /** ランチャーを開く前に始めた判定（あれば、最初の描画で、これを待つ。同じ判定を、もう一度始めない） */
+  earlyCheck?: { promise: Promise<unknown>; done: () => boolean };
 };
 
 const LINE = "──────────────────────────────────────────────────";
@@ -72,6 +74,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
   let recheck = false;
   /** 裏の判定が時間切れで終わったか（次に判定を始めるまで） */
   let timedOut = false;
+  let earlyUsed = false;
 
   const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
   const targetsEmpty = (branch: string): boolean | null => {
@@ -97,6 +100,28 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     const empty = targetsEmpty(git.branch);
     const key = `${git.head} ${empty}`;
     const nextStatusText = readOrNull(box, "sf-tools/logs/next-status.txt");
+    // 開く前に始めた判定は、最初の描画で引き継ぐ（終わっていれば、結果のファイルをそのまま使う。動いていれば、終わりを待つ）
+    if (deps.earlyCheck && !earlyUsed) {
+      earlyUsed = true;
+      checkedKey = key;
+      if (!deps.earlyCheck.done()) {
+        checking = true;
+        const limit = deps.checkTimeout;
+        Promise.race([
+          deps.earlyCheck.promise,
+          ...(limit
+            ? [
+                limit().then(() => {
+                  timedOut = true;
+                }),
+              ]
+            : []),
+        ]).finally(() => {
+          checking = false;
+          checkDone = true;
+        });
+      }
+    }
     const fresh = recheck && !checking && deps.startPrStatus !== null;
     if (fresh) checkedKey = "";
     recheck = false;

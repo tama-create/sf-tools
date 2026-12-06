@@ -41,19 +41,43 @@ export function withStartItem<T extends { name: string; group: number }>(
   return at < 0 ? [...items, start] : [...items.slice(0, at), start, ...items.slice(at)];
 }
 
+/** 画面に出さず、入力も受けない箱（裏の判定用） */
+function quietBox(box: Toolbox): Toolbox {
+  return {
+    ...box,
+    output: { out: () => {}, err: () => {} },
+    input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
+  };
+}
+
+export type EarlyCheck = { promise: Promise<unknown>; done: () => boolean };
+
+/**
+ * ランチャーを開く前（組織への接続・doctor のあいだ）に、Branch の判定（sft pr --status）を始める。
+ * メニューが出るときには、判定が終わっているか、終わりかけにするため（Windows は 1 回に十数秒かかる）。sft pr がなければ null
+ */
+export function startEarlyCheck(commands: readonly Command[], box: Toolbox): EarlyCheck | null {
+  const pr = commands.find((c) => c.name === "pr");
+  if (!pr) return null;
+  let finished = false;
+  const promise = pr
+    .run(["--status"], quietBox(box))
+    .catch(() => undefined)
+    .finally(() => {
+      finished = true;
+    });
+  return { promise, done: () => finished };
+}
+
 export async function openLauncher(
   commands: readonly Command[],
   box: Toolbox,
   orgSwitched?: () => Promise<void>,
   startAgain?: () => Promise<number>,
+  early?: EarlyCheck | null,
 ): Promise<number> {
   const pr = commands.find((c) => c.name === "pr");
-  // 画面に出さず、入力も受けない箱（裏の判定用）
-  const quiet: Toolbox = {
-    ...box,
-    output: { out: () => {}, err: () => {} },
-    input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
-  };
+  const quiet = quietBox(box);
   return runLauncher([], box, {
     items: withStartItem(launcherItems(commands, box, orgSwitched), box, startAgain, (run) => ({
       name: "start",
@@ -67,5 +91,6 @@ export async function openLauncher(
     checkTimeout: () => new Promise((resolve) => setTimeout(resolve, 90000).unref()),
     tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),
     startPrStatus: pr ? () => pr.run(["--status"], quiet) : null,
+    earlyCheck: early ?? undefined,
   });
 }

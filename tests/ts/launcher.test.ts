@@ -68,6 +68,22 @@ test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブ
   assert.match(r.lines[1] ?? "", /PullRequest で確かめる/);
 });
 
+test("見出し: コミット前に対象を書いたら、同じ先端でも「出すものなし」の古い結果は使わない", () => {
+  const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false, prNumber: 5 };
+  const nextStatus = `HEAD=${HEAD}
+NEXT=develop
+PR=
+SKIPPED=true
+TIERS=develop main
+`;
+  const same = statusLines({ ...base, nextStatus, targetsEmpty: true }, plain);
+  assert.match(same.lines[1] ?? "", /出すものなし/);
+  assert.equal(same.wantCheck, false);
+  const filled = statusLines({ ...base, nextStatus, targetsEmpty: false }, plain);
+  assert.match(filled.lines[1] ?? "", /PullRequest で確かめる/);
+  assert.equal(filled.wantCheck, true);
+});
+
 function items(log: string[], codes: Record<string, number> = {}): LauncherItem[] {
   const runOf = (name: string) => async () => {
     log.push(name);

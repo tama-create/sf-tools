@@ -3,7 +3,8 @@
 //   1 行目: 「  >> LAUNCHER <<   <ブランチ> @ <組織> ／ 変更 N 件 ／ Log: <デバッグログの状態>」（ないものは出さない）
 //           ブランチの上にいなければ「（ブランチの上にいません）」（と組織）だけ
 //   Log の WARNING があれば「⚠ Log: …」をもう 1 行。環境ブランチの上なら「⚠ 環境ブランチの上です…」で終わる
-//   2 行目: 「Branch: <段階の並び>」（sf-tools/logs/next-status.txt。HEAD= が今の先端と同じで、形が正しいときだけ使う）。
+//   2 行目: 「Branch: <段階の並び>」（sf-tools/logs/next-status.txt。HEAD= が今の先端と同じで、形が正しく、
+//           SKIPPED= が今の対象のファイル（作業ツリー）の空・空でないと合うときだけ使う。コミット前に対象を書いたら判定し直す）。
 //           使えないときは、裏の判定（sft pr --status）を頼み、動いているあいだは「（確かめています…）」、
 //           終わった・頼めないときは「（<番号> PullRequest で確かめる）」
 // 表示する値は cleanText で掃除する（制御文字・幅のない文字・文字の向きを変える文字・BOM を除き、画面を崩させない）
@@ -136,6 +137,8 @@ export type StatusInput = {
   org: string;
   apexlog: string | null;
   nextStatus: string | null;
+  /** 今の対象のファイル（作業ツリー）が両方とも空か。ファイルがなく比べられないときは null・省略 */
+  targetsEmpty?: boolean | null;
   /** 環境ブランチ（branches.txt の行。main は常に含める） */
   envBranches: readonly string[];
   /** 裏の判定が動いているか */
@@ -166,7 +169,9 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
     return { lines, wantCheck: false };
   }
   const ask = paint.dim(`（${input.prNumber} PullRequest で確かめる）`);
-  const st = parseNextStatus(input.nextStatus, input.git.head);
+  let st = parseNextStatus(input.nextStatus, input.git.head);
+  // 判定は対象のファイルの中身にもよる。先端のコミットが同じでも、空・空でないが変わっていたら、古い結果は使わない
+  if (st && input.targetsEmpty != null && st.skipped !== input.targetsEmpty) st = null;
   let rel: string;
   let wantCheck = false;
   if (st?.skipped) {

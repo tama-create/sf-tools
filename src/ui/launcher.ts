@@ -7,6 +7,7 @@
 // なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
 // 組織への接続・doctor・デバッグログの取得は、開く前に src/core/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
 import { apexlogState, makePaint, parseGitStatus, statusLines, targetOrg } from "../core/launcher-status.ts";
+import { countTargets } from "../core/promote-check.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 
 export type LauncherItem = {
@@ -52,11 +53,20 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
   const { items } = deps;
   const prNumber = items.findIndex((i) => i.name === "pr") + 1;
   const prompt = `  番号を入力 (1-${items.length} / q で終了): `;
-  let checkedHead = "";
+  /** 裏の判定を最後に頼んだときの、先端のコミットと対象のファイルの空・空でない */
+  let checkedKey = "";
   let checking = false;
   let checkDone = false;
 
-  const wantCheckFor = (head: string) => head !== "" && head !== checkedHead;
+  const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
+  const targetsEmpty = (branch: string): boolean | null => {
+    try {
+      const counts = ["deploy-target.txt", "remove-target.txt"].map((f) => countTargets(box, `sf-tools/release/${branch}/${f}`));
+      return counts.every((n) => n === null) ? null : counts.every((n) => !n);
+    } catch {
+      return null;
+    }
+  };
   const envBranches = (): string[] => {
     const text = readOrNull(box, "sf-tools/config/branches.txt") ?? "";
     return text
@@ -68,21 +78,24 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
   const draw = async (): Promise<void> => {
     const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
     const git = parseGitStatus(st !== null && st.code === 0 ? st.stdout : "");
+    const empty = targetsEmpty(git.branch);
+    const key = `${git.head} ${empty}`;
     const { lines, wantCheck } = statusLines(
       {
         git,
         org: targetOrg(readOrNull(box, ".sf/config.json")),
         apexlog: readOrNull(box, "logs/apex/.status"),
         nextStatus: readOrNull(box, "sf-tools/logs/next-status.txt"),
+        targetsEmpty: empty,
         envBranches: envBranches(),
-        checking: checking || (wantCheckFor(git.head) && deps.startPrStatus !== null), // これから始める分も「確かめています」
+        checking: checking || (wantCheckFor(git.head, key) && deps.startPrStatus !== null), // これから始める分も「確かめています」
         prNumber,
       },
       paint,
     );
-    // 使える結果がない → 裏で判定する（先端のコミットごとに 1 回。失敗しても繰り返さない）
-    if (wantCheck && wantCheckFor(git.head) && deps.startPrStatus !== null) {
-      checkedHead = git.head;
+    // 使える結果がない → 裏で判定する（先端のコミットと対象の空・空でないの組ごとに 1 回。失敗しても繰り返さない）
+    if (wantCheck && wantCheckFor(git.head, key) && deps.startPrStatus !== null) {
+      checkedKey = key;
       checking = true;
       deps
         .startPrStatus()

@@ -47,7 +47,8 @@ function succeeded(r: { code: number; stdout: string } | null): r is { code: num
 class CannotJudge extends Error {}
 
 /** deploy-target.txt・remove-target.txt の、実質的な行の数。ファイルがなければ null */
-function countTargets(box: Toolbox, path: string): number | null {
+/** 対象のファイル（deploy-target.txt・remove-target.txt）の実質的な行の数。ファイルがなければ null（ランチャーも使う） */
+export function countTargets(box: Toolbox, path: string): number | null {
   if (!box.files.exists(path)) return null;
   let n = 0;
   for (const raw of box.files.readText(path).split("\n")) {

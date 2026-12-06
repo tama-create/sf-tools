@@ -25,7 +25,7 @@
 | `tests/e2e/doctor.sh` | 249 | e2e を動かせる環境の確認 | `tests/e2e/doctor.ts` |
 | `tests/e2e/cleanup.sh`・`ci-*.sh` | 248 | 後始末・CI の準備・通知 | `tests/e2e/*.ts` |
 | `tests/e2e/needs-e2e.sh` | 76 | rr の前の「e2e が要るか」の判定 | `tools/needs-e2e.ts`（対象のパスを TS 版に合わせる） |
-| `tests/docs-stamp.sh` | 150 | 文書の印の確認・更新 | `tools/docs-stamp.ts` |
+| `tests/docs-stamp.sh` | 150 | 文書の印の確認・更新 | `tools/docs-stamp.ts`（H で、文書の書き直しと一緒に移す。印は、シェルの冒頭コメントの cksum なので、基にするコードが TS に替わる H で、印の作り直しになる） |
 | `tests/run_tests.sh` | 663 | テストの実行（分割・変更分だけ） | `npm test` と `node --test` に置き換え（分割は CI のマトリクス） |
 
 実行は `node <ファイル>.ts`（Node 24 は型を取り除いて動かせる）。外部のパッケージは増やさない。
@@ -45,7 +45,7 @@
 
 | 順 | 作業 | 終わった条件 |
 |---|---|---|
-| A | 小さい道具を移す: `needs-e2e`・`docs-stamp` | TS 版が動き、テストがあり、CLAUDE.md・文書がそれを指す |
+| A | `needs-e2e` を移す（`tools/needs-e2e.ts`。済み 2026-12-06）。`docs-stamp` は H に回す | TS 版が動き、テストがある。CLAUDE.md・文書が指す先は、G でシェル版を消すときに替える |
 | B | `tests/run_tests.sh` を `npm test` に集約し、CI を TS のみで緑にする（シェルのテストは、まだ消さない） | `test-ts.yml` だけで、3 OS が緑 |
 | C | e2e の道具を移す（lib → bootstrap・doctor・cleanup → run → scenario）。1 本ごとに、実機で動きを確かめる | TS 版の e2e が、テスト用の組織で緑（121 件以上） |
 | D | `e2e.yml` を TS の道具に切り替える | Actions の e2e が緑 |

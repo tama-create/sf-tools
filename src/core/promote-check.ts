@@ -41,6 +41,8 @@ const BRANCH_LIST_FILE = "sf-tools/config/branches.txt";
 /** 表示用の判定（--quick）が、直近に取得した時刻（ミリ秒）と手元のブランチを残すファイル（git 管理外）。60 秒以内なら、git fetch を省く */
 const FETCH_STAMP = "./sf-tools/logs/last-fetch.txt";
 const FETCH_FRESH_MS = 60_000;
+/** 表示用の判定で、git・gh の 1 回の呼び出しに許す時間（ミリ秒） */
+const QUICK_CALL_MS = 45_000;
 
 /** 起動でき、終了コードが 0 だったか（起動できなかったときは null） */
 function succeeded(r: { code: number; stdout: string } | null): r is { code: number; stdout: string } {
@@ -145,8 +147,10 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
   const worktrees: string[] = [];
   try {
     log("HEADER", "一方通行のリリースを確かめます (sf-promote-check)");
-    const git = async (...a: string[]) => box.run("git", a);
-    const gh = async (...a: string[]) => box.run("gh", a);
+    // 表示用（--quick）は、固まらないよう、1 回の呼び出しに時間の上限を付ける（超えたら判断できない扱い）
+    const limit = quick ? { timeoutMs: QUICK_CALL_MS } : undefined;
+    const git = async (...a: string[]) => box.run("git", a, limit);
+    const gh = async (...a: string[]) => box.run("gh", a, limit);
     const must = async (r: Promise<{ code: number; stdout: string }>, why: string): Promise<string> => {
       let got: { code: number; stdout: string };
       try {

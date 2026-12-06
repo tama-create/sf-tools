@@ -229,7 +229,10 @@ test("ランチャー: 60 秒ごとの判定し直しで、表示が変わらな
   assert.equal(code, 0);
   assert.ok(started >= 2);
   const text = t.err.join("\n");
-  assert.equal(text.match(/>> LAUNCHER <</g)?.length, 2, "最初の 1 回と、結果が変わったときの 1 回だけ");
+  // 描き直すのは、最初（更新中つき）・その消去・結果が変わったとき（更新中つき）・その消去の 4 回だけ。60 秒ごとの判定し直しでは、内容が同じなら流さない
+  const frames = text.split(">> LAUNCHER <<").slice(1);
+  assert.equal(frames.length, 4);
+  assert.doesNotMatch(frames[3] ?? "", /更新中/);
   assert.match(text, /▸ staging/);
 });
 
@@ -241,4 +244,39 @@ test("見出し: 最初の段階が次の PR 先なら、「このコミット�
     plain,
   );
   assert.match(second.lines[1] ?? "", /▸ staging \(次のPR\)/);
+});
+
+test("ランチャー: 判定が終わって内容が同じでも、画面に残った「更新中」は消すために描き直す（残ると、終わったあとも更新中に見える）", async () => {
+  const t = fakeToolbox((c: Call) => (c.args[0] === "status" ? result({ stdout: GIT }) : result()));
+  t.files.set("sf-tools/logs/next-status.txt", STATUS);
+  let release: (k: string | null) => void = () => {};
+  t.box.input.readKey = () =>
+    new Promise((r) => {
+      release = r;
+    });
+  let ticks = 0;
+  let finish: () => void = () => {};
+  const tick = async () => {
+    ticks++;
+    if (ticks === 1) release(""); // Enter: 前回の結果を出したまま、判定し直す（更新中が画面に出る）
+    if (ticks === 3) finish(); // 判定が終わる（内容は同じ）
+    if (ticks === 5) release("q");
+    if (ticks > 5) return new Promise<void>(() => {});
+    await new Promise((r) => setImmediate(r));
+  };
+  const code = await runLauncher([], t.box, {
+    items: oneItem([]),
+    folderName: "force-x",
+    color: false,
+    tick,
+    startPrStatus: () =>
+      new Promise<void>((r) => {
+        finish = r;
+      }),
+  });
+  assert.equal(code, 0);
+  const frames = t.err.join("\n").split(">> LAUNCHER <<").slice(1);
+  assert.match(frames[frames.length - 1] ?? "", /Branch: .*次のPR/);
+  assert.doesNotMatch(frames[frames.length - 1] ?? "", /更新中/); // 最後に画面に残る内容に、更新中がない
+  assert.ok(frames.some((f) => /更新中/.test(f)));
 });

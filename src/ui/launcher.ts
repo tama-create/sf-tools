@@ -57,6 +57,9 @@ export function comparable(text: string): string {
     .replace(/ {2}（更新中…）/g, "");
 }
 
+/** 「更新中」の表示（Branch の行） */
+const UPDATING = /更新中…/;
+
 const LINE = "──────────────────────────────────────────────────";
 const readOrNull = (box: Toolbox, path: string): string | null => {
   try {
@@ -110,6 +113,8 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
 
   /** 最後に描いた内容（comparable）。変わらないときは、タイマーによる描き直しを省く */
   let lastDrawn = "";
+  /** 最後に描いた内容（色つき）。「更新中」が画面に残っているかを見る */
+  let lastRaw = "";
 
   /** onlyIfChanged: 描く内容が前回と同じなら、何も出さない（判定は動かす）。描いたかどうかを返す */
   const draw = async (onlyIfChanged = false): Promise<boolean> => {
@@ -189,9 +194,12 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
       block.push(`  ${paint.cyan(`[${i + 1}]`)} ${paint.bold(item.label.padEnd(11))} ${paint.dim(item.description)}`);
     });
     block.push(paint.dim(`  ${LINE}`));
-    const same = comparable(block.join("\n"));
-    if (onlyIfChanged && same === lastDrawn) return false; // 画面が変わらないのに、メニューを流さない
+    const raw = block.join("\n");
+    const same = comparable(raw);
+    // 画面が変わらないのに、メニューを流さない。ただし、画面に「更新中」が残っているときは、消すために描き直す（残すと、終わったあとも更新中に見える）
+    if (onlyIfChanged && same === lastDrawn && (raw === lastRaw || UPDATING.test(raw) || !UPDATING.test(lastRaw))) return false;
     lastDrawn = same;
+    lastRaw = raw;
     for (const l of block) err(l);
     return true;
   };

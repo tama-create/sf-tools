@@ -143,3 +143,41 @@ test("実行の取り消し: 待ち・実行中の PR の実行だけを、ブ�
     "数字でない ID は、取り消しに渡さない",
   );
 });
+
+test("リリースの印がないこと: 取得できて、印がないときだけ true。取得の失敗は、「ない」と取り違えず false", async () => {
+  const rows = (...r: string[]) => new E2eRepo(fakeToolbox(() => result({ stdout: `${r.join("\n")}\n` }), [], ENV).box, true, REPO);
+  assert.equal(await rows().releaseMarkAbsent(SHA, "main"), true);
+  assert.equal(await rows("2026-12-06T10:00:00Z success some-user").releaseMarkAbsent(SHA, "main"), true);
+  assert.equal(await rows("2026-12-06T10:00:00Z success github-actions[bot]").releaseMarkAbsent(SHA, "main"), false);
+  assert.equal(await new E2eRepo(fakeToolbox(() => result({ code: 1 }), [], ENV).box, true, REPO).releaseMarkAbsent(SHA, "main"), false);
+  assert.equal(await rows().releaseMarkAbsent("abc", "main"), false, "形が違う入力は、false");
+});
+
+test("ファイルの有無: 404 は「なし」・通信の失敗は「判断できない」。削除は、なしなら成功・判断できなければ失敗", async () => {
+  const mk = (respond: (a: string) => ReturnType<typeof result>) =>
+    new E2eRepo(fakeToolbox((c) => respond(ghArgs(c)), [], ENV).box, true, REPO).gh;
+  assert.equal(await mk(() => result({ stdout: "abc123\n" })).fileProbe("main", "a.txt"), "present");
+  assert.equal(await mk(() => result({ code: 1, stderr: "gh: Not Found (HTTP 404)" })).fileProbe("main", "a.txt"), "absent");
+  assert.equal(await mk(() => result({ code: 1, stderr: "connection reset" })).fileProbe("main", "a.txt"), "unknown");
+  assert.equal(await mk(() => result({ code: 0, stdout: "" })).fileProbe("main", "a.txt"), "unknown");
+  // 削除: なし（404）なら、何もせず成功。判断できなければ、失敗（消せたことにしない）
+  const deleted: string[] = [];
+  const absent = mk((a) => {
+    if (a.includes("-X DELETE")) deleted.push(a);
+    return result({ code: 1, stderr: "HTTP 404" });
+  });
+  assert.equal(await absent.fileDelete("main", "a.txt", "m"), true);
+  assert.equal(deleted.length, 0);
+  assert.equal(await mk(() => result({ code: 1, stderr: "timeout" })).fileDelete("main", "a.txt", "m"), false);
+  // あるなら、消す
+  const del: string[] = [];
+  const present = mk((a) => {
+    if (a.includes("-X DELETE")) {
+      del.push(a);
+      return result();
+    }
+    return result({ stdout: "sha1\n" });
+  });
+  assert.equal(await present.fileDelete("main", "a.txt", "m"), true);
+  assert.equal(del.length, 1);
+});

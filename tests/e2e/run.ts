@@ -5,7 +5,7 @@ import { cleanupAll } from "./cleanup.ts";
 import { layoutTiers, nativePath, tierAvailable, tierUrl } from "./guards.ts";
 import { findLatestProject, osLabel, recordLine, toolsBranch } from "./report.ts";
 import { checkSf, loadGuardedEnv, makeRunCtx } from "./run-context.ts";
-import { Checker, formatElapsed } from "./run-core.ts";
+import { Checker, formatElapsed, onTermination } from "./run-core.ts";
 import { type HelloEnv, helloFlow } from "./run-hello.ts";
 import {
   detectLayout,
@@ -155,6 +155,14 @@ export async function main(argv: readonly string[]): Promise<number> {
   let layoutDetected = layout;
   let aliasesSaved = false;
   const flaky = { count: 0 };
+  // Ctrl-C・キャンセルでも、sf のエイリアスと認証 URL の一時ファイルは戻す（テスト用のリポジトリなどは、次回の前掃除で消える）
+  const stopWatching = onTermination(
+    async () => {
+      if (aliasesSaved) await aliasRestore(rc, join(tmp, "aliases.txt")).catch(() => false);
+      rc.removeDir(tmp);
+    },
+    (l, t) => err(`[${l}] ${t}`),
+  );
   try {
     err("[HEADER] sft の通し検証（e2e）を開始します (run.ts)");
     for (const l of [
@@ -225,7 +233,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         await verifyAdmin(rc, chk, state, info, initOut, opts, nativePath);
         const logs = [
           { name: "sft-create の出力", text: rc.readFile(initOut) },
-          { name: "sft-create-rerun の出力", text: rc.readFile(`${tmp}/sft-create-rerun.out`) },
+          { name: "sft-create-rerun の出力", text: rc.readFile(`${tmp}/sft-create-rerun.out`), optional: opts.interrupt },
         ];
         await verifyNoLeaks(rc, chk, logs);
       }
@@ -271,6 +279,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     cleanRc = 1;
     chk.fail++;
   } finally {
+    stopWatching();
     if (aliasesSaved) await aliasRestore(rc, join(tmp, "aliases.txt")).catch(() => false);
     try {
       rc.removeDir(tmp); // 認証 URL のファイルを残さない

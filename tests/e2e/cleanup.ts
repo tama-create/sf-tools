@@ -76,8 +76,9 @@ export function listTargetLocal(ctx: CleanupCtx): string[] {
   // 強制終了などで残った、一時ファイル・フォルダ（認証 URL を含む）。次のものは、対象外にする
   //   ・いま実行中の e2e の一時フォルダ ・新しいもの（E2E_TMP_MIN_AGE 分以内。既定 30。別の実行の途中かもしれない）
   //   ・自分が作ったものでないもの・シンボリックリンク（共有の一時フォルダ対策）
-  const minAge = Number(ctx.env.E2E_TMP_MIN_AGE ?? "30");
-  const age = Number.isFinite(minAge) ? minAge : 30;
+  // 空・数字でない値は、既定の 30（空を 0 と読むと、実行中の別の e2e の一時フォルダを、消してしまうため）
+  const rawAge = ctx.env.E2E_TMP_MIN_AGE ?? "";
+  const age = /^[0-9]+$/.test(rawAge) ? Number(rawAge) : 30;
   const active = ctx.activeTmp === undefined || ctx.activeTmp === "" ? null : norm(ctx.activeTmp);
   for (const n of ctx.fs.listDir(roots.tmp)) {
     const p = `${roots.tmp}/${n}`;

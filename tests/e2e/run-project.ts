@@ -369,17 +369,23 @@ export async function verifyAdmin(
   }
 }
 
-/** Token・認証 URL が、sft の出力・ログに出ていないことの確認 */
-export async function verifyNoLeaks(rc: RunCtx, chk: Checker, files: readonly { name: string; text: string | null }[]): Promise<void> {
+/**
+ * Token・認証 URL が、sft の出力・ログに出ていないことの確認。
+ * 出力のファイルがない（text が null）ときは、optional でなければ、失敗（検査できなかったものを、「出ていない」と数えない）
+ */
+export async function verifyNoLeaks(
+  rc: RunCtx,
+  chk: Checker,
+  files: readonly { name: string; text: string | null; optional?: boolean }[],
+): Promise<void> {
   for (const f of files) {
-    await chk.chk(
-      `秘密の値（Token・認証 URL）が ${f.name} に出ていない`,
-      () => f.text === null || scanSecrets(f.text, rc.env).length === 0,
-    );
-    if (f.text !== null) {
-      const found = scanSecrets(f.text, rc.env);
-      if (found.length > 0) rc.log("WARNING", `    見つかったもの（値は出しません）: ${found.join("、")}`);
+    if (f.text === null) {
+      if (f.optional !== true) await chk.chk(`秘密の値（Token・認証 URL）を、${f.name} で検査できた（出力のファイルがある）`, () => false);
+      continue;
     }
+    const found = scanSecrets(f.text, rc.env);
+    await chk.chk(`秘密の値（Token・認証 URL）が ${f.name} に出ていない`, () => found.length === 0);
+    if (found.length > 0) rc.log("WARNING", `    見つかったもの（値は出しません）: ${found.join("、")}`);
   }
 }
 

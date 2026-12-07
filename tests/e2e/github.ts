@@ -83,7 +83,25 @@ export class E2eRepo {
    * 取得に失敗したときも false
    */
   async releaseMarkOk(sha: string, tier: string): Promise<boolean> {
-    if (!/^[0-9a-f]{40}$/.test(sha) || !/^[a-z]+$/.test(tier)) return false;
+    const rows = await this.markRows(sha, tier);
+    const last = rows?.at(-1);
+    return last !== undefined && last.slice(last.indexOf(" ") + 1) === "success github-actions[bot]";
+  }
+
+  /**
+   * コミットに、その段階のリリースの印（success で、github-actions[bot] が付けたもの）が、付いていないこと。
+   * 取得に失敗したときは、「付いていない」と取り違えず、false（releaseMarkOk の否定とは違う）
+   */
+  async releaseMarkAbsent(sha: string, tier: string): Promise<boolean> {
+    const rows = await this.markRows(sha, tier);
+    if (rows === null) return false;
+    const last = rows.at(-1);
+    return !(last !== undefined && last.slice(last.indexOf(" ") + 1) === "success github-actions[bot]");
+  }
+
+  /** その段階の印の状態の一覧（作成日時の順）。取得に失敗したら null */
+  private async markRows(sha: string, tier: string): Promise<string[] | null> {
+    if (!/^[0-9a-f]{40}$/.test(sha) || !/^[a-z]+$/.test(tier)) return null;
     // 全ページを取り（--paginate）、作成日時の並べ替えで一番新しいものを見る
     const out = await this.gh.gh([
       "api",
@@ -92,13 +110,11 @@ export class E2eRepo {
       "--jq",
       `.[] | select(.context == "sf-tools/released-${tier}") | "\\(.created_at) \\(.state) \\(.creator.login)"`,
     ]);
-    if (out === null) return false;
-    const rows = out
-      .split("\n")
+    if (out === null) return null;
+    return out
+      .split(String.fromCharCode(10))
       .filter((l) => l.trim() !== "")
       .sort();
-    const last = rows.at(-1);
-    return last !== undefined && last.slice(last.indexOf(" ") + 1) === "success github-actions[bot]";
   }
 
   /**

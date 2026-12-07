@@ -72,6 +72,7 @@ test("エイリアスの一覧: 失敗・JSON でない出力は null（0 件の
     { alias: "develop", value: "c@d" },
   ]);
   assert.deepEqual(await aliasDump(world(() => ok(aliasJson({}))).ctx), []);
+  assert.equal(await aliasDump(world(() => ok(JSON.stringify({ result: { a: 1 } }))).ctx), null, "配列でない結果は、空の一覧にしない");
   assert.equal(await aliasDump(world(() => res(1, aliasJson({ prod: "x" }))).ctx), null);
   assert.equal(await aliasDump(world(() => ok("壊れた出力")).ctx), null);
 });

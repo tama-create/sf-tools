@@ -5,7 +5,7 @@ import { VerifyGh } from "../../src/core/verify-gh.ts";
 import { RepoState } from "../e2e/repo-state.ts";
 import { parseRunArgs } from "../e2e/run.ts";
 import { Checker } from "../e2e/run-core.ts";
-import { delegInput, detectLayout, projectInfo, suffixOf, tiersOf, verifyBasics } from "../e2e/run-project.ts";
+import { delegInput, detectLayout, projectInfo, suffixOf, tiersOf, verifyBasics, verifyNoLeaks } from "../e2e/run-project.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 test("オプション: 既定は残す・確認あり。--cleanup・--with-args・--layout・-y・--no-actions・--no-add-tier を読む", () => {
@@ -161,4 +161,20 @@ test("中断→再開の確認: 止まった時点の状態と、再開後の出
     "T/out",
   );
   assert.equal(bad.pass, 3, "再開の案内・Slack と認証 URL の未設定は通る");
+});
+
+test("秘密の漏れの確認: 出力がなければ失敗（検査できなかったものを「出ていない」と数えない）。optional は、数えない。見つかれば失敗", async () => {
+  const logs: string[] = [];
+  const rc = { env: { E2E_PAT_TOKEN: "ghp_secretvalue" }, log: (l: string, t: string) => logs.push(`${l} ${t}`) } as never;
+  const run = async (files: { name: string; text: string | null; optional?: boolean }[]) => {
+    const chk = new Checker(() => {});
+    await verifyNoLeaks(rc, chk, files);
+    return { pass: chk.pass, fail: chk.fail };
+  };
+  assert.deepEqual(await run([{ name: "a", text: "問題なし" }]), { pass: 1, fail: 0 });
+  assert.deepEqual(await run([{ name: "a", text: null }]), { pass: 0, fail: 1 });
+  assert.deepEqual(await run([{ name: "a", text: null, optional: true }]), { pass: 0, fail: 0 });
+  assert.deepEqual(await run([{ name: "a", text: "x ghp_secretvalue y" }]), { pass: 0, fail: 1 });
+  assert.ok(logs.some((l) => l.includes("見つかったもの")));
+  assert.ok(!logs.join("\n").includes("ghp_secretvalue"), "値は出さない");
 });

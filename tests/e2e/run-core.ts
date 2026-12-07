@@ -8,8 +8,11 @@
 //   ・失敗したときに表示する出力の末尾は、鍵一式の値を伏せる（report.ts の formatFileTail）
 import { delimiter } from "node:path";
 import type { Runner } from "../../src/core/toolbox.ts";
-import { type Env, isTargetProject, nativePath } from "./guards.ts";
+import { type Env, isTargetProject, maskLine, nativePath } from "./guards.ts";
 import { formatFileTail } from "./report.ts";
+
+const NL = String.fromCharCode(10);
+const CR = String.fromCharCode(13);
 
 export type Log = (level: string, text: string) => void;
 
@@ -138,6 +141,7 @@ export async function execSft(
   ctx.log("INFO", `  実行: sft ${args.join(" ")}（出力: ${outFile}。上限 ${timeoutMs / 1000} 秒）`);
   const basePath = ctx.env.PATH ?? ctx.env.Path ?? "";
   const start = ctx.now();
+  let pending = ""; // tee のための、改行まで届いていない行
   const running = ctx.run(cmd, [...prefix, ...args], {
     cwd: nativePath(dir, ctx.platform),
     ...(options.input === undefined ? {} : { input: options.input }),
@@ -151,7 +155,15 @@ export async function execSft(
     },
     onChunk: (text) => {
       ctx.appendFile(outFile, text);
-      if (options.tee !== false) process.stderr.write(text); // 既定は、画面にも流す（動いている様子を見せる。sft の出力は、秘密の値を伏せてある）
+      if (options.tee === false) return;
+      // 既定は、画面にも流す（動いている様子を見せる）。鍵一式の値は、行ごとに伏せてから出す（Actions のログは、公開される）。
+      // 値が、チャンクの境目で分かれても漏れないよう、改行までを受けてから出す（改行のない残りは、次を受けるか、終わるまで待つ）
+      pending += text;
+      const cut = pending.lastIndexOf(NL);
+      if (cut < 0) return;
+      const complete = pending.slice(0, cut + 1);
+      pending = pending.slice(cut + 1);
+      process.stderr.write(maskText(complete, ctx.env));
     },
   });
   let result: Awaited<typeof running> | null = null;
@@ -159,7 +171,16 @@ export async function execSft(
     result = await Promise.race([running, ctx.sleep(hbMs).then(() => null)]);
     if (result === null) ctx.log("INFO", `    … 実行中: ${label}（経過 ${Math.floor((ctx.now() - start) / 1000)} 秒）`);
   }
+  if (options.tee !== false && pending !== "") process.stderr.write(maskText(pending, ctx.env)); // 改行のない最後の残り
   return result.code;
+}
+
+/** 複数行の文字列を、行ごとに、鍵一式の値を伏せる（改行は保つ） */
+export function maskText(text: string, env: Env): string {
+  return text
+    .split(NL)
+    .map((l) => (l.endsWith(CR) ? `${maskLine(l.slice(0, -1), env)}${CR}` : maskLine(l, env)))
+    .join(NL);
 }
 
 /** 失敗したときの、出力の末尾の表示（鍵一式の値は伏せる）。表示だけで、戻り値はない */
@@ -230,4 +251,37 @@ export async function waitUntil(
     waited += pollMs;
   }
   return false;
+}
+
+/** 終了シグナルを受ける側の最小の形（process と同じ。テストで差し替える） */
+export type SignalSource = {
+  on(signal: "SIGINT" | "SIGTERM" | "SIGHUP", listener: () => void): unknown;
+  off(signal: "SIGINT" | "SIGTERM" | "SIGHUP", listener: () => void): unknown;
+};
+
+/**
+ * Ctrl-C（SIGINT）・SIGTERM・SIGHUP（Actions のキャンセル・端末を閉じる）を受けたとき、後始末（cleanup）を行ってから終了する（終了コード 130）。
+ * 受けなければ、finally が動かず、書き込んだもの（main の branches.txt・Secret・組織の Apex・sf のエイリアス・認証 URL の一時ファイル）が、戻らないため。
+ * 後始末が失敗・例外でも、必ず終了する。2 回目のシグナルは、後始末の途中として無視する。戻り値は、受けるのをやめる関数
+ */
+export function onTermination(
+  cleanup: () => Promise<void>,
+  log: Log,
+  source: SignalSource = process,
+  exit: (code: number) => void = (c) => process.exit(c),
+): () => void {
+  let running = false;
+  const handler = (signal: string) => (): void => {
+    if (running) return;
+    running = true;
+    log("WARNING", `${signal} を受けました。書き込んだものを元に戻してから、終了します...`);
+    cleanup()
+      .catch((e) => log("ERROR", `後始末で例外: ${e instanceof Error ? e.message : String(e)}`))
+      .finally(() => exit(130));
+  };
+  const pairs = (["SIGINT", "SIGTERM", "SIGHUP"] as const).map((sig) => [sig, handler(sig)] as const);
+  for (const [sig, fn] of pairs) source.on(sig, fn);
+  return () => {
+    for (const [sig, fn] of pairs) source.off(sig, fn);
+  };
 }

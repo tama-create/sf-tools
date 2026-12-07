@@ -43,12 +43,35 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
   let origPending = true; // main の branches.txt を、元の中身へ戻す必要があるか
   let openPr: string | null = null;
   const made: string[] = []; // 作ったブランチ
+  // 実行前のブランチの一覧。sft が作ったブランチ（system-add-tier-*・system-remove-tier-*）は、途中で失敗しても、これとの差で見つけて、後始末する
+  const before = new Set((await repo.gh.branches()) ?? []);
   const devFiles: string[] = []; // 対象の段階に入った Hello World のファイル（実行前から有ったものは除く）
   const keep = new Set<string>();
   const okBranch = (b: string): boolean => /^(system-(add|remove)-tier-(staging|develop)-[0-9]{14}|e2e-ts-[0-9]{6}b?)$/.test(b);
   const back = restore.add(`main の branches.txt・PR・ブランチ・${t} のファイル`, async () => {
     let ok = true;
     if (openPr !== null && !(await repo.prClose(openPr))) ok = false;
+    // sft が作って、まだ記録していないブランチ（途中で失敗したとき）も、後始末の対象にする。名前の形式が合うものだけ
+    for (const b of (await repo.gh.branches()) ?? []) {
+      if (!before.has(b) && /^system-(add|remove)-tier-(staging|develop)-[0-9]{14}$/.test(b) && !made.includes(b)) made.push(b);
+    }
+    for (const b of made) {
+      const prs = await repo.gh.gh([
+        "pr",
+        "list",
+        "-R",
+        repo.repo,
+        "--state",
+        "open",
+        "--head",
+        b,
+        "--json",
+        "number",
+        "--jq",
+        ".[].number",
+      ]);
+      for (const n of (prs ?? "").split("\n").filter((x) => /^[0-9]+$/.test(x))) if (!(await repo.prClose(n))) ok = false;
+    }
     for (const b of made) await repo.cancelPrRuns(b);
     if (origPending) {
       const now = await repo.gh.fileText("main", BRANCHES);
@@ -79,7 +102,8 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
       "--jq",
       `.[] | select(.headRefName | startswith("${prefix}")) | "\\(.number) \\(.headRefName)"`,
     ]);
-    const line = (out ?? "").split("\n").find((l) => l.trim() !== "");
+    // 実行前からあるブランチの PR は、対象にしない
+    const line = (out ?? "").split("\n").find((l) => l.trim() !== "" && !before.has(l.trim().split(" ")[1] ?? ""));
     if (line === undefined) return null;
     const [n, br] = line.trim().split(" ");
     return n !== undefined && br !== undefined ? { n, br } : null;
@@ -116,7 +140,7 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
 
   // --- 3・4: 対象の段階への PR → 検証しない → マージ → リリースしない ---
   // 実行前から対象の段階に有る Hello World のファイル（run.ts のリリースの履歴）は、後始末で消さない
-  for (const p of HELLO_SET.paths("all")) if ((await repo.gh.fileSha(t, p)) !== null) keep.add(p);
+  for (const p of HELLO_SET.paths("all")) if ((await repo.gh.fileProbe(t, p)) !== "absent") keep.add(p); // 有るか判断できないときも、消さない側に倒す
   let br = `e2e-ts-${hms()}`;
   made.push(br);
   if (!(await chk.chk(`テスト用ブランチ（${br}）を ${t} から作った`, () => repo.gh.branchCreate(br, dev1)))) return null;
@@ -146,10 +170,11 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
   );
 
   // --- 5: wf-release は、手動で実行できない（workflow_dispatch がない。PR を通らずに組織へ出す道はない。一方通行の決まり）---
-  await chk.chk(
-    `wf-release を ${t} で手動の実行できない（workflow_dispatch がない）`,
-    async () => (await repo.gh.dispatch("wf-release.yml", t)) === null,
-  );
+  await chk.chk(`wf-release を ${t} で手動の実行できない（workflow_dispatch がない）`, async () => {
+    // 通信の失敗を「できない」と取り違えないよう、ワークフローの定義に workflow_dispatch がないことも、読んで確かめる
+    const def = await repo.gh.fileText("main", ".github/workflows/wf-release.yml");
+    return def !== null && !def.includes("workflow_dispatch") && (await repo.gh.dispatch("wf-release.yml", t)) === null;
+  });
 
   // --- 7・8: 戻す（接続情報が残っているので、つなぎ直さない）→ PR をマージ ---
   if (

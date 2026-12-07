@@ -98,6 +98,11 @@ test("ローカルの一覧: 作業フォルダ・JWT のフォルダ（リン�
   // 新しいものとみなす分数は、E2E_TMP_MIN_AGE で変えられる
   const strict = world({ nodes: LOCAL, env: { E2E_TMP_MIN_AGE: "1000" } });
   assert.ok(!listTargetLocal(strict.ctx).some((p) => p.startsWith("T/")));
+  // 空・数字でない値は、既定の 30 分（空を 0 と読むと、新しいものまで対象になってしまう）
+  for (const bad of ["", "abc", "-5"]) {
+    const w2 = world({ nodes: LOCAL, env: { E2E_TMP_MIN_AGE: bad } });
+    assert.deepEqual(listTargetLocal(w2.ctx), listTargetLocal(noActive.ctx), `「${bad}」は既定と同じ`);
+  }
   // 置き場の設定がなければ、作業フォルダは見ない
   assert.ok(!listTargetLocal(world({ nodes: LOCAL, env: { E2E_HOME_ROOT: "" } }).ctx).some((p) => p.startsWith("H/")));
 });

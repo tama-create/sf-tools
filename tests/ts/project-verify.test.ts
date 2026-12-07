@@ -55,7 +55,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
         const ref = /\?ref=(\S+)/.exec(j)?.[1];
         if (a.includes("-X")) return result({ stdout: "{}" });
         if (j.includes("@base64d")) return w.labels === undefined ? result({ code: 1 }) : result({ stdout: w.labels });
-        return w.files.has(`${ref}:${path}`) ? result({ stdout: "sha\n" }) : result({ code: 1 });
+        return w.files.has(`${ref}:${path}`) ? result({ stdout: "sha\n" }) : result({ code: 1, stderr: "gh: Not Found (HTTP 404)" });
       }
       if (a[0] === "pr" && a[1] === "create") {
         const n = String(nextPr++);

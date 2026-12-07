@@ -334,10 +334,30 @@ export class VerifyGh {
     if (sha !== null) args.push("-f", `sha=${sha}`);
     return (await this.gh(args)) !== null;
   }
-  /** ファイルを削除する（なければ、何もせず成功） */
+  /**
+   * ファイルが、ブランチにあるか。あれば "present"・404（なし）なら "absent"・通信の失敗など、判断できないときは "unknown"。
+   * 「なし」と「判断できない」を分ける（失敗を「なし」と取り違えて、あるものを消したり、消せていないものを消したことにしないため）
+   */
+  async fileProbe(branch: string, path: string): Promise<"present" | "absent" | "unknown"> {
+    for (let i = 0; i < 3; i++) {
+      const r = await this.box
+        .run("gh", ["api", `repos/${this.repo}/contents/${VerifyGh.urlPath(path)}?ref=${branch}`, "--jq", ".sha"], {
+          timeoutMs: this.t.ghTimeoutMs,
+        })
+        .catch(() => null);
+      if (r === null) continue;
+      if (r.code === 0) return r.stdout.trim() === "" ? "unknown" : "present";
+      if (/HTTP 404|Not Found/i.test(`${r.stdout} ${r.stderr}`)) return "absent";
+    }
+    return "unknown";
+  }
+  /** ファイルを削除する。もとからない（404）なら、何もせず成功。あるかどうか判断できないときは、失敗 */
   async fileDelete(branch: string, path: string, message: string): Promise<boolean> {
+    const state = await this.fileProbe(branch, path);
+    if (state === "absent") return true;
+    if (state === "unknown") return false;
     const sha = await this.fileSha(branch, path);
-    if (sha === null) return true;
+    if (sha === null) return false;
     const args = ["api", "-X", "DELETE", `repos/${this.repo}/contents/${VerifyGh.urlPath(path)}`, "-f", `message=${message}`];
     args.push("-f", `sha=${sha}`, "-f", `branch=${branch}`);
     return (await this.gh(args)) !== null;

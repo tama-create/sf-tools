@@ -33,7 +33,7 @@ import { isTargetRepo } from "./guards.ts";
 import { RepoState } from "./repo-state.ts";
 import { findLatestProject } from "./report.ts";
 import { checkSf, loadGuardedEnv, makeRunCtx } from "./run-context.ts";
-import { Checker, formatElapsed } from "./run-core.ts";
+import { Checker, formatElapsed, onTermination } from "./run-core.ts";
 import { projectInfo } from "./run-project.ts";
 import { Restorer, repoSnapshot, type Scenario, type ScnEnv, snapshotDiff } from "./scenario-core.ts";
 import { ADMIN_SCENARIOS } from "./scn-admin.ts";
@@ -126,6 +126,11 @@ export async function main(argv: readonly string[]): Promise<number> {
   const log = (l: string, t: string): void => err(`[${l}] ${t}`);
   const restore = new Restorer(log);
   let fails = 0;
+  // Ctrl-C・キャンセルでも、書き込んだものを元に戻す（戻す処理は、書き込む前に登録してある）
+  const stopWatching = onTermination(async () => {
+    await restore.runAll();
+    rc.removeDir(rc.tmp);
+  }, log);
   try {
     err(`[HEADER] e2e のシナリオを開始します (scenario.ts): ${parsed.names.join(" ")}`);
     let project: string;
@@ -209,6 +214,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
     fails++;
   } finally {
+    stopWatching();
     if (!(await restore.runAll())) {
       err("[ERROR] 元に戻せなかったものがあります。上の表示を確認してください。");
       fails++;

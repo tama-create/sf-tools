@@ -102,7 +102,8 @@ export async function oneWay(s: ScnEnv): Promise<string | null> {
       `sf-tools/release/${br}/remove-target.txt`,
       ...HELLO_SET.paths("all"),
     ]) {
-      if ((await repo.gh.fileSha(tier, path)) === null) noted.push({ tier, path }); // 実行前から有るものは、消さない
+      // 実行前から有るものは、消さない。有るか判断できないとき（通信の失敗）も、消さない側に倒す（あるものを消さないため）
+      if ((await repo.gh.fileProbe(tier, path)) === "absent") noted.push({ tier, path });
     }
   };
   const back = restore.add(`ブランチ ${br}・PR・${p} の組織のクラス・${p} と ${n} に入れたファイル`, async () => {
@@ -241,7 +242,7 @@ export async function oneWay(s: ScnEnv): Promise<string | null> {
   );
   await chk.chk("Slack への通知が成功した（ok:true）", () => slackOk(s, rid as number));
   await chk.chk(`${n} の組織に、${VERIFY_APEX_HELLO} がない（組織へ出していない）`, async () => (await tierApexCount(s, n)) === 0);
-  await chk.chk(`先端のコミットに、${n} のリリースの印が付いていない`, async () => !(await repo.releaseMarkOk(head3, n)));
+  await chk.chk(`先端のコミットに、${n} のリリースの印が付いていない`, () => repo.releaseMarkAbsent(head3, n));
 
   // 後始末（P の組織のクラス・P と N に入れたファイル・ブランチ）
   await chk.chk(`後始末をした（${p} の組織のクラス・${p} と ${n} に入れたファイル・ブランチ）`, () => back.now());

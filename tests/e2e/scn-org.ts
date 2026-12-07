@@ -232,7 +232,9 @@ export async function metasyncDiff(s: ScnEnv): Promise<string | null> {
   const paths = HELLO_SET.paths("all");
   const orig = new Map<string, string>();
   for (const p of paths) {
-    if ((await repo.gh.fileSha("main", p)) === null) continue;
+    const state = await repo.gh.fileProbe("main", p);
+    if (state === "unknown") return `main の ${p} が有るか判断できません（実行前の状態を保存できないため、実行しません）`;
+    if (state === "absent") continue;
     const text = await repo.gh.fileText("main", p);
     if (text === null) return `main の ${p} の中身を取得できません（実行前の状態を保存できないため、実行しません）`;
     orig.set(p, text);

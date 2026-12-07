@@ -63,7 +63,7 @@ export async function aliasDump(ctx: SessionCtx): Promise<AliasEntry[] | null> {
   if (r === null || r.code !== 0) return null;
   const result = parseJson(r.stdout)?.result;
   if (result === undefined) return null;
-  if (!Array.isArray(result)) return [];
+  if (!Array.isArray(result)) return null; // 配列でない出力は、空の一覧と取り違えない（復元で、既存のエイリアスを外してしまうため）
   return result.flatMap((e: unknown) => {
     const o = typeof e === "object" && e !== null ? (e as JsonObject) : {};
     return typeof o.alias === "string" ? [{ alias: o.alias, value: typeof o.value === "string" ? o.value : "" }] : [];

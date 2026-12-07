@@ -165,3 +165,70 @@ test("待ち: 条件が満たされたら true。上限までに満たされな�
   assert.deepEqual(slept, [5_000, 5_000]);
   assert.equal(await waitUntil({ sleep }, () => false, 10_000, 5_000), false);
 });
+
+test("終了シグナル: 受けたら、後始末をしてから 130 で終わる。2 回目は無視・後始末が失敗しても終わる・外すと受けない", async () => {
+  const { onTermination } = await import("../e2e/run-core.ts");
+  const handlers = new Map<string, () => void>();
+  const source = {
+    on: (s: string, f: () => void) => void handlers.set(s, f),
+    off: (s: string) => void handlers.delete(s),
+  };
+  const logs: string[] = [];
+  const exits: number[] = [];
+  let cleaned = 0;
+  const stop = onTermination(
+    async () => {
+      cleaned++;
+    },
+    (l, t) => logs.push(`${l} ${t}`),
+    source as never,
+    (c) => exits.push(c),
+  );
+  assert.deepEqual([...handlers.keys()].sort(), ["SIGHUP", "SIGINT", "SIGTERM"]);
+  handlers.get("SIGINT")?.();
+  handlers.get("SIGTERM")?.(); // 後始末の途中の 2 回目は、無視する
+  await new Promise((r) => setImmediate(r));
+  assert.equal(cleaned, 1);
+  assert.deepEqual(exits, [130]);
+  assert.ok(logs.some((l) => l.includes("SIGINT")));
+  stop();
+  assert.equal(handlers.size, 0, "外すと、受けない");
+  // 後始末が例外でも、必ず終わる
+  const exits2: number[] = [];
+  const h2 = new Map<string, () => void>();
+  onTermination(
+    async () => {
+      throw new Error("boom");
+    },
+    () => {},
+    { on: (s: string, f: () => void) => void h2.set(s, f), off: () => {} } as never,
+    (c) => exits2.push(c),
+  );
+  h2.get("SIGHUP")?.();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(exits2, [130]);
+});
+
+test("画面に流す出力: 改行までを、行ごとに伏せて出す（値が、チャンクの境目で分かれても漏れない）。改行のない残りは、終わりに出す", async () => {
+  const { maskText } = await import("../e2e/run-core.ts");
+  assert.equal(maskText("a ghp_secretvalue b\r\nc\n", ENV), "a *** b\r\nc\n");
+  const written: string[] = [];
+  const orig = process.stderr.write.bind(process.stderr);
+  (process.stderr as { write: unknown }).write = (t: string) => {
+    written.push(String(t));
+    return true;
+  };
+  try {
+    const { ctx } = ctxWith(() => result(), {});
+    // チャンクを、値の途中で分けて流す
+    ctx.run = async (_c, _a, options) => {
+      options?.onChunk?.("token=ghp_sec", "stdout");
+      options?.onChunk?.("retvalue\nrest", "stdout");
+      return result();
+    };
+    await execSft(ctx, "x", DIR, ["version"], { tee: true });
+  } finally {
+    (process.stderr as { write: unknown }).write = orig;
+  }
+  assert.equal(written.join(""), "token=***\nrest");
+});

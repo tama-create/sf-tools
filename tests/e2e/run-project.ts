@@ -3,15 +3,18 @@
 // （段階 6 の C。doc/stage6-plan.md）。外との出入りは、RunCtx で受け取る（テストで偽物にするため）。
 //
 // 質問への答えは、標準入力に流す（run-input.ts）。ブラウザは開かない（差し替え: shims.ts）。
+
+import { delimiter } from "node:path";
 import { ghOwnerCandidates } from "../../src/core/gh-identity.ts";
 import type { Toolbox } from "../../src/core/toolbox.ts";
 import { type CleanupCtx, cleanupAll } from "./cleanup.ts";
 import { E2eRepo } from "./github.ts";
-import { isTargetProject, newProjectName } from "./guards.ts";
+import { isTargetProject, nativePath, newProjectName } from "./guards.ts";
 import { RepoState } from "./repo-state.ts";
 import { scanSecrets } from "./report.ts";
 import { type Checker, type ExecCtx, execSft, runOk, runRefused, showFileTail } from "./run-core.ts";
-import { makeIdentityInput, makeInput, type ToolsBranch, toStdin } from "./run-input.ts";
+import { makeIdentityInput, makeInput, makeResumeInput, type ToolsBranch, toStdin } from "./run-input.ts";
+import { installShims } from "./shims.ts";
 
 /** run.ts の、実行時の選択（コマンドラインのオプション） */
 export type RunOpts = {
@@ -67,13 +70,26 @@ export function tiersOf(layout: number): string[] {
   return layout === 3 ? ["develop", "staging", "main"] : layout === 2 ? ["staging", "main"] : ["main"];
 }
 
-export type FreshResult = { info: ProjectInfo; initOut: string; initRc: number };
+/** 中断→再開（--interrupt）の 1 回目が止まった時点の状態（再開すると変わるため、止まった直後に記録する） */
+export type MidState = {
+  /** 1 回目の終了コード（失敗のはず） */
+  rc1: number;
+  out1: string;
+  /** git の差し替えが、main への push を 1 回だけ止めたか */
+  pushBlocked: boolean;
+  repoExists: boolean;
+  mainExists: boolean;
+  /** 進捗ファイルの SF_INIT_DONE_PHASE（なければ空） */
+  progress: string;
+};
+
+export type FreshResult = { info: ProjectInfo; initOut: string; initRc: number; mid?: MidState };
 
 /**
  * 前掃除 → 新しいプロジェクトの作成。作業フォルダを作り、sft project create に、質問への答えを流す（出力は ${tmp}/sft-create.out にも残す）。
  * 前掃除の失敗・オーナーの選択の不可は、例外
  */
-export async function freshStart(rc: RunCtx, opts: RunOpts, layout: number, tools: ToolsBranch): Promise<FreshResult> {
+export async function freshStart(rc: RunCtx, opts: RunOpts, layout: number, tools: ToolsBranch, interrupt = false): Promise<FreshResult> {
   if (!(await cleanupAll(rc, "delete"))) throw new Error("前回のテスト用リソースを削除できませんでした。");
   const info = projectInfo(rc.env, opts.withArgs, newProjectName(new Date(rc.now())));
   if (!isTargetProject(info.project)) throw new Error(`プロジェクト名が不正です: ${info.project}`);
@@ -99,6 +115,7 @@ export async function freshStart(rc: RunCtx, opts: RunOpts, layout: number, tool
     null,
   );
   if (body === null) throw new Error(`層数が不正です: ${layout}`);
+  if (interrupt) return interruptedStart(rc, info, args, identity, body, layout);
   // 管理者向けの確認（先頭の identity。--with-args のときは、引数で指定するため、なし）を含め、すべて標準入力で流す
   const initRc = await execSft(rc, "sft-create", info.work, args, {
     input: toStdin([...identity, ...body]),
@@ -106,6 +123,92 @@ export async function freshStart(rc: RunCtx, opts: RunOpts, layout: number, tool
     env: { SFT_SECRET_STDIN: "1" },
   });
   return { info, initOut: `${rc.tmp}/sft-create.out`, initRc };
+}
+
+/** 本物の git の場所（where・which の最初の行）。見つからなければ例外 */
+export async function findRealGit(rc: Pick<RunCtx, "run" | "platform">): Promise<string> {
+  const r = await rc.run(rc.platform === "win32" ? "where" : "which", ["git"], { timeoutMs: 30_000 }).catch(() => null);
+  const first = r !== null && r.code === 0 ? (r.stdout.replace(/\r/g, "").split("\n")[0] ?? "").trim() : "";
+  if (first === "") throw new Error("git が見つかりません。");
+  return first;
+}
+
+/**
+ * 中断→再開（--interrupt）: ① git の差し替えで、main への push を 1 回だけ失敗させ、sft project create を、初回コミットの push（Phase 8）で止める。
+ * 止まった時点の状態（リポジトリ・main・進捗）を記録する（再開すると、変わるため）。② 「続きをやる」で再開する。
+ * 差し替えは、1 回目だけ、PATH の先頭に置く（ほかは本物の git）
+ */
+async function interruptedStart(
+  rc: RunCtx,
+  info: ProjectInfo,
+  args: readonly string[],
+  identity: readonly string[],
+  body: readonly string[],
+  layout: number,
+): Promise<FreshResult> {
+  const gdir = `${rc.tmp}/gitfail`;
+  const mark = `${rc.tmp}/git-push-failed`;
+  installShims(gdir, (rc.platform ?? process.platform) as NodeJS.Platform, ["git"]);
+  const realGit = await findRealGit(rc);
+  const basePath = rc.env.PATH ?? rc.env.Path ?? "";
+  const path = `${gdir}${delimiter}${rc.shimDir}${delimiter}${basePath}`;
+  rc.log("HEADER", "（中断→再開）1 回目: Phase 8 の push を、わざと失敗させます");
+  const rc1 = await execSft(rc, "sft-create-1", info.work, args, {
+    input: toStdin([...identity, ...body]),
+    env: { SFT_SECRET_STDIN: "1", E2E_REAL_GIT: realGit, E2E_GIT_FAIL_MARK: mark, PATH: path, Path: path },
+  });
+  const { state } = openRepo(rc, info.repoFull);
+  const progressText = rc.readFile(nativePath(`${info.work}/admin/.sf-init-${info.project}.progress`)) ?? "";
+  const mid: MidState = {
+    rc1,
+    out1: `${rc.tmp}/sft-create-1.out`,
+    pushBlocked: rc.exists(mark),
+    repoExists: (await state.gh.gh(["repo", "view", info.repoFull, "--json", "name"])) !== null,
+    mainExists: await state.hasBranch("main"),
+    progress: /^SF_INIT_DONE_PHASE=(\d+)/m.exec(progressText)?.[1] ?? "",
+  };
+  rc.log("HEADER", "sft project create を再開します（「続きをやる」を選びます）");
+  // 再開の入力: [オーナーの選択・XXXX・確認] → 管理者向けの警告の確認 Y → 「続きをやる」1 → Phase 10 のログイン先（段階の数だけ 1）
+  const initRc = await execSft(rc, "sft-create", info.work, args, {
+    input: toStdin(makeResumeInput(identity, layout)),
+    tee: true,
+    env: { SFT_SECRET_STDIN: "1" },
+  });
+  return { info, initOut: `${rc.tmp}/sft-create.out`, initRc, mid };
+}
+
+/** 中断→再開の確認（止まった時点の状態と、再開が正しかったこと） */
+export async function verifyInterrupt(rc: RunCtx, chk: Checker, repo: RepoState, mid: MidState, initOut: string): Promise<void> {
+  const out1 = rc.readFile(mid.out1) ?? "";
+  const resumed = rc.readFile(initOut) ?? "";
+  await chk.chk(`（中断→再開）1 回目の sft project create は、push の失敗で、失敗した（終了コード ${mid.rc1}）`, () => mid.rc1 !== 0);
+  await chk.chk("（中断→再開）git の差し替えが、main への push を 1 回だけ止めた", () => mid.pushBlocked);
+  await chk.chk("（中断→再開）失敗の画面に、復旧の手順（「続きをやる」を選ぶ）が案内された", () => out1.includes("「続きをやる」を選ぶと"));
+  await chk.chk("（中断→再開）中断した時点で、リポジトリは作成済み（作成後の失敗）", () => mid.repoExists);
+  await chk.chk("（中断→再開）中断した時点で、GitHub に main がない（push は届いていない）", () => !mid.mainExists);
+  await chk.chk(
+    `（中断→再開）進捗は、Phase 7 まで（Phase 8 は、記録されない。いま: ${mid.progress === "" ? "なし" : mid.progress}）`,
+    () => mid.progress === "7",
+  );
+  for (const [name, value] of [
+    ["PAT", rc.env.E2E_PAT_TOKEN],
+    ["Slack Token", rc.env.E2E_SLACK_BOT_TOKEN],
+    ["認証 URL", rc.env.E2E_SFDX_AUTH_URL],
+  ] as const)
+    await chk.chk(`（中断→再開）1 回目の出力に、${name} が出ていない`, () => (value ?? "") === "" || !out1.includes(value as string));
+  await chk.chk("（中断→再開）再開の画面に、前回の続きの案内が出た（前回のセットアップは）", () =>
+    resumed.includes("前回のセットアップは"),
+  );
+  // 初回コミット（chore: sf-tools 初期セットアップ）のあと、最初の同期のコミット（定期更新）も作る。重複を疑うのは、初回コミットが 2 つ以上あるとき
+  await chk.chk("（中断→再開）再開で、初回コミットは 1 つ（重複しない）", async () => {
+    const n = await repo.gh.gh([
+      "api",
+      `repos/${repo.gh.repo}/commits?sha=main&per_page=100`,
+      "--jq",
+      '[.[] | select(.commit.message | startswith("chore: sf-tools 初期セットアップ"))] | length',
+    ]);
+    return n?.trim() === "1";
+  });
 }
 
 // ------------------------------------------------------------------------------

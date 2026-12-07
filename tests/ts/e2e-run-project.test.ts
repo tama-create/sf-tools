@@ -37,7 +37,8 @@ test("オプションの誤り: 不明・--layout の値・移植前のオプシ
   assert.match(msg(["--layout", "4"]), /1・2・3 のいずれかです: 4/);
   assert.match(msg(["--resume", "--layout", "2"]), /新しくリポジトリを作るときだけ/);
   assert.equal(parseRunArgs(["--resume"]).kind, "run");
-  assert.match(msg(["--interrupt"]), /まだ移植していません/);
+  assert.match(msg(["--interrupt", "--resume"]), /新しくリポジトリを作るときだけ/);
+  assert.equal(parseRunArgs(["--interrupt"]).kind, "run");
 });
 
 test("プロジェクトの名前と場所・段階の末尾・層数からの段階", () => {
@@ -133,4 +134,31 @@ test("検証の記録の条件: 層数と、省いた確認・付けたオプシ
     recordOptions({ ...base, withArgs: true, noActions: true, addTierCheck: false, resume: true }, 2),
     "2 層・--with-args・--no-actions（Actions の確認を省略）・--no-add-tier（--add-tier の確認を省略）・--resume（Hello World の部分のみ）",
   );
+});
+
+test("中断→再開の確認: 止まった時点の状態と、再開後の出力から判定する。Token が 1 回目の出力に出ていたら失敗", async () => {
+  const { verifyInterrupt } = await import("../e2e/run-project.ts");
+  const files: Record<string, string> = {
+    "T/out1": "失敗しました。【やり直し】「続きをやる」を選ぶと、…",
+    "T/out": "前回のセットアップは、「…」まで完了しています",
+  };
+  const rc = { readFile: (p: string) => files[p] ?? null, env: { E2E_PAT_TOKEN: "ghp_secret" } } as never;
+  const state = { gh: { repo: "o/force-x", gh: async () => "1\n" } } as never;
+  const mid = { rc1: 1, out1: "T/out1", pushBlocked: true, repoExists: true, mainExists: false, progress: "7" };
+  const good = new Checker(() => {});
+  await verifyInterrupt(rc, good, state, mid, "T/out");
+  assert.equal(good.fail, 0);
+  assert.equal(good.pass, 11);
+  // 異常: 1 回目が成功・push が止まらない・main がある・進捗が違う・Token が出た・初回コミットが重複
+  files["T/out1"] = "ghp_secret が出た";
+  const bad = new Checker(() => {});
+  const dup = { gh: { repo: "o/force-x", gh: async () => "2\n" } } as never;
+  await verifyInterrupt(
+    rc,
+    bad,
+    dup,
+    { rc1: 0, out1: "T/out1", pushBlocked: false, repoExists: false, mainExists: true, progress: "8" },
+    "T/out",
+  );
+  assert.equal(bad.pass, 3, "再開の案内・Slack と認証 URL の未設定は通る");
 });

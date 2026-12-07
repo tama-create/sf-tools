@@ -1,59 +1,25 @@
-// tests/e2e/run.ts - sft の通し検証（e2e）。実際の GitHub / Salesforce で、プロジェクトの作成から確認までを自動実行する
-// tests/e2e/run.sh の移し先（段階 6 の C。doc/stage6-plan.md 4.2）。シェル版のコマンド（sf-job.sh など）ではなく、sft のコマンドだけを使う。
-// 部品: run-input.ts（質問への入力）・shims.ts（差し替えコマンド）・run-core.ts（確認の記録・sft の実行）・run-project.ts（作成と確認）・
-// repo-state.ts（リポジトリの状態）・cleanup.ts（前掃除・後掃除）・context.ts（鍵一式・ガード）。
-//
-// 【いまの範囲】（段階的に移植中。残りは doc/stage6-plan.md 4）
-//   済み: 前掃除 → sft project create（Phase 1〜10）→ Secret・Variable・ブランチ・ワークフロー・管理者用フォルダの確認 → Token の漏れの確認 →
-//         Hello World のリリースと削除（sft job → sft → dryrun → push → PR → wf-validate → マージ → wf-release → 印・wf-sequence）→ sft pr・sft deploy の拒否 →
-//         再削除 → --add-tier（1 層のとき）→ 後掃除・検証の記録。--resume（Hello World の部分だけ）
-//   未移植: --interrupt（中断→再開）
-//
-// 【使い方】 node tests/e2e/run.ts [オプション]
-//
-// 【前提】
-//   ・node tests/e2e/doctor.ts で、足りないものを確認できる（読み取りのみ）
-//   ・~/.sf-tools-e2e/fixture.env（鍵一式。bootstrap.ts で作成。E2E_FIXTURE 環境変数で場所を変更できる）
-//   ・gh のログインユーザーが、fixture.env の E2E_GH_USER であること（テスト用の組織の管理者）
-//   ・gh に delete_repo の権限があること: gh auth refresh -h github.com -s delete_repo
-//   ・E2E_SFT: 動かす sft の入口（sft.js）。省くと、このリポジトリの bin/sft.js（dist を作ってあること）
-//   ・E2E_TOOLS_BRANCH（development または main。既定 development）: sft project create の版の選択に答える版
-//
-// 【オプション】
-//   --cleanup     : 終了時に、テスト用のものを削除する（既定は削除しない。次回の前掃除、または cleanup-cli.ts で削除される）
-//   --keep        : 何もしない（既定が「削除しない」のため）
-//   --with-args   : sft project create に、引数 --owner / --project を付けて実行する（既定は、引数なしの対話）
-//   --layout N    : 新しく作るリポジトリの層数（1 = main のみ（既定）/ 2 = main + staging / 3 = main + staging + develop）。
-//                   2・3 には、鍵一式に staging（3 は develop も）の組織が必要
-//   --no-actions  : GitHub Actions の実行確認（Hello World のリリースと削除）を省略する
-//   --no-add-tier : --add-tier の確認（1 層のとき、最後に staging を足し、その PR をマージする。約 6 分）を省略する
-//   -y, --yes     : 開始の確認（続行しますか？）を省略する
-//   -h, --help    : このヘルプを表示する
-//
-// 守るもの: 実行前のガード（guards.ts）を通る前は、何も操作しない。GitHub Actions 上では、専用のワークフロー以外から実行できない。
-//   sf のエイリアスは、実行前の状態に戻す（認証 URL でのログインで置き換わるため）。削除は、名前の形式とオーナーが一致するものだけ
-import { appendFileSync, mkdirSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realToolbox } from "../../src/io/toolbox.ts";
 import { cleanupAll } from "./cleanup.ts";
-import { fixturePath, loadFixtureEnv, passGuard, realCleanupCtx } from "./context.ts";
 import { layoutTiers, nativePath, tierAvailable, tierUrl } from "./guards.ts";
 import { findLatestProject, osLabel, recordLine, toolsBranch } from "./report.ts";
+import { checkSf, loadGuardedEnv, makeRunCtx } from "./run-context.ts";
 import { Checker, formatElapsed } from "./run-core.ts";
 import { type HelloEnv, helloFlow } from "./run-hello.ts";
 import {
   detectLayout,
   freshStart,
+  type MidState,
   openRepo,
   type ProjectInfo,
   projectInfo,
-  type RunCtx,
   type RunOpts,
   showCreateFailure,
   tiersOf,
   verifyAdmin,
   verifyBasics,
+  verifyInterrupt,
   verifyNoLeaks,
 } from "./run-project.ts";
 import { addTierCheck } from "./run-tier.ts";
@@ -125,7 +91,6 @@ export function parseRunArgs(argv: readonly string[]): ParsedArgs {
       message: "--layout は、新しくリポジトリを作るときだけ指定できます（--resume では、リポジトリの構成を自動で判定します）。",
     };
   if (opts.interrupt && opts.resume) return { kind: "error", message: "--interrupt は、新しくリポジトリを作るときだけ指定できます。" };
-  if (opts.interrupt) return { kind: "error", message: "--interrupt は、まだ移植していません（シェル版: tests/e2e/run.sh）。" };
   return { kind: "run", opts };
 }
 
@@ -133,6 +98,7 @@ export function parseRunArgs(argv: readonly string[]): ParsedArgs {
 export function recordOptions(opts: RunOpts, layout: number): string {
   const parts = [`${layout} 層`];
   if (opts.withArgs) parts.push("--with-args");
+  if (opts.interrupt) parts.push("--interrupt（中断→再開）");
   if (opts.noActions) parts.push("--no-actions（Actions の確認を省略）");
   if (!opts.addTierCheck) parts.push("--no-add-tier（--add-tier の確認を省略）");
   if (opts.resume) parts.push("--resume（Hello World の部分のみ）");
@@ -155,32 +121,15 @@ export async function main(argv: readonly string[]): Promise<number> {
   const startMs = Date.now();
 
   const box = realToolbox();
-  const file = fixturePath(process.env);
-  let mode: string | null = null;
-  if (process.platform !== "win32") {
-    try {
-      mode = (statSync(file).mode & 0o777).toString(8);
-    } catch {
-      mode = null;
-    }
-  }
-  const loaded = loadFixtureEnv(box, process.env, file, mode);
-  if (loaded.error !== null) {
-    err(`[ERROR] ${loaded.error}`);
+  const guarded = await loadGuardedEnv(box);
+  if (!guarded.ok) {
+    err(`[ERROR] ${guarded.reason}`);
     return 1;
   }
-  const guard = await passGuard(box, loaded.env);
-  if (!guard.ok) {
-    err(`[ERROR] ${guard.reason}`);
-    return 1;
-  }
-  const env = guard.env;
-  // 子のコマンド（sf・gh・sft）にも、GITHUB_ACTIONS・CI を渡さない
-  delete process.env.GITHUB_ACTIONS;
-  delete process.env.CI;
-  const sf = await box.run("sf", ["--version"], { timeoutMs: 60_000 }).catch(() => null);
-  if (sf === null || sf.code !== 0) {
-    err("[ERROR] sf の終了コードが 0 ではないため、処理を中断しました（npm 版の Salesforce CLI が前提です）。");
+  const env = guarded.env;
+  const sfProblem = await checkSf(box);
+  if (sfProblem !== null) {
+    err(`[ERROR] ${sfProblem}`);
     return 1;
   }
   const tools = toolsBranch(env);
@@ -196,45 +145,10 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
   }
 
-  const base = realCleanupCtx(box, env, true);
-  const tmp = base.makeTempDir("e2e-run");
-  const shimDir = join(tmp, "shims");
+  const rc = makeRunCtx(box, env);
+  const { tmp, shimDir, toolsRoot: root } = rc;
   const urlFile = (suffix: string): string => join(tmp, `sfdx-url${suffix}.txt`);
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
   const e2eSft = env.E2E_SFT ?? "";
-  const rc: RunCtx = {
-    ...base,
-    // 鍵一式の値（E2E_OWNER など）は、プロセスの環境変数ではなく、読み込んだ環境にある。リポジトリ操作の部品（E2eRepo）が読めるよう、道具の箱の env を差し替える
-    box: { ...box, env: (name: string) => env[name] },
-    env,
-    tmp,
-    shimDir,
-    sft: ["node", e2eSft !== "" ? e2eSft : join(root, "bin", "sft.js")],
-    now: () => Date.now(),
-    platform: process.platform,
-    toolsRoot: root,
-    isDir: (p) => {
-      try {
-        return statSync(nativePath(p)).isDirectory();
-      } catch {
-        return false;
-      }
-    },
-    appendFile: (p, t) => appendFileSync(p, t, "utf8"),
-    makeDir: (p) => mkdirSync(nativePath(p), { recursive: true }),
-    askYn: async (q) => {
-      const k = await box.input.readKey(`${q} [y/N/q] `);
-      if (k === null || k === "\u0003" || /^[qQ]$/.test(k.trim())) throw new Error("中断しました。");
-      return /^[yY]$/.test(k.trim());
-    },
-    extraEnv: {
-      E2E_SHIM_DIR: shimDir,
-      E2E_SFDX_URL_FILE: urlFile(""),
-      E2E_SFDX_URL_FILE_STG: urlFile("-stg"),
-      E2E_SFDX_URL_FILE_DEV: urlFile("-dev"),
-      E2E_TMP: tmp,
-    },
-  };
 
   const chk = new Checker((l, s) => err(`[${l}] ${s}`));
   let cleanRc = 0;
@@ -267,6 +181,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     let info: ProjectInfo;
     let initRc = 0;
     let initOut = "";
+    let mid: MidState | undefined;
     if (opts.resume) {
       const latest = findLatestProject(rc.fs.listDir(nativePath(`${env.E2E_HOME_ROOT ?? ""}/${env.E2E_OWNER ?? ""}`)));
       if (latest === null)
@@ -277,10 +192,11 @@ export async function main(argv: readonly string[]): Promise<number> {
       err(`[HEADER] 再開（--resume）: 前回残したテスト用リポジトリを使います（${info.repoFull}）`);
       err("[INFO]   前掃除・sft project create は、行いません。Hello World の部分だけを、再実行します。");
     } else {
-      const fresh = await freshStart(rc, opts, layout, tools);
+      const fresh = await freshStart(rc, opts, layout, tools, opts.interrupt);
       info = fresh.info;
       initRc = fresh.initRc;
       initOut = fresh.initOut;
+      mid = fresh.mid;
       err(`[INFO]   経過時間: ${formatElapsed(Date.now() - startMs)}（sft project create の終了）`);
     }
 
@@ -304,6 +220,7 @@ export async function main(argv: readonly string[]): Promise<number> {
           );
       if (!opts.resume) {
         await chk.chk(`指定した層数（${layout} 層）のとおりに、ブランチができた`, () => layoutDetected === layout);
+        if (mid !== undefined) await verifyInterrupt(rc, chk, state, mid, initOut); // 中断→再開（--interrupt）: 止まった時点の状態と、再開が正しかったこと
         await verifyBasics(rc, chk, state, tools, tiers);
         await verifyAdmin(rc, chk, state, info, initOut, opts, nativePath);
         const logs = [

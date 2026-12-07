@@ -84,7 +84,9 @@
 | 12 | `repo-state.ts`・`run-project.ts`・`run.ts`（第 1 段） | 前掃除 → `sft project create` → Secret・Variable・ブランチ・ワークフロー・管理者用フォルダ・Token の漏れの確認 → 後掃除・検証の記録。Actions の確認・`--add-tier`・`--resume`・`--interrupt` は未移植 | 済み（実機の Windows で 43 件成功 / 0 件失敗・10 分 43 秒。公開版の sft 1.4.0-dev.17 で動かす。4.1 の注意） |
 | 13 | `run-hello.ts`・`run.ts` の `--resume` | Hello World のリリースと削除（`sft job`→`sft`→`sft dryrun`→`sft push`→PR→wf-validate→マージ→wf-release→リリースの印→組織のクラス）・`sft pr`・`sft deploy` の拒否・再削除・wf-sequence（2 層以上）。実機の Windows（`--resume`・1 層）で 44 件成功 / 0 件失敗・22 分 16 秒。`sft pr`・`sft deploy` は、あとから実機で個別に確認。2 層・3 層・wf-sequence・`--interrupt` は未確認 | 1 層は済み |
 | 14 | `run-tier.ts` | `--add-tier staging`（管理者用のクローンから実行 → 組織への接続・Secret / Variable・ブランチ・PR → マージ → main の branches.txt・wf-release・伝播しない）。完全な通し（作成 → Hello World → `--add-tier`）が、実機の Windows（1 層）で 103 件成功 / 0 件失敗・38 分 52 秒 | 済み |
-| 残 | `run.ts` の続き（`--interrupt`・2 層以上の実機確認）・`scenario.ts`・`ci-*.ts` | `run.sh`（935 行）・`scenario.sh`（1,222 行）・`ci-*.sh`（155 行） | 未着手（4.2 の注意） |
+| 15 | `run.ts` の `--interrupt`（`run-project.ts`・`shims.ts` の git の差し替え） | `sft project create` を、初回コミットの push（Phase 8）でわざと失敗させ、「続きをやる」で再開する。止まった時点の状態（リポジトリ・main・進捗・出力の漏れ）と、再開後の初回コミットが 1 つであることを確認。単体テストは済み | 実機は未確認 |
+| 16 | `scenario.ts`・`scenario-core.ts`・`scn-github.ts`・`run-context.ts`（第 1 段） | シナリオの土台（元に戻す仕組み・状態の記録と比較・名前で選んで実行）と、GitHub だけを使う 3 シナリオ（`log-secrets`・`manual-delete`・`validate-fail`）。`run.ts` の本物の ctx の組み立ては、`run-context.ts` に切り出した。単体テストは済み | 実機は未確認 |
+| 残 | `scenario.ts` の続き（`update-secret`・`sync-wf`・`cross-os`・`dist-main`・`metasync-diff`・`restart-org`・`one-way`・`tier-switch`）・2 層以上と `--interrupt` の実機確認・`ci-*.ts` | `run.sh`（935 行）・`scenario.sh`（1,222 行）・`ci-*.sh`（155 行） | 未着手（4.2 の注意） |
 
 ### 4.1 実機で動かすときの注意（run.ts）
 

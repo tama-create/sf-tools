@@ -144,8 +144,7 @@
   <li>ワークフローのファイルが、<code>.github/workflows/</code> の中にあるか。ないときは、<a href="workflows.html#sync"><code>sft project update-workflows</code></a> で、最新の雛形から作り直せます。</li>
   <li>PR に、コンフリクトがないか。コンフリクトのある PR では、どちらも動きません。解消すると動きます。</li>
   <li><code>wf-sequence</code> は、<code>main</code> / <code>staging</code> への PR でだけ動きます。</li>
-  <li>PR のタイトル・本文の編集では、動きません（PR の作成・ソースブランチへのプッシュ・再オープンで動きます）。</li>
-</ul>
+  </ul>
 <p>失敗するときは、次を確かめてください。</p>
 <ul>
   <li><strong><code>wf-validate</code> が「Salesforce 組織にログイン」で失敗する:</strong> <code>main</code> / <code>staging</code> 以外への PR は、<code>develop</code> の組織で検証します。<code>develop</code> の組織を登録していない構成（<code>main</code> のみ・<code>main</code> + <code>staging</code>）では、このステップで失敗します。PR の出し先を確かめてください。</li>
@@ -156,7 +155,7 @@
 
 <h3 id="release-skip">マージしたのに、組織にリリースされない</h3>
 <ul>
-  <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身がないと、<code>wf-release</code> の「リリース実行」はスキップされます。Slack にも通知されません。</li>
+  <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身がないと、<code>wf-release</code> の「リリース実行」はスキップされます。Slack にも通知されません（版・ワークフローの PR は「印だけ付ける」が動きます。組織へは出しません）。</li>
   <li><code>wf-metasync</code> が <code>main</code> へ取り込んだ変更は、PR のマージではないので、リリースされません。その段階にリリースするには、その段階への PR を出して、マージします。</li>
   <li>一方通行の決まりを破った PR は、マージしても、<code>wf-release</code> が組織へ出しません（Slack に「リリースを止めました」）。<a href="#one-way">一方通行の決まりで止められた</a>を見てください。</li>
   <li><code>main</code> / <code>staging</code> / <code>develop</code> 以外のブランチへのマージでは、リリースは行われません。</li>
@@ -183,7 +182,7 @@
 <ul>
   <li><strong>実行する場所:</strong> <code>sft job</code> は、管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> フォルダの中では、動きません。<strong>作業フォルダ</strong>（作業用のフォルダを、まとめて置いている場所）に移動して、もう一度実行してください。</li>
   <li><strong>リポジトリが見つからない:</strong> プロジェクトのリポジトリ（<code>force-XXXX</code>）は、管理者が先に作ります。まだ作られていない・オーナーや XXXX の名前が違う・自分のアカウントに読み書きの権限がない、のどれかです。管理者に確かめてください（リポジトリができるまでは、始められません）。</li>
-  <li><strong>途中で失敗した:</strong> それまでに作ったブランチ・フォルダは、残ります。ブランチを作ったあとでクローンに失敗したときは、同じジョブ名で、もう一度実行し、「既存のブランチを使う」に <code>Y</code> を答えると、続きから進めます。</li>
+  <li><strong>途中で失敗した:</strong> それまでに作ったブランチ・フォルダは、残ります。ブランチを作ったあとでクローンに失敗したときは、同じジョブ名で、もう一度実行し、「このブランチを使って、続けますか？」に <code>Y</code> を答えると、続きから進めます。</li>
   <li><strong>「GitHub CLI が未認証」で止まる:</strong> <code>gh auth login</code> でログインしてから、もう一度実行してください。</li>
   <li><strong>中断したい:</strong> 入力の画面で <code>q</code> を入力してください。</li>
 </ul>

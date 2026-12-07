@@ -176,7 +176,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
     <tr><td><strong>wf-metasync</strong></td><td>本番の組織のメタデータを、<code>main</code> へ、定期的に同期する</td><td>—</td></tr>
   </tbody>
 </table>
-<p>ターゲットファイルに、反映も削除も 1 つも書いていない PR は、検証・順序の確認・リリースの本体を飛ばします（必須チェックとしては、成功として扱います。ただし、環境ブランチからの PR の順序の確認は、飛ばしません）。</p>
+<p>ターゲットファイルに、反映も削除も 1 つも書いていない PR は、検証・順序の確認・リリースの本体を飛ばします（必須チェックとしては、成功として扱います。ただし、環境ブランチからの PR の順序の確認は、飛ばしません）。版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、対象が空でも順序を確かめ、マージのあとに、組織へは出さずにリリースの印だけを付けます。</p>
 <p>いつ動くかの一覧は、<a href="../admin/workflows.html#list">ワークフローの更新</a>にあります。</p>
 
 <h3 id="slack">Slack の通知</h3>

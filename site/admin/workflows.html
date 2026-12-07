@@ -50,15 +50,15 @@
 <table>
   <thead><tr><th>ファイル</th><th>画面での名前</th><th>いつ動くか</th><th>手動の実行</th></tr></thead>
   <tbody>
-    <tr><td><code>wf-validate.yml</code></td><td>[validate] デプロイ前検証</td><td>PR の作成・更新（ソースブランチへのプッシュ）・再オープンのとき。マージ先のブランチは問いません</td><td>できない</td></tr>
-    <tr><td><code>wf-sequence.yml</code></td><td>[sequence] マージ順序チェック</td><td><code>main</code> / <code>staging</code> への PR の作成・更新・再オープンのとき</td><td>できない</td></tr>
+    <tr><td><code>wf-validate.yml</code></td><td>[validate] デプロイ前検証</td><td>PR の作成・更新（ソースブランチへのプッシュ）・再オープン・編集（マージ先の変更を含む）のとき。マージ先のブランチは問いません</td><td>できない</td></tr>
+    <tr><td><code>wf-sequence.yml</code></td><td>[sequence] マージ順序チェック</td><td><code>main</code> / <code>staging</code> への PR の作成・更新・再オープン・編集のとき</td><td>できない</td></tr>
     <tr><td><code>wf-release.yml</code></td><td>[release] デプロイ</td><td><code>main</code> / <code>staging</code> / <code>develop</code> への PR をマージしたあと</td><td><strong>できない</strong>（PR を通らずに組織へ出す道をなくすため。失敗したリリースのやり直しは、その実行の「Re-run jobs」）</td></tr>
     <tr><td><code>wf-metasync.yml</code></td><td>[metasync] メタ同期</td><td>平日（月〜金）の日本時間 9:00 / 12:00 / 15:00 / 18:00（3 時間おき）に自動で。9:00 の回は、毎日 1 回の全件取得（<code>--full</code>）です。GitHub の混雑で、開始が遅れることがあります。変更の検知を使うときは、Variable <code>SF_METASYNC_DETECT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>）を設定します。一覧の指紋を使うときは、Variable <code>SF_METASYNC_FINGERPRINT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>。<code>shadow</code> は検証用で取得を省かない。<code>on</code> は「変更なし」の回の取得を省く）を設定します。秘密情報の検査は、Variable <code>SF_METASYNC_SECRET_SCAN</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>shadow</code> = 警告だけ。<code>on</code> は疑いで止めて Slack に通知）で切り替えます。追加の取得（レポート・ダッシュボード・メールテンプレート・標準オブジェクト上の項目などを、名前を指定してもう 1 回取る）は、Variable <code>SF_METASYNC_EXTRA</code>（<code>off</code> / <code>on</code>。未設定は <code>off</code>）で切り替えます。公開リポジトリでは、常に取得せずに止まります</td><td>できる（どのブランチで実行しても、<code>main</code> を同期する）</td></tr>
   </tbody>
 </table>
 <ul>
   <li>「手動の実行」は、GitHub の Actions の画面の「Run workflow」ボタン（<code>workflow_dispatch</code>）のことです。手動で実行できるのは、<code>wf-metasync</code> だけです。<code>sft project create</code> のセットアップの最後と、<a href="verify.html"><code>sft project verify</code></a> は、<code>wf-metasync</code> を、この方法で起動します。</li>
-  <li>どのワークフローも、ブランチへの直接のプッシュでは動きません。PR のタイトル・本文の編集でも動きません。</li>
+  <li>どのワークフローも、ブランチへの直接のプッシュでは動きません。<code>wf-validate</code> と <code>wf-sequence</code> は、PR のタイトル・本文の編集でも動きます（マージ先を変えたときに、確かめ直すためです）。</li>
   <li>以前の <code>wf-propagate.yml</code>（<code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ自動で伝える）は、2026-11-26 に廃止しました（<a href="#no-propagate">下りの伝播はしない</a>）。作成済みのプロジェクトに残っていれば、<code>sft project update-workflows --remove wf-propagate.yml</code> で消します。</li>
   <li>コンフリクト（同じ場所を、別々に変更した衝突）のある PR では、<code>wf-validate</code> と <code>wf-sequence</code> は動きません（GitHub が、マージした結果を作れないためです）。コンフリクトを解消すると、動きます。</li>
 </ul>
@@ -75,7 +75,7 @@
 </table>
 <ul>
   <li>必須チェックは、<strong>ジョブの名前だけ</strong>で照合されます。ワークフローの名前を付けた形（以前の <code>sft project create</code> が登録していた「<code>validate / 対象ファイル確認</code>」など）は、<strong>永久に満たされず</strong>、PR をマージできなくなります。以前のバージョンで作ったプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください（<a href="maintenance.html#status"><code>sft project status</code></a> が、食い違いを見つけます）。</li>
-  <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、スキップされます。スキップされたチェックは、GitHub の仕様で、成功として扱われるので、マージは止まりません。</li>
+  <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、スキップされます（ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、<code>順序チェック</code> を行います）。スキップされたチェックは、GitHub の仕様で、成功として扱われるので、マージは止まりません。</li>
   <li><code>develop</code> などへの PR には、ブランチ保護がないため、検証が失敗しても、マージは止まりません（結果の表示だけです）。</li>
   <li>ブランチ保護が作れなかったプロジェクト（無料プランの非公開リポジトリなど）では、どのチェックが失敗しても、マージは止まりません。また、リポジトリの Admin（管理者の権限を持つ人）は、ブランチ保護を迂回できます。<strong>その場合でも、一方通行の決まりを破った PR は、マージのあとの <code>wf-release</code> が、組織へ出しません</strong>（<a href="#one-way">最後の守り</a>）。</li>
 </ul>
@@ -113,7 +113,7 @@
 <h3 id="wf-release">wf-release（デプロイ）</h3>
 <p>PR を <code>main</code> / <code>staging</code> / <code>develop</code> にマージすると、マージ先に対応する組織へ、<code>sft release --release</code> でリリースし（組織に反映し）、結果を Slack に通知します。</p>
 <ul>
-  <li>ジョブは 2 つです。<code>リリース対象確認</code> がターゲットファイルに中身があるかを調べ、あれば <code>リリース実行</code> が動きます。中身がない・マージせずに閉じた PR では、リリースせず、Slack にも通知しません。</li>
+  <li>ジョブは 3 つです。<code>リリース対象確認</code> がターゲットファイルに中身があるかを調べ、あれば <code>リリース実行</code> が動きます。中身がない・マージせずに閉じた PR では、リリースせず、Slack にも通知しません。中身がなくても、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRでは、<code>印だけ付ける</code> が動き、組織へは何も出さずに、リリースの印だけを付けます（次の段階へ進めるためです）。</li>
   <li><strong>最後の守り:</strong> リリースの前に、一方通行の決まり（R0〜R3 のすべて）を、もう一度確かめます。破っていれば、<strong>組織へ出さずに</strong>失敗し、Slack に「リリースを止めました」と通知します。ブランチ保護が効かない組織で、止められた PR をマージしても、組織は変わりません。</li>
   <li><strong>リリースの印:</strong> リリースが成功したら、PR の先端のコミットに、コミットの状態（commit status）<code>sf-tools/released-&lt;段階&gt;</code> を付けます。次の段階への PR の順序の確認は、この印を見ます。</li>
   <li>ログインするのは、マージ先の組織だけです（<code>main</code> → <code>main</code> の組織、<code>staging</code> → <code>staging</code> の組織、<code>develop</code> → <code>develop</code> の組織）。</li>
@@ -135,7 +135,7 @@
   </tbody>
 </table>
 <ul>
-  <li>ターゲットファイルが空の PR は、どの決まりも確かめず、リリースもせず、印も付けません（組織に何も出ないためです）。</li>
+  <li>ターゲットファイルが空の PR は、どの決まりも確かめず、リリースもせず、印も付けません（組織に何も出ないためです）。ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、順序を確かめ、マージのあとに印を付けます（版やワークフローも、<code>develop</code> から順に上げます）。</li>
   <li>リリースの印（<code>sf-tools/released-&lt;段階&gt;</code>）は、<code>wf-release</code> が付けたもの（<code>github-actions[bot]</code>・このリポジトリの <code>wf-release.yml</code> の成功した実行・同じコミット）だけを信じます。人が付けた印・ほかのワークフローの印は、無視します。</li>
   <li><code>develop</code> に出したあとで変更して push すると、先端のコミットが変わるので、<code>develop</code> から出し直しになります（<code>sft pr</code> が、次の出し先を <code>develop</code> と案内します）。</li>
 </ul>
@@ -206,7 +206,7 @@ sft project update-workflows --remove wf-old.yml   # 雛形から廃止された
   <li><p>そのフォルダで <code>sft project update-workflows</code> を実行し、差分を確認して Y を答えます。</p></li>
   <li><p><code>git diff .github/workflows/</code> で、内容を確認します。</p></li>
   <li><p><code>sft push</code> で、コミットしてプッシュします（ワークフローのファイルをプッシュするには、<code>workflow</code> の権限（スコープ）のある GitHub の認証が必要です）。</p></li>
-  <li><p>PR を出して、マージします。<code>develop</code> / <code>staging</code> がある構成では、通常の変更と同じ順序（<code>develop</code> → <code>staging</code> → <code>main</code>）で、PR を出します（次の PR 先は、<code>sft pr</code> が案内します）。ワークフローのファイルだけの変更は、ターゲットファイルが空なので、一方通行の決まりの確認とリリースは、スキップされます。</p></li>
+  <li><p>PR を出して、マージします。<code>develop</code> / <code>staging</code> がある構成では、通常の変更と同じ順序（<code>develop</code> → <code>staging</code> → <code>main</code>）で、PR を出します（次の PR 先は、<code>sft pr</code> が案内します）。ワークフローのファイルだけの変更は、組織へのリリースはありませんが、順序の確認と、リリースの印は付きます（段階を飛ばせません）。</p></li>
 </ol>
 
 <h3 id="behavior">動作</h3>

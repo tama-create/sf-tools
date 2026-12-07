@@ -158,7 +158,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li><strong>どのアカウントで作るか:</strong> force-* のリポジトリの<strong>オーナー</strong>のアカウントです（組織のリポジトリなら、その組織の<strong>管理者</strong>）。作るアカウントは、実行の最初に表示されます。ブラウザで、別のアカウントにログインしているときは、切り替えてください。sf-tools の開発者のアカウントは、関係ありません。</li>
   <li><strong>作り方:</strong> ブラウザで、Token の作成ページが、自動で開きます（Note と Scopes は、入力済みです）。ページの一番下の「Generate token」を押して、表示された Token をコピーし、ターミナルに貼り付けます。「発行済みの Token があるか」は聞きません（Token の値は、作成した直後の 1 回しか表示されないためです）。保存してある Token があれば、それを貼り付けてもかまいません。</li>
   <li><strong>設定の内容:</strong> Note は <code>sf-metasync-{プロジェクト名}</code>（自動で表示）、Expiration は <code>No expiration</code>（期限なし）、Scopes は <code>repo</code>（全選択）と <code>workflow</code> です。</li>
-  <li><strong>貼り付けるとき:</strong> 文字の数だけ <code>*</code> が並びます（Token の中身は、画面に出ません）。Windows Terminal では、<strong>右クリック</strong>（または Ctrl+V）で貼り付けます。Enter を押すと、「N 文字を受け取りました（先頭: ghp_…）」と表示されるので、コピーできたかを確かめられます。</li>
+  <li><strong>貼り付けるとき:</strong> 文字の数だけ <code>*</code> が並びます（Token の中身は、画面に出ません）。Windows Terminal では、<strong>右クリック</strong>（または Ctrl+V）で貼り付けます。Enter を押すと、「Token を受け取りました」と表示して、GitHub に問い合わせて確かめます。</li>
   <li><strong>確認:</strong> Token が有効か、Classic の Token か、スコープ（<code>repo</code>・<code>workflow</code>）があるか、リポジトリの管理者の Token か、を GitHub に問い合わせて確かめます。違っていれば、理由と直し方が表示され、貼り直せます。貼り付けは、合計 3 回までです（3 回とも使えなければ、止まります。もう一度実行すると、このステップから再開できます）。Fine-grained の Token は、スコープを確かめられないので、使えません。</li>
   <li><strong>やめたいとき:</strong> <code>q</code> だけを入力して Enter を押すと、中断します。</li>
 </ul>
@@ -222,7 +222,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
     <p>Enter だけなら 2 番です。<code>main</code> 以外の段階では、1 番の説明が「Developer Edition・Trial など（※ Salesforce の本番は、main のみ）」になります。</p></li>
   <li><p><strong>ブラウザで、Salesforce にログインします。</strong>接続するユーザーは、システム管理者のユーザーです。ブラウザでのログインは、<strong>約 2 分で時間切れ</strong>になります。ブラウザが開いたら、すぐにログインしてください（時間切れ・ブラウザを閉じたときは、止まります。もう一度実行すると、このステップから再開できます）。<strong>あなたの操作は、ここまでです。</strong></p></li>
   <li><p><strong>組織の種類を確かめます（自動）。</strong>組織から、ID・名前・種類（本番 / Sandbox / Developer Edition / Trial）を読み取ります。<strong>本番の組織は、<code>main</code> にしかつなげません。</strong>種類を判定できない組織も、<code>main</code> 以外にはつなげません。<code>staging</code> や <code>develop</code> に、本番の組織でログインすると、アプリを作る前に止まります。</p></li>
-  <li><p><strong>アプリを作って、接続を確かめます（自動）。</strong>外部クライアントアプリ（名前は <code>SF_TOOLS_</code> で始まります）の作成・証明書の登録・ポリシーとプロファイルの設定・コンシューマー鍵の取得を行います。組織に設定が反映されるまで時間がかかるので、JWT での接続のテストを、30 秒おきに、最大 20 回（約 10 分）くり返します。それでも成功しないときは、「接続テストをスキップして、登録だけ行いますか？」と聞かれます（<code>Y</code> で登録して先へ、<code>N</code> / <code>q</code> で中断。アプリは、組織に作られたまま残ります）。</p></li>
+  <li><p><strong>アプリを作って、接続を確かめます（自動）。</strong>外部クライアントアプリ（名前は <code>SF_TOOLS_</code> で始まります）の作成・証明書の登録・ポリシーとプロファイルの設定・コンシューマー鍵の取得を行います。組織に設定が反映されるまで時間がかかるので、JWT での接続のテストを、30 秒おきに、最大 20 回（約 10 分）くり返します。それでも成功しないときは、「接続テストをスキップして GitHub Secrets への登録のみ行いますか？」と聞かれます（<code>Y</code> で登録して先へ、<code>N</code> / <code>q</code> で中断。アプリは、組織に作られたまま残ります）。</p></li>
   <li><p><strong>GitHub に登録します（自動）。</strong></p></li>
 </ol>
 <table>

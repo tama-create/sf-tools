@@ -18,14 +18,14 @@
 
 <div class="box warn">
   <div class="title">始める前に: プロジェクトは、管理者が先に作ります</div>
-  <p>sf-tools は、管理者が、sf-tools の雛形で作った、決まった形のリポジトリ（<code>force-XXXX</code>）の上でしか動きません。<strong>管理者が先にリポジトリを作り、「できました」と連絡をくれてから、開発者は始めます。</strong>同時には進められません。<code>XXXX</code> の部分（プロジェクトの名前）と、リポジトリのオーナー（GitHub の組織名、またはアカウント名）は、管理者に聞いてください。まだ作られていないと、<code>sf-job.sh</code> は、GitHub にリポジトリが見つからずに止まります。リポジトリを読み書きする権限も必要です（足りないときは、GitHub が拒否して止まります。管理者に相談してください）。</p>
+  <p>sf-tools は、管理者が、sf-tools の雛形で作った、決まった形のリポジトリ（<code>force-XXXX</code>）の上でしか動きません。<strong>管理者が先にリポジトリを作り、「できました」と連絡をくれてから、開発者は始めます。</strong>同時には進められません。<code>XXXX</code> の部分（プロジェクトの名前）と、リポジトリのオーナー（GitHub の組織名、またはアカウント名）は、管理者に聞いてください。まだ作られていないと、<code>sft job</code> は、GitHub にリポジトリが見つからずに止まります。リポジトリを読み書きする権限も必要です（足りないときは、GitHub が拒否して止まります。管理者に相談してください）。</p>
 </div>
 
 <div class="box">
   <div class="title">この章のあらすじ</div>
   <ul>
-    <li><strong>新しい作業を始めるとき</strong>は、<code>sf-job.sh</code> を使います。</li>
-    <li><strong>前の続きを再開するとき</strong>は、<code>sf-start.sh</code> を使います。</li>
+    <li><strong>新しい作業を始めるとき</strong>は、<code>sft job</code> を使います。</li>
+    <li><strong>前の続きを再開するとき</strong>は、<code>sft</code>（引数なし）を使います。</li>
     <li>どちらも、最後に VS Code が開き、ターミナルには<strong>ランチャー（メニュー）</strong>が自動で開きます。始めたあとは、ランチャーの番号を押すだけで進められます（<a href="daily.html#launcher">ランチャーの使い方</a>）。</li>
   </ul>
 </div>
@@ -37,19 +37,19 @@
   <tbody>
     <tr><td><strong>プロジェクト</strong></td><td><code>force-XXXX</code>（リポジトリのクローン。VS Code で開く単位）。<strong><code>force-</code> は固定で、<code>XXXX</code> は管理者が決める名前</strong>です（例: <code>acme</code> → <code>force-acme</code>）</td></tr>
     <tr><td><strong>作業単位</strong></td><td>プロジェクトの<strong>すぐ上のフォルダ</strong>です（<code>JOB-xxx</code> や <code>admin</code> など）。同じ <code>force-XXXX</code> を、別々の作業として、同時に複数開くための入れ物です</td></tr>
-    <tr><td><strong>作業フォルダ</strong></td><td>作業単位のフォルダを、まとめて置く場所です。<strong>どこでも構いません</strong>（<code>sf-project.sh</code> や <code>sf-job.sh</code> は、ここで実行します）</td></tr>
+    <tr><td><strong>作業フォルダ</strong></td><td>作業単位のフォルダを、まとめて置く場所です。<strong>どこでも構いません</strong>（<code>sft project create</code> や <code>sft job</code> は、ここで実行します）</td></tr>
   </tbody>
 </table>
 <figure class="diagram">
   <div class="nest">
-    <p class="label">📁 作業フォルダ<small>好きな場所・好きな名前（おすすめ: C:\sf や ~/sf のような、短い名前）。sf-job.sh は、ここで実行します</small></p>
+    <p class="label">📁 作業フォルダ<small>好きな場所・好きな名前（おすすめ: C:\sf のような、短い名前）。sft job は、ここで実行します</small></p>
     <div class="nest admin">
-      <p class="label">📂 admin<small>管理者用の作業単位（sf-project.sh が作る。メンテナンス用として残す）</small></p>
+      <p class="label">📂 admin<small>管理者用の作業単位（sft project create が作る。メンテナンス用として残す）</small></p>
       <div class="nest"><p class="label">🗂️ force-acme<small>プロジェクト（リポジトリのクローン）</small></p></div>
       <div class="nest"><p class="label">🗂️ force-beta<small>別のプロジェクトも、同じ admin に置く</small></p></div>
     </div>
     <div class="nest">
-      <p class="label">📂 JOB-20261016<small>作業単位（sf-job.sh が作る）</small></p>
+      <p class="label">📂 JOB-20261016<small>作業単位（sft job が作る）</small></p>
       <div class="nest"><p class="label">🗂️ force-acme<small>ジョブごとのクローン。同じ force-acme を、同時に複数開ける</small></p></div>
     </div>
     <div class="nest">
@@ -61,35 +61,35 @@
 </figure>
 <div class="box">
   <div class="title">どのプロジェクトを使うかは、自動で決まります</div>
-  <p>フォルダの名前を、気にする必要はありません。<code>sf-job.sh</code> は、作業フォルダの直下にあるクローン（<code>JOB-xxx/force-XXXX</code> など）が、どの GitHub のリポジトリからコピーしたものか（Git が記録している住所）を読み取って、プロジェクトを自動で見つけます。</p>
+  <p>フォルダの名前を、気にする必要はありません。<code>sft job</code> は、作業フォルダの直下にあるクローン（<code>JOB-xxx/force-XXXX</code> など）が、どの GitHub のリポジトリからコピーしたものか（Git が記録している住所）を読み取って、プロジェクトを自動で見つけます。</p>
   <ul>
     <li>1 種類だけなら、自動で決まります。複数あるときは、番号で選びます。</li>
     <li>初めてで、まだクローンが 1 つもないときは、オーナー（GitHub のログインから、自分のアカウントと所属する組織を候補に出します）と、プロジェクトの名前（<code>XXXX</code>）を聞かれます。</li>
     <li><code>--project</code>・<code>--owner</code> で、はじめから指定することもできます。</li>
   </ul>
-  <p>決まり方の詳しい説明は、<a href="../reference/commands-dev.html#sf-job-project"><code>sf-job.sh</code> のリファレンス</a>にあります。</p>
+  <p>決まり方の詳しい説明は、<a href="../reference/commands-dev.html#sf-job-project"><code>sft job</code> のリファレンス</a>にあります。</p>
 </div>
 
 <h2 id="help">困ったら、まず <code>--help</code></h2>
-<p>すべての <code>sf-*.sh</code> コマンドは、<code>--help</code>（または <code>-h</code>）を付けると、概要・オプション・処理の流れを表示します。</p>
-<pre><code>sf-release.sh --help
-sf-check.sh -h</code></pre>
+<p><code>sft --help</code> でコマンドの一覧、<code>sft &lt;名前&gt; --help</code>（または <code>-h</code>）で、そのコマンドの使い方とオプションを表示します。</p>
+<pre><code>sft --help
+sft dryrun --help</code></pre>
 
-<h2 id="job">新しい作業を始める（sf-job）</h2>
+<h2 id="job">新しい作業を始める（sft job）</h2>
 <p>作業フォルダで、次のコマンドを実行します。</p>
-<pre><code>sf-job.sh                          # 作業フォルダの下のクローンから、プロジェクトが決まる（複数なら、番号で選ぶ）
-sf-job.sh --project acme           # プロジェクトを指定する（force-acme）
-sf-job.sh --project acme --owner my-org   # オーナー（GitHub の組織名・アカウント名）も指定する</code></pre>
+<pre><code>sft job                                  # 作業フォルダの下のクローンから、プロジェクトが決まる（複数なら、番号で選ぶ）
+sft job --project acme                   # プロジェクトを指定する（force-acme）
+sft job --project acme --owner my-org    # オーナー（GitHub の組織名・アカウント名）も指定する</code></pre>
 <p>ジョブ名（ブランチの名前になります）を入力して、確認に答えるだけで、次のことが、自動で進みます。</p>
 <figure class="diagram">
   <div class="flow">
-    <div class="node dev"><span class="who">💻 あなた</span><strong>sf-job.sh</strong><small>ジョブ名を入力して、確認する</small></div>
+    <div class="node dev"><span class="who">💻 あなた</span><strong>sft job</strong><small>ジョブ名を入力して、確認する</small></div>
     <div class="arrow">→</div>
     <div class="node auto"><span class="who">🤖 自動</span><strong>ブランチを作る</strong><small>GitHub 上に、main の最新から</small></div>
     <div class="arrow">→</div>
     <div class="node auto"><span class="who">🤖 自動</span><strong>コピーを作る</strong><small>./ジョブ名/force-XXXX に clone</small></div>
     <div class="arrow">→</div>
-    <div class="node auto"><span class="who">🤖 自動</span><strong>sf-start.sh</strong><small>ログイン・VS Code の起動</small></div>
+    <div class="node auto"><span class="who">🤖 自動</span><strong>起動の準備</strong><small>版の確認・ログイン・VS Code</small></div>
     <div class="arrow">→</div>
     <div class="node ok"><span class="who">✅ できあがり</span><strong>ランチャーが開く</strong><small>番号を押して進める</small></div>
   </div>
@@ -100,7 +100,7 @@ sf-job.sh --project acme --owner my-org   # オーナー（GitHub の組織名�
   <li><p>ジョブ名（例: <code>JOB-20260323</code>）を入力します。最後に、ジョブ名・ブランチ・コピー先を表示して確認するので、よければ <code>Y</code> を押します（<code>N</code> / <code>q</code> で中断）。</p></li>
   <li><p>GitHub 上に、<code>main</code> の最新から、ジョブ名と同じ名前の作業用のブランチを作ります。</p></li>
   <li><p>作業用のフォルダ（<code>./ジョブ名/force-XXXX</code>）に、そのブランチをコピーします（<code>git clone</code>。クローンともいいます）。</p></li>
-  <li><p>そのフォルダで、<code>sf-start.sh</code> が、自動で動きます（Salesforce の組織へのログイン・VS Code の起動・ランチャーの起動。Git のフック（コミット・プッシュのときに自動で動くチェック）の設定などは、裏で行われます）。</p></li>
+  <li><p>そのフォルダで、<code>sft</code>（引数なし）を打つのと同じ手順が、続けて動きます（プロジェクトが固定した版を入れる → Salesforce の組織へのログイン → VS Code の起動 → 手元の準備（Git のフックの設定など）→ ランチャーの起動）。</p></li>
 </ol>
 <div class="box">
   <div class="title">ジョブ名の決まり</div>
@@ -114,16 +114,17 @@ sf-job.sh --project acme --owner my-org   # オーナー（GitHub の組織名�
 <div class="box">
   <div class="title">うまくいかないとき</div>
   <ul>
-    <li><code>sf-job.sh</code> は、管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> の中では動きません。<strong>作業フォルダ</strong>で実行してください。</li>
+    <li><code>sft job</code> は、管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> の中では動きません。<strong>作業フォルダ</strong>で実行してください。</li>
     <li>ほかのコマンドの困りごとは、<a href="../admin/troubleshooting.html">トラブルシューティング</a>を見てください。</li>
   </ul>
 </div>
 <h3 id="first-run">初めて実行したときに、聞かれること</h3>
-<p>初めての <code>sf-job.sh</code> では、次のことを、順番に聞かれます。画面の案内に沿って、答えてください。</p>
+<p>初めての <code>sft job</code> では、次のことを、順番に聞かれます。画面の案内に沿って、答えてください。</p>
 <table>
   <thead><tr><th>聞かれること</th><th>どうするか</th></tr></thead>
   <tbody>
-    <tr><td>GitHub へのログイン（まだのとき）</td><td><code>sf-job.sh</code> が、<code>gh auth login</code> を始めます。画面の案内に沿って、ブラウザでログインします</td></tr>
+    <tr><td>GitHub へのログイン（まだのとき）</td><td><code>sft job</code> は止まります。<code>gh auth login</code> を自分で実行してログインしてから、もう一度実行します</td></tr>
+    <tr><td>固定した版の sf-tools を入れてよいか</td><td>クローンしたプロジェクトが固定する版を入れます（<code>npm ci --prefix sf-tools</code>）。<code>Y</code> で進めます</td></tr>
     <tr><td>オーナーとプロジェクト（自動で決まらないとき）</td><td>オーナーは、候補が複数あれば番号で選びます。プロジェクトの名前（<code>XXXX</code>）は、入力して <code>Y</code> / <code>N</code> で確かめます（<a href="#words">上の説明</a>）</td></tr>
     <tr><td>ジョブ名と、最後の確認</td><td>この作業の名前です（例: <code>JOB-20261024</code>）。ブランチの名前になります（<a href="#job">ジョブ名の決まり</a>）。最後に、内容を確かめて <code>Y</code> を押します</td></tr>
     <tr><td>組織のエイリアス</td><td>エイリアスは、接続する組織に付ける、短い呼び名です（例: <code>myorg</code>）。ここでは、<strong>自分用の組織</strong>（個人の Sandbox・Developer Edition など）に付けます。<code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code> は、共有の環境の名前（予約名）なので、付けないでください（その名前の組織には、手元から、検証もリリースもできません。ランチャーの 2 Dryrun・3 Deploy が止まります）。同じエイリアスで、前にログインしていた組織の接続は、いったん消えて、新しいログインに置き換わります</td></tr>
@@ -131,14 +132,13 @@ sf-job.sh --project acme --owner my-org   # オーナー（GitHub の組織名�
     <tr><td>Salesforce へのログイン</td><td>ブラウザが開きます。自分用の組織に、ログインしてください。ログインに失敗すると、そこで止まります（VS Code もランチャーも開きません）。もう一度実行してください</td></tr>
   </tbody>
 </table>
-<p>組織へのログインは、<code>sf-job.sh</code> を実行するたびに聞かれます（毎回、新しいコピーを作るため、接続の設定もまだないからです）。<code>sf-start.sh</code> で同じフォルダの作業を再開するときは、すでに接続していれば、聞かれません。</p>
+<p>組織へのログインは、<code>sft job</code> を実行するたびに聞かれます（毎回、新しいコピーを作るため、接続の設定もまだないからです）。<code>sft</code> で同じフォルダの作業を再開するときは、すでに接続していれば、聞かれません。</p>
 <div class="box warn">
-  <div class="title">止めたいときは、Ctrl+C ではなく q</div>
+  <div class="title">止めたいときは q</div>
   <ul>
-    <li><code>sf-job.sh</code>・<code>sf-start.sh</code>・ランチャーでは、<strong>Ctrl+C が効きません</strong>。止めたいときは、入力を求められたところで <code>q</code> を押します。</li>
-    <li>ただし、Salesforce CLI（<code>sf</code>）や <code>npm</code> の実行中に Ctrl+C を押すと、そのコマンドだけが止まることがあります。</li>
+    <li>入力を求められたところで <code>q</code> を押すと、中断できます。ランチャーの中では Ctrl+C は効きません（誤って閉じないためです）。終了は <code>q</code> です。</li>
     <li>途中で止まっても、それまでに作ったブランチ・フォルダは、消えません。ブランチを作ったあとにコピー（クローン）が失敗したときは、同じジョブ名でもう一度実行し、「そのブランチを使って続ける」で <code>Y</code> を押すと、続きから進められます。</li>
-    <li><code>sf-job.sh</code> は、ランチャーを <code>q</code> で終了するまで、終わりません。</li>
+    <li><code>sft job</code> は、ランチャーを <code>q</code> で終了するまで、終わりません。</li>
   </ul>
 </div>
 
@@ -147,21 +147,21 @@ sf-job.sh --project acme --owner my-org   # オーナー（GitHub の組織名�
   <p>クローンは、<code>core.longpaths=true</code> を付けて行います。Windows には、パスの長さが 260 文字までという上限があり、Git がそれを超える長いパスも扱えるようにするための設定です。組織に長い名前のメタデータ（例: DevOps Center の <code>objectTranslations</code>）があっても、クローンに失敗しません。この設定は、クローンの中に残るので、そのあとの <code>git add</code>・<code>commit</code>・<code>push</code> にも効きます。</p>
 </div>
 
-<h2 id="start">作業を再開する（sf-start）</h2>
-<p>前日の続きなど、すでにあるブランチで再開するときは、<code>force-*</code> フォルダの中で実行します。</p>
+<h2 id="start">作業を再開する（sft）</h2>
+<p>前日の続きなど、すでにあるブランチで再開するときは、<code>force-*</code> フォルダの中で、引数なしで実行します。</p>
 <pre><code>cd 作業フォルダ/JOB-20261024/force-acme
-sf-start.sh</code></pre>
+sft</code></pre>
 <p>次のことを、順に行います。</p>
 <ol>
-  <li>Salesforce CLI（<code>sf</code>）が使えるかを確かめます（<a href="install.html">インストール</a>の npm 版が前提です）。</li>
+  <li>プロジェクトが固定した版の <code>sft</code> に引き継ぎます（まだ入っていなければ、確認のうえ入れます）。</li>
   <li>組織に接続済みかを確かめます。接続済みなら、ログインを省きます。まだのとき・保存した認証が切れているときは、<a href="#first-run">初めてのとき</a>と同じく、エイリアス・ログイン先を聞いて、ブラウザでログインします。</li>
   <li>VS Code を開きます。</li>
-  <li>裏で、準備を進めます（<code>~/sf-tools</code> の更新・Git のフックの設置・リリース用のフォルダの準備・開発ツールの更新など）。</li>
-  <li>AI（Claude Code など）が読むデバッグログを、裏で取り始めます。このプロジェクト・この組織で初めてのときだけ、「自動で取るか」を聞かれます（ログの中身が AI の提供元に送られるため。ダミーデータの組織なら Y。詳しくは <a href="../reference/commands-dev.html#sf-log"><code>sf-log.sh</code></a>）。</li>
-  <li>最後に、ランチャーを開きます。ランチャーを閉じると、デバッグログの取得も止まります（同じ作業フォルダで、ほかの <code>sf-start.sh</code> が起動中なら、続きます。どちらになったかは、画面に表示します）。別のフォルダや別のパソコンで <code>sf-start.sh</code> を起動すると、Salesforce の同じユーザーでは、あとから起動した方がログを取ります。</li>
+  <li>手元の準備をします（<code>sft doctor</code>: Git のフック・リリース用のフォルダ・必要な部品の確認。<a href="install.html#auto-update">くわしくは</a>）。</li>
+  <li>AI（Claude Code など）が読むデバッグログを、裏で取り始めます。このプロジェクト・この組織で初めてのときだけ、「自動で取るか」を聞かれます（ログの中身が AI の提供元に送られるため。ダミーデータの組織なら Y。詳しくは <a href="../reference/commands-dev.html#sf-log"><code>sft log</code></a>）。</li>
+  <li>最後に、ランチャーを開きます。ランチャーを閉じると、デバッグログの取得も止まります（同じ作業フォルダで、ほかのランチャーが開いていれば、続きます）。別のフォルダや別のパソコンで開くと、Salesforce の同じユーザーでは、あとから開いた方がログを取ります。</li>
 </ol>
 <table>
-  <thead><tr><th></th><th>sf-job</th><th>sf-start</th></tr></thead>
+  <thead><tr><th></th><th>sft job</th><th>sft</th></tr></thead>
   <tbody>
     <tr><td>実行する場所</td><td>作業フォルダ（作業単位を置く場所）</td><td><code>force-*</code> フォルダの中</td></tr>
     <tr><td>ブランチの作成</td><td>自動で作る</td><td>作らない（すでにあるブランチを使う）</td></tr>
@@ -172,7 +172,7 @@ sf-start.sh</code></pre>
 </table>
 <div class="box">
   <div class="title">接続する組織を変えたいとき</div>
-  <p>別の組織に切り替えるときは、<code>sf-switch-org.sh</code>（ランチャーの <strong>7</strong> SwitchOrg）を使います。接続済みでも、エイリアスの入力とログインから、やり直します。ログインに失敗したときは、元の接続の設定に戻ります。</p>
+  <p>別の組織に切り替えるときは、<code>sft switch-org</code>（ランチャーの SwitchOrg）を使います。接続済みでも、エイリアスの入力とログインから、やり直します。ログインに失敗したときは、元の接続の設定に戻ります。</p>
 </div>
 
 <div class="box next">

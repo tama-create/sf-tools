@@ -20,7 +20,8 @@
     "lib/typecheck.js",
     "lib/package.json",
     "config/",
-    "templates/"
+    "templates/",
+    "doc/ai-dev-loop.md"
   ],
   "engines": {
     "node": ">=24"

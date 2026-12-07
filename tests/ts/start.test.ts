@@ -50,8 +50,8 @@ function setup(respond: (c: Call) => ReturnType<typeof result>, lines: (string |
 test("接続済みなら、ログインを省き、設定を書いて、doctor → ランチャー。終了コードは 0", async () => {
   const s = setup((c) => (c.args[1] === "display" ? result({ stdout: display("dev", "00D1") }) : result()));
   s.files.set(".sf/config.json", '{"target-org":"dev"}');
-  s.files.set("CLAUDE.md", "@~/sf-tools/doc/ai-dev-loop.md\n");
-  s.files.set("AGENTS.md", "~/sf-tools/doc/ai-dev-loop.md\n");
+  s.files.set("CLAUDE.md", "@sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md\n");
+  s.files.set("AGENTS.md", "sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md\n");
   assert.equal(await runStart(s.box, s.deps), 0);
   assert.deepEqual(s.order, ["doctor", "launcher"]);
   assert.equal(s.files.get(".sfdx/sfdx-config.json"), '{"defaultusername":"dev"}\n');

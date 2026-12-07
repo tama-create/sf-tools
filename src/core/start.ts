@@ -6,8 +6,8 @@
 //      sf alias unset vscodeOrg（失敗は無視）→ ログイン先の選択（login-url.ts。環境変数 SF_INIT_LOGIN_URL_START で指定できる）→
 //      sf org logout（失敗は無視）→ sf org login web --set-default（ブラウザ。失敗したら中断し、設定ファイルは書かない）
 //   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く。
-//      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「@~/sf-tools/doc/ai-dev-loop.md」・AGENTS.md の
-//      「~/sf-tools/doc/ai-dev-loop.md」）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
+//      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「@<手順書>」・AGENTS.md の
+//      「<手順書>」。手順書は sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
 //   4. 手元の準備（sft doctor。今の sf-refresh.sh の代わり。裏ではなく、ランチャーの前に動かす。失敗しても WARNING で進む）
 //   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
 //   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
@@ -102,6 +102,9 @@ export function writeOrgConfig(box: Toolbox, alias: string): void {
   box.files.writeText(".sfdx/sfdx-config.json", `${JSON.stringify({ defaultusername: alias })}\n`);
 }
 
+/** AI 向けの手順書（固定した版と一緒に入る） */
+const AI_GUIDE = "sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md";
+
 function aiGuidanceMissing(box: Toolbox): string[] {
   const has = (path: string, needle: string) => {
     try {
@@ -111,8 +114,8 @@ function aiGuidanceMissing(box: Toolbox): string[] {
     }
   };
   const missing: string[] = [];
-  if (!has("CLAUDE.md", "@~/sf-tools/doc/ai-dev-loop.md")) missing.push("CLAUDE.md");
-  if (!has("AGENTS.md", "~/sf-tools/doc/ai-dev-loop.md")) missing.push("AGENTS.md");
+  if (!has("CLAUDE.md", `@${AI_GUIDE}`)) missing.push("CLAUDE.md");
+  if (!has("AGENTS.md", AI_GUIDE)) missing.push("AGENTS.md");
   return missing;
 }
 
@@ -140,10 +143,10 @@ export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
   if (missing.length > 0) {
     const names = missing.join("・");
     err(
-      `[WARNING] AI 向けの案内（${names} の、手順書 ~/sf-tools/doc/ai-dev-loop.md を指す行）がありません。AI が sf-tools の使い方を知らないまま作業します。`,
+      `[WARNING] AI 向けの案内（${names} の、手順書 ${AI_GUIDE} を指す行）がありません。AI が sf-tools の使い方を知らないまま作業します。`,
     );
     err(
-      `[WARNING]   ~/sf-tools/templates/ の ${names} の行を、プロジェクトのルートの同じ名前のファイルに足して（ファイルがなければコピーして）、コミットしてください。`,
+      `[WARNING]   sf-tools/node_modules/@tama-create/sf-tools/templates/ の ${names} の行を、プロジェクトのルートの同じ名前のファイルに足して（ファイルがなければコピーして）、コミットしてください。`,
     );
   }
   if ((await deps.doctor()) !== 0) err("[WARNING] 手元の準備に、うまくいかないところがありました（上の表示を確認してください）。");

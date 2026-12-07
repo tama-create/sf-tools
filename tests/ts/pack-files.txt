@@ -128,6 +128,7 @@ dist/launch.js
 dist/ui/confirm.js
 dist/ui/launcher.js
 dist/ui/prompt.js
+doc/ai-dev-loop.md
 lib/apexlog.js
 lib/metasync.js
 lib/package.json

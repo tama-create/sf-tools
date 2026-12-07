@@ -91,7 +91,7 @@ export async function crossOs(s: ScnEnv): Promise<string | null> {
 // ------------------------------------------------------------------------------
 // 差し替えの sf を使うシナリオの準備: 差し替えのコマンド・認証 URL のファイルを置き、sf のエイリアスの一覧を保存する（終了時に戻す）
 // ------------------------------------------------------------------------------
-async function prepareShims(s: ScnEnv): Promise<string | null> {
+export async function prepareShims(s: ScnEnv): Promise<string | null> {
   const { rc, restore } = s;
   installShims(rc.shimDir, process.platform, ["sf", "code", "browser"]);
   for (const [tier, key] of [

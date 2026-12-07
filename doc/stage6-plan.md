@@ -88,7 +88,9 @@
 | 16 | `scenario.ts`・`scenario-core.ts`・`scn-github.ts`・`run-context.ts`（第 1 段） | シナリオの土台（元に戻す仕組み・状態の記録と比較・名前で選んで実行）と、GitHub だけを使う 3 シナリオ（`log-secrets`・`manual-delete`・`validate-fail`）。`run.ts` の本物の ctx の組み立ては、`run-context.ts` に切り出した。単体テストは済み | 済み（実機は 17 で確認） |
 | 17 | `scn-admin.ts`（`update-secret`・`sync-wf`） | `scenario.sh` の `scn_update_secret`・`scn_sync_wf`。シナリオ 5 本（`log-secrets`・`manual-delete`・`update-secret`・`sync-wf`・`validate-fail`）を、実機の Windows（2 層のリポジトリ・公開版 sft 1.4.0-dev.17）で実行し、すべて成功（6 分 54 秒）。2 層の通し（`run.ts --layout 2`）は 145 件成功 / 1 件失敗で、失敗（削除後の別名切れ）は直した | 済み |
 | 18 | `scn-org.ts`（`cross-os`・`restart-org`・`metasync-diff`） | `scn_cross_os`（clone した記録の改行・`sft hook install` のフック・ワークフローが雛形と同じ）・`scn_restart_org`（`sft switch-org` で staging の組織に切り替え → `sft dryrun` → 元に戻す。差し替えの sf・認証 URL のファイル・エイリアスの保存と復元を、シナリオの側で用意する）。`scn_metasync_diff`（組織へ直接デプロイした Hello World が、wf-metasync で main に反映される。終了時に、組織の Apex と main のファイルを実行前に戻す）。実機の Windows（2 層）で 3 本とも成功（`cross-os`・`restart-org` は 6 分 29 秒・`metasync-diff` は 6 分 33 秒）。`deployHello` が、一時フォルダの EPERM でデプロイの成否を失う欠陥を、実機で見つけて直した | 済み |
-| 残 | `scenario.ts` の続き（`dist-main`・`one-way`・`tier-switch`）・3 層と `--interrupt` の実機確認（2 層は済み）・`ci-*.ts` | `run.sh`（935 行）・`scenario.sh`（1,222 行）・`ci-*.sh`（155 行） | 未着手（4.2 の注意） |
+| 19 | `scn-oneway.ts`（`one-way`）・`scn-tier.ts`（`tier-switch`） | `scn_one_way`（P へ順序どおり → 印・R2 の抜けで検証失敗・R1 違反で PR が止まる・そのままマージしても組織へ出さない）・`scn_tier_switch`（`sft project remove-tier` → 検証・リリースが止まる・手動実行できない → `add-tier` で戻す → また動く）。実機の Windows（2 層）で成功（`one-way` 13 分 44 秒・`tier-switch` 5 分 28 秒）。実機で、Slack の応答 JSON は日本語がエスケープされるため、止めた印は `:no_entry:` で見分けると分かった | 済み |
+| 20 | `ci-fixture.ts`・`ci-mask.ts`・`ci-notify.ts` | `ci-*.sh` の移し先（Actions の e2e.yml が呼ぶ 3 つの手順）。単体テストは済み。Actions 上の実機確認は、段階 D（e2e.yml の書き換え）で行う | 単体テストのみ |
+| 残 | `dist-main`（TS 版では、Actions が固定した npm 版の sft を使うため、前提が変わる。移さない方向で、レビューで判断）・3 層と `--interrupt` の実機確認 | `scenario.sh` の `scn_dist_main` | 判断待ち |
 
 ### 4.1 実機で動かすときの注意（run.ts）
 

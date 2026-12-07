@@ -170,7 +170,18 @@ test("管理者用のクローンがなければ、update-secret・sync-wf・man
 test("シナリオの順番: 読み取り → 管理 → 書き込みの大きいもの（実行の順番どおり）", () => {
   assert.deepEqual(
     SCENARIOS.map((x) => x.name),
-    ["log-secrets", "manual-delete", "cross-os", "update-secret", "sync-wf", "restart-org", "metasync-diff", "validate-fail"],
+    [
+      "log-secrets",
+      "manual-delete",
+      "cross-os",
+      "update-secret",
+      "sync-wf",
+      "restart-org",
+      "metasync-diff",
+      "one-way",
+      "validate-fail",
+      "tier-switch",
+    ],
   );
 });
 

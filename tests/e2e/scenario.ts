@@ -38,7 +38,9 @@ import { projectInfo } from "./run-project.ts";
 import { Restorer, repoSnapshot, type Scenario, type ScnEnv, snapshotDiff } from "./scenario-core.ts";
 import { ADMIN_SCENARIOS } from "./scn-admin.ts";
 import { GITHUB_SCENARIOS } from "./scn-github.ts";
+import { ONEWAY_SCENARIOS } from "./scn-oneway.ts";
 import { ORG_SCENARIOS } from "./scn-org.ts";
+import { TIER_SCENARIOS } from "./scn-tier.ts";
 
 /** シナリオの一覧（実行の順番どおり）。tier-switch は段階を変えるため、最後 */
 export const SCENARIOS: readonly Scenario[] = [
@@ -48,7 +50,9 @@ export const SCENARIOS: readonly Scenario[] = [
   ...ADMIN_SCENARIOS,
   ORG_SCENARIOS[1] as Scenario,
   ORG_SCENARIOS[2] as Scenario,
+  ...ONEWAY_SCENARIOS,
   GITHUB_SCENARIOS[2] as Scenario,
+  ...TIER_SCENARIOS,
 ];
 
 const USAGE = "使い方: node tests/e2e/scenario.ts [--list] [-y] [--repo force-e2e-日時] <シナリオ名>...（詳細は、ファイル冒頭のコメント）";

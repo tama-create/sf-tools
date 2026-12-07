@@ -166,7 +166,7 @@ export function checkTargets(
   removeList: string,
   capability: ReadonlyMap<string, CapabilityRow> | null,
 ): number {
-  box.output.err("[HEADER] デプロイターゲットファイルを検証します (sf-check)");
+  box.output.err("[HEADER] デプロイターゲットファイルを検証します (sft check)");
   const c: Checker = { box, capability, ignoreCapability: box.env("SF_CHECK_IGNORE_CAPABILITY") === "1", errors: 0 };
   checkTargetFile(c, deployList, "deploy-target.txt");
   if (removeList !== "") checkTargetFile(c, removeList, "remove-target.txt");

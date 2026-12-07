@@ -35,7 +35,7 @@ test("積み重ねの確認: 失敗しても、ステップは成功。終了コ
   const t = fakeToolbox(() => result({ code: 1 }), [], { PR_NUMBER: "7", GITHUB_OUTPUT: "out", VALIDATE_LOG: "log" });
   assert.equal(await runValidateStack(t.box, promoteDeps), 0);
   assert.match(t.files.get("out") ?? "", /^stack_exit=[1-9]\d*$/m);
-  assert.match(t.files.get("log") ?? "", /sf-promote-check/);
+  assert.match(t.files.get("log") ?? "", /sft ci promote-check/);
   assert.match(t.out.join("\n"), /::error title=一方通行の決まり::積み重ねの確認（R2）/);
 });
 

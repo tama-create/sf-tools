@@ -4,8 +4,7 @@
 # PR の作成・更新のたびに、sft release を検証モード（sf project deploy start --dry-run。組織には反映しない）で実行し、
 # 結果を PR にコメントする。検証が失敗すると、ジョブ「デプロイ検証」が失敗する（main / staging への PR では、ブランチ保護の
 # 必須チェックのため、マージできなくなる）。Actions の画面での名前は「[validate] デプロイ前検証」（最上位の name:）。
-# シェル版（templates/.github/workflows/wf-validate.yml）との違いは、yml の中のシェルを、すべて `sft ci <手順>` に移したこと
-# （手順の中身は src/core/ci-*.ts）。sf-tools は、git clone ではなく、force-* の sf-tools/package.json の版を npm で入れる。
+# 手順の中身は `sft ci <手順>`（src/core/ci-*.ts）。sf-tools は、force-* の sf-tools/package.json の版を npm で入れる。
 #
 # 【起動の条件】
 #   - pull_request の opened / synchronize / reopened / edited。マージ先のブランチは問わない
@@ -17,7 +16,7 @@
 #   1. 対象ファイル確認（check-branch）: sft ci check-branch。デプロイ対象があるかを判定し、出力 skip を返す。常に実行する
 #   2. デプロイ検証（validate）: check-branch のあと（needs）。skip が true のときは、スキップされる
 #   ジョブ名「対象ファイル確認」「デプロイ検証」は、ブランチ保護（Ruleset protect-main / protect-staging）の必須チェック
-#   （名前の正本は lib/project.sh の required_status_check_names）。ジョブ名（name:）を変えると、PR をマージできなくなる。
+#   （名前の正本は sf-tools の src/core/branches.ts の requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。
 #   スキップされたジョブは、必須チェックとしては成功として扱われる
 #
 # 【処理の流れ】

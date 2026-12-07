@@ -83,7 +83,7 @@ export async function runRelease(args: readonly string[], box: Toolbox, deps: Re
   }
   const extra = json ? ["--json"] : [];
 
-  log("HEADER", "リリース・検証処理を開始します (sf-release)");
+  log("HEADER", "リリース・検証処理を開始します (sft release)");
   const version = await box.run("sf", ["--version"]).catch(() => null);
   if (version === null || version.code !== 0) return die("sf（Salesforce CLI）を動かせません。npm 版の sf が必要です。");
 

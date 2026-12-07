@@ -146,7 +146,7 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
   const temp = deps.makeTempDir();
   const worktrees: string[] = [];
   try {
-    log("HEADER", "一方通行のリリースを確かめます (sf-promote-check)");
+    log("HEADER", "一方通行のリリースを確かめます (sft ci promote-check)");
     // 表示用（--quick）は、固まらないよう、1 回の呼び出しに時間の上限を付ける（超えたら判断できない扱い）
     const limit = quick ? { timeoutMs: QUICK_CALL_MS } : undefined;
     const git = async (...a: string[]) => box.run("git", a, limit);

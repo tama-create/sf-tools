@@ -114,7 +114,7 @@ export function apexlogSummary(text: string | null, paint: Paint): { text: strin
   const warn = cleanText(kv.get("WARNING") ?? "");
   const lf = cleanText(kv.get("LAST_FETCH") ?? "");
   const last = /^\d{2}:\d{2}$/.test(lf) ? `・最後の取得 ${lf}` : "";
-  const took = kv.get("TAKEOVER") === "1" ? "・別の sf-start から引き継ぎ" : "";
+  const took = kv.get("TAKEOVER") === "1" ? "・別の sft から引き継ぎ" : "";
   const r = reason !== "" ? `（${reason}）` : "";
   switch (kv.get("STATE")) {
     case "collecting":

@@ -171,7 +171,7 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
   };
 
   try {
-    log("HEADER", "メタデータ同期（Salesforce -> Git）を開始します (sf-metasync)");
+    log("HEADER", "メタデータ同期（Salesforce -> Git）を開始します (sft metasync)");
     const version = await box.run("sf", ["--version"]).catch(() => null);
     if (version === null || version.code !== 0)
       throw new Stop(EXIT.failure, "sf（Salesforce CLI）を動かせません。npm 版の sf が必要です。");

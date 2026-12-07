@@ -97,7 +97,7 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
     if (!box.files.exists(bodyFile) || box.files.isDir(bodyFile)) return die(`PR の本文のファイルがない、または読めません: ${bodyFile}`);
   } else if (title !== null || bodyFile !== null) return die("--title・--body-file は、--create と一緒に指定してください。");
 
-  log("HEADER", "次のPR先を確認します (sf-pr)");
+  log("HEADER", "次のPR先を確認します (sft pr)");
   const sym = await box.run("git", ["symbolic-ref", "--short", "HEAD"]).catch(() => null);
   if (sym === null || sym.code !== 0 || sym.stdout.trim() === "") return die("現在のブランチを取得できません。");
   const current = sym.stdout.trim();

@@ -1,7 +1,7 @@
 # ==============================================================================
 # config/metasync-fingerprint.txt - 一覧（listMetadata）の指紋を取る種類の表（P1。設計 16 章）
 # ==============================================================================
-# lib/metasync.js の fingerprint（sf-metasync.sh の SF_METASYNC_FINGERPRINT=shadow）が読む。種類ごとに、組織の一覧
+# lib/metasync.js の fingerprint（sft metasync の SF_METASYNC_FINGERPRINT=shadow）が読む。種類ごとに、組織の一覧
 # （Node 直接の SOAP の listMetadata）から、件数・最新の更新日時・名前と更新日時のハッシュ（指紋）を作り、前回と比べる。
 # 書式: 1 行に「種類名 [キー=値 ...]」（空白区切り）。# で始まる行と空行は無視する。キー:
 #   dir=<フォルダ名>    : その種類の部品が、force-app/main/default の下のどのフォルダに入るか（影の比較で、計画の変更と、

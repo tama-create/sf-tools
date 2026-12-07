@@ -4,8 +4,8 @@
 # main の Salesforce 組織（エイリアス prod）の最新のメタデータを取得し、変更があれば、Git の main ブランチにコミットして push する
 # （Salesforce 組織の内容を正とする）。main の変更は、staging・develop のブランチへは伝播しない（一方通行の原則。
 # doc/one-way-promotion-design.md 3.7）。Actions の画面での名前は「[metasync] メタ同期」（最上位の name:）。
-# シェル版（templates/.github/workflows/wf-metasync.yml）との違い: sf-tools を git clone ではなく npm で入れ、
-# ログインを `sft ci select-org`・`sft ci login`、同期を `sft metasync` に替えた。
+# sf-tools は、force-* の sf-tools/package.json の版を npm で入れる。ログインは `sft ci select-org`・`sft ci login`、
+# 同期は `sft metasync`。
 #
 # 【起動の条件】
 #   - schedule: cron "0 0 * * 1-5"（UTC の月〜金 0:00 = 日本時間の月〜金 9:00。毎日 1 回。--full 付き）と、

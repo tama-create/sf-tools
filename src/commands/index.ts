@@ -1,6 +1,7 @@
 // サブコマンドの表。コマンドを足すときは、1 コマンド 1 ファイルで作り、ここに並べる
 import type { Command } from "../core/command.ts";
 import { commandLogged } from "../core/log-box.ts";
+import { toolVersions } from "../io/tool-versions.ts";
 import { adminCommand } from "./admin.ts";
 import { checkCommand } from "./check.ts";
 import { ciCommand } from "./ci.ts";
@@ -19,21 +20,23 @@ import { switchOrgCommand } from "./switch-org.ts";
 import { updateCliCommand } from "./update-cli.ts";
 import { versionCommand } from "./version.ts";
 
+const logged = (command: Command) => commandLogged(command, (box) => toolVersions(box.run));
+
 export const commands: readonly Command[] = [
   adminCommand,
-  commandLogged(checkCommand),
+  logged(checkCommand),
   ciCommand,
-  commandLogged(deployCommand),
+  logged(deployCommand),
   doctorCommand,
-  commandLogged(dryrunCommand),
+  logged(dryrunCommand),
   hookCommand,
   jobCommand,
   logCommand,
   metasyncCommand,
-  commandLogged(prCommand),
+  logged(prCommand),
   projectCommand,
-  commandLogged(pushCommand),
-  commandLogged(releaseCommand),
+  logged(pushCommand),
+  logged(releaseCommand),
   switchOrgCommand,
   updateCliCommand,
   versionCommand,

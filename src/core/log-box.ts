@@ -9,8 +9,10 @@
 //   - 毎日のコマンド（check・dryrun・deploy・release・push・pr）は commandLogged で、sf-tools/logs/<サブコマンド>.log に残す。
 //     書くのは、画面に出した行（標準出力・標準エラー）と、[CMD] の行と、終了コードだけ。外のコマンドの出力は書かない
 //     （画面に出さない応答には、接続の確認の中身など、形の分からない秘密がありうるため）
+//     失敗したとき（終了コードが 0・20 以外、または例外）は、最後に [ENV] の行（道具の版だけ）を足す（不具合の再現のため）
 
 import type { Command } from "./command.ts";
+import { EXIT } from "./exit-codes.ts";
 import { fileLine, type LogLevel, prefixLines, stripTermCodes, timestamp } from "./log-format.ts";
 import { maskSecrets } from "./mask.ts";
 import type { Toolbox } from "./toolbox.ts";
@@ -38,14 +40,35 @@ export function logEntry(ts: string, line: string): string | null {
   return fileLine(ts, level, level === "HEADER" ? text.trim() : text);
 }
 
-/** 実行のたびに sf-tools/logs/<サブコマンド>.log を書くコマンドにする。sf-tools/ のない場所と、pr --status（裏の判定）では書かない */
-export function commandLogged(command: Command): Command {
+/**
+ * 実行のたびに sf-tools/logs/<サブコマンド>.log を書くコマンドにする。sf-tools/ のない場所と、pr --status（裏の判定）では書かない。
+ * versions は、失敗したときに記録する、道具の版の 1 行（io/tool-versions.ts）
+ */
+export function commandLogged(command: Command, versions?: (box: Toolbox) => Promise<string>): Command {
   return {
     ...command,
-    run: (args, box) => {
+    run: async (args, box) => {
       if (!box.files.isDir("sf-tools") || args.includes("--status")) return command.run(args, box);
       const file = `sf-tools/logs/${command.name}.log`;
-      return command.run(args, fileLoggedBox(box, file, `sft ${command.name}`, { screenOnly: true, keep: true }));
+      const logged = fileLoggedBox(box, file, `sft ${command.name}`, { screenOnly: true, keep: true });
+      const writeVersions = async () => {
+        if (!versions) return;
+        // 版の確認にも、記録の書き込みにも失敗しうる。もとの結果は変えない
+        try {
+          box.files.appendText(file, `[${timestamp(box.clock.now())}] [ENV] ${maskSecrets(await versions(box))}\n`);
+        } catch {
+          // 記録は補助
+        }
+      };
+      let code: number;
+      try {
+        code = await command.run(args, logged);
+      } catch (e) {
+        await writeVersions();
+        throw e;
+      }
+      if (code !== 0 && code !== EXIT.needAnswer) await writeVersions();
+      return code;
     },
   };
 }

@@ -15,7 +15,7 @@ export async function runDeploy(args: readonly string[], box: Toolbox, deps: Rel
     log("ERROR", text);
     return EXIT.failure;
   };
-  log("HEADER", "強制デプロイを開始します (sf-deploy)");
+  log("HEADER", "強制デプロイを開始します (sft deploy)");
 
   const branch = await box.run("git", ["symbolic-ref", "--short", "HEAD"]).catch(() => null);
   if (branch === null || branch.code !== 0 || branch.stdout.trim() === "")

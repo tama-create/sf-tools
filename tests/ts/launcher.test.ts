@@ -31,7 +31,7 @@ test("掃除・git の状況・組織・デバッグログの表示", () => {
   assert.equal(targetOrg("壊れ"), "");
   assert.equal(apexlogState("A=1\nSTATE=starting\n"), "starting");
   assert.deepEqual(apexlogSummary("STATE=collecting\nEXPIRES_AT=18:00\nCOUNT_TODAY=3\nTAKEOVER=1\n", plain), {
-    text: "取得中 (18:00/3本)・別の sf-start から引き継ぎ",
+    text: "取得中 (18:00/3本)・別の sft から引き継ぎ",
     warn: "",
   });
   // 最後の取得（LAST_FETCH の HH:MM）。形が違えば出さない

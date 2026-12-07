@@ -527,7 +527,7 @@ async function summarize(box: Toolbox, deps: LogPullDeps, parsed: { max: number;
     const status = read(box, STATUS_F);
     const reason = kvGet(status, "STATE") === "stopped" ? kvGet(status, "REASON") : "";
     notes.push(
-      `sf-log の TraceFlag がありません（新しいログは出ません${reason !== "" ? `。理由: ${reason}` : ""}）。人に sft の起動か sft log start を頼んでください`,
+      `sft log の TraceFlag がありません（新しいログは出ません${reason !== "" ? `。理由: ${reason}` : ""}）。人に sft の起動か sft log start を頼んでください`,
     );
   }
   const exp = kvGet(read(box, STATUS_F), "EXPIRES");

@@ -172,9 +172,9 @@ export async function runLogStatus(
   const owners = read(".owners")
     .split("\n")
     .filter((l) => l !== "" && !l.startsWith("CLOSING=")).length;
-  out(`  持ち主（起動中の sf-start）: ${owners}`);
+  out(`  持ち主（起動中の sft）: ${owners}`);
   const auto = kvGet(read(".consent"), "AUTO");
-  out(`  自動（sf-start のとき）: ${auto === "" ? "まだ答えていません" : auto}`);
+  out(`  自動（ランチャーを開くとき）: ${auto === "" ? "まだ答えていません" : auto}`);
   if (files.exists(`${APEX_DIR}/.index`)) out(`  手元のログ: ${parseIndex(read(".index")).length} 本`);
   if (files.exists(`${APEX_DIR}/latest.md`)) out(`  最新の要約: ${APEX_DIR}/latest.md`);
 

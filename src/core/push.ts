@@ -109,7 +109,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     return false;
   };
 
-  log("HEADER", "カレント配下のコミット・プッシュを開始します (sf-push)");
+  log("HEADER", "カレント配下のコミット・プッシュを開始します (sft push)");
   log("INFO", `対象: ${branch}`);
 
   if (branch !== "main") {

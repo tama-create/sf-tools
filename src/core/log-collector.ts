@@ -212,7 +212,7 @@ export async function checkFlag(c: Collector): Promise<"ok" | "gone" | "yielded"
   return "gone";
 }
 
-/** 別の場所の sft・sf-start に引き継がれたので、取得をやめる。組織には書き込まない（相手の TraceFlag に触れない） */
+/** 別の場所の sft に引き継がれたので、取得をやめる。組織には書き込まない（相手の TraceFlag に触れない） */
 async function yieldTo(c: Collector, tf: string, other: string): Promise<void> {
   if (!(await c.deps.lock.take(LOCK_DIR, 50))) return;
   try {
@@ -229,13 +229,13 @@ async function yieldTo(c: Collector, tf: string, other: string): Promise<void> {
         BACKLOG: "",
         WARNING: "",
         TAKEOVER: "",
-        REASON: "別の場所の sft・sf-start に引き継がれたため",
+        REASON: "別の場所の sft に引き継がれたため",
       }),
     );
   } finally {
     c.deps.lock.drop(LOCK_DIR);
   }
-  c.quit = `別の場所の sft・sf-start（TraceFlag ${other}）に引き継がれたため、止まります`;
+  c.quit = `別の場所の sft（TraceFlag ${other}）に引き継がれたため、止まります`;
 }
 
 /** 自分の TraceFlag を、今から 2 時間に延ばす。延ばす前に、ID・種類を確かめる（人が置き換えたものを延ばさない） */

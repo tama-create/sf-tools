@@ -23,7 +23,7 @@ export const logCommand: Command = {
     { flag: "stop [-o ALIAS]", summary: "止める（自分が作った TraceFlag を消す。手元のログは残す）" },
     { flag: "summarize", summary: "手元の目録（logs/apex/.index）から、要約（logs/apex/latest.md）を作る" },
     { flag: "status", summary: "手元の記録と、組織の TraceFlag・ログの本数を表示する（読み取りのみ。-o ALIAS で組織を指定）" },
-    { flag: "auto on|off", summary: "sf-start のときに自動で取るか（logs/apex/.consent）を変える（-o ALIAS で組織を指定）" },
+    { flag: "auto on|off", summary: "ランチャーを開くときに自動で取るか（logs/apex/.consent）を変える（-o ALIAS で組織を指定）" },
     { flag: "--max N", summary: "要約に入れるログの数の上限（既定 50。超えたら新しいほうから）" },
     { flag: "--since 分", summary: "しおりを使わず、直近 N 分に始まったログを要約する" },
   ],

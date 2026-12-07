@@ -172,11 +172,8 @@ export async function ensureTraceFlag(
     // 準備のあいだに sft が終了していたら、引き継がない（使う人がいないのに、相手の取得を止めないため）
     if (!o.auto.ownerPresent()) throw new Stop(10, "sft が終了したため");
     const d = await sf(box, ["data", "delete", "record", "--sobject", "TraceFlag", "--record-id", other.id, ...base]);
-    if (!d.ok && !isGone(errName(d.json)))
-      throw new Stop(1, `別の sft・sf-start のログ設定を消せないため、引き継げません（${errName(d.json)}）`);
-    box.output.err(
-      `[WARNING] 別の場所の sft・sf-start のログ設定（${other.id}・期限 ${other.expires}）を引き継ぎました。あちらの取得は止まります。`,
-    );
+    if (!d.ok && !isGone(errName(d.json))) throw new Stop(1, `別の sft のログ設定を消せないため、引き継げません（${errName(d.json)}）`);
+    box.output.err(`[WARNING] 別の場所の sft のログ設定（${other.id}・期限 ${other.expires}）を引き継ぎました。あちらの取得は止まります。`);
   } else if (other) {
     const err = (l: string) => box.output.err(l);
     err("[WARNING] このユーザーに、ほかの USER_DEBUG の TraceFlag があります（設定画面などで作られた、このユーザーのログの設定です）。");

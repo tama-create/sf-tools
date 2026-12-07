@@ -46,7 +46,7 @@
 | 仕組み | 場所と要点 |
 |---|---|
 | 終了コード | `exit-codes.ts`: 0 成功・1 失敗・20 AI 操作の確認待ち・130 中断 |
-| ログ | `logger.ts`・`log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ。`logger.ts` の `createLogger`（`error.log`・`[ENV]`）は、いまはどのコマンドも使っていない |
+| ログ | `logger.ts`・`log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ（失敗時は `[ENV]` の版の行も）。`logger.ts` の `createLogger`（`error.log`・`[ENV]`）は、いまはどのコマンドも使っていない |
 | 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
 | 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`ui/keys.ts` |

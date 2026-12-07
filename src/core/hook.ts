@@ -14,7 +14,7 @@ export type HookDeps = {
 
 /** pre-commit: ターゲットファイルを検証して、エラーならコミットを中止する */
 export function runPreCommit(box: Toolbox, deps: HookDeps): number {
-  box.output.err("[HEADER] コミット前チェックを開始します (sf-hook pre-commit)");
+  box.output.err("[HEADER] コミット前チェックを開始します (sft hook pre-commit)");
   box.output.err("[INFO] ターゲットファイルを検証します。");
   if (runCheck([], box, deps.capability()) !== 0) {
     box.output.err("[ERROR] ターゲットファイルの検証に失敗しました。コミットを中止します。");
@@ -40,7 +40,7 @@ export async function runPrePush(box: Toolbox, deps: HookDeps): Promise<number> 
     return EXIT.failure;
   };
   const git = (...a: string[]) => box.run("git", a).catch(() => ({ code: 1, stdout: "", stderr: "", output: "" }));
-  log("HEADER", "main 同期チェックを開始します (sf-hook pre-push)");
+  log("HEADER", "main 同期チェックを開始します (sft hook pre-push)");
 
   const refs = await deps.readPushRefs();
   const sym = await git("symbolic-ref", "-q", "--short", "HEAD");

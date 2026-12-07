@@ -134,3 +134,25 @@ test("毎日のコマンドの記録は、前回までを残して追記する�
   q.output.err("[INFO] b");
   assert.equal((t.files.get("sf-tools/logs/x.log") ?? "").match(/sft x を開始しました/g)?.length, 1);
 });
+
+test("失敗したときだけ、道具の版の 1 行（[ENV]）を残す。成功と確認待ち（20）では残さない", async () => {
+  for (const [code, expected] of [
+    [0, false],
+    [20, false],
+    [1, true],
+  ] as const) {
+    const t = fakeToolbox();
+    t.files.set("sf-tools/config/branches.txt", "main\n");
+    const command: Command = {
+      name: "push",
+      summary: "",
+      options: [],
+      users: ["human"],
+      exitCodes: [],
+      questions: [],
+      run: async () => code,
+    };
+    assert.equal(await commandLogged(command, async () => "git 2 | node v24").run([], t.box), code);
+    assert.equal((t.files.get("sf-tools/logs/push.log") ?? "").includes("[ENV] git 2 | node v24"), expected, `終了コード ${code}`);
+  }
+});

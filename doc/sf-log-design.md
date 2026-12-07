@@ -1,5 +1,7 @@
 # sf-log.sh 設計書（AI の開発サイクル用のデバッグログ取得）
 
+> **注記（2026-12-07・TypeScript 版への切り替え）:** 本書はシェル版の時代に書いた設計です。本文のコマンド名・ファイル名・テスト名は、シェル版のままで、シェルのファイルは削除しました。**実装の正本は `src/`（各ファイルの冒頭コメントに、移し元と今の仕様がある）**で、食い違うときはコードが正です。決まりと判断の理由は、引き続き参照します。
+
 > **ステータス: 実装済み（第 3 段まで。2026-11-23）。** `bin/sf-log.sh`（`begin`・`start`・`pull`・`stop`・`status`・`auto`・`collect`・`leave`）・`lib/apexlog.js`・`sf-start.sh` とランチャー（当時の `bin/sf-launcher.sh`。2026-11-28 に `phases/start/launcher.sh` へ移した）とのつなぎを実装した（テスト: `tests/test_sf-log.sh`・`tests/test_apexlog-js.sh`・`tests/test_sf-start.sh`・`tests/test_sf-launcher.sh`）。実機（Windows の Git Bash・開発用の Developer Edition）では、手動の段と取得役を確かめた。sf-start からの自動の流れの実機確認と、macOS・Linux での確認は、まだ（13.1）。
 > 経緯: 2026-11-21 に、旧設計（`sf-logwatch.sh`。10 秒ごとに見張り、Ctrl+C で止める、人が見る道具）を、AI が読む前提で作り直し、Codex のレビュー（4 回。8・7・3・0 件）を反映した。2026-11-22 に、TAMAさんの提案で、**ランチャーの起動中は裏で自動で取り続ける方式**を主な使い方にした（2 章）。
 > 下のコード片は、設計の段階の下書き。実装するときは、12 章の規約に合わせて書き直す。

@@ -1,5 +1,7 @@
 # 段階（tier）の増減 設計書
 
+> **注記（2026-12-07・TypeScript 版への切り替え）:** 本書はシェル版の時代に書いた設計です。本文のコマンド名・ファイル名・テスト名は、シェル版のままで、シェルのファイルは削除しました。**実装の正本は `src/`（各ファイルの冒頭コメントに、移し元と今の仕様がある）**で、食い違うときはコードが正です。決まりと判断の理由は、引き続き参照します。
+
 > **ステータス: 実装済み（2026-11-22。development へ未反映・rr 待ち）。** 設計の正本は本書、処理の流れの正本は各スクリプトの冒頭コメント（`phases/init/remove_tier.sh`・`add_tier.sh`・`status.sh`・`lib/project.sh` の `get_tier_list`・3 つの workflow）。
 > 目的: `sf-tools/config/branches.txt` を、段階（main / staging / develop）の**唯一のスイッチ**にする。行を足せば段階が動き、消せば止まる。減らすための `sf-project.sh --remove-tier` を作る（足すための `--add-tier` は既存）。
 > きっかけ: TAMAさんが、検証環境（force-test-win・force-test-mac）を 3 段階から 2 段階にして、develop の組織を開発用（AI の開発サイクル。`doc/sf-log-design.md`）に回したい。セットアップのやり直しなしに、増やしたり減らしたりできる設計にしたい。

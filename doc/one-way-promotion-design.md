@@ -1,5 +1,7 @@
 # 一方通行のリリース（develop → staging → main） 設計書
 
+> **注記（2026-12-07・TypeScript 版への切り替え）:** 本書はシェル版の時代に書いた設計です。本文のコマンド名・ファイル名・テスト名は、シェル版のままで、シェルのファイルは削除しました。**実装の正本は `src/`（各ファイルの冒頭コメントに、移し元と今の仕様がある）**で、食い違うときはコードが正です。決まりと判断の理由は、引き続き参照します。
+
 > **ステータス: 設計は Codex のレビュー 4 回で承認（2026-11-26。9 章）。実装済み（2026-11-26。development。rr 待ち）。** 実装の正本は、`bin/sf-promote-check.sh`・`lib/manifest.sh`・`bin/sf-pr.sh`・雛形の `wf-sequence.yml`・`wf-validate.yml`・`wf-release.yml` の冒頭コメント。e2e は `tests/e2e/run.sh`（印・伝播しないこと・削除も段階順）と `tests/e2e/scenario.sh one-way`（R1・R2・最後の守り）。既存の force-* への反映（`sf-update-workflows.sh` と `--remove wf-propagate.yml`）は、管理者が行う（5 章）。
 > 目的: 開発物は一方通行で、開発環境 → develop → staging → main と、**同じものを**順に上げる。この大原則（TAMAさん・2026-11-26）を、警告ではなく、**仕組みで破れないようにする**。
 > きっかけ: force-test-win の備品アプリ（JOB-EQL-1）で、develop・staging に段階を重ね、main を止めた。main には最後の段階の一覧だけが 1 回で出て、段階 1 のオブジェクトの本体が抜け、64 件の失敗になった（PR #18。本番は無変更）。順序の確認（wf-sequence）は警告だけで、tamashimon-org は無料プラン・非公開のため Ruleset も効かず、検証の途中でマージされた。

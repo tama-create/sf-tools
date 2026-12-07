@@ -46,7 +46,7 @@
 | 仕組み | 場所と要点 |
 |---|---|
 | 終了コード | `exit-codes.ts`: 0 成功・1 失敗・20 AI 操作の確認待ち・130 中断 |
-| ログ | `logger.ts`・`log-box.ts`。成否は終了コードで判断。失敗は `error.log` にも残す |
+| ログ | `logger.ts`・`log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ。`logger.ts` の `createLogger`（`error.log`・`[ENV]`）は、いまはどのコマンドも使っていない |
 | 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
 | 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`ui/keys.ts` |
@@ -178,5 +178,5 @@ Mac の実機と、Linux をクライアントとして使うことは、TypeScr
 - 手書きの静的な HTML（ビルドなし）。ページの一覧の正本は `site/assets/site.js` の `NAV`。
 - 見出しの番号は `site.js` が付けるので、手で書かない。階層を飛ばさない。
 - `main` に `site/` の変更が入ると、`pages.yml` が公開する（`https://tama-create.github.io/sf-tools/`）。
-- **リンク切れ・登録漏れ・実在しないコマンド名を調べる自動の検査は、今はない**（シェル版のテストと一緒に削除した）。直したら、ブラウザで開いて確かめる。
+- `tests/ts/site.test.ts` が、目次の登録漏れ・リンク切れ・シェル版の呼び方の残り・実在しない `sft` のサブコマンドを検査する。表示の崩れは、ブラウザで開いて確かめる。
 - 文書の階層の決まりは `doc/doc-style.md`。

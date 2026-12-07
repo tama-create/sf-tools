@@ -37,12 +37,15 @@ import { realToolbox } from "../../src/io/toolbox.ts";
 import { cleanupAll } from "./cleanup.ts";
 import { fixturePath, loadFixtureEnv, passGuard, realCleanupCtx } from "./context.ts";
 import { layoutTiers, nativePath, tierAvailable, tierUrl } from "./guards.ts";
-import { osLabel, recordLine, toolsBranch } from "./report.ts";
+import { findLatestProject, osLabel, recordLine, toolsBranch } from "./report.ts";
 import { Checker, formatElapsed } from "./run-core.ts";
+import { type HelloEnv, helloFlow } from "./run-hello.ts";
 import {
   detectLayout,
   freshStart,
   openRepo,
+  type ProjectInfo,
+  projectInfo,
   type RunCtx,
   type RunOpts,
   showCreateFailure,
@@ -119,8 +122,7 @@ export function parseRunArgs(argv: readonly string[]): ParsedArgs {
       message: "--layout は、新しくリポジトリを作るときだけ指定できます（--resume では、リポジトリの構成を自動で判定します）。",
     };
   if (opts.interrupt && opts.resume) return { kind: "error", message: "--interrupt は、新しくリポジトリを作るときだけ指定できます。" };
-  if (opts.resume || opts.interrupt)
-    return { kind: "error", message: "--resume・--interrupt は、まだ移植していません（シェル版: tests/e2e/run.sh）。" };
+  if (opts.interrupt) return { kind: "error", message: "--interrupt は、まだ移植していません（シェル版: tests/e2e/run.sh）。" };
   return { kind: "run", opts };
 }
 
@@ -225,6 +227,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   let cleanRc = 0;
   let layoutDetected = layout;
   let aliasesSaved = false;
+  const flaky = { count: 0 };
   try {
     err("[HEADER] sft の通し検証（e2e）を開始します (run.ts)");
     for (const l of [
@@ -247,29 +250,77 @@ export async function main(argv: readonly string[]): Promise<number> {
       throw new Error("sf のエイリアスの一覧を取得できません（実行前の状態を保存できないため、中断します）。");
     aliasesSaved = true;
 
-    // 1・2. 前掃除 → sft project create
-    const fresh = await freshStart(rc, opts, layout, tools);
-    const { info } = fresh;
-    err(`[INFO]   経過時間: ${formatElapsed(Date.now() - startMs)}（sft project create の終了）`);
+    // 1・2. 前掃除 → sft project create（--resume は、前回残したリポジトリを使い、Hello World の部分だけを行う）
+    let info: ProjectInfo;
+    let initRc = 0;
+    let initOut = "";
+    if (opts.resume) {
+      const latest = findLatestProject(rc.fs.listDir(nativePath(`${env.E2E_HOME_ROOT ?? ""}/${env.E2E_OWNER ?? ""}`)));
+      if (latest === null)
+        throw new Error(
+          `再開できる、前回のテスト用の作業フォルダがありません（${env.E2E_HOME_ROOT ?? ""}/${env.E2E_OWNER ?? ""}/e2e-日時）。`,
+        );
+      info = projectInfo(env, opts.withArgs, latest);
+      err(`[HEADER] 再開（--resume）: 前回残したテスト用リポジトリを使います（${info.repoFull}）`);
+      err("[INFO]   前掃除・sft project create は、行いません。Hello World の部分だけを、再実行します。");
+    } else {
+      const fresh = await freshStart(rc, opts, layout, tools);
+      info = fresh.info;
+      initRc = fresh.initRc;
+      initOut = fresh.initOut;
+      err(`[INFO]   経過時間: ${formatElapsed(Date.now() - startMs)}（sft project create の終了）`);
+    }
 
     // 3. 確認
     err("[HEADER] 確認");
-    await chk.chk(`sft project create が正常終了した（終了コード ${fresh.initRc}）`, () => fresh.initRc === 0);
-    if (fresh.initRc !== 0) showCreateFailure(rc, fresh.initOut);
-    if (fresh.initRc === 0) {
-      const { state } = openRepo(rc, info.repoFull);
+    if (!opts.resume) {
+      await chk.chk(`sft project create が正常終了した（終了コード ${initRc}）`, () => initRc === 0);
+      if (initRc !== 0) showCreateFailure(rc, initOut);
+    }
+    if (initRc === 0) {
+      const { repo, state } = openRepo(rc, info.repoFull);
+      if (opts.resume && !(await repo.gh.gh(["repo", "view", info.repoFull, "--json", "name"])))
+        throw new Error(`再開できるリポジトリがありません: ${info.repoFull}`);
       layoutDetected = await detectLayout(state);
       const tiers = tiersOf(layoutDetected);
       err(`[INFO]   リポジトリの構成: ${layoutDetected} 層（${tiers.join(" ")}）`);
-      await chk.chk(`指定した層数（${layout} 層）のとおりに、ブランチができた`, () => layoutDetected === layout);
-      await verifyBasics(rc, chk, state, tools, tiers);
-      await verifyAdmin(rc, chk, state, info, fresh.initOut, opts, nativePath);
-      const logs = [
-        { name: "sft-create の出力", text: rc.readFile(fresh.initOut) },
-        { name: "sft-create-rerun の出力", text: rc.readFile(`${tmp}/sft-create-rerun.out`) },
-      ];
-      await verifyNoLeaks(rc, chk, logs);
-      err("[INFO] GitHub Actions の確認・--add-tier の確認は、まだ移植していません（シェル版: tests/e2e/run.sh）。");
+      for (const t of tiers)
+        if (!tierAvailable(env, t))
+          throw new Error(
+            `リポジトリは ${layoutDetected} 層ですが、${t} の組織が、鍵一式にありません（bootstrap.ts --add-orgs で追加してください）。`,
+          );
+      if (!opts.resume) {
+        await chk.chk(`指定した層数（${layout} 層）のとおりに、ブランチができた`, () => layoutDetected === layout);
+        await verifyBasics(rc, chk, state, tools, tiers);
+        await verifyAdmin(rc, chk, state, info, initOut, opts, nativePath);
+        const logs = [
+          { name: "sft-create の出力", text: rc.readFile(initOut) },
+          { name: "sft-create-rerun の出力", text: rc.readFile(`${tmp}/sft-create-rerun.out`) },
+        ];
+        await verifyNoLeaks(rc, chk, logs);
+      }
+      if (opts.noActions) err("[INFO] GitHub Actions の実行確認を省略しました（--no-actions）。");
+      else {
+        err(`[INFO] GitHub Actions を実行します（各待ち: 最大 ${env.E2E_WF_TIMEOUT ?? "1200"} 秒）...`);
+        // 実行の ID が、同じ時刻の別の実行と重ならないよう、ジョブ名は、毎回、時刻付きの別の名前にする
+        const d = new Date();
+        const hms = `${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
+        const h: HelloEnv = {
+          rc,
+          chk,
+          repo,
+          state,
+          info,
+          opts,
+          tiers,
+          elapsed: (label) => err(`[INFO]   経過時間: ${formatElapsed(Date.now() - startMs)}（${label}）`),
+          flaky,
+          jobRelease: `e2e-hello-${hms}`,
+          jobDelete: `e2e-hello-delete-${hms}`,
+        };
+        await helloFlow(h, opts.resume);
+      }
+      err("[INFO] --add-tier の確認は、まだ移植していません（シェル版: tests/e2e/run.sh）。");
     }
 
     // 4. 後掃除

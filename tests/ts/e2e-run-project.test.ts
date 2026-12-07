@@ -35,7 +35,8 @@ test("オプションの誤り: 不明・--layout の値・移植前のオプシ
   assert.match(msg(["--bad"]), /不明なオプション/);
   assert.match(msg(["--layout"]), /1・2・3/);
   assert.match(msg(["--layout", "4"]), /1・2・3 のいずれかです: 4/);
-  assert.match(msg(["--resume"]), /まだ移植していません/);
+  assert.match(msg(["--resume", "--layout", "2"]), /新しくリポジトリを作るときだけ/);
+  assert.equal(parseRunArgs(["--resume"]).kind, "run");
   assert.match(msg(["--interrupt"]), /まだ移植していません/);
 });
 

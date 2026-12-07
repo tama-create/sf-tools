@@ -151,7 +151,7 @@ export async function execSft(
     },
     onChunk: (text) => {
       ctx.appendFile(outFile, text);
-      if (options.tee === true) process.stderr.write(text);
+      if (options.tee !== false) process.stderr.write(text); // 既定は、画面にも流す（動いている様子を見せる。sft の出力は、秘密の値を伏せてある）
     },
   });
   let result: Awaited<typeof running> | null = null;

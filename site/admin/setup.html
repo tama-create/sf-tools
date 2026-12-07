@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>新規プロジェクトの作成（sf-project） | sf-tools ドキュメント</title>
-<meta name="description" content="sf-project.sh で、新しい force-* プロジェクトを GitHub と Salesforce につなげて作る手順。">
+<title>新規プロジェクトの作成（sft project create） | sf-tools ドキュメント</title>
+<meta name="description" content="sft project create で、新しい force-* プロジェクトを GitHub と Salesforce につなげて作る手順。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-root="../">
@@ -13,8 +13,8 @@
 <nav id="side" aria-label="目次"></nav>
 <main id="doc" class="doc">
 
-<h1>🏗️ 新規プロジェクトの作成（sf-project）</h1>
-<p class="lead">新しい Salesforce プロジェクトを、一から立ち上げます。<code>sf-project.sh</code> が、画面の案内に沿って、必要な準備をまとめて行います。GitHub のリポジトリの作成、Salesforce 組織への接続、ブランチの構成、認証情報の登録、ブランチ保護の設定です。あなたが行うのは、画面に出る質問に答えることと、ブラウザでの数回の操作だけです。</p>
+<h1>🏗️ 新規プロジェクトの作成（sft project create）</h1>
+<p class="lead">新しい Salesforce プロジェクトを、一から立ち上げます。<code>sft project create</code> が、画面の案内に沿って、必要な準備をまとめて行います。GitHub のリポジトリの作成、Salesforce 組織への接続、ブランチの構成、認証情報の登録、ブランチ保護の設定です。あなたが行うのは、画面に出る質問に答えることと、ブラウザでの数回の操作だけです。</p>
 
 <div class="box warn">
   <div class="title">この作業が、全員の出発点です。開発者は、これが終わるまで、何もできません</div>
@@ -22,18 +22,18 @@
 </div>
 <figure class="diagram">
   <div class="flow">
-    <div class="node admin"><span class="who">🔑 あなた（管理者）</span><strong>sf-project.sh</strong><small>リポジトリ・組織の接続・設定を、まとめて作る（30〜60 分）</small></div>
+    <div class="node admin"><span class="who">🔑 あなた（管理者）</span><strong>sft project create</strong><small>リポジトリ・組織の接続・設定を、まとめて作る（30〜60 分）</small></div>
     <div class="arrow">→</div>
     <div class="node ok"><span class="who">✅ できあがり</span><strong>開発者に連絡</strong><small>force-XXXX の名前を知らせる</small></div>
     <div class="arrow">→</div>
-    <div class="node dev"><span class="who">💻 開発者</span><strong>使い始める</strong><small>sf-job.sh で始めて、ランチャーで進める</small></div>
+    <div class="node dev"><span class="who">💻 開発者</span><strong>使い始める</strong><small>sft job で始めて、ランチャーで進める</small></div>
   </div>
   <figcaption>左から右へ、順番に進みます。左が終わるまで、右には進めません。</figcaption>
 </figure>
 
 <div class="box admin">
   <div class="title">管理者専用です</div>
-  <p>実行すると、赤い警告ボックスが表示され、続けてよいかを確認されます。続けて、GitHub CLI（<code>gh</code>）にログインしているユーザーが、リポジトリのオーナー本人か、オーナーの組織の有効な管理者かを確かめます（違えば、そこで止まります）。Windows では、<strong>Git Bash</strong> で実行してください（PowerShell やコマンドプロンプトでは動きません）。</p>
+  <p>実行すると、赤い警告ボックスが表示され、続けてよいかを確認されます。続けて、GitHub CLI（<code>gh</code>）にログインしているユーザーが、リポジトリのオーナー本人か、オーナーの組織の有効な管理者かを確かめます（違えば、そこで止まります）。Windows は Windows Terminal か VS Code のターミナルで実行してください（Token の入力があるため、Git Bash の窓は使わないでください）。</p>
 </div>
 
 <div class="box">
@@ -41,7 +41,7 @@
   <ul>
     <li>⏱️ 目安は、<strong>30〜60 分</strong>です（ブラウザでの作業と、Salesforce の反映待ちを含みます）。</li>
     <li><strong>途中で止まっても大丈夫です。</strong>もう一度、同じように実行すれば、続きから再開できます（<a href="#resume">途中で止まったとき</a>）。</li>
-    <li><strong>セットアップ中は、Ctrl+C が効きません。</strong>やめたいときは、入力を求められたところで <code>q</code> を押します。どうしても止めたいときは、ターミナルを閉じます（画面にも、そう表示されます）。どちらの場合も、あとで、続きから再開できます。</li>
+    <li>やめたいときは、入力を求められたところで <code>q</code> を押します。あとで、続きから再開できます。</li>
   </ul>
 </div>
 
@@ -50,18 +50,18 @@
 <table>
   <thead><tr><th>用意するもの</th><th>内容</th></tr></thead>
   <tbody>
-    <tr><td><strong>ツール</strong></td><td>Git（Git Bash）・GitHub CLI・Node.js / npm・Salesforce CLI（<strong>npm 版</strong>）・VS Code・Slack。入れ方は、<a href="../guide/install.html">前提条件とインストール</a>にあります。VS Code で開発する場合の拡張機能は、開発者の前提です（同じページに書いています）。</td></tr>
-    <tr><td><strong>GitHub</strong></td><td>リポジトリのオーナー（個人のアカウント、または GitHub の組織）を決めておきます。GitHub CLI には、<strong>オーナー本人か、その組織の管理者</strong>のアカウントでログインしておきます（<code>gh auth login</code>。ログインしていなければ、ステップ 1 で、ログインの画面が出ます）。ブラウザでも、同じアカウントでログインしておきます（Token の作成で使います）</td></tr>
+    <tr><td><strong>ツール</strong></td><td>Git・GitHub CLI・Node.js 24 以上 / npm・Salesforce CLI（<strong>npm 版</strong>）・VS Code・Slack と、<code>sft</code>（<code>npm install -g @tama-create/sf-tools@next</code>）。入れ方は、<a href="../guide/install.html">前提条件とインストール</a>にあります。VS Code で開発する場合の拡張機能は、開発者の前提です（同じページに書いています）。</td></tr>
+    <tr><td><strong>GitHub</strong></td><td>リポジトリのオーナー（個人のアカウント、または GitHub の組織）を決めておきます。GitHub CLI には、<strong>オーナー本人か、その組織の管理者</strong>のアカウントでログインしておきます（<code>gh auth login</code>。ログインしていなければ、ステップ 1 で止まります）。ブラウザでも、同じアカウントでログインしておきます（Token の作成で使います）</td></tr>
     <tr><td><strong>Salesforce</strong></td><td>つなげる組織（本番・Sandbox・Developer Edition など）と、その組織のシステム管理者のアカウント。組織の数は、選ぶブランチの構成で決まります（1〜3 組織。<a href="#in-branch">ブランチの構成</a>）</td></tr>
-    <tr><td><strong>Slack</strong></td><td>通知先にする、<strong>このプロジェクトを使う全員が参加している共有チャンネル</strong>。<code>sf-project</code> は、チャンネルを作りません。Slack で、先に作っておいてください（既存のチャンネルでも構いません）</td></tr>
+    <tr><td><strong>Slack</strong></td><td>通知先にする、<strong>このプロジェクトを使う全員が参加している共有チャンネル</strong>。<code>sft project create</code> は、チャンネルを作りません。Slack で、先に作っておいてください（既存のチャンネルでも構いません）</td></tr>
   </tbody>
 </table>
 
 <h2 id="run">実行する</h2>
-<p>リポジトリの名前は、<strong><code>force-XXXX</code></strong> の形です（<code>force-</code> は固定で、<code>XXXX</code> は管理者が決めます）。<strong>作業フォルダ</strong>（置く場所は自由です。おすすめは、<code>~/sf</code> のような短い名前）で、実行します。</p>
+<p>リポジトリの名前は、<strong><code>force-XXXX</code></strong> の形です（<code>force-</code> は固定で、<code>XXXX</code> は管理者が決めます）。<strong>作業フォルダ</strong>（置く場所は自由です。おすすめは、<code>C:\sf</code> のような短い名前）で、実行します。</p>
 <pre><code>cd {作業フォルダ}
-sf-project.sh                                          # 対話: オーナーを選び、XXXX を入力
-sf-project.sh --owner my-org --project acme            # オーナーと XXXX を引数で指定 → my-org/force-acme</code></pre>
+sft project create                                     # 対話: オーナーを選び、XXXX を入力
+sft project create --owner my-org --project acme       # オーナーと XXXX を引数で指定 → my-org/force-acme</code></pre>
 <p>引数で指定すると、オーナーと XXXX の質問が出ません（開始画面や、各ステップの質問は、同じように出ます）。対話では、次のように聞かれます。</p>
 <pre><code>  GitHub のオーナー: my-org（gh のログインから取得）
 
@@ -111,9 +111,9 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
 <table>
   <thead><tr><th>ステップ</th><th>何をするか</th><th>あなたの操作</th></tr></thead>
   <tbody>
-    <tr><td>1. 準備の確認</td><td>必要なツール（<code>git</code>・<code>gh</code>・<code>node</code>・<code>npm</code>・<code>sf</code>・<code>code</code>）があるかと、<strong>Java 17 以上</strong>（VS Code の Apex 拡張の要件。環境変数 <code>JAVA_HOME</code> で確認します）と、<strong>VS Code の Salesforce 拡張機能</strong>が入っているか、GitHub CLI へのログインを確かめます。足りないものは、まとめて案内したうえで、止まります（開発者と同じ環境をそろえてから、始めるためです。直し方は、<a href="troubleshooting.html#dev-java">困ったときの節</a>）。GitHub CLI にログインしていなければ、ログインの画面を出します</td><td>なし（ログインしていなければ、ログイン）</td></tr>
-    <tr><td>2. プロジェクトの確認</td><td>作るリポジトリの名前と、管理者用のクローンの場所を表示して、確認します（Y/N/q。<code>N</code> か <code>q</code> で中断します）。使う sf-tools の版（<a href="#in-env">配布版か開発版か</a>）を選びます</td><td>確認と選択</td></tr>
-    <tr><td>3. リポジトリの作成</td><td>GitHub に、<strong>非公開（Private）</strong>のリポジトリを作って、管理者用フォルダにクローンします。sf-tools の雛形（設定ファイル・ワークフロー）をコピーして、Git のフック（コミット・プッシュの前に動くチェック）を入れます</td><td>なし</td></tr>
+    <tr><td>1. 準備の確認</td><td>必要なツール（<code>git</code>・<code>gh</code>・<code>node</code>・<code>npm</code>・<code>sf</code>・<code>code</code>）があるかと、<strong>Java 17 以上</strong>（VS Code の Apex 拡張の要件。環境変数 <code>JAVA_HOME</code> で確認します）と、<strong>VS Code の Salesforce 拡張機能</strong>が入っているか、GitHub CLI へのログインを確かめます。足りないものは、まとめて案内したうえで、止まります（開発者と同じ環境をそろえてから、始めるためです。直し方は、<a href="troubleshooting.html#dev-java">困ったときの節</a>）。GitHub CLI にログインしていなければ、案内して止まります（<code>gh auth login</code> のあと、もう一度実行します）</td><td>なし</td></tr>
+    <tr><td>2. プロジェクトの確認</td><td>作るリポジトリの名前と、管理者用のクローンの場所を表示して、確認します（Y/N/q。<code>N</code> か <code>q</code> で中断します）。「sf-tools の版」の質問では <a href="#in-env">1（配布版）</a>を選びます</td><td>確認と選択</td></tr>
+    <tr><td>3. リポジトリの作成</td><td>GitHub に、<strong>非公開（Private）</strong>のリポジトリを作って、管理者用フォルダにクローンします。sf-tools の雛形（設定ファイル・ワークフロー）をコピーし、使っている sf-tools の版を固定して、Git のフック（コミット・プッシュの前に動くチェック）を入れます</td><td>なし</td></tr>
     <tr><td>4. ブランチの構成</td><td>変更を、段階的に確かめて、最後の段階（<code>main</code>）に出す流れ（<a href="#in-branch">ブランチの構成</a>）を選びます。GitHub のブランチは、ステップ 7 で作ります</td><td>選択</td></tr>
     <tr><td>5. GitHub の Token</td><td>自動で動くワークフローが、リポジトリを更新するための Token（PAT）を確かめて、Secret <code>PAT_TOKEN</code> に登録します</td><td>ブラウザで発行して、貼り付ける</td></tr>
     <tr><td>6. Slack の通知</td><td>ワークフローの結果を、Slack に通知するための設定をします（Secret <code>SLACK_BOT_TOKEN</code>・Variable <code>SLACK_CHANNEL_ID</code>）</td><td>ブラウザと Slack での操作</td></tr>
@@ -124,26 +124,21 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
 </table>
 <p>終わると、完了の画面に、次の 5 つが表示されます。</p>
 <ol>
-  <li>開発を始めるときに実行するコマンド（作業フォルダで <code>sf-job.sh</code>）</li>
+  <li>開発を始めるときに実行するコマンド（作業フォルダで <code>sft job</code>）</li>
   <li>リポジトリの URL</li>
   <li><strong>管理者用フォルダ</strong>の場所と、ブランチ（<a href="#admin-folder">admin フォルダと admin ブランチ</a>）</li>
   <li>動作の確認の結果（あとにしたときは、あとで確かめる方法）</li>
   <li>最初のメタデータの同期の結果（<a href="#metasync">最初のメタデータの同期</a>）</li>
 </ol>
 <div class="box">
-  <div class="title">sf-tools が古いときは、自動でやり直します</div>
-  <p>開始画面で、<code>~/sf-tools</code> が GitHub の最新より遅れていないかを確かめます。古いときは、「sf-tools を更新しますか？」（Y/N/q）と聞かれます。<code>Y</code> で更新すると、<strong>更新した sf-tools で、自動的に、はじめから（警告と確認から）実行し直します</strong>。もう一度実行する必要は、ありません。<code>N</code> なら、更新せずに続けます。<code>~/sf-tools</code> に、まだ送っていない変更があるときは、更新せずに続けます。</p>
+  <div class="title">使う版は、いま入れている <code>sft</code> の版です</div>
+  <p>作るプロジェクトには、実行した <code>sft</code> の版が固定されます。新しい版で作りたいときは、先に <code>npm install -g @tama-create/sf-tools@next</code> で入れ直してください。途中で版を変えると、続きからの再開はできません（最初からやり直します）。</p>
 </div>
 
 <h2 id="inputs">入力する項目</h2>
 
-<h3 id="in-env">sf-tools の版（通常は「1. 配布版」）</h3>
-<p>ステップ 2 で、2 つの選択肢が出ます。これは、Salesforce の組織の話ではなく、「<strong>どの版の sf-tools を、このプロジェクトの自動処理に使うか</strong>」の選択です。（用語集の「段階」「環境」（develop / staging / main）とは、別のものです。）</p>
-<ul>
-  <li><strong>1. 配布版（main）（通常は、こちら）:</strong> GitHub Actions が、sf-tools の <code>main</code>（リリース済みの版）を使います。</li>
-  <li><strong>2. 開発版（development）:</strong> <strong>sf-tools の開発者だけ</strong>が使います。リリース前の、未検証のコード（<code>development</code>）が使われます。選ぶと、警告と確認（Y/N/q）が出ます（<code>N</code> で選び直し）。開発版を選んだときだけ、GitHub の Variable <code>SF_TOOLS_BRANCH</code>（<code>development</code>）を登録します。</li>
-</ul>
-<p>選んだ版と、手元の <code>~/sf-tools</code> のブランチが違うときは、警告が出て、続けるかを聞かれます（Y/N/q。<code>N</code> か <code>q</code> で中断）。</p>
+<h3 id="in-env">「sf-tools の版」の質問（1 を選ぶ）</h3>
+<p>ステップ 2 で、「1. 配布版（main）」と「2. 開発版（development）」の選択肢が出ます。<strong>1 を選んでください。</strong>この質問は以前の作りの名残で、いまの版では、実行する sf-tools の版には影響しません（版は、上の説明のとおり固定されます）。次の版で、質問そのものをなくします。</p>
 
 <h3 id="in-branch">ブランチの構成（3 / 2 / 1 階層）</h3>
 <p>ステップ 4 で、段階の数を、番号で選びます（<code>q</code> で中断）。段階ごとに、ブランチと Salesforce の組織が 1 つずつ対応するので、選んだ数だけ、ステップ 8 で組織に接続します。</p>
@@ -163,7 +158,7 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
   <li><strong>どのアカウントで作るか:</strong> force-* のリポジトリの<strong>オーナー</strong>のアカウントです（組織のリポジトリなら、その組織の<strong>管理者</strong>）。作るアカウントは、実行の最初に表示されます。ブラウザで、別のアカウントにログインしているときは、切り替えてください。sf-tools の開発者のアカウントは、関係ありません。</li>
   <li><strong>作り方:</strong> ブラウザで、Token の作成ページが、自動で開きます（Note と Scopes は、入力済みです）。ページの一番下の「Generate token」を押して、表示された Token をコピーし、ターミナルに貼り付けます。「発行済みの Token があるか」は聞きません（Token の値は、作成した直後の 1 回しか表示されないためです）。保存してある Token があれば、それを貼り付けてもかまいません。</li>
   <li><strong>設定の内容:</strong> Note は <code>sf-metasync-{プロジェクト名}</code>（自動で表示）、Expiration は <code>No expiration</code>（期限なし）、Scopes は <code>repo</code>（全選択）と <code>workflow</code> です。</li>
-  <li><strong>貼り付けるとき:</strong> 文字の数だけ <code>*</code> が並びます（Token の中身は、画面に出ません）。Git Bash では、<strong>右クリック</strong>（または Shift+Insert）で貼り付けます。Enter を押すと、「N 文字を受け取りました（先頭: ghp_…）」と表示されるので、コピーできたかを確かめられます。</li>
+  <li><strong>貼り付けるとき:</strong> 文字の数だけ <code>*</code> が並びます（Token の中身は、画面に出ません）。Windows Terminal では、<strong>右クリック</strong>（または Ctrl+V）で貼り付けます。Enter を押すと、「N 文字を受け取りました（先頭: ghp_…）」と表示されるので、コピーできたかを確かめられます。</li>
   <li><strong>確認:</strong> Token が有効か、Classic の Token か、スコープ（<code>repo</code>・<code>workflow</code>）があるか、リポジトリの管理者の Token か、を GitHub に問い合わせて確かめます。違っていれば、理由と直し方が表示され、貼り直せます。貼り付けは、合計 3 回までです（3 回とも使えなければ、止まります。もう一度実行すると、このステップから再開できます）。Fine-grained の Token は、スコープを確かめられないので、使えません。</li>
   <li><strong>やめたいとき:</strong> <code>q</code> だけを入力して Enter を押すと、中断します。</li>
 </ul>
@@ -189,7 +184,7 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
   </li>
   <li>
     <p><strong>Bot をチャンネルに招待する</strong>（Slack で、手動で行います）</p>
-    <p>通知先のチャンネルで、次のコマンドを実行してから、ターミナルで Enter を押します。Bot がチャンネルにいないと、通知が届きません。<code>sf-project</code> は、招待されたかどうかを確かめないので、忘れずに行ってください。</p>
+    <p>通知先のチャンネルで、次のコマンドを実行してから、ターミナルで Enter を押します。Bot がチャンネルにいないと、通知が届きません。<code>sft project create</code> は、招待されたかどうかを確かめないので、忘れずに行ってください。</p>
     <pre><code>/invite @sf-notify-&lt;プロジェクト名&gt;</code></pre>
   </li>
 </ol>
@@ -203,16 +198,16 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
   <li><strong>ブランチ保護（Ruleset）:</strong> <code>main</code> と <code>staging</code> に、ルール（<code>protect-main</code>・<code>protect-staging</code>）を設定します。ブランチの構成に関係なく、両方を作ります。中身は、次のとおりです。
     <ul>
       <li>ブランチの削除と、強制プッシュ（履歴の書き換え）を禁止します。</li>
-      <li>PR をマージする前に、3 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。以前の sf-project で作ったプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
+      <li>PR をマージする前に、3 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。以前の版で作ったプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>
-  <li>無料プランの非公開リポジトリなどでは、ブランチ保護を設定できないことがあります。その場合は、警告が出て、先へ進みます（セットアップは止まりません）。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>--status</code></a> で、設定されているかを確かめられます。</li>
+  <li>無料プランの非公開リポジトリなどでは、ブランチ保護を設定できないことがあります。その場合は、警告が出て、先へ進みます（セットアップは止まりません）。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。</li>
 </ul>
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
 <p>JWT 認証は、パスワードの入力なしで、秘密鍵を使って Salesforce にログインする方法です。GitHub 上のワークフローが、自動でログインするために使います。</p>
-<p>使うのは、<strong>外部クライアントアプリ</strong>（Salesforce の側に作る、「このツールからのログインを許可する」という登録。Salesforce の推奨）です。アプリの作成は、<code>sf-project</code> が自動で行います（アプリの種類は、聞かれません。従来の接続アプリケーションは、Salesforce のサポート終了を前に、使わなくなりました）。</p>
+<p>使うのは、<strong>外部クライアントアプリ</strong>（Salesforce の側に作る、「このツールからのログインを許可する」という登録。Salesforce の推奨）です。アプリの作成は、<code>sft project create</code> が自動で行います（アプリの種類は、聞かれません。従来の接続アプリケーションは、Salesforce のサポート終了を前に、使わなくなりました）。</p>
 <p>はじめに、JWT 認証に使う<strong>秘密鍵と証明書</strong>を、この PC の <code>~/.sf-jwt/force-XXXX/</code>（<code>server.key</code>・<code>server.crt</code>）に作ります。前回の実行で作ったものが残っているときは、使い続けるかを聞かれます（Y/N/q）。</p>
 <ul>
   <li><code>Y</code>: そのまま使います（ふつうは、こちら）。</li>
@@ -236,7 +231,7 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
     <tr><td><strong>Secret</strong>（隠す）</td><td><code>SF_PRIVATE_KEY</code></td><td>秘密鍵（すべての段階で共通。毎回、上書きします）</td></tr>
     <tr><td><strong>Secret</strong>（隠す）</td><td><code>SF_CONSUMER_KEY_PROD</code> / <code>_STG</code> / <code>_DEV</code></td><td>段階ごとの、アプリのコンシューマー鍵</td></tr>
     <tr><td><strong>Variable</strong>（見えてよい）</td><td><code>SF_USERNAME_*</code> / <code>SF_INSTANCE_URL_*</code></td><td>段階ごとの、接続ユーザー名と、組織の URL</td></tr>
-    <tr><td><strong>Variable</strong>（見えてよい）</td><td><code>SF_ORG_ID_*</code> / <code>SF_ORG_NAME_*</code> / <code>SF_ORG_KIND_*</code> / <code>SF_ORG_CHECKED_*</code></td><td>組織の ID・名前・種類・確認した日時（<a href="maintenance.html#status"><code>--status</code></a> の表示用。組織の情報を読み取れたときだけ）</td></tr>
+    <tr><td><strong>Variable</strong>（見えてよい）</td><td><code>SF_ORG_ID_*</code> / <code>SF_ORG_NAME_*</code> / <code>SF_ORG_KIND_*</code> / <code>SF_ORG_CHECKED_*</code></td><td>組織の ID・名前・種類・確認した日時（<a href="maintenance.html#status"><code>sft project status</code></a> の表示用。組織の情報を読み取れたときだけ）</td></tr>
   </tbody>
 </table>
 <p>名前の末尾の <code>PROD</code> / <code>STG</code> / <code>DEV</code> は、段階の <code>main</code> / <code>staging</code> / <code>develop</code> を表します。くわしくは、<a href="secrets.html">認証情報</a>にあります。段階と組織の種類の関係は、<a href="maintenance.html#org">構成の変更と診断</a>でも説明しています。</p>
@@ -246,13 +241,13 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
 <ul>
   <li><strong>セットアップが終わると、Salesforce のメタデータが、すべて入った状態になります。</strong>GitHub の <code>main</code> にも、手元のクローンにも入ります（最初のコミットの <code>force-app</code> は、空のひな型です）。</li>
   <li>待つのは、最長 20 分です。時間切れのときは、実行を取り消します（あとの同期と重ならないようにするためです）。</li>
-  <li>同期に失敗しても（時間切れを含みます）、セットアップ自体は、成功のままです。完了の画面に、すぐ同期するためのコマンド（<code>gh workflow run wf-metasync.yml -R オーナー/force-XXXX</code>。終わったら、管理者用フォルダで <code>git pull origin main</code>）が出ます。何もしなくても、定期の同期（平日の 3 時間おき）で入ります。</li>
+  <li>同期に失敗しても（時間切れを含みます）、セットアップ自体は、成功のままです。完了の画面に、すぐ同期するためのコマンド（<code>gh workflow run wf-metasync.yml -R オーナー/force-XXXX</code>。終わったら、管理者用フォルダで <code>git pull origin main</code>）が出ます。何もしなくても、定期の同期（平日の 9・12・15・18 時）で入ります。</li>
 </ul>
 
 <h2 id="resume">途中で止まったとき（続きから）</h2>
 <div class="box ok">
   <div class="title">どこまで進んだかを、覚えておく必要はありません</div>
-  <p>止まったら、<strong>同じ作業フォルダで、もう一度 <code>sf-project.sh</code> を実行</strong>してください（同じオーナー・XXXX を選びます）。前回の状態が残っていれば、開始画面の確認のあとに、続きから再開する選択肢が出ます。</p>
+  <p>止まったら、<strong>同じ作業フォルダで、もう一度 <code>sft project create</code> を実行</strong>してください（同じオーナー・XXXX を選びます）。前回の状態が残っていれば、開始画面の確認のあとに、続きから再開する選択肢が出ます。</p>
 </div>
 <p>止まったときは、画面に「うまくいきませんでした」と、原因と、やり直しの方法が表示されます。ステップ 3 以降で止まったときは、止まったところ（内部の処理の単位の最初）から再開できます。ステップ 1・2 で止まったときは、保存された状態がないので、最初から始まります。</p>
 <pre><code>前回のセットアップは、「ブランチの構成」まで完了しています（2026-10-11 14:32）。（owner/force-xxx）
@@ -261,21 +256,21 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
     [2] 最初からやり直す（作成済みのリポジトリ・admin フォルダは、そのまま使います）
     [q] 中断</code></pre>
 <ul>
-  <li><strong>[1] 続きをやる:</strong> 保存してある入力内容（sf-tools の版・ブランチの構成など）を使って、失敗した所から再開します（最初の準備の確認は、毎回行います）。表示される名前（「GitHub の Token」など）は、内部の処理の単位の名前で、画面のステップの名前と少し違うことがあります（「設定ファイルの作成」「初回のコミット」など）。</li>
+  <li><strong>[1] 続きをやる:</strong> 保存してある入力内容（ブランチの構成など）を使って、失敗した所から再開します（最初の準備の確認は、毎回行います）。表示される名前（「GitHub の Token」など）は、内部の処理の単位の名前で、画面のステップの名前と少し違うことがあります（「設定ファイルの作成」「初回のコミット」など）。</li>
   <li><strong>[2] 最初からやり直す:</strong> 保存した状態を消して、最初から始めます。作成済みのリポジトリと <code>admin</code> フォルダは、削除せず、そのまま使います。設定は、上書きします（管理者用のクローンで、sf-tools の雛形と同じ名前のファイルを変えていたときは、雛形の内容に戻ります）。</li>
   <li><strong>[q] 中断:</strong> 何もせずに終わります。</li>
   <li><strong>Salesforce の接続は、段階ごとに、終わったことを記録します。</strong>途中（たとえば staging）で失敗しても、「続きをやる」では、終わった段階（main など）は飛ばして、残りの段階だけを実行します。ブラウザでのログインを、やり直さなくて済みます（登録した Secret が、いまもあるときだけ、飛ばします。秘密鍵を作り直したときは、すべての段階をやり直します）。</li>
   <li>GitHub に <code>main</code> を送ったと記録されているのに、GitHub に <code>main</code> が見つからないときは、続けずに止まります（記録と実際が食い違っているためです）。</li>
   <li>前回が最後まで終わっているときは、「セットアップが、すでに完了しています」と表示されます。次の 4 つから選べます。
     <ul>
-      <li>[1] いまの Salesforce の接続を見る（何も変更しません。<a href="maintenance.html#status"><code>--status</code></a> と同じ表示です）</li>
-      <li>[2] 動作を確認する（<a href="verify.html"><code>--verify</code></a>。Hello World を各段階にリリースして、削除します。約 20 分。確認が出ます）</li>
+      <li>[1] いまの Salesforce の接続を見る（何も変更しません。<a href="maintenance.html#status"><code>sft project status</code></a> と同じ表示です）</li>
+      <li>[2] 動作を確認する（<a href="verify.html"><code>sft project verify</code></a>。Hello World を各段階にリリースして、削除します。約 20 分。確認が出ます）</li>
       <li>[3] 最初からやり直す（作成済みのリポジトリは、そのまま使い、設定を上書きします）</li>
       <li>[q] 終了</li>
     </ul>
     別のリポジトリの状態が残っているときは、選択肢は出ず、最初から始まります。
   </li>
-  <li>同じ作業フォルダ・同じ XXXX の <code>sf-project.sh</code> を、同時に 2 つ動かすことはできません（あとから実行したほうは、「すでに実行中です」で止まります）。</li>
+  <li>同じ作業フォルダ・同じ XXXX の <code>sft project create</code> を、同時に 2 つ動かすことはできません（あとから実行したほうは、「すでに実行中です」で止まります）。</li>
   <li>完了済みのプロジェクトでは、<code>--resume N</code> と <code>--only N</code> は使えません（接続の処理などを、確認なしで、やり直さないためです）。</li>
   <li>進み具合は、<code>admin/.sf-init-XXXX.progress</code>（入力内容は <code>.sf-init-XXXX.env</code>）に記録されます。<strong>この 2 つのファイルは、最後まで終わると削除されます</strong>（途中で止まったときだけ、残ります）。終わっているかどうかは、クローンの <code>git config sf-tools.setup-complete</code> で判断します。</li>
   <li>リポジトリそのものを作り直したいときは、GitHub 上のリポジトリと <code>admin</code> フォルダを、手動で削除してから、実行します。</li>
@@ -285,8 +280,8 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
 
 <h3 id="admin-folder">admin フォルダと admin ブランチ</h3>
 <ul>
-  <li><strong><code>admin</code> フォルダは、削除せず、残してください。</strong>ワークフローの更新（<a href="workflows.html">sf-update-workflows</a>）・接続の確認（<a href="maintenance.html#status">--status</a>）・接続先の付け替え（<a href="maintenance.html#reconnect">--reconnect</a>）など、管理者のメンテナンスに使います。日々の開発には使いません（開発は、<code>sf-job.sh</code> の作業フォルダで行います）。</li>
-  <li><strong>管理者用のクローンは、セットアップの最後に、<code>admin</code> ブランチになります。</strong><code>main</code> から作って、GitHub にも <code>git push -u origin admin</code> で作ります（強制プッシュは、しません）。<code>main</code> は保護されたブランチなので、その上で作業しなくて済むようにするためです（<code>sf-update-workflows.sh</code> も、保護ブランチの上では、実行を断ります）。</li>
+  <li><strong><code>admin</code> フォルダは、削除せず、残してください。</strong>ワークフローの更新（<a href="workflows.html">update-workflows</a>）・接続の確認（<a href="maintenance.html#status">status</a>）・接続先の付け替え（<a href="maintenance.html#reconnect">reconnect</a>）など、管理者のメンテナンスに使います。日々の開発には使いません（開発は、<code>sft job</code> の作業フォルダで行います）。</li>
+  <li><strong>管理者用のクローンは、セットアップの最後に、<code>admin</code> ブランチになります。</strong><code>main</code> から作って、GitHub にも <code>git push -u origin admin</code> で作ります（強制プッシュは、しません）。<code>main</code> は保護されたブランチなので、その上で作業しなくて済むようにするためです（<code>sft project update-workflows</code> も、保護ブランチの上では、実行を断ります）。</li>
   <li>管理者の変更は、「<code>main</code> を取り込む → 変更する → プッシュ → PR」の順で、GitHub に反映します。<strong><code>admin</code> は、時間がたつと、<code>main</code> から遅れます。使う前に、<code>git pull origin main</code> で取り込んでください。</strong></li>
   <li><code>admin</code> ブランチがすでにあるときは、作り直さずに、切り替えるだけです（作業が消えることは、ありません）。ブランチを作れなかったとき、またはプッシュできなかったときは、完了の画面に案内が出ます。その案内どおりに、管理者用フォルダで、次のコマンドを実行してください。セットアップ自体は、成功のままです。<ul><li>作れなかったとき: <code>git switch -c admin</code></li><li>プッシュできなかったとき: <code>git push -u origin admin</code></li></ul></li>
 </ul>
@@ -297,29 +292,28 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
   <li><p><strong>GitHub で、開発者に、リポジトリの権限を付けます。</strong>リポジトリ（<code>オーナー/force-XXXX</code>）の Settings → Collaborators and teams で、開発者を追加します。ブランチを作って、変更を送って、PR を出すので、<strong>書き込みの権限（Write）</strong>が必要です。リポジトリが非公開のときは、権限がないと、リポジトリが見つからないと表示されます。</p></li>
   <li><p><strong>Slack の共有チャンネルに、開発者が参加していることを確かめます。</strong>リリースや検証の結果は、そのチャンネルに届きます（<a href="#in-slack">Slack の通知</a>）。</p></li>
   <li><p><strong>開発者に、自分用の Salesforce 組織があることを確かめます。</strong>開発者は、自分専用の組織（Sandbox・Developer Edition など）に接続して作業します。共有の環境（本番・staging・develop）には、GitHub を通して反映されるので、開発者が、共有の環境の認証情報を持つ必要は、ありません。</p></li>
-  <li><p><strong>開発者に、次の 3 つを知らせます。</strong>オーナーとリポジトリの名前（<code>force-XXXX</code>）、<a href="../guide/install.html">前提条件とインストール</a>のページ、「ツールを入れたら、自分の作業フォルダで <code>sf-job.sh</code> から始める」こと。作業を始めると、<strong>ランチャー</strong>（毎日のコマンドを、メニューの番号で選んで実行する画面）が自動で開きます。開発者には、ランチャーで進めることを勧めてください（<a href="../guide/daily.html#launcher">ランチャーの使い方</a>）。</p></li>
+  <li><p><strong>開発者に、次の 3 つを知らせます。</strong>オーナーとリポジトリの名前（<code>force-XXXX</code>）、<a href="../guide/install.html">前提条件とインストール</a>のページ、「ツールを入れたら、自分の作業フォルダで <code>sft job</code> から始める」こと。作業を始めると、<strong>ランチャー</strong>（毎日のコマンドを、メニューの番号で選んで実行する画面）が自動で開きます。開発者には、ランチャーで進めることを勧めてください（<a href="../guide/daily.html#launcher">ランチャーの使い方</a>）。</p></li>
 </ol>
 
 <h3 id="check">動作を確認する</h3>
-<p>設定がそろっているかは、管理者用フォルダで <a href="maintenance.html#status"><code>sf-project.sh --status</code></a> を実行すると、何も変更せずに確かめられます。実際に動くかは、次の 2 つで確かめられます。</p>
+<p>設定がそろっているかは、管理者用フォルダで <a href="maintenance.html#status"><code>sft project status</code></a> を実行すると、何も変更せずに確かめられます。実際に動くかは、次の 2 つで確かめられます。</p>
 <ol class="steps">
   <li>
     <p><strong>メタデータの同期:</strong> セットアップの最後に、1 回、自動で実行済みです（<a href="#metasync">最初のメタデータの同期</a>）。あとで確かめたいときは、GitHub → Actions → 「[metasync] メタ同期」→「Run workflow」で、手動で実行します。正常に終われば、組織のメタデータが <code>main</code> に同期されます。</p>
   </li>
   <li>
-    <p><strong>PR のワークフロー:</strong> 作業フォルダで <code>sf-job.sh</code> を実行すると、<code>sf-start.sh</code> が自動で動きます。<code>sf-refresh.sh</code> が、<code>sf-tools/release/&lt;ブランチ名&gt;/</code> の下に、空のターゲットファイル（説明のコメントだけのもの）を作ります。これがそのまま差分になるので、ほかの変更は要りません。続けて、ランチャーで、次の番号を押します（コマンドで打つなら、かっこの中）。</p>
-    <pre><code>[4] Push         （sf-push.sh）  # 自動で作られたファイルを、コミットして送る
-[5] PullRequest  （sf-pr.sh）  # 次の PR 先を確認 → ブラウザで PR の作成画面を開く → PR を作って、マージ</code></pre>
-    <p>ブランチが 3 階層なら、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<code>[5] PullRequest</code> をくり返します。PR を作ると、次の処理が、自動で動きます。</p>
+    <p><strong>PR のワークフロー:</strong> 作業フォルダで <code>sft job</code> を実行すると、起動の準備が、<code>sf-tools/release/&lt;ブランチ名&gt;/</code> の下に、空のターゲットファイル（説明のコメントだけのもの）を作ります。これがそのまま差分になるので、ほかの変更は要りません。続けて、ランチャーで、次の番号を押します（コマンドで打つなら、かっこの中）。</p>
+    <pre><code>[4] Push &amp; PR  （sft push）  # 自動で作られたファイルを、コミットして送り、PR を作る → GitHub でマージする</code></pre>
+    <p>ブランチが 3 階層なら、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<code>sft pr</code> で次の PR を出して、くり返します。PR を作ると、次の処理が、自動で動きます。</p>
     <ul>
       <li>[validate] デプロイ前の検証 — すべての PR で動く</li>
       <li>[sequence] マージ順序の確認（一方通行の決まり）— <code>main</code> と <code>staging</code> への PR で動く</li>
       <li>[release] デプロイ → Slack に通知 — <code>main</code>・<code>staging</code>・<code>develop</code> への PR をマージしたあとで動く</li>
     </ul>
-    <p>ターゲットファイルが空なので、検証とリリースの本体は「デプロイ対象なし」で飛ばされます（組織には、何も反映しません）。ここで確かめられるのは、ワークフローが動くことと、PR をマージできることです。組織へのリリースと削除（と、その通知）まで確かめるときは、次の <code>--verify</code> を使います。</p>
+    <p>ターゲットファイルが空なので、検証とリリースの本体は「デプロイ対象なし」で飛ばされます（組織には、何も反映しません）。ここで確かめられるのは、ワークフローが動くことと、PR をマージできることです。組織へのリリースと削除（と、その通知）まで確かめるときは、次の <code>sft project verify</code> を使います。</p>
   </li>
 </ol>
-<p>もっとしっかり確かめたいときは、<strong><a href="verify.html">動作の確認（<code>--verify</code>）</a></strong>を使います。実際のリポジトリと組織で、リリースと削除まで、通しで確かめます。セットアップの最後（ステップ 9）に、「動作を確認しますか？」と聞かれます（任意です）。</p>
+<p>もっとしっかり確かめたいときは、<strong><a href="verify.html">動作の確認（<code>sft project verify</code>）</a></strong>を使います。実際のリポジトリと組織で、リリースと削除まで、通しで確かめます。セットアップの最後（ステップ 9）に、「動作を確認しますか？」と聞かれます（任意です）。</p>
 
 <h2 id="options">オプションの一覧</h2>
 <table>
@@ -328,11 +322,7 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
     <tr><td><code>--owner</code> / <code>--project</code></td><td>オーナーとプロジェクト名（XXXX）を指定します（その 2 つの質問を省きます。正しくない値なら、止まります）</td></tr>
     <tr><td><code>--resume N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）から、Phase 10 までを実行します。「続きをやる」の質問や、完了済みの画面は出ません（通常は、指定する必要はありません。止まったときは、オプションなしで実行して「続きをやる」を選びます）。N は 1〜10 の整数です（それ以外は、実行する前にエラーになります。N = 1 は、指定なしと同じです）。開始画面の確認は「続行しますか？」（Y/N/q）になります。<strong>完了済みのプロジェクトでは、使えません。</strong>動作の確認（最後のステップ）は、聞きません</td></tr>
     <tr><td><code>--only N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）だけを実行します（デバッグ用）。N は 1〜10 の整数です。進み具合は更新しません。Phase 3 以降は、途中の状態（<code>admin/.sf-init-XXXX.env</code>）が必要です。メタデータの同期・動作の確認は、行いません。<strong>完了済みのプロジェクトでは、使えません。</strong></td></tr>
-    <tr><td><code>--add-tier staging|develop</code></td><td>既存のプロジェクトに、段階を足します（<a href="maintenance.html#add-tier">構成の変更と診断</a>）</td></tr>
-    <tr><td><code>--reconnect &lt;段階&gt;</code></td><td>1 つの段階の、接続先の Salesforce 組織を、付け替えます（<a href="maintenance.html#reconnect">構成の変更と診断</a>）</td></tr>
-    <tr><td><code>--status</code></td><td>セットアップの診断をします。<span class="badge safe">🔍 読み取りのみ</span>（<a href="maintenance.html#status">構成の変更と診断</a>）</td></tr>
-    <tr><td><code>--verify</code></td><td>動作の確認をします（<a href="verify.html">動作の確認</a>）</td></tr>
-    <tr><td><code>-h</code> / <code>--help</code></td><td>使い方を表示して、終わります</td></tr>
+    <tr><td><code>-h</code> / <code>--help</code>（<code>sft project --help</code>）</td><td>使い方を表示して、終わります</td></tr>
   </tbody>
 </table>
 
@@ -345,9 +335,9 @@ sf-project.sh --owner my-org --project acme            # オーナーと XXXX �
     <tr><td>内部の名前（「続きをやる」の表示）</td><td>準備の確認</td><td>プロジェクトの確認</td><td>リポジトリの作成</td><td>設定ファイルの作成</td><td>ブランチの構成</td><td>GitHub の Token</td><td>Slack の通知</td><td>初回のコミット</td><td>リポジトリの設定</td><td>Salesforce の接続</td></tr>
   </tbody>
 </table>
-<p>ステップ 9（動作の確認）は、Phase ではなく、<code>sf-project.sh --verify</code> を呼ぶ最後のステップです。</p>
+<p>ステップ 9（動作の確認）は、Phase ではなく、<code>sft project verify</code> と同じ処理を呼ぶ最後のステップです。</p>
 <ul>
-  <li>通常の初期セットアップは、<code>force-*</code> フォルダの<strong>外</strong>で実行します。<code>--add-tier</code>・<code>--reconnect</code>・<code>--status</code>・<code>--verify</code> は、<code>force-*</code> フォルダの<strong>中</strong>で実行します。</li>
+  <li><code>sft project create</code> は、<code>force-*</code> フォルダの<strong>外</strong>で実行します。ほかの <code>sft project</code>（<code>add-tier</code>・<code>remove-tier</code>・<code>reconnect</code>・<code>status</code>・<code>verify</code>）は、<code>force-*</code> フォルダの<strong>中</strong>で実行します（<a href="maintenance.html">構成の変更と診断</a>）。</li>
   <li>Salesforce へのログイン、PAT の作成、Slack の設定などは、あなたの操作が必要です。</li>
 </ul>
 

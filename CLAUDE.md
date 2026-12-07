@@ -1,6 +1,6 @@
 # sf-tools — Claude Code 向けプロジェクトガイド
 
-> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照**（2026-12-07 に、シェル版を削除して TypeScript 版に一本化した。dev-reference は書き直しの途中で、古いシェル版の説明が残っている。食い違うときは、コードと本書が正）。
+> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照**（2026-12-07 に、シェル版を削除して TypeScript 版に一本化した。dev-reference と食い違うときは、コードと本書が正）。
 
 ---
 
@@ -84,7 +84,7 @@ git checkout development && git pull origin main
 | ファイル | 役割 |
 |---|---|
 | `CLAUDE.md` | AI 向けのルール・判断基準。**軽く保ち**、詳細は dev-reference へ |
-| `doc/dev-reference.md` | AI 向けの詳細実装リファレンス（H で TS 版に書き直し中） |
+| `doc/dev-reference.md` | AI 向けの実装の地図と検証の記録 |
 | `README.md` | 人間向けの入口（短く） |
 | `site/` | 人間向けの詳細（使い方・管理者・リファレンス） |
 | `doc/doc-style.md` | 文書の 3 階層の決まり（コードの冒頭コメント → 技術者向け → 一般向け。情報は上から下へ） |

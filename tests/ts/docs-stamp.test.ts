@@ -1,8 +1,8 @@
-// tools/docs-stamp.ts のテスト（冒頭コメントの取り出し・印の読み書き・確認。実際の文書との突き合わせは、H の書き直しのあとに足す）
+// tools/docs-stamp.ts のテスト（冒頭コメントの取り出し・印の読み書き・確認。最後の 1 件は、実際の文書の印が合っていることを確かめる）
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { check, type Fs, headerOf, parseStamps, stampOf, update } from "../../tools/docs-stamp.ts";
+import { check, type Fs, headerOf, main, parseStamps, stampOf, update } from "../../tools/docs-stamp.ts";
 
 const CODE = '// 一行目\r\n// 二行目\r\nimport x from "y";\n// 本体のコメントは含めない\n';
 
@@ -48,4 +48,8 @@ test("doc/doc-stamps.txt: 行の文書とコードが実在し、すべてのコ
       rows.some((r) => r.code === `src/commands/${f}`),
       `src/commands/${f}`,
     );
+});
+
+test("実際の文書の印が合っている（冒頭コメントを変えたら、文書を読み直して --update する）", () => {
+  assert.equal(main(["--check"]), 0);
 });

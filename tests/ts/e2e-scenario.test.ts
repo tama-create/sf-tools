@@ -170,6 +170,31 @@ test("管理者用のクローンがなければ、update-secret・sync-wf・man
 test("シナリオの順番: 読み取り → 管理 → 書き込みの大きいもの（実行の順番どおり）", () => {
   assert.deepEqual(
     SCENARIOS.map((x) => x.name),
-    ["log-secrets", "manual-delete", "update-secret", "sync-wf", "validate-fail"],
+    ["log-secrets", "manual-delete", "cross-os", "update-secret", "sync-wf", "restart-org", "metasync-diff", "validate-fail"],
   );
+});
+
+test("restart-org: staging の組織がない・接続済みのジョブのクローンがなければ、実行できないと返す（書き込まない）", async () => {
+  const { restartOrg } = await import("../e2e/scn-org.ts");
+  const info = { work: "/c/home/o/e2e-1", repoName: "force-e2e-1", project: "e2e-1" };
+  const base = { info, restore: new Restorer(() => {}) };
+  const noStg = { ...base, rc: { env: {}, fs: { listDir: () => [], kind: () => "missing" } } } as never;
+  assert.match((await restartOrg(noStg)) ?? "", /staging の組織がありません/);
+  const noClone = {
+    ...base,
+    rc: { env: { E2E_SFDX_AUTH_URL_STG: "force://x" }, fs: { listDir: () => ["e2e-hello-delete-151424", "admin"], kind: () => "missing" } },
+  } as never;
+  assert.match((await restartOrg(noClone)) ?? "", /接続済みのジョブのクローン/);
+});
+
+test("cross-os: 作業フォルダの外なら、何も作らず、実行できないと返す", async () => {
+  const { crossOs } = await import("../e2e/scn-org.ts");
+  const restore = new Restorer(() => {});
+  const s = {
+    rc: { env: {}, log: () => {} },
+    info: { work: "/elsewhere/e2e-1", repoName: "force-e2e-1", project: "e2e-1" },
+    restore,
+  } as never;
+  assert.match((await crossOs(s)) ?? "", /作業フォルダの外/);
+  assert.equal(restore.pending, 0, "何も登録しない");
 });

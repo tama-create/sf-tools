@@ -262,7 +262,12 @@ export async function deployHello(ctx: RemoteCtx, hello = VERIFY_APEX_HELLO, hel
       .catch(() => null);
     return r !== null && r.code === 0;
   } finally {
-    ctx.removeDir(work);
+    // Windows では、sf の子プロセスが、少しの間、フォルダを掴んでいて、消せない（EPERM）ことがある。デプロイの成否を、後始末の失敗で失わない
+    try {
+      ctx.removeDir(work);
+    } catch (e) {
+      ctx.log?.("WARNING", `  一時フォルダを消せませんでした（次回の前掃除で消えます）: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 }
 

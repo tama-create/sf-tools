@@ -185,3 +185,21 @@ test("削除のデプロイ: 一時フォルダを消せなくても（Windows �
   });
   assert.equal(await deleteEca(ng.ctx, "SF_TOOLS_force_e2e_20261206_123456"), false, "デプロイの失敗も、そのまま返る");
 });
+
+test("Hello World の直接デプロイ: 一時フォルダを消せなくても（Windows のロック）、デプロイの成否は失わず、警告を出す", async () => {
+  const warns: string[] = [];
+  const w = world([() => ok("")], {
+    removeDir: () => {
+      throw new Error("EPERM, Permission denied");
+    },
+    log: (l, t) => void warns.push(`${l} ${t}`),
+  });
+  assert.equal(await deployHello(w.ctx), true);
+  assert.ok(warns.some((x) => x.includes("一時フォルダを消せませんでした") && x.includes("EPERM")));
+  const ng = world([fail], {
+    removeDir: () => {
+      throw new Error("EPERM");
+    },
+  });
+  assert.equal(await deployHello(ng.ctx), false, "デプロイの失敗も、そのまま返る");
+});

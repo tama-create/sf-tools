@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>開発者向けコマンド | sf-tools ドキュメント</title>
-<meta name="description" content="sf-job・sf-start・sf-push・sf-pr・sf-release など、開発者が使うコマンドの詳細。">
+<meta name="description" content="開発者が毎日使う sft のコマンドの、オプションと動き。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-root="../">
@@ -14,482 +14,195 @@
 <main id="doc" class="doc">
 
 <h1>💻 開発者向けコマンド</h1>
-<p class="lead">開発者が毎日使うコマンドの、詳しい説明です。全体の一覧は、<a href="commands.html">コマンド一覧</a>にあります。使い方の流れを知りたいときは、先に<a href="../guide/daily.html">日々の開発の流れ</a>を読むと、分かりやすくなります。</p>
+<p class="lead">開発者が毎日使うコマンドの説明です。全体の一覧は、<a href="commands.html">コマンド一覧</a>にあります。使い方の流れを知りたいときは、先に<a href="../guide/daily.html">日々の開発の流れ</a>を読むと、分かりやすくなります。</p>
 
 <div class="box">
   <div class="title">このページの要点</div>
   <ul>
-    <li>毎日の操作は、<strong>ランチャー（<code>sf-start.sh</code> が開くメニュー）</strong>で足ります。このページは、コマンドを<strong>直接打つとき</strong>や、動きを詳しく知りたいときの説明です。</li>
-    <li>新しい作業は、<code>sf-job.sh</code> から始めます。始めたあとは、ランチャーが自動で開きます。</li>
-    <li>リリース・検証（<code>sf-release.sh</code> / <code>sf-dryrun.sh</code> / <code>sf-deploy.sh</code>）は、個人用の組織だけが対象です。共有環境の予約名の組織と、本番の組織には、ローカルから実行できません。</li>
+    <li>毎日の操作は、<strong>ランチャー（<code>sft</code> が開くメニュー）</strong>で足ります。このページは、コマンドを<strong>直接打つとき</strong>の説明です。</li>
+    <li>新しい作業は、<code>sft job</code> から始めます。</li>
+    <li>検証・リリース（<code>sft dryrun</code> / <code>deploy</code> / <code>release</code>）は、個人用の組織だけが対象です。共有環境の組織と本番の組織には、手元から実行できません。</li>
+    <li><code>sft &lt;名前&gt; --help</code> で、使い方とオプションを表示します。</li>
   </ul>
 </div>
 
-<h2 id="sf-job"><code>sf-job.sh</code></h2>
-<pre><code>cd 作業フォルダ
-sf-job.sh [--project XXXX] [--owner OWNER] [--name ジョブ名]</code></pre>
-<p>新しい作業（ブランチ）を始めるときの、オールインワンのスクリプトです。作業フォルダ（ジョブフォルダを置く場所。おすすめは <code>~/sf</code> のような短い名前のフォルダ）で実行します。</p>
-<h3>オプション</h3>
+<h2 id="sf-job"><code>sft job</code></h2>
+<pre><code>sft job [--project XXXX] [--owner OWNER] [--name ジョブ名]</code></pre>
+<p>新しい作業を始めます。<strong>作業フォルダ</strong>（ジョブフォルダを置く場所）で実行します。<code>admin</code> や <code>force-*</code> の中では動きません。</p>
 <table>
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>
   <tbody>
-    <tr><td><code>--project XXXX</code></td><td>プロジェクト名（リポジトリ <code>force-XXXX</code> の XXXX）。先頭の <code>force-</code>（大文字・小文字を問わない）は、除いて扱います。使える文字は、英数字・<code>-</code>・<code>_</code>・<code>.</code> です（記号は、英数字の間に 1 つずつ。50 文字まで。末尾の <code>.git</code> は不可）。不正なら中断します</td></tr>
-    <tr><td><code>--owner OWNER</code></td><td>GitHub のオーナー（組織名またはユーザー名）。英数字とハイフンだけです（先頭・末尾は英数字。39 文字まで）。不正なら中断します</td></tr>
-    <tr><td><code>--name ジョブ名</code></td><td>ジョブ名を、入力の代わりに渡します。入力と同じ決まりで確かめ、合わなければ、入力し直さずに中断します。同じ名前のブランチが GitHub にあるときの確認で <code>N</code> にしたときも、別の名前を聞かずに中断します。最後の確認（ジョブ名・ブランチ・クローン先）は、省きません</td></tr>
-    <tr><td><code>-h</code>, <code>--help</code></td><td>説明を表示して終了する（1 つ目の引数のときだけ）</td></tr>
+    <tr><td><code>--project XXXX</code></td><td>プロジェクト名（リポジトリ <code>force-XXXX</code> の XXXX）</td></tr>
+    <tr><td><code>--owner OWNER</code></td><td>GitHub のオーナー（組織名またはユーザー名）</td></tr>
+    <tr><td><code>--name ジョブ名</code></td><td>ジョブ名を、入力の代わりに渡す。英数字で始まり、英数字・<code>-</code>・<code>_</code> の 1〜50 文字（<code>main</code>・<code>staging</code>・<code>develop</code>・<code>admin</code> は不可）</td></tr>
   </tbody>
 </table>
-<p>これ以外の引数は、「不明なオプション」で中断します（<code>-v</code> / <code>--verbose</code> も、受け付けません）。</p>
-<h3>主な処理</h3>
 <ol>
-  <li>使うプロジェクト（オーナーと XXXX）を決める（下の「<a href="#sf-job-project">プロジェクトの決まり方</a>」）</li>
-  <li>環境を確認する。実行するフォルダの名前が <code>admin</code>、または <code>force-</code> で始まるときは、中断する（フォルダの名前だけで判定します）。<code>gh auth status</code> が失敗したら、<code>gh auth login</code> を実行し、それも失敗したら中断する</li>
-  <li>リポジトリ <code>OWNER/force-XXXX</code> があるかを確かめる。見つからなければ中断する</li>
-  <li>ジョブ名（例: <code>JOB-20260323</code>）を入力する（<code>q</code> で中断）。最後に、ジョブ名・ブランチ・クローン先を表示して確認する（<code>N</code> / <code>q</code> で中断）</li>
-  <li>GitHub 上に、<code>main</code> の最新のコミットから、作業用のブランチ（ジョブ名）を作る。<code>main</code> がなければ中断する（既存のブランチを使うと選んだときは、作らない）</li>
-  <li><code>git clone</code> で、そのブランチを <code>./ジョブ名/force-XXXX</code> に取り出す（<code>-c core.longpaths=true</code> 付き。Windows のパスの長さの上限への対策で、クローン先の設定に残ります）</li>
-  <li>そのフォルダで、<code>sf-start.sh</code> を引数なしで実行する（組織への接続・VS Code の起動。続けて、ランチャーも起動します）</li>
+  <li>プロジェクトを決めます（<a href="#sf-job-project">下記</a>）。<code>gh</code> にログインしていなければ止まります。</li>
+  <li>ジョブ名を入力し、内容を確認します（<code>N</code> / <code>q</code> で中断）。</li>
+  <li>GitHub の <code>main</code> の最新から、ジョブ名のブランチを作り、<code>./ジョブ名/force-XXXX</code> にクローンします（<code>core.longpaths=true</code> 付き）。同じ名前のブランチがあるときは、使うかを聞きます。</li>
+  <li>クローン先で、引数なしの <code>sft</code> と同じ手順（版の確認 → 組織への接続 → VS Code → ランチャー）を行います。</li>
 </ol>
-<h3>補足</h3>
 <ul>
-  <li>ブランチの作成から VS Code の起動まで、すべて自動です。<strong>新しい作業は、必ずここから始めます。</strong></li>
-  <li>GitHub CLI（<code>gh</code>）が必要です。オーナーの権限は、確かめません（開発者が毎日使うコマンドのため）。<code>gh</code> でログインしたユーザーに、リポジトリを読み書きする権限があれば使えます（オーナーや管理者である必要は、ありません）。権限が足りなければ、GitHub が拒否し、リポジトリの確認（手順 3）か、ブランチの作成（手順 5）で中断します。</li>
-  <li>ジョブ名は、英数字で始まり、英数字・<code>-</code>・<code>_</code> だけの 1〜50 文字です。環境ブランチと管理者用のフォルダの名前（<code>main</code> / <code>staging</code> / <code>develop</code> / <code>admin</code>）は、使えません。<code>./ジョブ名/force-XXXX</code> がすでにあるときも、入力し直しになります。</li>
-  <li>GitHub 上に同じ名前のブランチがすでにあるときは、最後のコミットの作者と日時を表示して、確認します。
-    <ul>
-      <li><code>Y</code>: そのブランチを使って続ける（ブランチを作ったあとに clone が失敗した、前回のジョブの続き）</li>
-      <li><code>N</code>: 別のジョブ名を入力し直す。ほかの人のジョブのブランチなら、<code>N</code> にしてください</li>
-      <li><code>q</code>: 中断する</li>
-    </ul>
-  </li>
-  <li>途中で中断・失敗しても、それまでに作ったブランチ・フォルダ・クローンは、削除しません。ブランチを作ったあとに clone が失敗したときは、同じジョブ名でもう一度実行し、既存のブランチを使う（<code>Y</code>）と、続きから進められます。</li>
-  <li><code>sf-start.sh</code> が失敗で終わると、<code>sf-job.sh</code> も中断します（クローンは残ります）。<code>sf-job.sh</code> は、ランチャーを終了するまで終わりません。</li>
-  <li><strong>AI に頼むとき</strong>（Claude Code・Codex に「新しい作業を始めて」と言う）: AI は、プロジェクト・ジョブ名・作るブランチ・クローン先を示し、「はい」をもらってから、<code>--project</code>・<code>--owner</code>・<code>--name</code> を付けて動かします。AI が動かすときは、<code>sf-start.sh</code> を動かさず、クローンまでで終わります（VS Code・ランチャーを開くのは、人の操作のため）。終わったら、そのフォルダで <code>sf-start.sh</code> を動かしてください。<code>gh</code> にログインしていないときも、AI はログインの画面を開かずに止まります。</li>
-  <li><strong>Ctrl+C は効きません。</strong>中断は、入力のときに <code>q</code> で行います。中断・失敗の終了コードは <code>1</code> です。Ctrl+C を無視する設定は、ここから起動する <code>sf-start.sh</code>・ランチャーと、ランチャーから実行するコマンドにも、引き継がれます。ただし、<code>sf</code>・<code>npm</code> など Node のコマンドは、実行中に Ctrl+C を押すと、そのコマンドだけが止まることがあります。</li>
-  <li>ログは <code>~/sf-tools/logs/sf-job.log</code> です（実行のたびに作り直します）。</li>
+  <li>オーナーである必要はありません。リポジトリを読み書きする権限は、GitHub が確かめます。</li>
+  <li>途中で止まっても、作ったブランチ・フォルダは消しません。</li>
+  <li><strong>AI が動かすとき</strong>（<code>SF_TOOLS_AI=1</code>）は、クローンまでで終わります。質問の名前は <code>job.existing</code>・<code>job.create</code> で、答えがなければ終了コード 20 で止まります。</li>
 </ul>
 
 <h3 id="sf-job-project">プロジェクトの決まり方</h3>
-<p>どのプロジェクト（オーナーと XXXX）を使うかは、<strong>フォルダの名前では決まりません</strong>。次の順で決めます（上にあるものが優先です）。</p>
+<p>フォルダの名前では決まりません。次の順です。</p>
 <ol>
   <li>引数の <code>--owner</code> / <code>--project</code></li>
-  <li>作業フォルダの直下にあるクローン（<code>*/force-*/</code>）の <strong><code>git remote</code></strong>（<code>origin</code>）。クローンしたときに、Git が記録した住所（URL）から、オーナーとリポジトリの名前を読み取ります。<code>--owner</code> を指定したときは、そのオーナーのクローンだけを対象にします。
-    <ul>
-      <li><code>--project</code> なし: 1 種類だけなら自動、複数なら番号で選ぶ、なければ対話</li>
-      <li><code>--project</code> だけ: 同じ <code>force-XXXX</code> のクローンのオーナーが 1 つなら自動、複数なら番号で選ぶ（最初のものを、黙って使いません）、なければ対話</li>
-    </ul>
-  </li>
-  <li>対話で入力（決まっていない項目だけを聞きます）。オーナーは、<code>gh</code> でログインした自分のアカウントと、所属する組織を候補にします（候補がなければ入力、1 つなら自動、複数なら番号で選ぶ）。XXXX は、入力して、<code>Y</code> / <code>N</code> で確認します。</li>
+  <li>作業フォルダの直下にあるクローンの <code>origin</code>（1 種類なら自動、複数なら番号で選ぶ）</li>
+  <li>対話で入力（オーナーは <code>gh</code> の候補から。XXXX は入力して確認）</li>
 </ol>
 
-<h2 id="sf-start"><code>sf-start.sh</code></h2>
-<pre><code>sf-start.sh [-v]</code></pre>
-<p>開発環境を起動します。<code>force-*</code> フォルダ（フォルダの名前が <code>force-</code> で始まる）の中で実行します。<code>-v</code>（<code>--verbose</code>）は、コマンドの応答をコンソールにも表示します（<code>sf-refresh.sh</code> にも渡します）。<code>-h</code>（<code>--help</code>。1 つ目の引数のときだけ）以外の、ほかの引数は、「不明なオプションです」で中断します。</p>
-<h3>処理の流れ</h3>
+<h2 id="sf-start"><code>sft</code>（引数なし）</h2>
+<p>開発環境を起動します（作業の再開）。<code>force-*</code> フォルダの中で実行します。</p>
 <ol>
-  <li>Salesforce CLI（<code>sf</code>）を確認する。<code>sf --version</code> の終了コードが 0 以外なら、案内を表示して中断する（npm 版が前提のため）。成功したら、<code>~/.sf-tools-sf-check</code> に <code>sf</code> の場所を記録し、同じ場所の <code>sf</code> なら、24 時間は確認を省く（<code>sf</code> が未インストールのとき・GitHub Actions 上では、確認しない）</li>
-  <li>接続を確認する。<code>.sf/config.json</code> があれば、<code>sf org display --json</code> を実行し、エイリアスが取れて、組織 ID が <code>00D</code> で始まれば、接続済みとして、ログインを省く。<code>sf org display</code> が失敗した・JSON を読み取れないときは、未接続として扱う。<strong>認証が切れている（期限切れ・取り消し）と分かるときも、知らせたうえで、ログインし直します</strong>（<code>sf org display</code> は、認証が切れていても成功するため、結果の <code>connectedStatus</code> を調べます。通信できないだけのときは、接続済みとして進みます）</li>
-  <li>未接続のときは、ログインする
-    <ul>
-      <li>接続する組織のエイリアスを入力する（空の Enter は、入力し直し。<code>q</code> で中断）</li>
-      <li><code>sf alias unset vscodeOrg</code> を実行する（失敗しても続ける）</li>
-      <li>ログイン先を選ぶ: <code>[1]</code> <code>https://login.salesforce.com</code> / <code>[2]</code> <code>https://test.salesforce.com</code>（Enter は 2）/ <code>[3]</code> 組織の URL を入力（https で、<code>salesforce.com</code> または <code>force.com</code> の配下）。<code>q</code> で中断。環境変数 <code>SF_INIT_LOGIN_URL_START</code>（<code>login</code> / <code>test</code> / URL）があれば、質問せずに、それを使う</li>
-      <li>同じエイリアスで <code>sf org logout</code> を実行してから（<strong>同じ名前のエイリアスの、既存の認証は消えます</strong>）、<code>sf org login web --set-default</code> で、ブラウザからログインする（WSL で <code>wslview</code> がないときは、<code>powershell.exe</code> でブラウザを開く仕組みを、一時的に用意します）</li>
-    </ul>
-  </li>
-  <li><code>.sf/config.json</code> と <code>.sfdx/sfdx-config.json</code> を、そのエイリアスで上書きする（書き込めなければ中断）。<code>code .</code> で VS Code を起動する（<code>code</code> コマンドがなければ、警告だけで先へ進む）</li>
-  <li><a href="commands-auto.html#sf-refresh"><code>sf-refresh.sh</code></a> を、バックグラウンドで実行する（出力は、<code>sf-start.sh</code> のログに追記）。内容は、<code>~/sf-tools</code> の <code>git pull</code>・設定ファイル（<code>metadata.txt</code>・<code>branches.txt</code>）の確認・Git フック（<code>pre-commit</code> / <code>pre-push</code>）の設置・リリース用フォルダの準備と <code>branch_name.txt</code> の更新（<code>main</code> ブランチでは行わない）・<code>npm install</code>（<code>package.json</code> があるとき。更新済みなら省略）・開発ツールの更新（<code>sf-update-cli.sh</code>。24 時間に 1 回）</li>
-  <li>デバッグログを、ランチャーの起動中に裏で取る準備をする（<a href="#sf-log"><code>sf-log.sh</code></a> があるとき）。このプロジェクト・この組織のエイリアスで初めてのときだけ、AI への送信の注意を表示して「自動で取るか」を聞きます（Y/N）。取るときは、ログを出させる設定（TraceFlag）の準備と取得を、<strong>裏で</strong>始めます（ランチャーは待たずに開きます）。共有環境の組織・本番の組織・「取らない」と答えたときは、取りません。取れなくても、先へ進みます</li>
-  <li>最後に、ランチャー（メニュー）を前面で起動する（ランチャーから呼ばれたときは、二重に起動しない。メニューを開く入口は、<code>sf-start.sh</code> だけです）</li>
-  <li>終わるとき（ランチャーを <code>q</code> で閉じたとき）は、ほかに起動中の <code>sf-start.sh</code> がなければ、デバッグログの取得を止め、TraceFlag を消します（数十秒かかることがあります）。結果（消した・ほかの <code>sf-start.sh</code> が起動中なので残した・消せなかった）を表示します。<strong>表示されるまで、画面を閉じないでください</strong></li>
+  <li>プロジェクトが固定した版の <code>sft</code> に引き継ぎます。固定した版が入っていなければ、確認のうえ <code>npm ci --prefix sf-tools --ignore-scripts</code> で入れます（AI と Actions では止まります）。固定の書き方が壊れているときは、動かさずに止まります。</li>
+  <li>新しい版（sf-tools・Salesforce CLI）があれば、1 行で知らせます（自動では更新しません。<code>SFT_NO_UPDATE_CHECK=1</code> で省略）。</li>
+  <li>組織に接続済みならログインを省きます。未接続・認証が切れているときは、エイリアスとログイン先を聞いて、ブラウザでログインします（環境変数 <code>SF_INIT_LOGIN_URL_START</code> でログイン先を指定できます）。</li>
+  <li>接続の設定を書き、VS Code を開きます。AI 向けの案内の行がプロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> になければ警告します（書き換えません）。</li>
+  <li><code>sft doctor</code>（手元の準備）を動かします。</li>
+  <li>デバッグログを取るなら、裏で取り始めます（<a href="#sf-log"><code>sft log</code></a>）。</li>
+  <li>ランチャーを開きます。閉じるときに、デバッグログの後始末をします。</li>
 </ol>
-<h3>補足</h3>
-<ul>
-  <li><code>sf-job.sh</code> が内部で自動で呼ぶので、<strong>新しい作業のときは、直接実行する必要はありません。</strong>前日の続きなど、既存のブランチに戻るときに使います。<code>sf-job.sh</code> から呼ばれたとき（環境変数 <code>SF_INIT_MODE=1</code>）は、<code>force-*</code> フォルダかどうかの確認を省きます。</li>
-  <li>環境変数 <code>FORCE_RELOGIN=1</code> のときは、接続済みかどうかを確かめず、ログインからやり直します（<code>sf-switch-org.sh</code> が使います）。</li>
-  <li>ログインに失敗したら、エラー（終了コード 1）で終了します（設定ファイルの書き込み・VS Code の起動・ランチャーの起動は、行いません）。</li>
-  <li>それ以外の終了コードは、ランチャーの結果によらず 0 です。バックグラウンドの <code>sf-refresh.sh</code> が失敗しても、影響しません。</li>
-  <li>Ctrl+C は、手順 1 の確認のあとから効きません。中断は、入力のときに <code>q</code> で行います。この設定は、ランチャーと、そこから実行するコマンドにも、引き継がれます（<code>sf</code>・<code>npm</code> など Node のコマンドは、実行中に Ctrl+C を押すと、そのコマンドだけが止まることがあります）。</li>
-  <li>接続済みの組織を切り替えるときは、<code>sf-switch-org.sh</code> を使います。</li>
-  <li>ログは <code>./sf-tools/logs/sf-start.log</code> です（実行のたびに作り直します）。</li>
-</ul>
 
-<h2 id="launcher">ランチャー（<code>sf-start.sh</code> が開くメニュー）</h2>
-<p><strong>開発者の毎日の操作は、このランチャーで足ります（おすすめ）。</strong>使い方は、<a href="../guide/daily.html#launcher">日々の開発の流れ</a>にあります。</p>
-<pre><code>sf-start.sh              # 接続の確認・デバッグログの準備のあと、メニューを開く</code></pre>
-<p>sf-tools の日常のコマンドを、メニューから選んで実行できます。<code>sf-start.sh</code> の最後に、自動で開きます。ランチャーは <code>sf-start.sh</code> の中の部品（<code>~/sf-tools/phases/start/launcher.sh</code>）で、単独で打つコマンドではありません（<code>bin/</code> の <code>sf-*.sh</code> は、単独で起動するコマンドのためです。デバッグログを取り始め、閉じるときに後始末をするのも、<code>sf-start.sh</code> です）。2026-11-28 に、<code>bin/</code> から移しました（番号を付けて 1 回だけ動かす使い方と、名前で絞り込むモードも、なくしました。1 つのコマンドだけを動かしたいときは、<code>sf-dryrun.sh</code> などを直接打ちます）。<code>force-*</code> フォルダの中で使います。</p>
-<pre><code>  ──────────────────────────────────────────────────
-  >> LAUNCHER <<   JOB-20261127 @ dev-tama ／ 変更 0 件 ／ Log: 取得中 (15:30/23本)
-                   Branch: ✓ develop ⇒ ▸ staging (次のPR) ⇒ × main
-  ──────────────────────────────────────────────────
-  [1] Check        ターゲットファイルの構文チェック
+<h2 id="launcher">ランチャー</h2>
+<p><strong>毎日の操作は、これで足ります。</strong>使い方は、<a href="../guide/daily.html#launcher">日々の開発の流れ</a>にあります。</p>
+<pre><code>  [1] Check        ターゲットファイルの構文チェック
   [2] Dryrun       現在接続中の組織へリリース検証
   [3] Deploy       現在接続中の組織へリリース
-  [4] Push         変更をコミット & プッシュ
-  [5] PullRequest  次の段階へプルリクエストを出す（出し先を確かめる）
   ──────────
-  [6] Start        開発環境を起動（Salesforce ログイン・VSCode 起動）
-  [7] SwitchOrg    接続組織を切り替えて Start 実行
-  ──────────────────────────────────────────────────
-  番号を入力 (1-7 / q で終了):</code></pre>
-<p>番号ごとに実行するのは、<code>sf-check.sh</code>・<code>sf-dryrun.sh</code>・<code>sf-deploy.sh</code>・<code>sf-push.sh</code>・<code>sf-pr.sh</code>・<code>sf-start.sh</code>・<code>sf-switch-org.sh</code> です。1〜5 は、日々の作業の順（確かめる → 試す → 反映 → コミット → PR）に並べ、1 日の最初・組織の切り替えのときだけ使う 6・7 との間に線を引いています。VS Code のターミナル（環境変数 <code>TERM_PROGRAM=vscode</code>）では、<code>[6] Start</code> と <code>[7] SwitchOrg</code> は表示されません（二重に起動しないため。番号の 6・7 は、範囲外になります）。</p>
+  [4] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  ──────────
+  [5] Start        開発環境を起動
+  [6] SwitchOrg    接続組織を切り替える</code></pre>
 <ul>
-  <li>メニューでは、番号を 1 文字入力すると（Enter 不要）実行し、終わるとメニューに戻ります。<code>q</code> で終了します。範囲外の数字や、数字と <code>q</code> 以外の入力は、無視されます。</li>
-  <li>メニューの上の 2 行に、今の状況を出します。1 行目は、ブランチ @ 組織・まだコミットしていない変更の数・デバッグログの状態。2 行目（<code>Branch:</code>）は、段階の並びで、出し終わった段階に <code>✓</code>、次に PR を出す段階に <code>▸</code>（発行中の PR があれば番号）、まだの段階に <code>×</code> を付けます。読み取りだけで、通信はしません。2 行目は、<code>sf-pr.sh</code>（5 PullRequest）が最後に判定した結果（<code>sf-tools/logs/next-status.txt</code>）です。結果がない・そのあとにコミットが変わったときは、裏で <code>sf-pr.sh --status</code>（判定だけ）を動かし、そのあいだは「（確かめています…）」、終わったら描き直します（判定は、先端のコミットごとに 1 回）。判定できなければ「（5 PullRequest で確かめる）」と出します。環境ブランチの上では、2 行目の代わりに注意を出します。</li>
-  <li>動いているあいだに sf-tools が更新されると（<code>sf-start.sh</code> は、裏で sf-tools を最新にしながら、ランチャーを開きます）、数秒のうちに「↻ sf-tools が更新されたため、ランチャーを読み込み直します」と出て、新しい版のメニューに切り替わります。</li>
-  <li>コマンドが終わると、結果を 1 行で出します（成功 → <code>✓ &lt;表示名&gt;: 終わりました（成功）</code>、それ以外 → <code>✗ &lt;表示名&gt;: 失敗、または中断しました（終了コード N）</code>）。</li>
-  <li>選んだコマンドは、sf-tools の <code>bin/</code> のスクリプトを、<strong>引数なし</strong>で実行します。スクリプトがなければ、警告を表示します。</li>
-  <li>フォルダの名前が <code>force-</code> で始まらないとき・引数を付けたときは、警告を表示して終了します（終了コード 1）。</li>
-  <li>実行したコマンドが失敗しても、ランチャーは終了しません。</li>
-  <li>終了コードは、<code>q</code>・EOF で終了したときが <code>0</code> です。</li>
-  <li>見出しの下の「デバッグログ」の 1 行は、<a href="#sf-log"><code>sf-log.sh</code></a> の状態です（取得中・準備中・取っていません・取れていません・止まっています。注意があれば、もう 1 行）。止まっているときは「。sf-start で取り始めます」と添えます（取り始めるのは <code>sf-start.sh</code> だけです）。色で状態が分かります（取得中 = 緑・準備中 = 水色・取れていません = 赤・取っていません／止まっています = 黄色）。<code>logs/apex/.status</code> がなければ、表示しません。メニューを表示するたびに、読み直します。準備中と取得中のあいだは、5 秒ごとに読み直し、状態が変わったらメニューを描き直します（コマンドは動きません。本数や期限が変わるだけでは、描き直しません）。</li>
-  <li>ランチャーは、ログファイルを作りません（共通のライブラリを読み込まない、単独の設計です）。</li>
+  <li>番号を 1 文字押すと実行し、終わるとメニューに戻ります。<code>q</code> で終了、何も打たずに Enter で描き直し（段階の状況も確かめ直します）。メニューの中の Ctrl+C は無視します。</li>
+  <li>VS Code のターミナルでは、Start と SwitchOrg は出ません。</li>
+  <li>見出しには、ブランチ・接続先の組織・未コミットの数・デバッグログの状態と、段階の並び（<code>✓</code> 出し終わり・<code>▸</code> 次の PR 先・<code>×</code> まだ）が出ます。段階の判定は、裏で <code>sft pr --status</code> が行います。</li>
 </ul>
 
-<h2 id="sf-check"><code>sf-check.sh</code></h2>
-<pre><code>sf-check.sh [deploy-target.txt のパス] [remove-target.txt のパス]</code></pre>
-<p>ターゲットファイル（<code>deploy-target.txt</code> / <code>remove-target.txt</code>）の内容を検証します。<code>sf-release.sh</code>・<code>sf-push.sh</code>・<code>phases/hook/precommit.sh</code>・<code>phases/hook/prepush.sh</code>・ランチャーの <code>[1] Check</code> から呼ばれます（単体でも実行できます）。<code>force-*</code> フォルダ（プロジェクトのルート）で実行します。書き方は、<a href="target-files.html">ターゲットファイル</a>にあります。</p>
-<h3>確認する内容</h3>
-<p>ファイルを 1 行ずつ読みます（行末の CR と前後の空白を除き、空行と <code>#</code> で始まる行は、読み飛ばします）。最初のセクションの印より前の行は、<code>[files]</code> として扱います。</p>
+<h2 id="sf-check"><code>sft check</code></h2>
+<pre><code>sft check [deploy-target.txt のパス] [remove-target.txt のパス]</code></pre>
+<p>ターゲットファイルの書き方を確かめます。省くと、<code>sf-tools/release/branch_name.txt</code> のブランチのものを確かめます。<code>push</code>・<code>release</code>・フック・ランチャーも同じ確認をします。書き方は<a href="target-files.html">ターゲットファイル</a>にあります。</p>
 <ul>
-  <li><strong><code>[files]</code> セクション:</strong> 次のときはエラーです。
-    <ul>
-      <li>リポジトリの外を指すパス（<code>/</code>・<code>C:/</code>・<code>C:\</code> で始まる絶対パスや、要素に <code>..</code> を含むパス）。存在していてもエラーです</li>
-      <li>カレントフォルダからの相対パスで、ファイルまたはフォルダとして存在しない</li>
-      <li>フォルダのうち、LWC・Aura のコンポーネントと、オブジェクトのフォルダ（<code>lwc/&lt;名前&gt;</code>・<code>aura/&lt;名前&gt;</code>・<code>objects/&lt;名前&gt;</code>）以外。<code>classes</code> や <code>.</code> などは、対象が広がりすぎるため、書けません</li>
-    </ul>
-  </li>
-  <li><strong><code>[members]</code> セクション:</strong> <code>種別名:メンバー名</code> の形でない（<code>:</code> がない・先頭か末尾が <code>:</code>）ときは、エラーです。</li>
-  <li><strong>種類の可否:</strong> 上の確認でエラーにならなかった行について、<code>config/metadata-capability.txt</code>（<code>sf-test-types.sh</code> が、実際の組織で確かめた表）を見ます。<code>deploy-target.txt</code> はリリースの列、<code>remove-target.txt</code> は削除の列です。
-    <ul>
-      <li><code>ng</code>（API ではできないと確認済み）はエラー、<code>limited</code>（権限・使用中・標準のものなど、条件によってできないことがある）は警告です。<code>ok</code>・<code>unknown</code>・表にない種類は、何もしません</li>
-      <li>種類は、<code>[members]</code> では最初の <code>:</code> より前です。<code>[files]</code> では、パスから推定できる次の種類だけを確かめます: <code>*/flows/*.flow-meta.xml</code>（Flow）・<code>*/classes/*.cls</code>（ApexClass）・<code>*/triggers/*.trigger</code>（ApexTrigger）・<code>*/lwc/*</code>（LightningComponentBundle）・<code>*/aura/*</code>（AuraDefinitionBundle）・<code>*/servicePresenceStatuses/*</code>（ServicePresenceStatus）・<code>*/standardValueSets/*</code>（StandardValueSet）</li>
-      <li>組織の権限でできる場合は、環境変数 <code>SF_CHECK_IGNORE_CAPABILITY=1</code> で、この確認を省略できます。表の場所は、環境変数 <code>SF_CHECK_CAPABILITY_FILE</code> で変えられます（表のファイルがないときは、確認しません）</li>
-    </ul>
-  </li>
-  <li><strong>テストクラスの不足:</strong> 上のエラーの有無にかかわらず確かめ、警告だけを出します（エラーにはなりません）。対象は、<code>deploy-target.txt</code> の <code>[files]</code> にある <code>.cls</code> のうち、存在し、<code>@isTest</code>（大文字・小文字を区別しない）を含まないものです。
-    <ul>
-      <li>手順 A: 同じフォルダの <code>&lt;クラス名&gt;Test.cls</code> / <code>&lt;クラス名&gt;_Test.cls</code> を探す</li>
-      <li>手順 B: A で見つからなければ、カレントフォルダ以下の、<code>@isTest</code>（大文字・小文字を区別する）を含む <code>.cls</code> のうち、クラス名を単語として含む、最初のファイルを探す</li>
-      <li>見つかったテストクラスが <code>deploy-target.txt</code> の <code>[files]</code> にないときに、警告します（比べるときは、どちらも先頭の <code>./</code> を除きます）。本番や Sandbox にすでにあるテストクラスは、含めなくてよいため、警告にとどめています。テストクラスが見つからないときは、何も表示しません。</li>
-    </ul>
-  </li>
-</ul>
-<h3>引数</h3>
-<ul>
-  <li>引数を省略すると、<code>sf-tools/release/branch_name.txt</code>（<code>sf-refresh.sh</code> が保存する、Git の管理外の手元のファイル）に書かれたブランチ名で、<code>sf-tools/release/&lt;ブランチ名&gt;/</code> の 2 つのファイルを検証します。<strong>今の Git のブランチではなく、このファイルの内容を使います。</strong>
-    <ul>
-      <li>ファイルがないとき（一度も作られていない、新しいクローンの <code>main</code> など）は、何も検証せず、警告を表示して、正常（終了コード 0）で終わります（コミットは止めません）。</li>
-      <li><code>sf-refresh.sh</code> は、<code>main</code> では、このファイルを書き込みも削除もしません。作業用のブランチのあとで <code>main</code> に切り替えると、前のブランチの値が残り、そのブランチのターゲットファイルを検証します。</li>
-    </ul>
-  </li>
-  <li>引数が 2 つ以上のときは、1 つ目を <code>deploy-target.txt</code>、2 つ目を <code>remove-target.txt</code> として検証します（3 つ目以降は無視）。1 つのときは、<code>deploy-target.txt</code> だけです。</li>
-  <li><code>-v</code> / <code>--verbose</code> は、どの位置でも受け付けますが、表示は変わりません（引数の数にも数えません）。<code>-h</code> / <code>--help</code> は、1 つ目の引数のときだけ、説明を表示します。ほかの <code>-</code> で始まる引数（2 つ目以降の <code>-h</code> を含む）は、「不明なオプションです」で中断します。</li>
-</ul>
-<h3>補足</h3>
-<ul>
-  <li>ターゲットファイルがないときは、そのファイルの検証を飛ばします（エラーにはしません）。何も書かれていないときは、警告だけです。</li>
-  <li>エラー・警告は、<code>&lt;ファイル名&gt;:&lt;行番号&gt;: error|warning: &lt;理由&gt;</code> と、その行の内容を表示します（ファイル名は、<code>deploy-target.txt</code> / <code>remove-target.txt</code>）。テストクラスの不足の警告は、行番号なしで、<code>deploy-target.txt</code> のパスと、見つかったテストクラスのパスを表示します。</li>
-  <li>終了コードは、<code>0</code> が正常（警告だけ・検証を飛ばしたときを含む）、<code>1</code> がエラー（書式・パス・種類の可否が <code>ng</code>）・不明なオプション・<code>force-*</code> フォルダの外で実行したときです。</li>
-  <li>ログは <code>./sf-tools/logs/sf-check.log</code> です（実行のたびに追記します）。</li>
+  <li><strong>エラー:</strong> リポジトリの外を指すパス・存在しないパス・広すぎるフォルダ（フォルダは <code>lwc/&lt;名前&gt;</code>・<code>aura/&lt;名前&gt;</code>・<code>objects/&lt;名前&gt;</code> だけ）・<code>[members]</code> が「種別名:メンバー名」の形でない・確認の表で <code>ng</code> の種類。</li>
+  <li><strong>警告:</strong> 確認の表で <code>limited</code> の種類・テストクラスの不足。</li>
+  <li>確認の表の判定は、<code>SF_CHECK_IGNORE_CAPABILITY=1</code> で省けます。</li>
 </ul>
 
-<h2 id="sf-dryrun"><code>sf-dryrun.sh</code></h2>
-<pre><code>sf-dryrun.sh [オプション]</code></pre>
-<p><code>sf-release.sh</code> のラッパーで、dry-run（検証だけ）専用のコマンドです。ランチャーの <code>[2] Dryrun</code> から呼ばれます。</p>
-<ul>
-  <li>このスクリプト自身は、オプションを付け足しません。<code>sf-release.sh</code> の既定が dry-run なので、オプションなしで呼ぶだけで、検証が実行されます。直接 <code>sf-release.sh</code> を実行しても、同じ動作になります。</li>
-  <li>受け取った引数は、すべてそのまま <code>sf-release.sh</code> に渡します（<code>-n</code>・<code>-t</code>・<code>-v</code>・<code>-f</code>・<code>-j</code> など）。このスクリプトは引数を検査しません。不明なオプションは、<code>sf-release.sh</code> が中断します。2 つ目以降の <code>-h</code> / <code>--help</code> も、<code>sf-release.sh</code> に渡ります。</li>
-  <li>共有環境・本番の組織を拒否する確認も、<code>sf-release.sh</code> が行います（<a href="#sf-release">下記</a>）。</li>
-  <li>終了コードは、<code>sf-release.sh</code> がないときは <code>1</code>、それ以外は <code>sf-release.sh</code> の終了コードです。ログは <code>./sf-tools/logs/sf-dryrun.log</code>（実行のたびに作り直す）で、<code>sf-release.sh</code> の処理のログは <code>./sf-tools/logs/sf-release.log</code> です。</li>
-</ul>
+<h2 id="sf-dryrun"><code>sft dryrun</code></h2>
+<p>接続中の組織で、反映できるかを確かめます（組織は変わりません）。引数は、そのまま <code>release</code> に渡ります。</p>
 <div class="box warn">
-  <div class="title"><code>-r</code> / <code>--release</code> を付けると、実際にリリースします</div>
-  <p>検証だけのつもりで <code>sf-dryrun.sh -r</code> と実行すると、リリースモードになります（GitHub Actions の外では、環境変数 <code>SF_DEPLOY_CONFIRMED</code> が 1 でない限り、確認（Y/N/q）が表示されます）。検証だけが目的なら、付けないでください。</p>
+  <div class="title"><code>-r</code> を付けると、実際にリリースします</div>
+  <p>検証だけが目的なら、付けないでください。</p>
 </div>
 
-<h2 id="sf-release"><code>sf-release.sh</code></h2>
-<pre><code>sf-release.sh [オプション]</code></pre>
-<p>ターゲットファイルから、マニフェスト（<code>package.xml</code> / <code>destructiveChanges.xml</code>）を作り、接続中の組織へ、検証またはリリースします。<strong>既定は dry-run です。</strong><code>force-*</code> フォルダ（プロジェクトのルート）で実行します。</p>
+<h2 id="sf-release"><code>sft release</code></h2>
+<p>ターゲットファイルから、組織へ検証（既定）またはリリースします。<code>dryrun</code>・<code>deploy</code>・ワークフローが使います。</p>
 <table>
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>
   <tbody>
-    <tr><td>（指定なし）, <code>--validate</code>, <code>--dry-run</code></td><td>検証だけを行う（<code>sf project deploy start --dry-run</code>）。<code>--validate</code> と <code>--dry-run</code> は、指定なしと同じ</td></tr>
-    <tr><td><code>--release</code>, <code>-r</code></td><td>実際に組織へリリースする（<code>--dry-run</code> を付けない）</td></tr>
-    <tr><td><code>--no-open</code>, <code>-n</code></td><td>組織のデプロイ状況の画面を、ブラウザで開かない</td></tr>
-    <tr><td><code>--force</code>, <code>-f</code></td><td><code>--ignore-conflicts</code> を付け、コンフリクトの検知を無効にして、上書きする</td></tr>
-    <tr><td><code>--target</code>, <code>-t</code></td><td>対象の組織のエイリアスを指定する（<code>-t ALIAS</code> / <code>--target ALIAS</code> の形。値がない・値が <code>-</code> で始まるときは中断。<code>--target=ALIAS</code> は使えません）</td></tr>
-    <tr><td><code>--json</code>, <code>-j</code></td><td>このスクリプトが実行する <code>sf</code> コマンド（マニフェストの生成・組織を開く・デプロイ）に、<code>--json</code> を付ける</td></tr>
-    <tr><td><code>--verbose</code>, <code>-v</code></td><td>コマンドの応答を、コンソールにも表示する（既定は、ログファイルだけ）</td></tr>
-    <tr><td><code>--help</code>, <code>-h</code></td><td>説明を表示して終了する</td></tr>
+    <tr><td><code>--validate</code> / <code>--dry-run</code></td><td>検証だけ（既定）</td></tr>
+    <tr><td><code>-r</code> / <code>--release</code></td><td>実際にリリースする（手元では確認が出ます）</td></tr>
+    <tr><td><code>-n</code> / <code>--no-open</code></td><td>デプロイ状況の画面を開かない</td></tr>
+    <tr><td><code>-f</code> / <code>--force</code></td><td>組織側の変更との衝突を無視して上書きする</td></tr>
+    <tr><td><code>-t</code> / <code>--target ALIAS</code></td><td>接続先（省くと、環境変数 <code>SF_TARGET_ORG</code>、接続中の組織の順）</td></tr>
+    <tr><td><code>-j</code> / <code>--json</code></td><td><code>sf</code> に <code>--json</code> を付ける</td></tr>
   </tbody>
 </table>
-<p>これ以外のオプション・引数は、エラーで中断します。</p>
+<ol>
+  <li>接続先を決め、共有環境の保護を確かめます（下記）。</li>
+  <li>ターゲットファイルを確かめ、マニフェストを作ります。対象が 1 件もなければ、何もせず成功です。反映と削除の両方に同じものがあれば止めます。</li>
+  <li>削除の対象のうち、組織にもうないものを外します（<code>remove-target.txt</code> に <code># @ignore-missing</code> があれば外しません）。</li>
+  <li><code>@isTest</code> のクラスがあれば、そのテストを指定して、反映（または検証）します。</li>
+</ol>
 <div class="box danger">
-  <div class="title">共有環境と本番の組織には、ローカルから実行できません（検証も含む）</div>
-  <p>GitHub Actions の外では、次の組織を、確認（Y/N/q）より前に拒否します。リリースは、GitHub にコミットして、レビューを通し、GitHub Actions で行います。個人用の Sandbox / Developer Edition / Scratch Org には、ローカルから実行できます。</p>
-  <ul>
-    <li><strong>エイリアスが予約名の組織:</strong> <code>prod</code> / <code>staging</code> / <code>develop</code>（と、互換のための <code>main</code>）。大文字・小文字を区別した、完全一致で判定します。<code>sf-project</code> は、共有環境の組織を、この名前で登録します。</li>
-    <li><strong>本番の組織（名前は問わない）:</strong> 名前だけでは、別の名前を付けた本番の組織を止められないため、<code>sf data query</code> で組織の種類を読み取ります。本番の組織と、<strong>種類を確認できない組織</strong>は、名前にかかわらず、実行できません。</li>
-  </ul>
+  <div class="title">共有環境と本番の組織には、手元から実行できません（検証も含む）</div>
+  <p>本物の GitHub Actions の外では、エイリアスが予約名（<code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code>）の組織・本番の組織・<strong>種類を確認できない組織</strong>を、確認の前に拒否します。</p>
 </div>
-<div class="box">
-  <div class="title">テストクラスは自動で指定されます</div>
-  <p><code>deploy-target.txt</code> の <code>[files]</code> に書いた <code>.cls</code> ファイルに <code>@isTest</code>（大文字・小文字を区別しない）があれば、テストクラスとして自動で検出し、<code>--test-level RunSpecifiedTests</code> と、クラスごとの <code>--tests &lt;クラス名&gt;</code> を付けます。手動で指定する必要はありません。検出されなければ、<code>--test-level</code> は付けません。</p>
+
+<h2 id="sf-deploy"><code>sft deploy</code></h2>
+<p>現在の開発物を、接続中の<strong>個人用の組織</strong>へ強制的にリリースします（<code>release --release --force</code>）。組織で直接変えた内容は上書きされます。</p>
+<ul>
+  <li>保護ブランチの上では動きません。共有環境・本番の拒否は、確認より前に行います。</li>
+  <li>確認（Y/N/q）で <code>Y</code> のときだけ反映します。AI の質問の名前は <code>deploy.force</code> です。</li>
+  <li>オプションは <code>-n</code>・<code>-t</code>・<code>-j</code>・<code>-v</code> です。</li>
+</ul>
+
+<h2 id="sf-push"><code>sft push</code></h2>
+<pre><code>sft push [-m ファイル] [-v]</code></pre>
+<ol>
+  <li>保護ブランチの上・ブランチの上にいないときは、何もせず止まります。</li>
+  <li><code>origin/main</code> を取り込みます（ぶつかったら取り消して止まります）。</li>
+  <li>カレントフォルダの下の変更を対象にし、ターゲットファイルを確かめます。</li>
+  <li>コミットメッセージを VS Code で入力します（<code>-m</code> でファイルから。空なら何もしません）。コミットして、push します。送れていないコミットだけがあるときは、push だけ行います。</li>
+  <li>次の段階へ PR を出すかを聞きます（<code>sft pr --auto</code>）。<code>Y</code> で <code>gh</code> が PR を作ります（題名はブランチ名・本文はコミットの一覧。<code>sf-tools/config/reviewers.txt</code> があればレビュアーを指定）。</li>
+</ol>
+<p>AI が動かすときは <code>-m</code> が必要です（ないと、終了コード 20）。</p>
+
+<h2 id="sf-pr"><code>sft pr</code></h2>
+<pre><code>sft pr [-v]
+sft pr --create --title 題名 --body-file 本文のファイル</code></pre>
+<p>現在のブランチの<strong>先端のコミット</strong>が、どの段階まで出たかを表示し、次の PR 先を案内します。開発したものは、<strong>一方通行</strong>で、同じコミットのまま <code>develop</code> → <code>staging</code> → <code>main</code> と上げます（<a href="../admin/workflows.html#one-way">一方通行の決まり</a>）。</p>
+<table>
+  <thead><tr><th>記号</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td><code>✓</code></td><td>このコミットは、その段階にリリース済み</td></tr>
+    <tr><td><code>▶</code></td><td>次の PR 先</td></tr>
+    <tr><td><code>→</code></td><td>PR を発行中（番号つき）</td></tr>
+    <tr><td><code>✗</code></td><td>まだ先の段階</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>引数なしでは、<code>Y</code> でブラウザの PR の作成画面を開きます。<code>--create</code> は <code>gh</code> で PR を作ります。<code>--auto</code>（<code>push</code> の最後）は <code>gh</code> が使えなければ作成画面を開きます。</li>
+  <li>決まりを破っているとき・判断できないとき・ターゲットファイルに未コミットの変更があるときは、PR を勧めません。</li>
+  <li>AI の質問の名前は <code>pr.create</code> です。</li>
+</ul>
+
+<h2 id="sf-promote-check">一方通行の確認（<code>sft ci promote-check</code>）</h2>
+<p>決まり（R0〜R3）の判定の本体です。<code>sft pr</code> とワークフローが呼びます。読み取りのみで、人が打つ必要はありません。終了コードは 0 = 満たす・1 = 破っている・2 = 判断できない、です。</p>
+
+<h2 id="sf-switch-org"><code>sft switch-org</code></h2>
+<p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗したら、元の設定に戻します。</p>
+
+<h2 id="sf-log"><code>sft log</code></h2>
+<pre><code>sft log pull   [-o ALIAS] [--max N] [--since 分]
+sft log start  [-o ALIAS] [--level standard|detail] [--hours N] [-y]
+sft log stop   [-o ALIAS]
+sft log status [-o ALIAS]
+sft log auto on|off [-o ALIAS]</code></pre>
+<p>自分のユーザーのデバッグログ（Apex・フロー・入力規則など、1 回の処理の動きの記録）を <code>logs/apex/</code> に保存し、AI が最初に読む要約 <code>logs/apex/latest.md</code> を作ります。</p>
+<div class="box warn">
+  <div class="title">個人用の開発組織で、ダミーデータで使ってください</div>
+  <p>ログには、レコードの値や検索条件が載ります。AI に読ませると、その内容は AI の提供元に送られます。共有環境の組織・本番の組織・種類を確認できない組織では、取りません。</p>
 </div>
-<h3>処理の流れ</h3>
-<ol>
-  <li>Salesforce CLI（<code>sf</code>）の終了コードを確認する（npm 版が前提。<code>sf --version</code> が 0 以外なら、案内を表示して中断。成功は 24 時間、確認を省く。GitHub Actions 上・<code>sf</code> が未インストールのときは、確認しない）</li>
-  <li>接続先の組織を決める。優先順位は、<code>-t</code> の値 → 環境変数 <code>SF_TARGET_ORG</code> → <code>sf org display</code> のエイリアス（最大 3 回試す）。決まらなければ中断する</li>
-  <li>GitHub Actions の外で、接続先が予約名、または本番の組織（種類を確認できないときを含む）なら、検証モードでも中断する（上の囲み）</li>
-  <li>GitHub Actions の外で、<code>--release</code> を付けたときは、確認（Y/N/q）を表示する（環境変数 <code>SF_DEPLOY_CONFIRMED=1</code> のときは省く）。<code>N</code> / <code>q</code> なら中断する。<code>-f</code> も付けたときは、確認の前に、上書きの警告を表示する</li>
-  <li><code>sf-tools/release/branch_name.txt</code> のブランチ名で、<code>sf-tools/release/&lt;ブランチ名&gt;/</code> を対象にする</li>
-  <li><code>deploy-target.txt</code> / <code>remove-target.txt</code> があるかを確かめ、<code>sf-check.sh</code> で検証する（<code>branch_name.txt</code> か、どちらかのファイルがないとき・エラーのときは、中断する）</li>
-  <li>既存の <code>package.xml</code> / <code>destructiveChanges.xml</code> を削除してから、マニフェストを作る。両方のファイルに対象が 1 件もなければ、「デプロイ対象なし。正常終了します。」と表示して、正常（終了コード 0）で終わる</li>
-  <li>作った 2 つのマニフェストの両方に、同じもの（種類と名前）があれば、その一覧を表示して中断する（組織には送らない）。削除が反映より先に行われるため、消したものを反映で作り直し、項目なら中のデータだけが消えるのを防ぐ。<code>deploy-target.txt</code> にオブジェクトの本体やフォルダを書くと、配下の項目が全部、反映に入るため起きる（<a href="target-files.html">ターゲットファイル</a>）</li>
-  <li>削除の対象のうち、組織にないもの（すでに消えたもの）を、確かめられたものだけ外す（種類ごとに <code>sf org list metadata</code> を 1 回。外したものは WARNING で表示する。下の補足）。すべて外れたら削除を行わず、反映するものもなければ、何もせずに成功する。<code>remove-target.txt</code> に <code># @ignore-missing</code> があれば、この確認をしない</li>
-  <li>テストクラスを検出する（上の囲み）</li>
-  <li>（<code>-n</code> がなければ）組織のデプロイ状況の画面（<code>lightning/setup/DeployStatus/home</code>）を、ブラウザで開き、5 秒待つ</li>
-  <li><code>sf project deploy start --manifest package.xml</code> を実行する。削除対象があれば、<code>--pre-destructive-changes</code> で渡す（削除は、デプロイより先に行われる）。検証モードなら <code>--dry-run</code> を付ける。失敗すれば中断する</li>
-</ol>
-<h3>補足</h3>
 <ul>
-  <li>マニフェストは、<code>[files]</code> の行を <code>--source-dir</code>、<code>[members]</code> の行を <code>--metadata</code> として、別々に <code>sf project generate manifest</code> で作り、1 つの XML にまとめます（両方を同時に渡すと、<code>sf</code> は共通の部分だけを返すため）。まとめたあとにメンバーが 1 つもなければ、エラーで中断します（「変更なし」の成功として、見落とさないため）。</li>
-  <li><code>deploy-target.txt</code> が空で、<code>remove-target.txt</code> にだけ対象があるときは、メンバーのない <code>package.xml</code>（version 60.0）を作り、削除だけを行います。</li>
-  <li>削除の対象のうち、組織にないもの（すでに消えたもの）は、自動で外します。同じブランチで削除を含む変更を何度も出すと（develop に出したあと続きを出す・自分の組織で Deploy したあと Dryrun する）、2 回目からは消す対象がなく、Salesforce が「No ApexClass named: X found」で全体を失敗にするためです。
-    <ul>
-      <li>種類ごとに <code>sf org list metadata</code> で組織の一覧を取り、名前がないものだけを外します（大文字・小文字は区別しません）。</li>
-      <li>確かめられないものは外しません: 一覧が取れない種類（WARNING が出ます）・フォルダの中の種類（Report・Dashboard・Document・EmailTemplate）・<code>*</code>・英数字と <code>_</code> <code>.</code> <code>-</code> 以外を含む名前。消すはずのものが黙って残らないよう、迷うものは残す側に倒します。</li>
-      <li>外したものは、WARNING で 1 件ずつ表示し、デプロイのあとにもう一度表示します。GitHub Actions では、実行の要約にも書きます。<code>[members]</code> の名前の書き間違いも、ここに出るので、消したいものが混ざっていないか確かめてください。</li>
-      <li>すべて外れたら、削除は行いません。反映するものもなければ、何もせずに成功します。</li>
-    </ul>
-  </li>
-  <li>組織にない削除対象を、Salesforce に任せたいとき（後始末など）は、<code>remove-target.txt</code> に <code># @ignore-missing</code> で始まるコメント行（行頭・<code>#</code> の後の空白は可）を書きます。上の自動で外す確認はせず、<code>sf project deploy start</code> に <code>--ignore-warnings</code> が付き、削除以外の警告も、エラーになりません。通常のリリース・削除では、付けないでください。</li>
-  <li><code>sf-check.sh</code> の出力（どの行が、なぜエラーか）は、<code>-v</code> がなくても画面に出ます（<code>sf-release.log</code> には残りません）。</li>
-  <li><code>-h</code> / <code>--help</code> は、1 つ目の引数なら、ほかの処理の前に説明を表示します。2 つ目以降なら、手順 1 のあとの引数の解析で、そこに来た時点で表示します（それより前の引数がエラーなら、そのエラーで中断します）。</li>
-  <li>終了コードは、成功（対象なしを含む）が <code>0</code>、中断・失敗が <code>1</code> です。ログは <code>./sf-tools/logs/sf-release.log</code> に、毎回上書きされます。</li>
+  <li><strong>ふだんは、ランチャーを開いている間、自動で取ります</strong>（初めてのときだけ「自動で取るか」を聞きます）。AI は、必要なときに <code>sft log pull</code> を実行するだけです。<code>pull</code> は組織に書き込みません。</li>
+  <li><code>start</code> は、ログを出させる設定（TraceFlag）を作るか延ばします。<code>stop</code> は、sft が作ったものだけを消します（手元のログは残します）。</li>
+  <li>取るのは自分のユーザーのログだけです。組織のログは 24 時間で消えます。</li>
+  <li>Salesforce の同じユーザーでは、あとから始めた場所がログを取ります。</li>
+  <li>AI の手順書は、プロジェクトの <code>sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md</code> です。</li>
+  <li>困ったときは、<a href="../admin/troubleshooting.html#dev-log-runtime">トラブルシューティング</a>。</li>
 </ul>
 
-<h2 id="sf-deploy"><code>sf-deploy.sh</code></h2>
-<pre><code>sf-deploy.sh [オプション]</code></pre>
-<p><code>sf-release.sh --release --force</code> を簡単に呼ぶラッパーです。Sandbox の乗り換えなどで、現在の開発物を、接続中の組織へ強制的にリリースする用途で使います。受け取った引数は、その後ろに付けて <code>sf-release.sh</code> に渡します。</p>
-<table>
-  <thead><tr><th>オプション</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td>（固定）<code>--release</code> / <code>--force</code></td><td>常に付きます（リリースモード・コンフリクトの検知を無効にして上書き）。指定しても、受け付けるだけです</td></tr>
-    <tr><td><code>--no-open</code>, <code>-n</code></td><td>ブラウザを開かない（<code>sf-release.sh</code> へ渡す）</td></tr>
-    <tr><td><code>--target</code>, <code>-t</code></td><td>接続先の組織のエイリアスを指定する（<code>sf-release.sh</code> へも渡す）。値がない・値が <code>-</code> で始まる・<code>--target=ALIAS</code> の形は、確認の前に中断します</td></tr>
-    <tr><td><code>--verbose</code>, <code>-v</code></td><td>コマンドの応答を、コンソールにも表示する（このスクリプトと <code>sf-release.sh</code> の両方）</td></tr>
-    <tr><td><code>--json</code>, <code>-j</code></td><td><code>sf-release.sh</code> へ渡す（<code>sf</code> コマンドに <code>--json</code> を付ける）</td></tr>
-    <tr><td><code>--help</code>, <code>-h</code></td><td>説明を表示して終了する（1 つ目の引数のときだけ）</td></tr>
-  </tbody>
-</table>
-<p>これ以外のオプション・引数（2 つ目以降の <code>-h</code> を含む）は、確認（Y/N/q）の前に、「不明なオプションです」で中断します。</p>
-<div class="box danger">
-  <div class="title">個人用の Sandbox / Developer Edition / Scratch Org 専用です</div>
-  <p>共有環境（本番・staging・develop）には、ローカルの PC からリリースできません。GitHub にコミットして、レビューを通し、GitHub Actions で行います。</p>
-  <p>GitHub Actions の外では、組織のエイリアスが予約名 <strong><code>prod</code> / <code>staging</code> / <code>develop</code></strong>（と、互換のための <code>main</code>）の組織を、確認（Y/N/q）の前に拒否します。<code>sf-project</code> は、共有環境の組織を、この名前で登録します。</p>
-  <p>さらに、組織の種類も確かめ、<strong>本番の組織と、種類を確認できない組織は、名前にかかわらず拒否します</strong>（別の名前を付けた本番の組織も、止まります）。ただし、staging・develop の組織（本番以外の組織）を別の名前で接続すると、名前でしか判断できないため、この保護は働きません。共有環境の組織は、予約名のまま使ってください。</p>
-</div>
-<h3>処理の流れ</h3>
-<ol>
-  <li>同じフォルダに <code>sf-release.sh</code> があるかを確かめる（なければ中断）</li>
-  <li>現在のブランチを確かめる。取得できない（detached HEAD・Git リポジトリの外など）とき、または <code>sf-tools/config/branches.txt</code> に書かれたブランチ（ファイルがない・空のときは <code>main</code>）なら、中断する。<strong>作業用のブランチで実行してください。</strong></li>
-  <li>引数を調べる（不明なオプションなどは、ここで中断する）</li>
-  <li>接続先を決める。<code>-t</code> の値 → 環境変数 <code>SF_TARGET_ORG</code> → <code>sf org display</code> のエイリアス（最大 3 回試す）の順。決まらなければ中断する</li>
-  <li>GitHub Actions の外で、予約名・本番の組織・種類を確認できない組織なら、中断する（上の囲み）</li>
-  <li>上書きの警告と、確認（Y/N/q）を表示する。<code>N</code> または <code>q</code> で中断する（<strong>GitHub Actions 上でも、確認は省きません</strong>）</li>
-  <li>環境変数 <code>SF_DEPLOY_CONFIRMED=1</code> を設定して（<code>sf-release.sh</code> の確認を省く）、<code>sf-release.sh --release --force</code> を実行する</li>
-</ol>
-<h3>補足</h3>
+<h2 id="sf-hook"><code>sft hook</code></h2>
+<pre><code>sft hook install
+sft hook remove</code></pre>
 <ul>
-  <li>終了コードは、中断が <code>1</code>、それ以外は <code>sf-release.sh</code> の終了コードです。</li>
-  <li>ログは <code>./sf-tools/logs/sf-deploy.log</code>（実行のたびに作り直す）で、<code>sf-release.sh</code> の処理のログは <code>./sf-tools/logs/sf-release.log</code> です。</li>
-  <li>AI 操作（環境変数 <code>SF_TOOLS_AI=1</code>）では、確認の質問の名前は <code>deploy.force</code> です。AI は、人の了承を得たときだけ <code>SF_TOOLS_ANSWERS="deploy.force=y"</code> で答えます。答えがなければ、反映の前に <code>[確認待ち] deploy.force: …</code> を出して、終了コード 20 で止まります。共有環境・本番の拒否は変わりません。</li>
+  <li><code>install</code> は、<code>pre-commit</code> と <code>pre-push</code> を <code>.git/hooks/</code> に入れます（上書き。husky の <code>core.hooksPath</code> は外します）。固定した版がまだ入っていないプロジェクトには入れません。</li>
+  <li><code>remove</code> は、sf-tools が入れた <code>pre-push</code> だけを消します（<code>pre-commit</code> は残ります）。</li>
+  <li>ふだんは <code>sft</code> の起動のときに入るので、打つ必要はありません。フックの動きは<a href="commands-auto.html#sf-prepush">自動実行コマンド</a>にあります。</li>
 </ul>
 
-<h2 id="sf-push"><code>sf-push.sh</code></h2>
-<pre><code>sf-push.sh [-m &lt;ファイル&gt;] [-v]</code></pre>
-<p>カレントフォルダの下の変更を、VS Code で入力したコミットメッセージで、コミットしてプッシュします。<code>force-*</code> フォルダの中で実行します（<code>git</code> と <code>code</code>（VS Code のコマンド）が必要です）。<code>-v</code>（<code>--verbose</code>）・<code>-h</code>（<code>--help</code>。1 つ目の引数のときだけ）以外の引数は、「不明なオプションです」で中断します。</p>
-<h3>主な処理</h3>
-<ol>
-  <li><code>git</code> と <code>code</code> があること・Git リポジトリの中であることを確かめ、現在のブランチを確かめる。ブランチの上にいないとき（detached HEAD）と、保護ブランチ（<code>sf-tools/config/branches.txt</code> に書かれたブランチ。ファイルがない・空のときは <code>main</code>）の上にいるときは、何も変更せずに、エラーで終了する（コミットだけが手元に残り、プッシュが通らない状態を、作らないため）</li>
-  <li><code>origin/main</code> を fetch して、現在のブランチにマージする（現在のブランチが <code>main</code> のときは行わない。早送りできないときは、マージのコミットができる）。fetch の失敗は、エラーで終了。マージの失敗（コンフリクトなど）は、失敗の理由を表示し、<code>git merge --abort</code> で取り消して、エラーで終了する</li>
-  <li>カレントフォルダの下だけを <code>git add --all</code> する</li>
-  <li>カレントフォルダの下に、ステージ済みの変更がなければ、未プッシュのコミットがあるときは <code>git push</code> だけを行って終了し、ないときは何もせずに終了する</li>
-  <li><code>sf-check.sh</code> で、ターゲットファイルを検証する（エラーなら終了）</li>
-  <li>VS Code を別のウィンドウで開いて、コミットメッセージを入力する（閉じるまで待つ）</li>
-  <li><code>git commit</code> → <code>git push</code></li>
-</ol>
-<h3>補足</h3>
+<h2 id="logs-and-codes">終了コードと記録</h2>
 <ul>
-  <li><code>-m &lt;ファイル&gt;</code> を付けると、VS Code を開かず、そのファイルの内容をコミットメッセージにします（整形は同じ。整形して空なら、何もせず終わります）。ファイルがない・読めないときは、取り込み・ステージの前に中断します。AI に頼むときに使います。</li>
-  <li>AI 操作（環境変数 <code>SF_TOOLS_AI=1</code>）で <code>-m</code> がないときは、取り込み・ステージの前に、<code>[確認待ち] push.message</code> を出して、終了コード 20 で止まります（<a href="../guide/daily.html#ai">AI に言葉で頼む</a>）。</li>
-  <li>コミットメッセージは、<code>#</code> で始まる行（前の空白は可）と、先頭・末尾の空行を除きます。途中の空行（件名と本文の間など）は残ります。残りが空なら、コミットもプッシュもせずに終了します。このとき、手順 2 の取り込みと、手順 3 のステージは、元に戻らず、そのまま残ります。</li>
-  <li>手順 4 の「プッシュだけ」は、コミットは成功してプッシュが失敗したあとの、やり直しのためです。もう一度 <code>sf-push.sh</code> を実行すれば、取り残されません。手順 2 で取り込んだコミットも、未プッシュのコミットに数えます（追跡先のブランチがないときは、未プッシュ 0 件として扱います）。</li>
-  <li>ステージするのも、「変更なし」の判定も、カレントフォルダの下だけです。ただし、コミットでは、パスを指定しません。カレントの外で、前からステージ済みだった変更も、一緒にコミットされます。</li>
-  <li>コミットとプッシュのときは、インストール済みの <code>pre-commit</code> / <code>pre-push</code> フックも動きます（「プッシュだけ」のときは、<code>pre-push</code> だけ）。</li>
-  <li><code>sf-check.sh</code> の出力（どの行が、なぜエラーか）は、<code>-v</code> がなくても画面に出ます（<code>sf-push.sh</code> のログには残りません）。</li>
-  <li><code>git add</code>・<code>git commit</code>・<code>git push</code>・VS Code の起動のどれかに失敗したときも、エラーで終了します。</li>
-  <li>終了コードは、正常終了（何もせず終わった場合を含む）が <code>0</code>、エラーが <code>1</code> です。ログは <code>./sf-tools/logs/sf-push.log</code> です（実行のたびに作り直します）。</li>
+  <li>終了コード: <code>0</code> 成功・<code>1</code> 失敗または中断・<code>20</code> AI 操作の確認待ち。</li>
+  <li><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code> は、<code>sf-tools/logs/&lt;名前&gt;.log</code> に追記します。</li>
 </ul>
-
-<h2 id="sf-pr"><code>sf-pr.sh</code></h2>
-<pre><code>sf-pr.sh [-v]
-sf-pr.sh --create --title 題名 --body-file 本文のファイル</code></pre>
-<p>現在の作業用のブランチの<strong>先端のコミット</strong>が、どの段階（<code>develop</code> → <code>staging</code> → <code>main</code>）まで出たかを確かめ、次に PR を出してよい段階を案内します。<code>force-*</code> フォルダの中で実行します。<code>-v</code>（<code>--verbose</code>）・<code>-h</code>（<code>--help</code>。1 つ目の引数のときだけ）・下の表のオプション以外の引数は、「不明なオプションです」で中断します。</p>
-<table>
-  <thead><tr><th>オプション</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td><code>--create</code></td><td>確認で <code>Y</code> のとき、ブラウザを開かずに、<code>gh pr create</code> で PR を作ります（おもに、AI に「PR を出して」と頼むときに使います）。<code>--title</code> と <code>--body-file</code> の両方が要ります</td></tr>
-    <tr><td><code>--title 題名</code></td><td>PR の題名です。空でない 1 行（改行を含まない）にします。長さは GitHub が確かめます</td></tr>
-    <tr><td><code>--body-file ファイル</code></td><td>PR の本文を書いたファイルです（中身は空でもよく、そのまま使います）。ファイルがない・読めないときは、中断します</td></tr>
-    <tr><td><code>--status</code></td><td>判定して、ランチャーの表示用の結果（<code>sf-tools/logs/next-status.txt</code>）を書くだけです（表示・確認・PR の作成をしません）。ランチャーが裏で動かします。ログは <code>sf-pr-status.log</code>。<code>--create</code> とは一緒に使えません</td></tr>
-  </tbody>
-</table>
-<p>オプションの誤り（<code>--create</code> に <code>--title</code>・<code>--body-file</code> がない、<code>--create</code> なしで <code>--title</code>・<code>--body-file</code> を付けた、など）は、状況を確かめる前に中断します。</p>
-<p>開発したものは、<strong>一方通行</strong>で、同じコミットのまま <code>develop</code> → <code>staging</code> → <code>main</code> と上げます（<a href="../admin/workflows.html#one-way">一方通行の決まり</a>）。判定は、自分では計算せず、ワークフローと同じ <a href="#sf-promote-check"><code>sf-promote-check.sh --plan</code></a> に任せます。</p>
-
-<h3>表示されるステータス</h3>
-<p>見出し「<code>&lt;現在のブランチ&gt; のリリース状況（先端のコミット）</code>」の下に、段階を下から順に 1 行ずつ表示します（標準エラーに出します。段階は、GitHub の <code>main</code> の <code>branches.txt</code> の構成にあるものだけ）。</p>
-<table>
-  <thead><tr><th>記号</th><th>表示</th><th>説明</th></tr></thead>
-  <tbody>
-    <tr><td><code>✓</code></td><td>リリース済み（このコミット）</td><td>先端のコミットに、その段階の「リリースの印」がある（その段階への PR がマージされ、<code>wf-release</code> のリリースが成功した）</td></tr>
-    <tr><td><code>▶</code></td><td>次のPR先</td><td>印のない、いちばん下の段階。次に PR を出す段階</td></tr>
-    <tr><td><code>→</code></td><td>PR発行中（#N）</td><td>次の PR 先へ、PR を出してあり、マージを待っている</td></tr>
-    <tr><td><code>✗</code></td><td>（文言なし）</td><td>次の PR 先より上の段階</td></tr>
-  </tbody>
-</table>
-<p>表示の例（<code>develop</code> にリリース済み・<code>staging</code> が次）:</p>
-<pre><code>    ✓ develop   リリース済み（このコミット）
-    ▶ staging   次のPR先
-    ✗ main</code></pre>
-
-<h3>判定の方法</h3>
-<ul>
-  <li>リリースの印は、<code>wf-release</code> が、組織へのリリースに成功したときに、PR の先端のコミットに付ける、コミットの状態（commit status <code>sf-tools/released-&lt;段階&gt;</code>）です。人が付けた印・ほかのワークフローの印は、無視します。</li>
-  <li><strong><code>develop</code> に出したあとで変更して push すると、先端のコミットが変わり、新しいコミットには印がないので、次の PR 先は <code>develop</code> に戻ります</strong>（<code>develop</code> で確かめたものだけを、上に上げるためです）。</li>
-  <li>次の PR 先で、積み重ねの決まり（R2）も確かめます。同じブランチから、前にその段階へ出した部品を、ターゲットファイルから外していれば、抜けた部品を表示して、PR を勧めずに止まります（終了コード 1）。</li>
-  <li>上の段階にだけ印があり、下の段階にない（原則に反する状態）・push していない変更がある（手元と <code>origin</code> の先端が違う）・<code>origin</code> や PR の一覧が取れない・<code>branches.txt</code> の構成が正しくない、のときは、理由を表示して止まります（判断できないときは、止めます）。</li>
-</ul>
-<h4>順序を飛ばした PR を止める仕組み（<code>wf-sequence</code>・<code>wf-release</code>）</h4>
-<p><code>sf-pr.sh</code> を使う限り、PR の先は「次の段階」だけです。ランチャーを使わず、GitHub 上で直接 PR を作って段階を飛び越したときは、<code>main</code> / <code>staging</code> への PR の時点で、<code>wf-sequence</code> の必須チェック「順序チェック」が<strong>失敗します</strong>（PR の会話欄に「⛔ 一方通行の決まりにより、この PR はマージできません」・Slack の通知）。ブランチ保護が効かない組織などで、マージしてしまっても、<code>wf-release</code> が組織へ出しません（最後の守り）。緊急の修正（Hotfix）も、例外にしません。</p>
-<h3>補足</h3>
-<ul>
-  <li>保護ブランチ（<code>sf-tools/config/branches.txt</code> に書かれたブランチ。ファイルがない・空のときは <code>main</code>）の上と、ブランチを取得できないとき（detached HEAD など）は、エラーで終了します。</li>
-  <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に対象がないときは、「出すものがありません」と表示して終わります。</li>
-  <li>次の PR 先があるときは、「<code>&lt;次の PR 先&gt;</code> にPRを出しますか？」と確認します（Y/N/q）。次の PR 先がいちばん下の段階でないとき（例: <code>staging</code>・<code>main</code>）は、前に「<code>&lt;1 つ前の段階&gt;</code> の組織で、動作を確かめ終えましたか？」が付きます（印の表示だけを見て、確かめずに上の段階へ上げるのを防ぐため。確認の回数は増えません）。<code>Y</code> で、<code>&lt;origin の URL&gt;/compare/&lt;次の PR 先&gt;...&lt;現在のブランチ&gt;?expand=1</code>（PR の作成画面）を、ブラウザで開き、URL も表示します（PR そのものは、作りません）。<code>N</code> は何もせず終了、<code>q</code> は中断（終了コード 1）です。</li>
-  <li><code>--create</code> を付けたときは、<code>Y</code> で、ブラウザを開かずに PR を作り、作られた PR の URL を表示します（題名と本文は、そのまま渡します）。<code>origin</code> が <code>https://github.com/&lt;オーナー&gt;/&lt;リポジトリ&gt;</code> の形でないとき・<code>gh pr create</code> が失敗したとき（理由を表示します）は、PR を作らずに中断します。同じ出し先への PR がほかで先に作られていたときも、GitHub が 2 つ目を断るので、失敗になります。</li>
-  <li>開く URL は、<code>origin</code> の URL から作ります（URL に含まれる認証情報（<code>//&lt;ユーザー&gt;:&lt;Token&gt;@</code>）は除き、SSH の形は <code>https://github.com/</code> に直します）。<code>origin</code> の URL を取得できないときは、エラーで終了します。</li>
-  <li>次の PR 先へ、PR が開いているときは、「発行済みです。検証が緑になってから、マージしてください」と表示して終わります。全段階に印があれば、「全段階にリリース済みです！」と表示して終わります。</li>
-  <li>認証済みの <code>gh</code> が必要です（リリースの印・PR の一覧を読みます）。</li>
-  <li>終了コードは、正常終了（<code>N</code> で終了した場合を含む）が <code>0</code>、エラー・<code>q</code> での中断・決まりを破っているときが <code>1</code>、AI 操作の確認待ちが <code>20</code> です。ログは <code>./sf-tools/logs/sf-pr.log</code> です（実行のたびに作り直します）。</li>
-  <li>AI 操作（環境変数 <code>SF_TOOLS_AI=1</code>）では、PR を出すかの質問の名前は <code>pr.create</code> です。<code>SF_TOOLS_ANSWERS="pr.create=n"</code> で状況の表示だけ、<code>"pr.create=y"</code> で PR の作成画面を開きます（<code>--create</code> を付ければ、PR を作ります）。答えがなければ、ブラウザを開く前（PR を作る前）に、終了コード 20 で止まります。AI は、出し先・ブランチ・題名・本文を示し、「はい」をもらってから動かします。</li>
-</ul>
-
-<h2 id="sf-promote-check"><code>sf-promote-check.sh</code></h2>
-<pre><code>sf-promote-check.sh --pr &lt;PR 番号&gt; [--only sequence|stack] [--json] [-v]   # ワークフロー用
-sf-promote-check.sh --plan [--json] [-v]                                      # sf-pr 用</code></pre>
-<p>一方通行のリリースの決まり（<a href="../admin/workflows.html#one-way">R0〜R3</a>）を確かめる、判定の本体です（ここ 1 か所。<code>wf-sequence</code>・<code>wf-validate</code>・<code>wf-release</code>・<code>sf-pr.sh</code> が呼びます）。読み取りのみで、組織・GitHub を変えません。ふだん、手で実行することはありません（<code>sf-pr.sh</code> が <code>--plan</code> で呼びます）。<code>force-*</code> のプロジェクトのルートで実行します。</p>
-<table>
-  <thead><tr><th>オプション</th><th>意味</th></tr></thead>
-  <tbody>
-    <tr><td><code>--pr &lt;番号&gt;</code></td><td>その PR を確かめます。PR の先端のコミット・ブランチ・マージ先・フォークかは、引数ではなく、<code>gh pr view</code> で GitHub から読みます（違う値を渡して通せないように）</td></tr>
-    <tr><td><code>--only sequence</code> / <code>--only stack</code></td><td>ワークフローの間の分担です（規則を選ぶ機能ではありません）。<code>sequence</code> = R0・R1・R3（<code>wf-sequence</code>）、<code>stack</code> = R0・R2（<code>wf-validate</code>）。付けなければ R0〜R3 のすべて（<code>wf-release</code>）。ほかの値・2 回の指定・空は、終了コード 2</td></tr>
-    <tr><td><code>--plan</code></td><td>手元のブランチについて、次に出してよい段階を計算します（PR は作りません）。段階を下から順に見て、先端のコミットに印がない最初の段階を「次」にし、その段階で R2 も確かめます</td></tr>
-    <tr><td><code>--json</code></td><td>結果を、標準出力に JSON で 1 行で出します（画面の表示は、標準エラー）</td></tr>
-  </tbody>
-</table>
-<ul>
-  <li>段階の並びは、<code>origin/main</code> の <code>sf-tools/config/branches.txt</code> を厳密に読んで決めます（ファイルがない・<code>main</code> の行がない・<code>develop</code> があって <code>staging</code> がない、のときは、判断できないとして止めます）。</li>
-  <li>積み重ね（R2）の部品は、前のリリースのコミットの作業ツリー（一時的な <code>git worktree</code>）で、そのときのターゲットファイルから、<code>sf-release.sh</code> と同じ方法（<code>lib/manifest.sh</code>）でマニフェストを作って比べます（組織には問い合わせません）。R2 を確かめるときは、Salesforce CLI（<code>sf</code>。npm 版）が要ります。</li>
-  <li>ターゲットファイルが空なら、どの規則も確かめず、スキップします（終了コード 0）。</li>
-  <li>終了コード: <code>0</code> = すべて満たす（またはスキップ）／ <code>1</code> = 破った（理由を <code>[R1]</code> などの印つきで表示）／ <code>2</code> = 判断できない（<code>[R0]</code>）。ログは <code>./sf-tools/logs/sf-promote-check.log</code> です。</li>
-</ul>
-
-<h2 id="sf-switch-org"><code>sf-switch-org.sh</code></h2>
-<pre><code>sf-switch-org.sh [-v]</code></pre>
-<p>接続先の組織を切り替えたいときに使います。<code>force-*</code> フォルダの中で実行します。<code>-v</code>（<code>--verbose</code>。<code>sf-start.sh</code> にも渡す）・<code>-h</code>（<code>--help</code>。1 つ目の引数のときだけ）以外の引数は、「不明なオプションです」で中断します。</p>
-<h3>主な処理</h3>
-<ol>
-  <li>同じフォルダに <code>sf-start.sh</code> があるかを確かめる（なければ、何も削除せずに中断）</li>
-  <li>接続の設定ファイル（<code>.sf/config.json</code> と <code>.sfdx/sfdx-config.json</code>）を、一時フォルダに退避してから、<strong>確認なしで削除</strong>する（退避に失敗したら、何も削除せずに中断）</li>
-  <li>環境変数 <code>FORCE_RELOGIN=1</code> を付けて、<code>sf-start.sh</code> を実行する（接続済みでも、組織のエイリアスの入力とログインから、やり直します）</li>
-</ol>
-<h3>補足</h3>
-<ul>
-  <li><code>sf-start.sh</code> が失敗したとき（ログインの失敗・入力の中断など）は、新しい設定ファイルが書かれていなければ、退避しておいた元の設定ファイルを戻します（戻したとき・戻せなかったときは、警告を表示します）。成功したときは、新しい設定ファイルに置き換わります。退避した一時フォルダは、終了のときに削除します。</li>
-  <li>終了コードは、<code>sf-start.sh</code> の終了コードです。<code>sf-start.sh</code> を呼ぶ前に中断したとき（不明なオプション・<code>sf-start.sh</code> がない・一時フォルダを作れない・退避できない）は <code>1</code> です。</li>
-  <li>ログは <code>./sf-tools/logs/sf-switch-org.log</code> です（実行のたびに作り直します）。</li>
-</ul>
-
-<h2 id="sf-log"><code>sf-log.sh</code></h2>
-<pre><code>sf-log.sh start [-o ALIAS] [--level standard|detail] [--hours N] [-y]
-sf-log.sh pull  [-o ALIAS] [--max N] [--since 分]
-sf-log.sh stop  [-o ALIAS]
-sf-log.sh status [-o ALIAS]
-sf-log.sh auto on|off [-o ALIAS]</code></pre>
-<p>AI（Claude Code など）に開発を任せるときに、AI がデバッグログを読めるようにする道具です。自分のユーザーのデバッグログ（Apex だけでなく、フロー・入力規則など、1 回の処理の動きの記録）を、<code>force-*</code> フォルダの <code>logs/apex/</code> に保存し、AI が最初に読む要約 <code>logs/apex/latest.md</code> を作ります。<code>force-*</code> フォルダの中で実行します。</p>
-<p><strong>個人用の開発組織（Developer Edition・Sandbox・スクラッチ組織）で、ダミーデータで使ってください。</strong>ログには、レコードの値や SOQL の条件が載ります。AI に読ませると、その内容は AI の提供元に送られます。共有環境の組織（エイリアスが <code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code>）・本番の組織・種類を確認できない組織では、取りません。</p>
-<h3>使い方の流れ</h3>
-<ol>
-  <li>人が <code>sf-log.sh start</code> を実行する（ログを出させる設定（TraceFlag）を、組織に作ります。最初に、AI への送信の注意が出ます）</li>
-  <li>AI がコードを書いてデプロイし、人が画面で動きを確かめる</li>
-  <li>AI が <code>sf-log.sh pull</code> を実行し、<code>logs/apex/latest.md</code> を読む（新しいログを取ってから、要約を作ります。組織には書き込みません）</li>
-  <li>作業が終わったら、人が <code>sf-log.sh stop</code> を実行する（作った TraceFlag を消します）</li>
-</ol>
-<p><strong>ふだんは、<code>sf-start.sh</code>（とランチャー）を使うだけで、自動で取られます。</strong><code>sf-start.sh</code> が、ランチャーを開く前に、裏で取り始め（初めてのときだけ「自動で取るか」を聞きます）、ランチャーを閉じると止めます。裏で <code>sf</code> の更新（<code>sf-update-cli.sh</code>。24 時間に 1 回）が動いているあいだは、それが終わるのを待ってから準備します（最大 10 分。ランチャーに「sf の更新が終わるのを待っています」と出ます）。裏の準備が、sf の一時的な失敗で止まったときは、30 秒後に 1 回だけやり直します。ランチャーの見出しの下に、状態が 1 行出ます。AI は、必要なときに <code>sf-log.sh pull</code> を実行するだけです。AI が読む手順書は <code>~/sf-tools/doc/ai-dev-loop.md</code> です。新しく作る force-* には、この手順書を指す <code>CLAUDE.md</code>（Claude Code 用）と <code>AGENTS.md</code>（Codex など用）が、雛形から入ります。すでにある force-* では、<code>~/sf-tools/templates/</code> の 2 つのファイルを、プロジェクトのルートにコピーしてコミットしてください（手順書は <code>~/sf-tools</code> の <code>git pull</code> で最新になります）。この 2 つのファイルには、プロジェクト独自の決まりを自由に書き足せますが、「ここから sf-tools の案内」の部分（手順書を指す行）は消さないでください。<code>sf-start.sh</code> は、その行がないと、起動のたびに警告で知らせます（ファイルは書き換えません）。Claude Code は、最初に、外の文書（<code>~/sf-tools</code> の中）を読み込んでよいかを聞くことがあります。<code>sf-start.sh</code> を使わない場面では、上の手順のとおり、人が <code>start</code> と <code>stop</code> を実行します。</p>
-<h3>サブコマンド</h3>
-<ul>
-  <li><code>start</code>: ログの詳しさの設定（DebugLevel <code>sf_tools_log_standard</code> など）を作るか上書きし、自分のユーザーの TraceFlag（種類 <code>USER_DEBUG</code>）を作ります。<code>sf-log.sh</code> が前に作ったものがあれば、作り直さずに期限を延ばします。
-    <ul>
-      <li>ほかの <code>USER_DEBUG</code> の TraceFlag（設定画面で作ったものなど）があると、同時には有効にできません。人が <code>start</code> を実行したときは、内容を表示して「止めてよいか」を聞き、期限を「元の期限」と「今から 2 分後」の早いほうに縮めてから（消しません）、そのあとに始まる TraceFlag を作ります。</li>
-      <li><code>sf-start.sh</code> からの自動の取り始めでは、<strong>人や他のツールが作った設定には触りません。</strong>ランチャーに、その設定の期限と置き換え方を表示します。<code>sf-log.sh</code> が作った設定の扱いは、下の「あとから起動した方が、ログを取ります」を見てください。</li>
-      <li>Developer Console が作る TraceFlag（種類 <code>DEVELOPER_LOG</code>）には、触れません。</li>
-      <li><code>--level detail</code> は、詳しいログ（変数の値の変化など）が要るときに使います。ログが大きくなるため、既定は <code>standard</code> です。<code>--hours</code> は期限（1〜23 時間。既定 2）です。<code>-y</code> で、確認を省きます。</li>
-    </ul>
-  </li>
-  <li><code>pull</code>: 前回の続きから、新しいログを古い順に取って保存し、前回の要約のあとに手元に足されたログの要約を作ります（ログの開始時刻ではなく、手元に保存した順で選びます。遅れて取れたログも、要約から漏れません）。要約には、エラー（行番号つき。フローの失敗を含む）・ログの一覧・<code>System.debug</code> の出力・フローと入力規則と重複ルール（どのフローが動き、どの要素を実行したか・入力規則の評価と、止めた件数・重複ルールが見つけた重複と、その動作）・上限の 50% を超えた制限の使用量が、この順に入ります。取れなかったもの（読めなかったログ・20MB で切り詰められたログ・1 行も出なかった区分など）も、隠さずに書きます。<code>--max</code>（既定 50）を超えたときは、新しいほうから入れ、入れなかった本数を要約の先頭に書きます。<code>--since 分</code> で、直近の分を入れ直せます。</li>
-  <li><code>stop</code>: <code>sf-log.sh</code> が作った TraceFlag だけを消します。ほかの TraceFlag・ログの詳しさの設定・手元のログは消しません。</li>
-  <li><code>status</code>: 取得役が動いているか、手元の状態、自分のユーザーの TraceFlag（<code>sf-log.sh</code> が作ったものに印が付きます）、組織にある自分のログの本数を表示します（読み取りのみ）。</li>
-  <li><code>auto on|off</code>: このプロジェクトで、<code>sf-start.sh</code> のときに自動で取るかの答えを変えます（<code>off</code> にしても、動いている取得は止めません。次の <code>sf-start.sh</code> から効きます）。</li>
-</ul>
-<h3>補足</h3>
-<ul>
-  <li>保存先は <code>logs/apex/&lt;日付&gt;/&lt;時刻&gt;_&lt;ログの ID&gt;_&lt;操作&gt;.log</code> です（日付と時刻は、PC の時刻）。<code>logs/</code> は Git の管理外です。<code>stop</code> でも消えないので、要らなくなったら、日付のフォルダを手で消してください。</li>
-  <li><strong>組織の種類を確認できないときは、ログを取りません。</strong>理由を表示します。認証が切れているときは「認証が切れているため」と出ます（ランチャーの <strong>7</strong> SwitchOrg で、ログインし直します）。通信の失敗などで組織の情報を読めないときは、30 秒後に 1 回だけやり直し、それでも読めなければ「取れていません」と出ます。詳しい内容は <code>./sf-tools/logs/sf-log.log</code> に残ります。なお、Salesforce は、1 人のユーザーが 1 つのアプリ（Salesforce CLI も 1 つのアプリです）に持てる認証の数に上限（5 つ）があり、超えると古いものから無効になります。何台かのパソコンでログインを繰り返すと、ほかのパソコンの認証が切れることがあります。</li>
-  <li><strong>あとから起動した方が、ログを取ります。</strong>Salesforce の同じユーザーでは、ログを出させる設定を、同時に 1 つしか有効にできません。別のフォルダや別のパソコン（Windows と Mac など）で <code>sf-log.sh</code> が取っているとき（前の設定が残っているときを含みます）に、<code>sf-start.sh</code> を起動すると、古い設定を消して、あとから起動した方が取り始めます。ランチャーに「別の sf-start から引き継ぎ」と出ます。古い方は、次の取得のときに気づいて止まり、ランチャーに「別の場所の sf-start に引き継がれたため」と出ます（取り返すには、古い方で <code>sf-start.sh</code> を実行し直します）。古い方を終了しても、新しい方の設定は消えません。同じアカウントを複数の人で使うと、あとから始めた人が引き継ぎます。設定は、名前（DebugLevel <code>sf_tools_log_…</code>）で見分けるため、その名前を、設定画面で手作業で使わないでください。</li>
-  <li>取るのは、自分のユーザーのログだけです。他の人のログは、本文を保存・記録・要約しません。まとめて取るときに、他の人のログが一時フォルダ（<code>logs/apex/.fetch/</code>）に一瞬書かれることがありますが、中を読まずに消します。</li>
-  <li>組織のログは、24 時間で消えます。組織のログの合計が 1,000MB を超えると、TraceFlag を作れなくなるため、<code>start</code> は 700MB を超えたときに警告を出します。</li>
-  <li>取得役は、3 分ごと（環境変数 <code>SF_LOG_INTERVAL</code>。30〜600 秒）に新しいログを手元に保存し、TraceFlag の期限が近づくと延ばします。<strong>長い処理のログは、処理が終わってから組織の一覧に現れる</strong>ため、あとから始まった短い処理のログより遅れます。取得役と <code>pull</code> は、毎回、直近 30 分に始まった自分のログを確かめ直し、まだ手元にないものを取ります（目安として、処理の時間と取得の間隔を足して 30 分を超えるログは、取れないことがあります）。<code>pull</code> は、取得役が動いていれば、取得役にすぐ取ってもらってから要約します。取得役は、<code>sf-start.sh</code> が全部終わったとき・起動から 12 時間たったとき・<code>stop</code> で止まり、TraceFlag を消します。</li>
-  <li><strong>同じプロジェクトのデバッグログは、同時には 1 つの環境だけが扱います</strong>（Windows の Git Bash と WSL の両方から開けるため。2 つの環境は、おたがいのプロセスが見えません）。ほかの環境が扱っているあいだは、<code>status</code> だけが答え（「取得役: 別の環境（wsl）で動作中（最後の合図は N 秒前）」など）、ほかのコマンドは「別の環境（wsl）で、デバッグログを取っています」と出して、何もしません（sf-start からの自動の取り始めは、取らずに進みます）。扱っている環境で sf-start を終えると、すぐ別の環境で始められます。困ったときは、<a href="../admin/troubleshooting.html#dev-log-runtime">トラブルの対処</a>。</li>
-  <li>終了コードは、成功が <code>0</code>、失敗・中断が <code>1</code> です。ログは <code>./sf-tools/logs/sf-log.log</code> です（追記します）。</li>
-</ul>
-
-<h2 id="sf-hook"><code>sf-hook.sh</code> / <code>sf-unhook.sh</code></h2>
-<pre><code>sf-hook.sh
-sf-unhook.sh</code></pre>
-<p>どちらも、<code>force-*</code> フォルダの、Git リポジトリのルート（<code>.git</code> がある場所）で実行します（<code>.git</code> がなければ中断します）。<code>-v</code> / <code>--verbose</code> と、1 つ目の引数の <code>-h</code> / <code>--help</code> 以外の引数は、「不明なオプションです」で中断します（何もインストール・削除しません）。ふだんは、<code>sf-start.sh</code> がバックグラウンドで実行する <code>sf-refresh.sh</code> が、フックを設置するため、直接実行する必要はありません。</p>
-<h3><code>sf-hook.sh</code></h3>
-<ol>
-  <li><code>git config --local core.hooksPath</code> の値に <code>husky</code> が含まれていれば、確認なしに設定を削除する（元には戻しません）</li>
-  <li><code>~/sf-tools/hooks/</code> の <code>pre-commit</code> と <code>pre-push</code> を、<code>.git/hooks/</code> にコピーして、実行権限を付ける。既存のファイルは、確認もバックアップもなしに上書きする。コピー元がなければ中断する（コピー元は <code>~/sf-tools/hooks/</code> に固定です）</li>
-</ol>
-<ul>
-  <li>husky 以外の値の <code>core.hooksPath</code>（ローカル・グローバル）が残っているときは、Git が <code>.git/hooks/</code> を使わず、入れたフックが動かないため、警告を表示します（フックのコピーは行います）。</li>
-  <li>入るフック: <code>pre-commit</code> は <code>phases/hook/precommit.sh</code> を呼び、ターゲットファイルを検証して、エラーならコミットを中止します。<code>pre-push</code> は <code>phases/hook/prepush.sh</code> を呼び、<code>branches.txt</code> のブランチへの直接のプッシュの禁止・ターゲットファイルの検証・<code>origin</code> の自分のブランチと <code>main</code> の取り込みを行います（取り込んだときは、そのプッシュを中止します。もう一度プッシュすると、通ります）。Salesforce の組織への検証（dry-run）は、行いません。</li>
-  <li>コピーされるフックは、<code>~/sf-tools/bin/</code> のスクリプトを呼ぶだけのラッパーです。<code>phases/hook/precommit.sh</code>・<code>phases/hook/prepush.sh</code> の更新は、全プロジェクトに、すぐに届きます。ラッパー（<code>hooks/</code> のファイル）自体の変更は、各プロジェクトで <code>sf-hook.sh</code> を実行し直すまで、届きません。</li>
-  <li>終了コードは、成功が <code>0</code>、中断が <code>1</code> です。ログは <code>./sf-tools/logs/sf-hook.log</code> です。</li>
-</ul>
-<h3><code>sf-unhook.sh</code></h3>
-<ul>
-  <li><code>.git/hooks/pre-push</code> を削除します。<strong><code>pre-commit</code> は残ります。</strong><code>sf-hook.sh</code> が削除した husky の設定（<code>core.hooksPath</code>）も、元に戻しません。</li>
-  <li><code>pre-push</code> がなければ、「すでに無効化されています」と表示して終了します（終了コード 0）。</li>
-  <li>sf-tools が置いたフック（目印の文字列がある）だけを削除します。それ以外のフックなら、警告を表示して、削除せずに終了し、最後に「状態は変わっていません」と表示します（終了コード 0）。</li>
-  <li>終了コードは、成功（削除しなかった場合を含む）が <code>0</code>、中断・失敗が <code>1</code> です。ログは <code>./sf-tools/logs/sf-unhook.log</code> です。</li>
-</ul>
-<p>フックの動きは、<a href="commands-auto.html#sf-prepush"><code>phases/hook/prepush.sh</code></a> と <a href="commands-auto.html#sf-precommit"><code>phases/hook/precommit.sh</code></a> にあります。</p>
 
 </main>
 <aside id="toc"></aside>

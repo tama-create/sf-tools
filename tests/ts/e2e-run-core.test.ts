@@ -33,6 +33,7 @@ function ctxWith(
     guardOk: true,
     sft: ["node", "/x/sft.js"],
     shimDir: "/shim",
+    platform: "linux",
     tmp: "/tmp/e2e-run.abc123",
     isDir: () => true,
     writeFile: (p, s) => {

@@ -81,7 +81,8 @@
 | 9 | `context.ts`・`cleanup-cli.ts` | 鍵一式の読み込み・ガード・本物のファイル操作・`cleanup.sh`（実機の一覧で確認） | 済み |
 | 10 | `bootstrap.ts` | `bootstrap.sh`（鍵一式をつくる・`--add-orgs`・`--refresh-orgs`）。実機の `--refresh-orgs` で、3 組織が有効と確認 | 済み |
 | 11 | `run-input.ts`・`shims.ts`・`run-core.ts` | `run.sh` の土台: sft の質問への入力の組み立て・差し替えコマンド（sf・code・git・ブラウザ。Node だけで動く。実機の Windows で、sft の起動の仕組みを通して動くことを確認）・確認の記録（chk）と sft の実行（出力のファイル・経過の表示・上限時間・作業フォルダの外では実行しない） | 済み |
-| 残 | `run.ts`（確認の本体）・`scenario.ts`・`ci-*.ts` | `run.sh`（935 行）・`scenario.sh`（1,222 行）・`ci-*.sh`（155 行） | 未着手（4.1 の注意） |
+| 12 | `repo-state.ts`・`run-project.ts`・`run.ts`（第 1 段） | 前掃除 → `sft project create` → Secret・Variable・ブランチ・ワークフロー・管理者用フォルダ・Token の漏れの確認 → 後掃除・検証の記録。Actions の確認・`--add-tier`・`--resume`・`--interrupt` は未移植 | 単体テストは済み・実機は確認中 |
+| 残 | `run.ts` の続き・`scenario.ts`・`ci-*.ts` | `run.sh`（935 行）・`scenario.sh`（1,222 行）・`ci-*.sh`（155 行） | 未着手（4.1 の注意） |
 
 ### 4.1 run・scenario は、単純な移植ではない
 

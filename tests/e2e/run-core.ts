@@ -8,7 +8,7 @@
 //   ・失敗したときに表示する出力の末尾は、鍵一式の値を伏せる（report.ts の formatFileTail）
 import { delimiter } from "node:path";
 import type { Runner } from "../../src/core/toolbox.ts";
-import { type Env, isTargetProject } from "./guards.ts";
+import { type Env, isTargetProject, nativePath } from "./guards.ts";
 import { formatFileTail } from "./report.ts";
 
 export type Log = (level: string, text: string) => void;
@@ -80,6 +80,8 @@ export type ExecCtx = {
   appendFile: (path: string, text: string) => void;
   readFile: (path: string) => string | null;
   platform?: string;
+  /** どの sft の実行にも足す環境変数（差し替えの場所・認証 URL のファイルなど。値は、鍵一式の値を直接は入れない） */
+  extraEnv?: Record<string, string>;
 };
 
 export type ExecOptions = {
@@ -137,13 +139,14 @@ export async function execSft(
   const basePath = ctx.env.PATH ?? ctx.env.Path ?? "";
   const start = ctx.now();
   const running = ctx.run(cmd, [...prefix, ...args], {
-    cwd: dir,
+    cwd: nativePath(dir, ctx.platform),
     ...(options.input === undefined ? {} : { input: options.input }),
     timeoutMs,
     env: {
       PATH: `${ctx.shimDir}${delimiter}${basePath}`,
       Path: `${ctx.shimDir}${delimiter}${basePath}`,
       SF_LAUNCHER_ACTIVE: "1", // 対話のメニュー（ランチャー）を起動しない
+      ...ctx.extraEnv,
       ...options.env,
     },
     onChunk: (text) => {

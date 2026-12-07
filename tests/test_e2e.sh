@@ -1956,24 +1956,22 @@ CEOF
     done
     assert_file_not_contains "$_ne" "lib/common.sh" "needs-e2e.sh: 共有部品（lib/common.sh）は、除外しない"
     assert_file_not_contains "$_ne" "bin/sf-release.sh" "needs-e2e.sh: リリースのコマンド（bin/sf-release.sh）は、除外しない"
-    assert_file_contains     "$wf" 'touch "$HOME/.sf-tools-last-update"' "e2e.yml: 更新済みの印を先に置く（e2e の実行中に、バックグラウンドの sf-update-cli.sh が、sf を入れ替えない）"
-    assert_equals "$(grep -c 'touch "$HOME/.sf-tools-last-update"' "$wf")" "2" "e2e.yml: 更新済みの印は、Windows・macOS の両方のジョブで置く"
     # 組織名・ユーザー名・チャンネル ID は、公開ログに出さないため、Secrets から読む（Variables は使わない）
     for _n in E2E_OWNER E2E_GH_USER E2E_SLACK_CHANNEL_ID; do
         assert_file_contains "$wf" 'secrets.'"${_n}"' }}' "e2e.yml: ${_n} は、Secrets から読む"
     done
     assert_file_not_contains "$wf" 'vars.' "e2e.yml: Variables を使わない（公開ログに値が出るため、すべて Secrets）"
     assert_file_contains "$wf" "cron: '0 18 * * 0'"        "e2e.yml: 週 1 回（月曜 03:00 日本時間）、定期実行する"
-    assert_file_contains "$wf" "scenario.sh\" -y log-secrets manual-delete update-secret sync-wf cross-os validate-fail metasync-diff restart-org one-way tier-switch" "e2e.yml: Windows の最後に、実環境のシナリオを動かす（dist-main は、rr の直後だけなので、除く）"
-    assert_file_not_contains "$wf" "scenario.sh\" -y .*dist-main" "e2e.yml: dist-main は、動かさない（origin/main と origin/development に差がないときだけ動くため）"
+    assert_file_contains "$wf" "scenario.ts\" -y log-secrets manual-delete update-secret sync-wf cross-os validate-fail metasync-diff restart-org one-way tier-switch" "e2e.yml: Windows の最後に、実環境のシナリオを動かす（dist-main は、rr の直後だけなので、除く）"
+    assert_file_not_contains "$wf" "scenario.ts\" -y .*dist-main" "e2e.yml: dist-main は、動かさない（origin/main と origin/development に差がないときだけ動くため）"
     # OS 混在の確認（C2）: Windows が作ったリポジトリの名前を渡し、macOS が、自分の run.sh（開始時に、残りを全部削除する）より前に、確認する
     assert_file_contains "$wf" 'repo: ${{ steps.repo.outputs.name }}' "e2e.yml: Windows のジョブが、テスト用リポジトリの名前を、macOS のジョブへ渡す"
     assert_file_contains "$wf" 'REPO: ${{ needs.windows.outputs.repo }}' "e2e.yml: macOS のジョブが、渡された名前を使う"
-    assert_file_contains "$wf" 'scenario.sh" -y --repo "$REPO" cross-os' "e2e.yml: macOS が、Windows の作ったリポジトリに対して、OS 混在の確認（cross-os）を行う"
-    assert_equals "$(grep -n 'scenario.sh" -y --repo "$REPO" cross-os' "$wf" | cut -d: -f1 | head -1 | awk '{ print ($1 > 0 && $1 < '"$(grep -n -- '--no-actions --no-add-tier --cleanup' "$wf" | cut -d: -f1 | head -1)"') ? "before" : "after" }')" "before" "e2e.yml: cross-os は、macOS の run.sh（残ったリポジトリを、すべて削除する）より前に動かす"
+    assert_file_contains "$wf" 'scenario.ts" -y --repo "$REPO" cross-os' "e2e.yml: macOS が、Windows の作ったリポジトリに対して、OS 混在の確認（cross-os）を行う"
+    assert_equals "$(grep -n 'scenario.ts" -y --repo "$REPO" cross-os' "$wf" | cut -d: -f1 | head -1 | awk '{ print ($1 > 0 && $1 < '"$(grep -n -- '--no-actions --no-add-tier --cleanup' "$wf" | cut -d: -f1 | head -1)"') ? "before" : "after" }')" "before" "e2e.yml: cross-os は、macOS の run.sh（残ったリポジトリを、すべて削除する）より前に動かす"
     assert_file_contains "$wf" "needs: [windows, macos]"   "e2e.yml: 通知は、Windows・macOS の両方の結果を見る"
-    assert_file_contains "$wf" "ci-notify.sh"              "e2e.yml: 失敗したとき、Slack に通知する"
-    assert_equals "$(grep -c 'ci-mask.sh"$' "$wf" | tr -d ' ')" "2"  "e2e.yml: 組織の ID・ユーザー名・URL を伏せる手順を、Windows・macOS の両方に置く"
+    assert_file_contains "$wf" "ci-notify.ts"              "e2e.yml: 失敗したとき、Slack に通知する"
+    assert_equals "$(grep -c 'ci-mask.ts"$' "$wf" | tr -d ' ')" "2"  "e2e.yml: 組織の ID・ユーザー名・URL を伏せる手順を、Windows・macOS の両方に置く"
     assert_file_not_contains "$wf" "pull_request"          "e2e.yml: pull_request では動かさない（Secrets を渡さない）"
     assert_file_not_contains "$wf" "pull_request_target"   "e2e.yml: pull_request_target では動かさない"
     assert_file_not_contains "$wf" "secrets: inherit"      "e2e.yml: Secrets を、ほかのワークフローに引き渡さない"

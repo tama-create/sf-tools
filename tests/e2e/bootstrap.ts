@@ -12,7 +12,7 @@
 //        （段階ごとに、その組織にだけリリースされることを確認するため。同じ組織を、複数の段階には使えない）。
 //        2 つ目以降は、この最初の登録のあとで、--add-orgs で追加する
 //
-// 【使い方】 node tests/e2e/bootstrap.ts [--add-orgs | --refresh-orgs]
+// 【使い方】 node tests/e2e/bootstrap.ts [--add-orgs | --refresh-orgs | --refresh-pat]
 //
 // 【処理の流れ】
 //   1. 保存先の確認（既にあれば、上書きの確認）
@@ -28,6 +28,8 @@
 //                    ブラウザでのログインで取り直す（Token などの、ほかの値は、そのまま）。
 //                    リフレッシュトークンは、同じユーザーでログインを繰り返すと、古いものから無効になる
 //                    （e2e が RefreshTokenAuthError で失敗したときに使う）。有効なものには、何もしない
+//   --refresh-pat  : 鍵一式の Classic PAT（E2E_PAT_TOKEN）だけを、取り替える（失効したときに使う。新しい Token を、画面に出さずに入力する。
+//                    入力した Token は、GitHub に問い合わせて、E2E_GH_USER のものか・Classic（repo・workflow の権限）かを確かめてから、保存する）
 //   -h, --help     : このヘルプを表示する
 //
 // 【保存先】 ~/.sf-tools-e2e/fixture.env（権限は本人のみ。E2E_FIXTURE 環境変数で変更できる）
@@ -248,6 +250,37 @@ export async function refreshOrgs(ctx: BootstrapCtx, file: string, env: Record<s
   return !skipped;
 }
 
+/**
+ * 鍵一式の Classic PAT（E2E_PAT_TOKEN）だけを、取り替える。新しい Token は、画面に出さずに入力し、GitHub に問い合わせて、
+ * ① 使える（ログインできる）② E2E_GH_USER のものである ③ Classic（権限の一覧が返る）で、repo・workflow を含む、を確かめてから保存する。
+ * 確かめられなければ、保存せずに例外（Token の値は、メッセージに出さない）。戻り値: 保存した Token の持ち主
+ */
+export async function refreshPat(ctx: BootstrapCtx, file: string, env: Record<string, string | undefined>): Promise<string> {
+  const user = env.E2E_GH_USER ?? "";
+  ctx.log("INFO", `鍵一式の Classic PAT を取り替えます（${user} のアカウントで、repo・workflow の権限を付けて作ったもの）。`);
+  ctx.log(
+    "INFO",
+    "  作成ページ: https://github.com/settings/tokens/new?description=sf-tools-e2e&scopes=repo,workflow&default_expires_at=none",
+  );
+  const token = await ctx.readSecret("  新しい Classic PAT（* で表示されます・q で中断）：");
+  const gh = async (args: string[]): Promise<string | null> => {
+    const r = await ctx.run("gh", args, { timeoutMs: 60_000, env: { GH_TOKEN: token } }).catch(() => null);
+    return r !== null && r.code === 0 ? r.stdout.replace(/\r/g, "") : null;
+  };
+  const login = (await gh(["api", "user", "--jq", ".login"]))?.trim() ?? "";
+  if (login === "") throw new Error("この Token は使えません（失効している・途中で切れているなど）。保存しませんでした。");
+  if (login !== user) throw new Error(`この Token は ${login} のものです（E2E_GH_USER は ${user}）。保存しませんでした。`);
+  const head = (await gh(["api", "user", "--include"])) ?? "";
+  const scopes = (head.split("\n").find((l) => /^x-oauth-scopes:/i.test(l)) ?? "").replace(/^[^:]*:\s*/, "").replace(/\s/g, "");
+  if (scopes === "") throw new Error("この Token は Classic ではありません（権限の一覧が返りません）。保存しませんでした。");
+  const have = scopes.split(",");
+  for (const need of ["repo", "workflow"])
+    if (!have.includes(need)) throw new Error(`この Token には ${need} の権限がありません。保存しませんでした。`);
+  putFixture(ctx, file, "E2E_PAT_TOKEN", token);
+  ctx.log("SUCCESS", `Classic PAT を取り替えて、保存しました（${login}）。`);
+  return login;
+}
+
 /** 最初の登録: 入力 → ブラウザでログイン → 保存。ファイルがすでにあれば、上書きの確認（N なら例外） */
 export async function createFixture(ctx: BootstrapCtx, file: string): Promise<void> {
   if (ctx.exists(file)) {
@@ -289,7 +322,7 @@ export async function createFixture(ctx: BootstrapCtx, file: string): Promise<vo
 // CLI
 // ------------------------------------------------------------------------------
 
-const USAGE = "使い方: node tests/e2e/bootstrap.ts [--add-orgs | --refresh-orgs]";
+const USAGE = "使い方: node tests/e2e/bootstrap.ts [--add-orgs | --refresh-orgs | --refresh-pat]";
 
 /** 入力を、q（中断）を例外にして返す */
 const abortIfQuit = (v: string | null): string => {
@@ -301,6 +334,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const err = (s: string): void => console.error(s);
   let addOrgsFlag = false;
   let refreshFlag = false;
+  let patFlag = false;
   for (const a of argv) {
     if (a === "-h" || a === "--help") {
       console.log(USAGE);
@@ -308,13 +342,14 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
     if (a === "--add-orgs") addOrgsFlag = true;
     else if (a === "--refresh-orgs") refreshFlag = true;
+    else if (a === "--refresh-pat") patFlag = true;
     else {
       err(`[ERROR] 不明なオプションです: ${a}`);
       return 1;
     }
   }
-  if (addOrgsFlag && refreshFlag) {
-    err("[ERROR] --add-orgs と --refresh-orgs は、同時に指定できません。");
+  if ([addOrgsFlag, refreshFlag, patFlag].filter(Boolean).length > 1) {
+    err("[ERROR] --add-orgs・--refresh-orgs・--refresh-pat は、同時に指定できません。");
     return 1;
   }
 
@@ -361,12 +396,13 @@ export async function main(argv: readonly string[]): Promise<number> {
     if (sf === null || sf.code !== 0)
       throw new Error("sf の終了コードが 0 ではないため、処理を中断しました（npm 版の Salesforce CLI が前提です）。");
 
-    if (addOrgsFlag || refreshFlag) {
+    if (addOrgsFlag || refreshFlag || patFlag) {
       if (!ctx.exists(file)) throw new Error(`鍵一式のファイルが見つかりません（先に、bootstrap.ts を実行してください）: ${file}`);
       const loaded = loadAndCheck();
       if (loaded.error !== null) throw new Error(loaded.error);
       let ok = true;
-      if (addOrgsFlag) await addOrgs(ctx, file, loaded.env);
+      if (patFlag) await refreshPat(ctx, file, loaded.env);
+      else if (addOrgsFlag) await addOrgs(ctx, file, loaded.env);
       else ok = await refreshOrgs(ctx, file, loaded.env);
       const again = loadAndCheck(); // 保存した内容の形式を、確認する
       if (again.error !== null) throw new Error(again.error);
@@ -374,7 +410,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         err("[WARNING] 無効なまま残っている組織があります。e2e を実行する前に、もう一度、bootstrap.ts --refresh-orgs を実行してください。");
         return 1;
       }
-      err(addOrgsFlag ? `[SUCCESS] 保存しました: ${file}` : `[SUCCESS] 鍵一式を確認しました: ${file}`);
+      err(addOrgsFlag || patFlag ? `[SUCCESS] 保存しました: ${file}` : `[SUCCESS] 鍵一式を確認しました: ${file}`);
       return 0;
     }
 

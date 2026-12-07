@@ -1,7 +1,16 @@
 // tests/e2e/bootstrap.ts のテスト（鍵一式の追記・組織の追加と取り直し・最初の登録。sf・gh は偽物で、組織の対応表で動かす）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addOrgs, type BootstrapCtx, createFixture, fixtureLine, loginViaBrowser, putFixture, refreshOrgs } from "../e2e/bootstrap.ts";
+import {
+  addOrgs,
+  type BootstrapCtx,
+  createFixture,
+  fixtureLine,
+  loginViaBrowser,
+  putFixture,
+  refreshOrgs,
+  refreshPat,
+} from "../e2e/bootstrap.ts";
 import { parseFixture } from "../e2e/guards.ts";
 import { result } from "./fake-toolbox.ts";
 
@@ -252,4 +261,45 @@ test("最初の登録: Token に使えない文字があれば、ブラウザの
   const w = world({ texts: ["my-org", "/c/home", "C0123456789"], secrets: ["bad'token", "s"], answers: [true], webOrgs: ["a"] });
   await assert.rejects(createFixture(w.ctx, FILE), /使えない文字/);
   assert.equal(w.files.size, 0);
+});
+
+function patWorld(opts: { login?: string; scopes?: string | null; code?: number; token?: string }) {
+  const w = world({ secrets: [opts.token ?? "ghp_newtoken"] });
+  const inner = w.ctx.run;
+  w.ctx.run = async (command, args, options) => {
+    if (command === "gh" && options?.env?.GH_TOKEN !== undefined) {
+      w.calls.push(`gh-with-token ${args.join(" ")}`);
+      if ((opts.code ?? 0) !== 0) return result({ code: 1 });
+      if (args.includes("--jq")) return result({ stdout: `${opts.login ?? "my-admin"}\n` });
+      const scopeLine = opts.scopes === null ? "" : `X-Oauth-Scopes: ${opts.scopes ?? "repo, workflow"}\r\n`;
+      return result({ stdout: `HTTP/2.0 200 OK\r\n${scopeLine}\r\n{}` });
+    }
+    return inner(command, args, options);
+  };
+  w.files.set(FILE, `${BASE}\nE2E_PAT_TOKEN='ghp_old'\n`);
+  return w;
+}
+const ENV_PAT = parseFixture(`${BASE}`);
+
+test("Classic PAT の取り替え: 持ち主・Classic・repo と workflow の権限を確かめてから保存する。ログに値を出さない", async () => {
+  const w = patWorld({});
+  assert.equal(await refreshPat(w.ctx, FILE, ENV_PAT), "my-admin");
+  assert.equal(parseFixture(w.files.get(FILE) as string).E2E_PAT_TOKEN, "ghp_newtoken");
+  assert.equal(parseFixture(w.files.get(FILE) as string).E2E_OWNER, "my-org", "ほかの行は、そのまま");
+  assert.ok(!w.log.join("\n").includes("ghp_newtoken"));
+});
+
+test("Classic PAT の取り替え: 使えない・別のユーザー・Classic でない・権限が足りない Token は、保存しない", async () => {
+  const before = `${BASE}\nE2E_PAT_TOKEN='ghp_old'\n`;
+  for (const [opts, re] of [
+    [{ code: 1 }, /使えません/],
+    [{ login: "someone" }, /someone のものです/],
+    [{ scopes: null }, /Classic ではありません/],
+    [{ scopes: "repo" }, /workflow の権限がありません/],
+    [{ scopes: "workflow" }, /repo の権限がありません/],
+  ] as const) {
+    const w = patWorld(opts);
+    await assert.rejects(refreshPat(w.ctx, FILE, ENV_PAT), re);
+    assert.equal(w.files.get(FILE), before, "鍵一式は、変わらない");
+  }
 });

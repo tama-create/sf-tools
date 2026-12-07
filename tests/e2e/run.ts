@@ -1,5 +1,5 @@
 // tests/e2e/run.ts - sft の通し検証（e2e）。実際の GitHub / Salesforce で、プロジェクトの作成から確認までを自動実行する
-// tests/e2e/run.sh の移し先（段階 6 の C。doc/stage6-plan.md 4.1）。シェル版のコマンド（sf-job.sh など）ではなく、sft のコマンドだけを使う。
+// tests/e2e/run.sh の移し先（段階 6 の C。doc/stage6-plan.md 4.2）。シェル版のコマンド（sf-job.sh など）ではなく、sft のコマンドだけを使う。
 // 部品: run-input.ts（質問への入力）・shims.ts（差し替えコマンド）・run-core.ts（確認の記録・sft の実行）・run-project.ts（作成と確認）・
 // repo-state.ts（リポジトリの状態）・cleanup.ts（前掃除・後掃除）・context.ts（鍵一式・ガード）。
 //
@@ -189,7 +189,8 @@ export async function main(argv: readonly string[]): Promise<number> {
   const e2eSft = env.E2E_SFT ?? "";
   const rc: RunCtx = {
     ...base,
-    box,
+    // 鍵一式の値（E2E_OWNER など）は、プロセスの環境変数ではなく、読み込んだ環境にある。リポジトリ操作の部品（E2eRepo）が読めるよう、道具の箱の env を差し替える
+    box: { ...box, env: (name: string) => env[name] },
     env,
     tmp,
     shimDir,

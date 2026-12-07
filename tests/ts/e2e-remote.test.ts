@@ -167,3 +167,21 @@ test("Apex クラスの件数: totalSize を読む。失敗は null で、理由
   await apexCount(q.ctx, "SfToolsE2eHelloTest");
   assert.equal(q.calls[0]?.args[q.calls[0].args.indexOf("--target-org") + 1], `${E2E_ADMIN_ALIAS}-dev`);
 });
+
+test("削除のデプロイ: 一時フォルダを消せなくても（Windows のロック）、デプロイの成否は失わず、警告を出す", async () => {
+  const warns: string[] = [];
+  const w = world([() => ok("")], {
+    removeDir: () => {
+      throw new Error("EPERM, Permission denied");
+    },
+    log: (l, t) => void warns.push(`${l} ${t}`),
+  });
+  assert.equal(await deleteEca(w.ctx, "SF_TOOLS_force_e2e_20261206_123456"), true);
+  assert.ok(warns.some((x) => x.includes("一時フォルダを消せませんでした") && x.includes("EPERM")));
+  const ng = world([fail], {
+    removeDir: () => {
+      throw new Error("EPERM");
+    },
+  });
+  assert.equal(await deleteEca(ng.ctx, "SF_TOOLS_force_e2e_20261206_123456"), false, "デプロイの失敗も、そのまま返る");
+});

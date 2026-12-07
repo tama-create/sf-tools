@@ -132,7 +132,8 @@ export function realCleanupCtx(box: Toolbox, env: Record<string, string | undefi
       }
     },
     removeFile: (path) => rmSync(path, { force: true }),
-    removeDir: (path) => rmSync(path, { recursive: true, force: true }),
+    // Windows では、sf の子プロセスが、少しの間、フォルダを掴んでいる（EPERM・EBUSY）ことがある。待って、数回やり直す
+    removeDir: (path) => rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }),
     exists: (path) => box.files.exists(path),
     fs: realLocalFs(),
     homeDir: homedir(),

@@ -178,7 +178,13 @@ async function destructiveDeploy(ctx: RemoteCtx, destructiveXml: string): Promis
       .catch(() => null);
     return r !== null && r.code === 0;
   } finally {
-    ctx.removeDir(work);
+    // 一時フォルダを消せなくても（Windows で、sf の子プロセスが、少しの間、フォルダを掴んでいることがある）、デプロイの成否は失わない。
+    // 残ったフォルダは、名前（e2e-eca-del.XXXXXX）が掃除の対象なので、次回の前掃除で消える。中に、秘密の値はない
+    try {
+      ctx.removeDir(work);
+    } catch (e) {
+      ctx.log?.("WARNING", `  一時フォルダを消せませんでした（次回の前掃除で消えます）: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 }
 

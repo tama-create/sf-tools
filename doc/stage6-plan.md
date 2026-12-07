@@ -49,7 +49,7 @@
 | B | `tests/run_tests.sh` を `npm test` に集約し、CI を TS のみで緑にする（シェルのテストは、まだ消さない） | `test-ts.yml` だけで、3 OS が緑 |
 | C | e2e の道具を移す（lib → bootstrap・doctor・cleanup → run → scenario）。1 本ごとに、実機で動きを確かめる | TS 版の e2e が、テスト用の組織で緑（121 件以上） |
 | D | `e2e.yml` を TS の道具に切り替える | Actions の e2e が緑 |
-| E | `templates/` を `templates-ts/` に入れ替える | `sft project create`・`update-workflows`・e2e が緑 |
+| E | `templates/` を `templates-ts/` に入れ替える。**G と一緒に行う**（2026-12-07 判断: `templates/` の中身を替えると、シェルのテスト約 10 本（`test_wf-*.sh`・`test_sf-update-workflows.sh` など）が、シェル版のワークフローを読んでいて壊れる。直すには、そのテストを消すしかなく、削除は G で確認を取るため）。先に F を進める | `sft project create`・`update-workflows`・e2e が緑 |
 | F | force-test-win・force-test-mac を `sft project upgrade` で新しい作りにする | 2 つの実機で、1 日の作業（check → dryrun → deploy → Push & PR）が通る |
 | G | シェルの 150 本と、`test.yml`・shellcheck・`.shellcheckrc` を消す。Ruleset の必須チェックを更新する | リポジトリのシェルが 0 本（雛形の `.git/hooks` の数行を除く） |
 | H | 文書・CLAUDE.md・AGENTS.md を書き直す | 文書の印の検査が緑 |

@@ -4,8 +4,10 @@
 // repo-state.ts（リポジトリの状態）・cleanup.ts（前掃除・後掃除）・context.ts（鍵一式・ガード）。
 //
 // 【いまの範囲】（段階的に移植中。残りは doc/stage6-plan.md 4）
-//   済み: 前掃除 → sft project create（Phase 1〜10）→ Secret・Variable・ブランチ・ワークフロー・管理者用フォルダの確認 → Token の漏れの確認 → 後掃除・記録
-//   未移植: GitHub Actions の確認（wf-metasync・Hello World のリリースと削除・wf-sequence）・--add-tier の確認・--resume・--interrupt
+//   済み: 前掃除 → sft project create（Phase 1〜10）→ Secret・Variable・ブランチ・ワークフロー・管理者用フォルダの確認 → Token の漏れの確認 →
+//         Hello World のリリースと削除（sft job → sft → dryrun → push → PR → wf-validate → マージ → wf-release → 印・wf-sequence）→ sft pr・sft deploy の拒否 →
+//         再削除 → --add-tier（1 層のとき）→ 後掃除・検証の記録。--resume（Hello World の部分だけ）
+//   未移植: --interrupt（中断→再開）
 //
 // 【使い方】 node tests/e2e/run.ts [オプション]
 //
@@ -23,8 +25,8 @@
 //   --with-args   : sft project create に、引数 --owner / --project を付けて実行する（既定は、引数なしの対話）
 //   --layout N    : 新しく作るリポジトリの層数（1 = main のみ（既定）/ 2 = main + staging / 3 = main + staging + develop）。
 //                   2・3 には、鍵一式に staging（3 は develop も）の組織が必要
-//   --no-actions  : GitHub Actions の実行確認を省略する（いまは、常に省略）
-//   --no-add-tier : --add-tier の確認を省略する（いまは、常に省略）
+//   --no-actions  : GitHub Actions の実行確認（Hello World のリリースと削除）を省略する
+//   --no-add-tier : --add-tier の確認（1 層のとき、最後に staging を足し、その PR をマージする。約 6 分）を省略する
 //   -y, --yes     : 開始の確認（続行しますか？）を省略する
 //   -h, --help    : このヘルプを表示する
 //
@@ -54,6 +56,7 @@ import {
   verifyBasics,
   verifyNoLeaks,
 } from "./run-project.ts";
+import { addTierCheck } from "./run-tier.ts";
 import { aliasRestore, aliasSnapshot } from "./session.ts";
 import { installShims } from "./shims.ts";
 
@@ -124,6 +127,16 @@ export function parseRunArgs(argv: readonly string[]): ParsedArgs {
   if (opts.interrupt && opts.resume) return { kind: "error", message: "--interrupt は、新しくリポジトリを作るときだけ指定できます。" };
   if (opts.interrupt) return { kind: "error", message: "--interrupt は、まだ移植していません（シェル版: tests/e2e/run.sh）。" };
   return { kind: "run", opts };
+}
+
+/** 検証の記録の結果の欄に書く、実行の条件（省いた確認を含む） */
+export function recordOptions(opts: RunOpts, layout: number): string {
+  const parts = [`${layout} 層`];
+  if (opts.withArgs) parts.push("--with-args");
+  if (opts.noActions) parts.push("--no-actions（Actions の確認を省略）");
+  if (!opts.addTierCheck) parts.push("--no-add-tier（--add-tier の確認を省略）");
+  if (opts.resume) parts.push("--resume（Hello World の部分のみ）");
+  return parts.join("・");
 }
 
 export async function main(argv: readonly string[]): Promise<number> {
@@ -299,28 +312,35 @@ export async function main(argv: readonly string[]): Promise<number> {
         ];
         await verifyNoLeaks(rc, chk, logs);
       }
+      // 実行の ID が、同じ時刻の別の実行と重ならないよう、ジョブ名は、毎回、時刻付きの別の名前にする
+      const d = new Date();
+      const hms = `${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
+      const h: HelloEnv = {
+        rc,
+        chk,
+        repo,
+        state,
+        info,
+        opts,
+        tiers,
+        elapsed: (label) => err(`[INFO]   経過時間: ${formatElapsed(Date.now() - startMs)}（${label}）`),
+        flaky,
+        jobRelease: `e2e-hello-${hms}`,
+        jobDelete: `e2e-hello-delete-${hms}`,
+      };
       if (opts.noActions) err("[INFO] GitHub Actions の実行確認を省略しました（--no-actions）。");
       else {
         err(`[INFO] GitHub Actions を実行します（各待ち: 最大 ${env.E2E_WF_TIMEOUT ?? "1200"} 秒）...`);
-        // 実行の ID が、同じ時刻の別の実行と重ならないよう、ジョブ名は、毎回、時刻付きの別の名前にする
-        const d = new Date();
-        const hms = `${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
-        const h: HelloEnv = {
-          rc,
-          chk,
-          repo,
-          state,
-          info,
-          opts,
-          tiers,
-          elapsed: (label) => err(`[INFO]   経過時間: ${formatElapsed(Date.now() - startMs)}（${label}）`),
-          flaky,
-          jobRelease: `e2e-hello-${hms}`,
-          jobDelete: `e2e-hello-delete-${hms}`,
-        };
         await helloFlow(h, opts.resume);
       }
-      err("[INFO] --add-tier の確認は、まだ移植していません（シェル版: tests/e2e/run.sh）。");
+      // --add-tier の確認（新しく作った 1 層のリポジトリのとき。staging の組織が必要）
+      if (opts.addTierCheck && !opts.resume && layoutDetected === 1) {
+        if (tierAvailable(env, "staging")) {
+          await addTierCheck(h);
+          h.elapsed("--add-tier の確認の終了");
+        } else
+          err("[INFO] --add-tier の確認を省略しました（鍵一式に staging の組織がありません。bootstrap.ts --add-orgs で追加できます）。");
+      }
     }
 
     // 4. 後掃除
@@ -361,7 +381,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   );
   const d = new Date();
   const p = (n: number): string => String(n).padStart(2, "0");
-  err("[INFO]   検証の記録（成功したときだけ、doc/dev-reference.md 9.7 の表に追記する。Actions の確認・--add-tier は、まだ含まない）:");
+  err("[INFO]   検証の記録（成功したときだけ、doc/dev-reference.md 9.7 の表に追記する。省いた確認は、結果の欄に書く）:");
   console.log(
     recordLine({
       os: osLabel({
@@ -374,7 +394,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       commit,
       dirty,
       date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
-      result: `e2e ${chk.pass} 件成功 / ${chk.fail} 件失敗（${layoutDetected} 層・Actions 確認なし）`,
+      result: `e2e ${chk.pass} 件成功 / ${chk.fail} 件失敗（${recordOptions(opts, layoutDetected)}）`,
     }),
   );
   if (chk.fail === 0 && cleanRc === 0) {

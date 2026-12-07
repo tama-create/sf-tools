@@ -115,3 +115,22 @@ test("リポジトリの確認: 配布版は、SF_TOOLS_BRANCH が登録され�
   await verifyBasics(rc, c, repoWith(["main"], vars, secrets, { SLACK_CHANNEL_ID: "C1" }, wf), "main", ["main"]);
   assert.equal(c.fail, 0);
 });
+
+test("検証の記録の条件: 層数と、省いた確認・付けたオプション", async () => {
+  const { recordOptions } = await import("../e2e/run.ts");
+  const base = {
+    keep: true,
+    noActions: false,
+    resume: false,
+    interrupt: false,
+    addTierCheck: true,
+    withArgs: false,
+    layout: null,
+    yes: false,
+  };
+  assert.equal(recordOptions(base, 1), "1 層");
+  assert.equal(
+    recordOptions({ ...base, withArgs: true, noActions: true, addTierCheck: false, resume: true }, 2),
+    "2 層・--with-args・--no-actions（Actions の確認を省略）・--no-add-tier（--add-tier の確認を省略）・--resume（Hello World の部分のみ）",
+  );
+});

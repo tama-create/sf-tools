@@ -23,12 +23,12 @@
 |---|---|
 | 変更前 | 方針・内容を提示 → GO を待つ |
 | 変更中 | `run` ラッパー必須・日本語コメント・UTF-8/LF 維持 |
-| 変更後 | **変えた箇所のコメント（冒頭コメント・コード本体の中のコメント）を見直す（2.5）。** 手元は `bash tests/run_tests.sh --changed`（変えたファイルのテスト）だけ → PASS したら mm を依頼。**全件は手元で回さない（CI が正）** |
+| 変更後 | **変えた箇所のコメント（冒頭コメント・コード本体の中のコメント）を見直す（2.5）。** 手元は、**変えたものに合わせて**: シェルのファイル（`bin/`・`lib/`・`phases/`・`hooks/`・`tests/*.sh` など）を変えたときは `bash tests/run_tests.sh --changed`、**TypeScript だけの変更**（`src/`・`tests/ts/`・`tests/e2e/*.ts`・`doc/`）は `npx tsc -p tsconfig.json`・`npm run lint`・`npm test`（文書を触ったときは `bash tests/run_tests.sh test_docs.sh` も）だけ → PASS したら mm を依頼。**全件は手元で回さない（CI が正）** |
 | mm 後 | push で、GitHub Actions が全件（Windows・macOS・Linux）と shellcheck を自動で動かす。**Claude が結果を確認して報告する。赤なら直して、もう一度 mm を依頼する**（目安 約 11 分。実績 7〜20 分。ランナーの空き待ちで延びる） |
 | 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使うため）。**rr の最初の手順として、Claude が `development` に対して手動で動かす**（e2e の対象のパスが `main` との差分にあるときだけ。判定は `bash tests/e2e/needs-e2e.sh`。1.3.2）。目安: Windows の全部 25〜50 分 → macOS のクライアント側 5〜6 分。**Claude が結果を確認して報告する。手元では動かさない**（同じ 3 つの組織を取り合う。確認の内容は `doc/dev-reference.md` 9.6）。重い変更（リリース・削除の流れ・sf-project）を、rr の前に早めに確かめたいときも、同じ手動の実行を使う。ユーザーに手動の確認を頼むのは、e2e で見えないことだけ |
 | リリース | CI 全緑の報告後に rr を依頼。rr の中で、必要なら e2e を動かし、緑を確認してから、PR・マージに進む（1.3.2） |
 
-> **mm の前に、`--changed` の PASS は必須。PASS 確認なしの mm 依頼は禁止。全件は、mm 後の CI の結果が正（手元の Windows は遅く、全件は 2 時間以上かかることもある。手元で全件が必要なときだけ、WSL で `run_tests.sh`）。CI が赤のまま、PR・rr を進めない。**
+> **mm の前に、上の「変更後」の手元のテスト（シェルを変えたなら `--changed`、TypeScript だけなら型検査・lint・`npm test`）の PASS は必須。PASS 確認なしの mm 依頼は禁止。TypeScript だけの変更で、シェルのテストは流さない（シェルのコードは変わらず、CI が全件を動かすため。2026-12-07 決定）。全件は、mm 後の CI の結果が正（手元の Windows は遅く、全件は 2 時間以上かかることもある。手元で全件が必要なときだけ、WSL で `run_tests.sh`）。CI が赤のまま、PR・rr を進めない。**
 > **レビュー（`/code-review` など）は、全指摘に「修正した」か「修正しない理由の申告」を行い、レビュアー（独立したエージェントかユーザー）が承認して、はじめて「通った」とする。自分の判断だけで見送って、通ったことにしない（無承認での「レビュー OK」の報告は禁止）。**
 > **rr の前に、CI の全件が緑（`development` の最新のコミットで）が必須。さらに、`main` との差分に **e2e の対象のパス**が含まれるとき（`bash tests/e2e/needs-e2e.sh` の戻り値が 0）は、e2e（Actions の `e2e.yml`）が、その対象のパスを最後に変えたコミット（`bash tests/e2e/needs-e2e.sh --last-change`）以降で成功していることも必須**（成功がなければ、rr の最初の手順として、Claude が動かす。1.3.2）。**対象のパスの定義の正本は `tests/e2e/needs-e2e.sh`**（配布物の `bin/` `lib/` `phases/` `hooks/` `templates/` `config/` と、e2e 自体の `tests/e2e/` `e2e.yml` のうち、リリース・削除に関係しない 6 ファイル `bin/sf-metasync.sh` `bin/sf-update-cli.sh` `lib/metasync.js` `config/metasync-detect.txt` `config/metasync-fingerprint.txt` `config/metasync-extra.txt` と、sf-metasync.sh の部品のフォルダ `phases/metasync` を除いたもの。詳細は `doc/dev-reference.md` 9.3）。戻り値が 1（`tests/`（e2e 以外）`doc/` `.github/workflows/test.yml` や、上の 6 ファイルなどだけの変更）なら、e2e は不要。**e2e は、1 回で、Actions の無料枠（テスト用の組織の月 2,000 分）を約 40 分ぶん使う。mm では動かさず、rr の前の 1 回にする。リリース・削除に関係する変更は、まとめて 1 回の rr にする。** CI が赤のままの rr 依頼・e2e が赤の rr は、進めない（直して、もう一度 mm → rr）。
 > **変更に e2e の確認が足りないときは、e2e のほうを広げる**（手動の検証を、ユーザーに頼まない）。
@@ -225,7 +225,7 @@ bash tests/e2e/run.sh                          # 実環境の通し検証（通�
 bash tests/e2e/scenario.sh --list             # 実環境のシナリオ（run.sh が残したリポジトリに、名前で選んで実行。読み取りのみのものから）
 ```
 
-> **開発中も mm 前も `--changed`、全件は CI が正** が基本ワークフロー。PR（main・development 向け）と development への push で、GitHub Actions（`.github/workflows/test.yml`）が、全件テスト・結合テスト L1・shellcheck を実行する（Windows は 6 つのジョブに分けて並列。所要時間は 1.2）。
+> **開発中も mm 前も、変えたものに合わせた手元のテスト（シェルなら `--changed`・TypeScript だけなら `npm test` など）、全件は CI が正** が基本ワークフロー。PR（main・development 向け）と development への push で、GitHub Actions（`.github/workflows/test.yml`）が、全件テスト・結合テスト L1・shellcheck を実行する（Windows は 6 つのジョブに分けて並列。所要時間は 1.2）。
 > `tests/e2e/` は実際の GitHub / Salesforce にテスト用のものを作って削除する。**削除の安全ガード（名前の形式・オーナーの一致）を緩めないこと**。詳細は `doc/dev-reference.md` 9.6。
 
 ### 3.2 デグレ防止チェックリスト

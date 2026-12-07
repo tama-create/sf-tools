@@ -1,4 +1,0 @@
-{
-  "//": "このフォルダの .js（シェル版のテストの模擬）は、require を使う形（CommonJS）。TypeScript 版のテストは ts/package.json で module に戻す",
-  "type": "commonjs"
-}

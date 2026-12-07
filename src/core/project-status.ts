@@ -26,8 +26,6 @@ export type ProjectStatusDeps = {
   folderName: string;
   /** sf-tools の雛形の .github/workflows/ の場所（段階の切り替えへの対応を比べる） */
   templateDir: string;
-  /** シェル版の雛形（templates/.github/workflows。印 tier-switch v1 の判定の比べる先）。なければ、templateDir と比べる */
-  shellTemplateDir?: string;
 };
 
 const ORG_KIND_LABEL: Record<OrgKind, string> = {
@@ -43,19 +41,6 @@ export function orgKindLabel(kind: string): string {
   return ORG_KIND_LABEL[kind as OrgKind] ?? ORG_KIND_LABEL.unknown;
 }
 
-/** 段階の切り替えの判定の部分（# >>> sf-tools: tier-switch v1 から <<< までの行。行頭の空白は除く）。印がなければ空 */
-export function tierWfBlock(text: string): string {
-  const out: string[] = [];
-  let inBlock = false;
-  for (const raw of text.split("\n")) {
-    if (raw.includes("# >>> sf-tools: tier-switch v1")) inBlock = true;
-    if (!inBlock) continue;
-    out.push(raw.replace(/^\s+/, ""));
-    if (raw.includes("# <<< sf-tools: tier-switch v1")) break;
-  }
-  return out.join("\n");
-}
-
 /** origin/main のファイルの中身。ないときは null（git fetch は、呼ぶ側が済ませておく） */
 async function showOriginMain(box: Toolbox, path: string): Promise<string | null> {
   try {
@@ -67,24 +52,17 @@ async function showOriginMain(box: Toolbox, path: string): Promise<string | null
 }
 
 /**
- * origin/main の workflow が、段階の切り替えに対応していないファイル名（init-common.sh の tier_switch_wf_problems と同じ判定）。
- * wf-release.yml・wf-validate.yml: 判定の部分が雛形と同じで、# sf-tools: tier-check の印がある。
- * wf-propagate.yml: 残っていれば、対応していない扱い（廃止）。wf-metasync.yml: sf-metasync.sh を呼び、コメント以外に git push がない
- * sft 版（templates-ts/）のワークフローは、段階の判定を sft の中（sft ci check-branch）に持つため、yml に印はない:
+ * origin/main の workflow が、段階の切り替えに対応していないファイル名。
+ * ワークフローは、段階の判定を sft の中（sft ci check-branch）に持つため、yml に印はない:
  * wf-release.yml・wf-validate.yml は `ci check-branch` を呼んでいれば、対応している扱い。wf-metasync.yml は `sft metasync`（`$SFT metasync`）を呼び、
- * コメント以外に git push がなければ、対応している扱い。シェル版（印のある雛形）も、これまでどおり対応している扱い
+ * コメント以外に git push がなければ、対応している扱い。wf-propagate.yml は、残っていれば、対応していない扱い（廃止）
  */
-export async function tierSwitchWfProblems(box: Toolbox, templateDir: string, shellTemplateDir?: string): Promise<string[]> {
+export async function tierSwitchWfProblems(box: Toolbox): Promise<string[]> {
   const bad: string[] = [];
   for (const wf of ["wf-release.yml", "wf-validate.yml"]) {
     const remote = (await showOriginMain(box, `.github/workflows/${wf}`)) ?? "";
-    const tmplPath = `${shellTemplateDir ?? templateDir}/${wf}`;
-    const tmpl = box.files.exists(tmplPath) ? box.files.readText(tmplPath) : "";
-    const rb = tierWfBlock(remote);
-    const shellOk = rb !== "" && rb === tierWfBlock(tmpl) && remote.includes("# sf-tools: tier-check");
-    // sft 版: 対象の確認のステップ（run: の行）が、sft ci check-branch を呼んでいる
-    const sftOk = remote.split("\n").some((l) => /^\s*(-\s+)?run:.*\bci check-branch\b/.test(l));
-    if (!shellOk && !sftOk) bad.push(wf);
+    // 対象の確認のステップ（run: の行）が、sft ci check-branch を呼んでいる
+    if (!remote.split("\n").some((l) => /^\s*(-\s+)?run:.*\bci check-branch\b/.test(l))) bad.push(wf);
   }
   if ((await showOriginMain(box, ".github/workflows/wf-propagate.yml")) !== null) bad.push("wf-propagate.yml");
   const ms = (await showOriginMain(box, ".github/workflows/wf-metasync.yml")) ?? "";
@@ -93,7 +71,7 @@ export async function tierSwitchWfProblems(box: Toolbox, templateDir: string, sh
     .split("\n")
     .filter((l) => !/^\s*#/.test(l))
     .join("\n");
-  const callsMetasync = ms.includes("sf-metasync.sh") || /\bSFT metasync\b|\bsft(\.js)? metasync\b/.test(msCode);
+  const callsMetasync = /\bSFT metasync\b|\bsft(\.js)? metasync\b/.test(msCode);
   if (!callsMetasync || pushes) bad.push("wf-metasync.yml");
   return bad;
 }
@@ -241,7 +219,7 @@ export async function runProjectStatus(args: readonly string[], box: Toolbox, de
         "[WARNING]   origin/main に sf-tools/config/branches.txt がありません（workflow は、段階の切り替えを使わず、今までの動きになります）。",
       );
     }
-    const bad = await tierSwitchWfProblems(box, deps.templateDir, deps.shellTemplateDir);
+    const bad = await tierSwitchWfProblems(box);
     if (bad.length > 0) {
       err(`[WARNING]   workflow が、段階の切り替えに対応していません（または、雛形と違います）: ${bad.join(" ")}`);
       err(
@@ -251,7 +229,7 @@ export async function runProjectStatus(args: readonly string[], box: Toolbox, de
     const stb = await variable("SF_TOOLS_BRANCH");
     if (stb !== "" && stb !== "main" && stb !== "development") {
       err(
-        `[WARNING]   Variable SF_TOOLS_BRANCH が「${stb}」です（想定は、未設定・main・development。wf-metasync が、想定しない版の sf-metasync.sh を使います）。`,
+        `[WARNING]   Variable SF_TOOLS_BRANCH が「${stb}」です（想定は、未設定・main・development。wf-metasync が、想定しない版の sft を使うことがあります）。`,
       );
     }
   }

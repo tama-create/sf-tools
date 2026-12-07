@@ -3,13 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runDiag } from "../../src/core/diag.ts";
-import { orgKindLabel, runProjectStatus, tierSwitchWfProblems, tierWfBlock } from "../../src/core/project-status.ts";
+import { orgKindLabel, runProjectStatus, tierSwitchWfProblems } from "../../src/core/project-status.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 
 const T = "tpl";
 const deps = { folderName: "force-x", templateDir: T };
-const BLOCK = "  # >>> sf-tools: tier-switch v1\n  run: check\n  # <<< sf-tools: tier-switch v1\n";
-const GOOD_WF = `jobs:\n${BLOCK}  # sf-tools: tier-check\n`;
+const GOOD_WF = "jobs:\n  check:\n    steps:\n      - run: $SFT ci check-branch\n";
 
 type World = {
   vars: Record<string, string>;
@@ -40,7 +39,7 @@ function world(partial: Partial<World> = {}): World {
       "sf-tools/config/branches.txt": "main\n",
       ".github/workflows/wf-release.yml": GOOD_WF,
       ".github/workflows/wf-validate.yml": GOOD_WF,
-      ".github/workflows/wf-metasync.yml": "run: sf-metasync.sh\n# git push は sf-metasync.sh\n",
+      ".github/workflows/wf-metasync.yml": "run: $SFT metasync\n# git push は sft の中\n",
     },
     remoteHeads: [],
     ...partial,
@@ -176,55 +175,35 @@ test("診断: 一覧を読めないときは ？ で数えない。Ruleset の�
   assert.match(down.err.join("\n"), /？ Secrets の一覧を、確認できませんでした/);
 });
 
-test("判定の部品: tierWfBlock・orgKindLabel・tierSwitchWfProblems", async () => {
-  assert.equal(tierWfBlock(`a\n${BLOCK}b\n`), "# >>> sf-tools: tier-switch v1\nrun: check\n# <<< sf-tools: tier-switch v1");
-  assert.equal(tierWfBlock("no"), "");
+test("判定の部品: orgKindLabel・tierSwitchWfProblems", async () => {
   assert.equal(orgKindLabel("sandbox"), "Sandbox");
   assert.equal(orgKindLabel("x"), "種類を判定できません");
   const w = world();
-  w.originMain[".github/workflows/wf-metasync.yml"] = "run: sf-metasync.sh\n  git push\n";
-  w.originMain[".github/workflows/wf-validate.yml"] = BLOCK;
+  w.originMain[".github/workflows/wf-metasync.yml"] = "run: $SFT metasync\n  git push\n";
+  w.originMain[".github/workflows/wf-validate.yml"] = "jobs: {}\n";
   const t = setup(w);
-  assert.deepEqual(await tierSwitchWfProblems(t.box, T), ["wf-validate.yml", "wf-metasync.yml"]);
+  assert.deepEqual(await tierSwitchWfProblems(t.box), ["wf-validate.yml", "wf-metasync.yml"]);
 });
 
-test("tierSwitchWfProblems: sft 版の雛形（templates-ts/ の実物）は、対応している扱い。印のないシェル版は、これまでどおり対応していない扱い", async () => {
-  const dir = new URL("../../templates-ts/.github/workflows/", import.meta.url);
+test("tierSwitchWfProblems: 配る雛形（templates/ の実物）は、対応している扱い。sft を呼ばない yml は、対応していない扱い", async () => {
+  const dir = new URL("../../templates/.github/workflows/", import.meta.url);
   const real = (f: string): string => readFileSync(new URL(f, dir), "utf8");
   const t = fakeToolbox((c) => {
-    const a = c.args.join(" ");
-    const m = /^show origin\/main:\.github\/workflows\/(.+)$/.exec(a);
-    if (c.command === "git" && m) {
-      if (m[1] === "wf-shell.yml") return result({ stdout: "run: sf-metasync.sh\n" });
-      return result({ stdout: real(m[1] as string) });
-    }
+    const m = /^show origin\/main:\.github\/workflows\/(.+)$/.exec(c.args.join(" "));
+    if (c.command === "git" && m && m[1] !== "wf-propagate.yml") return result({ stdout: real(m[1] as string) });
     return result({ code: 1 });
   });
-  assert.deepEqual(await tierSwitchWfProblems(t.box, "/ない"), []);
+  assert.deepEqual(await tierSwitchWfProblems(t.box), []);
   const old = fakeToolbox((c) =>
     c.command === "git" && c.args.join(" ").includes("wf-metasync.yml") ? result({ stdout: "x: 1\n" }) : result({ code: 1 }),
   );
-  assert.ok((await tierSwitchWfProblems(old.box, "/ない")).includes("wf-metasync.yml"));
+  assert.ok((await tierSwitchWfProblems(old.box)).includes("wf-metasync.yml"));
 });
 
-test("tierSwitchWfProblems: 印のあるシェル版の yml は、シェル版の雛形と比べて対応している扱い（sft 版の雛形が既定でも）。run 以外の check-branch の文字は対応と見なさない", async () => {
-  const shellDir = "/shell";
-  const w = world();
-  w.originMain[".github/workflows/wf-release.yml"] = `${BLOCK}# sf-tools: tier-check\n`;
-  w.originMain[".github/workflows/wf-validate.yml"] = `${BLOCK}# sf-tools: tier-check\n`;
-  w.originMain[".github/workflows/wf-metasync.yml"] = "run: sf-metasync.sh\n";
-  const t = setup(w);
-  t.files.set(`${shellDir}/wf-release.yml`, BLOCK);
-  t.files.set(`${shellDir}/wf-validate.yml`, BLOCK);
-  assert.deepEqual(await tierSwitchWfProblems(t.box, "/ts-なし", shellDir), []);
-  assert.deepEqual(
-    await tierSwitchWfProblems(t.box, "/ts-なし"),
-    ["wf-release.yml", "wf-validate.yml"],
-    "シェル版の雛形がなければ、印のある yml は比べられない",
-  );
+test("tierSwitchWfProblems: run: の行以外の check-branch の文字は、対応と見なさない", async () => {
   const x = world();
   x.originMain[".github/workflows/wf-release.yml"] = '        run: echo "ci check-branch"\n';
   x.originMain[".github/workflows/wf-validate.yml"] = "# $SFT ci check-branch\n";
-  x.originMain[".github/workflows/wf-metasync.yml"] = "run: sf-metasync.sh\n";
-  assert.deepEqual(await tierSwitchWfProblems(setup(x).box, "/ts-なし"), ["wf-validate.yml"]);
+  x.originMain[".github/workflows/wf-metasync.yml"] = "run: $SFT metasync\n";
+  assert.deepEqual(await tierSwitchWfProblems(setup(x).box), ["wf-validate.yml"]);
 });

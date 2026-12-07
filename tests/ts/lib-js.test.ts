@@ -1,5 +1,5 @@
-// シェル版が使う .js（lib/・tests/ の直下）が、TypeScript 版の package.json の影響を受けずに読み込めることの検査。
-// 2026-12-01 に、直下の package.json の "type": "module" で、require を使う .js が起動できなくなった（その再発を防ぐ）。
+// sft が子プロセスとして起動する lib/ の .js（CommonJS）が、直下の package.json の "type": "module" の影響を受けずに読み込めることの検査。
+// 2026-12-01 に、require を使う .js が起動できなくなった（その再発を防ぐ）。
 // いちばん近い package.json が "commonjs" であることと、lib/ の .js を本物の Node で起動できることを確かめる
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -20,14 +20,14 @@ function moduleType(file: string): string {
   return pkg.type ?? "commonjs";
 }
 
-const jsFiles = ["lib", "tests"].flatMap((dir) =>
+const jsFiles = ["lib"].flatMap((dir) =>
   readdirSync(join(root, dir))
     .filter((f) => f.endsWith(".js"))
     .map((f) => join(root, dir, f)),
 );
 
-test("lib/ と tests/ の .js は、CommonJS として読まれる", () => {
-  assert.ok(jsFiles.length >= 6);
+test("lib/ の .js は、CommonJS として読まれる", () => {
+  assert.ok(jsFiles.length >= 3);
   for (const file of jsFiles) assert.equal(moduleType(file), "commonjs", file);
 });
 

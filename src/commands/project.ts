@@ -78,11 +78,9 @@ export const projectCommand: Command = {
         ? fileLoggedBox(raw, `sf-tools/logs/project-${sub}.log`, `sft project ${sub}`)
         : raw;
     const templateDir =
-      box.env("SF_TOOLS_WORKFLOW_TEMPLATE_DIR") || fileURLToPath(new URL("../../templates-ts/.github/workflows", import.meta.url));
+      box.env("SF_TOOLS_WORKFLOW_TEMPLATE_DIR") || fileURLToPath(new URL("../../templates/.github/workflows", import.meta.url));
     // status は読み取りのみ（確認の質問をしない）
-    // シェル版の force-*（印 tier-switch v1 のある yml）の判定は、シェル版の雛形と比べる
-    const shellTemplateDir = fileURLToPath(new URL("../../templates/.github/workflows", import.meta.url));
-    if (sub === "status") return runProjectStatus(rest, box, { folderName: basename(process.cwd()), templateDir, shellTemplateDir });
+    if (sub === "status") return runProjectStatus(rest, box, { folderName: basename(process.cwd()), templateDir });
     let ask: ReturnType<typeof createAsk>;
     try {
       ask = createAsk(box, "project", (q) => askYesNo(box.input, q));
@@ -97,7 +95,7 @@ export const projectCommand: Command = {
     if (sub === "reconnect")
       return runProjectReconnect(rest, box, { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()) }, ask);
     if (sub === "add-tier" || sub === "remove-tier") {
-      const deps = { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()), templateDir, shellTemplateDir };
+      const deps = { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()), templateDir };
       return (sub === "add-tier" ? runProjectAddTier : runProjectRemoveTier)(rest, box, deps, ask);
     }
     if (sub === "upgrade") return runProjectUpgrade(rest, box, { folderName: basename(process.cwd()) }, ask);

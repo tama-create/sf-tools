@@ -38,8 +38,6 @@ export type CreateDeps = EcaDeps & {
   cwd: string;
   /** force-* の雛形（sf-tools の templates/） */
   templatesDir: string;
-  /** ワークフローの雛形（sft 版。sf-tools の templates-ts/.github/workflows）。あれば、templates/ の同名のシェル版を上書きして置く（段階 6 でシェル版を消すまで） */
-  workflowsDir?: string;
   /** .gitmessage の雛形（sf-tools の config/install/gitmessage） */
   gitmessageFile: string;
   doctor: Pick<DoctorDeps, "releaseTemplateDir" | "platform" | "isExecutable"> & HookInstallDeps;

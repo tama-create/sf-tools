@@ -64,17 +64,6 @@ test("Phase 3: なければ作ってクローンし、雛形をコピーする�
   assert.equal(s.t.files.get(`${REPO}/.github/workflows/wf-release.yml`), "wf");
 });
 
-test("Phase 3: ワークフローの雛形（sft 版）があれば、シェル版を上書きして置く。中身がなければ止める", async () => {
-  const s = makeCtx({});
-  s.t.files.set(ENV, stateText);
-  s.t.files.set("/tpl-ts/wf-release.yml", "sft-wf");
-  await phaseRepoCreate({ ...s.ctx, deps: { ...s.ctx.deps, workflowsDir: "/tpl-ts" } });
-  assert.equal(s.t.files.get(`${REPO}/.github/workflows/wf-release.yml`), "sft-wf");
-  const e = makeCtx({});
-  e.t.files.set(ENV, stateText);
-  await assert.rejects(phaseRepoCreate({ ...e.ctx, deps: { ...e.ctx.deps, workflowsDir: "/ない" } }));
-});
-
 test("Phase 3: 既存のクローンは、main にして pull する。別のリポジトリのクローン・.git のないフォルダは止める", async () => {
   let s = makeCtx({ repoExists: true, branch: "admin" });
   s.t.files.set(ENV, stateText);

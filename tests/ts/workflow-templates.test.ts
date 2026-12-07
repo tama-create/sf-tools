@@ -1,11 +1,11 @@
-// templates-ts/.github/workflows/（sft 版のワークフローの雛形）の静的な検査。
+// templates/.github/workflows/（force-* に置くワークフローの雛形）の静的な検査。
 // 実際に動かせるのは、sft が npm に公開されたあと（force-test-ts）。それまでの間、書き間違いを、ここで防ぐ
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-const DIR = join(import.meta.dirname, "..", "..", "templates-ts", ".github", "workflows");
+const DIR = join(import.meta.dirname, "..", "..", "templates", ".github", "workflows");
 const files = readdirSync(DIR).filter((f) => f.endsWith(".yml"));
 const read = (f: string): string => readFileSync(join(DIR, f), "utf8");
 /** 本体（冒頭の # のコメントを除く） */
@@ -18,7 +18,7 @@ const body = (f: string): string =>
 const ciSource = readFileSync(join(import.meta.dirname, "..", "..", "src", "commands", "ci.ts"), "utf8");
 const STEPS = [...(/const STEPS = \[([^\]]+)\]/.exec(ciSource)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 
-test("4 本の雛形がある（シェル版と同じ名前）", () => {
+test("4 本の雛形がある", () => {
   assert.deepEqual(files.sort(), ["wf-metasync.yml", "wf-release.yml", "wf-sequence.yml", "wf-validate.yml"]);
   assert.ok(STEPS.length > 10, "sft ci の手順の一覧を読めない");
 });

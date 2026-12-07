@@ -3,7 +3,7 @@
 //   - 外のコマンドの起動（node:child_process）は、src/io/ の中だけ
 //   - 同期の起動を使わない
 //   - fs.cpSync（と fs.cp）を使わない
-//   - 雛形・フック・本体に、npx sft を書かない
+//   - 雛形・本体に、npx sft を書かない
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,9 +35,9 @@ test("同期の起動は使わない（Ctrl+C やキーの読み取りを止め�
   for (const f of files) assert.doesNotMatch(f.text, /\b(execSync|execFileSync|spawnSync)\b/, f.path);
 });
 
-test("雛形・フック・本体に、npx sft を書かない（npm の sft は別人のパッケージ: 3.1）", () => {
+test("雛形・本体に、npx sft を書かない（npm の sft は別人のパッケージ: 3.1）", () => {
   const root = fileURLToPath(new URL("../../", import.meta.url));
-  const targets = ["templates", "hooks", "src"].flatMap((dir) =>
+  const targets = ["templates", "src"].flatMap((dir) =>
     readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile())
       .map((e) => join(e.parentPath, e.name)),

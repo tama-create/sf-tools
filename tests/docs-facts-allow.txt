@@ -1,7 +1,0 @@
-# 文書に書いてよい「例外」の一覧（tests/test_docs_facts.sh が読む）
-# 書式: 種類 値  # 理由      種類 = command・option・path・env
-# コードや冒頭コメントには存在しないが、文書に書いてよいものだけを書く。書く前に、文書の誤りでないかを確かめること。
-
-option  --id             # winget install --id（外部コマンド）
-option  --state          # gh pr list --state（外部コマンド）
-option  --install-extension  # code --install-extension（VS Code の外部コマンドのオプション。sf-project の Phase 1 の案内）

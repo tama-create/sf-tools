@@ -10,7 +10,7 @@ test("絞り込み指定: 対象のパスのあとに、除外（:!パス）が�
     spec.slice(E2E_TARGET_PATHS.length),
     E2E_EXCLUDE_PATHS.map((p) => `:!${p}`),
   );
-  assert.ok(E2E_TARGET_PATHS.includes("src") && E2E_TARGET_PATHS.includes("templates-ts"));
+  assert.ok(E2E_TARGET_PATHS.includes("src") && E2E_TARGET_PATHS.includes("templates"));
   assert.ok(E2E_EXCLUDE_PATHS.includes("src/commands/metasync.ts"));
 });
 

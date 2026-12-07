@@ -5,12 +5,12 @@
 // 「e2e の対象のパス」の定義は、このファイルが正本（CLAUDE.md・dev-guide.md・dev-reference.md は、ここを指す）。
 //
 // 【対象のパス】
-//   配布物（シェル版 bin/ lib/ phases/ hooks/ templates/ config/ と、TypeScript 版 src/ templates-ts/ bin/sft.js）と、e2e 自体（tests/e2e/・.github/workflows/e2e.yml）。
+//   配布物（src/ bin/sft.js lib/ templates/ config/）と、e2e 自体（tests/e2e/・.github/workflows/e2e.yml）。
 //   ただし、リリース・削除の流れから呼ばれない次のものは除く（変えても、e2e の結果が変わらないため）:
-//     bin/sf-metasync.sh  bin/sf-update-cli.sh  lib/metasync.js  config/metasync-detect.txt  config/metasync-fingerprint.txt
-//     config/metasync-extra.txt  phases/metasync  src/commands/metasync.ts  src/core/metasync.ts  src/io/metasync-deps.ts
+//     lib/metasync.js  config/metasync-detect.txt  config/metasync-fingerprint.txt  config/metasync-extra.txt
+//     src/commands/metasync.ts  src/core/metasync.ts  src/io/metasync-deps.ts
 //     src/commands/update-cli.ts  src/core/update-cli.ts  src/io/update-cli-deps.ts
-//   文書（doc/ site/ *.md）・単体テスト（tests/ の tests/e2e/ 以外）・.github/workflows/test.yml・test-ts.yml だけの変更は、対象外
+//   文書（doc/ site/ *.md）・単体テスト（tests/ の tests/e2e/ 以外）・.github/workflows/test-ts.yml だけの変更は、対象外
 //
 // 【使い方】
 //   node tools/needs-e2e.ts [BASE [HEAD]]          # BASE...HEAD の差分（既定: origin/main と origin/development）
@@ -30,28 +30,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** 対象のパス（正本） */
-export const E2E_TARGET_PATHS: readonly string[] = [
-  "bin",
-  "lib",
-  "phases",
-  "hooks",
-  "templates",
-  "config",
-  "src",
-  "templates-ts",
-  "tests/e2e",
-  ".github/workflows/e2e.yml",
-];
+export const E2E_TARGET_PATHS: readonly string[] = ["bin", "lib", "templates", "config", "src", "tests/e2e", ".github/workflows/e2e.yml"];
 
 /** 除外（リリース・削除の流れに関係しないもの） */
 export const E2E_EXCLUDE_PATHS: readonly string[] = [
-  "bin/sf-metasync.sh",
-  "bin/sf-update-cli.sh",
   "lib/metasync.js",
   "config/metasync-detect.txt",
   "config/metasync-fingerprint.txt",
   "config/metasync-extra.txt",
-  "phases/metasync",
   "src/commands/metasync.ts",
   "src/core/metasync.ts",
   "src/io/metasync-deps.ts",

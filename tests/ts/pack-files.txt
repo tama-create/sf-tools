@@ -133,10 +133,6 @@ lib/metasync.js
 lib/package.json
 lib/typecheck.js
 package.json
-templates-ts/.github/workflows/wf-metasync.yml
-templates-ts/.github/workflows/wf-release.yml
-templates-ts/.github/workflows/wf-sequence.yml
-templates-ts/.github/workflows/wf-validate.yml
 templates/.forceignore
 templates/.gitattributes
 templates/.github/workflows/wf-metasync.yml

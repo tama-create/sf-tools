@@ -21,11 +21,6 @@ test("auto on: .consent に答えを書く（ほかの行は残す）", async ()
   assert.match(c, /^EXTRA=1$/m);
 });
 
-test("CONSENT_VERSION はシェル版と同じ", async () => {
-  const { readFileSync } = await import("node:fs");
-  assert.match(readFileSync("bin/sf-log.sh", "utf8"), new RegExp(`CONSENT_VERSION="${CONSENT_VERSION}"`));
-});
-
 test("on/off 以外・ユーザーを読めないときは 1 で、書かない", async () => {
   const t = ok();
   assert.equal(await runLogAuto(["yes"], t.box, LOCK), 1);

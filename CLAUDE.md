@@ -2,6 +2,9 @@
 
 > **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照。**
 
+> ⚠️ **2026-12-07 から、シェル版は削除した（段階 6 の G）。この下の、シェルのコマンド・ファイル・テスト（`*.sh`・`run_tests.sh`・`shellcheck`・`run` ラッパー・Bash 3.2 の規約など）の記述は、H で書き直すまで無効。**
+> **今の手順**: 変更後の手元の検査は `npx tsc -p tsconfig.json`・`npm run lint`・`npm test`（全件。CI は `test-ts.yml`）。e2e の要否は `node tools/needs-e2e.ts`、実行は Actions の `e2e.yml`。実機の e2e は `node tests/e2e/run.ts`（`doc/stage6-plan.md` 4.1）。安全の考え方（確認の手順・削除の安全ガード・秘密を出さない・mm / rr の指示の扱い）は、そのまま有効。
+
 ---
 
 ## 1. 最重要ルール

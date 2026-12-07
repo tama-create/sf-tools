@@ -10,7 +10,7 @@ import {
 } from "../../src/core/project-tier.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 
-const WF = "    # >>> sf-tools: tier-switch v1\n    x: 1\n    # <<< sf-tools: tier-switch v1\n  # sf-tools: tier-check\n";
+const WF = "jobs:\n  check:\n    steps:\n      - run: $SFT ci check-branch\n";
 
 type W = {
   main?: string;
@@ -31,7 +31,7 @@ function setup(w: W) {
       if (a === "remote get-url origin" || a.startsWith("config")) return result({ stdout: "https://github.com/acme/force-shop.git\n" });
       if (a === "show origin/main:sf-tools/config/branches.txt") return result({ stdout: w.main ?? "# 段階\nmain\n" });
       if (a.startsWith("show origin/main:.github/workflows/wf-propagate")) return result({ code: 1 });
-      if (a.startsWith("show origin/main:.github/workflows/wf-metasync")) return result({ stdout: "run: sf-metasync.sh\n" });
+      if (a.startsWith("show origin/main:.github/workflows/wf-metasync")) return result({ stdout: "run: $SFT metasync\n" });
       if (a.startsWith("show origin/main:.github/workflows/")) return result({ stdout: w.wfBad ? "old\n" : WF });
       if (a === "status --porcelain") return result({ stdout: w.dirty ? " M x\n" : "" });
       if (a === "symbolic-ref --short HEAD") return result({ stdout: "admin\n" });

@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { HOOK_ENTRY, HOOK_MARKER, hookScript, hookVersionProblem, runHookInstall, runHookRemove } from "../../src/core/hook-install.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 const deps = (made: string[] = []) => ({ nodePath: "/opt/node's/bin/node", makeExecutable: (p: string) => void made.push(p) });
-
-test("目印はシェル版（lib/common.sh の SF_HOOK_MARKER）と同じ", () => {
-  assert.match(readFileSync("lib/common.sh", "utf8"), new RegExp(`SF_HOOK_MARKER="${HOOK_MARKER}"`));
-});
 
 test("フックの中身は sh として正しく、node の場所の ' も崩れない", () => {
   const s = hookScript("pre-push", "/opt/node's/bin/node");

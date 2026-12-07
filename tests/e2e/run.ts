@@ -1,3 +1,13 @@
+// tests/e2e/run.ts - sft の通し検証（e2e）。実際の GitHub / Salesforce にテスト用のものを作って確かめる
+// tests/e2e/run.sh の移し先（段階 6 の C。doc/stage6-plan.md）。部品: run-context.ts（鍵一式・ガード・本物の ctx）・run-project.ts（作成と確認）・
+// run-hello.ts（Hello World のリリースと削除）・run-tier.ts（add-tier の確認）・cleanup.ts（掃除）。使い方の説明は doc/dev-guide.md の 4 章。
+//
+// 【使い方】 node tests/e2e/run.ts [--cleanup] [--with-args] [--layout 1|2|3] [--resume] [--interrupt] [--no-actions] [--no-add-tier] [-y]
+//
+// 【処理の流れ】 前掃除 → sft project create → 確認（Secret・Variable・ブランチ・ワークフロー・Token の漏れ）→
+//   Hello World のリリースと削除（Actions）→ add-tier の確認（1 層のとき）→ sf のエイリアスを元に戻す → 検証の記録の 1 行
+//
+// 【環境変数】 E2E_SFT（使う sft の bin/sft.js。未指定はこの作業ツリー）・E2E_TOOLS_BRANCH（development か main）
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realToolbox } from "../../src/io/toolbox.ts";

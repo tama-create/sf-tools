@@ -79,7 +79,7 @@
 | 7 | `report.ts` | 秘密の検査・版の選択・前回のフォルダ探し・OS の表示・記録の 1 行・失敗ログの整形 | 済み |
 | 8 | `doctor.ts` | `doctor.sh`（実機で確認: 18 件 OK。残り 2 件は、この PC の gh のアカウントと、作業フォルダの設定） | 済み |
 | 9 | `context.ts`・`cleanup-cli.ts` | 鍵一式の読み込み・ガード・本物のファイル操作・`cleanup.sh`（実機の一覧で確認） | 済み |
-| 残 | `bootstrap.ts` | `bootstrap.sh`（鍵一式をつくる。346 行） | 未着手 |
+| 10 | `bootstrap.ts` | `bootstrap.sh`（鍵一式をつくる・`--add-orgs`・`--refresh-orgs`）。実機の `--refresh-orgs` で、3 組織が有効と確認 | 済み |
 | 残 | `run.ts`・`scenario.ts`・`ci-*.ts` | `run.sh`（935 行）・`scenario.sh`（1,222 行）・`ci-*.sh`（155 行） | 未着手（4.1 の注意） |
 
 ### 4.1 run・scenario は、単純な移植ではない

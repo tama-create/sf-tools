@@ -14,11 +14,11 @@
 <main id="doc" class="doc">
 
 <h1>🧰 前提条件とインストール</h1>
-<p class="lead">sf-tools を使い始めるための、準備のページです。必要なツールをそろえて、sf-tools を置くまでを説明します。順番に進めれば大丈夫です。</p>
+<p class="lead">sf-tools を使い始めるための、準備のページです。必要なツールをそろえて、<code>sft</code> コマンドを入れるまでを説明します。順番に進めれば大丈夫です。</p>
 
 <div class="box warn">
   <div class="title">先に、管理者が、プロジェクトを作っている必要があります</div>
-  <p>sf-tools は、管理者が、sf-tools の雛形で作った、決まった形のリポジトリ（<code>force-XXXX</code>）の上でしか動きません。<strong>このページの準備は、管理者から「プロジェクトができました」と連絡を受けてから、進めてください。</strong>管理者の作業と、開発者の作業は、同時には進められません。プロジェクトの名前（<code>XXXX</code>）は、管理者に聞いてください。<strong>管理者の方は、待たずに、②〜④（ツールを入れる・sf-tools を置く・PATH を設定する）から始めてください。</strong></p>
+  <p>sf-tools は、管理者が、sf-tools の雛形で作った、決まった形のリポジトリ（<code>force-XXXX</code>）の上でしか動きません。<strong>このページの準備は、管理者から「プロジェクトができました」と連絡を受けてから、進めてください。</strong>管理者の作業と、開発者の作業は、同時には進められません。プロジェクトの名前（<code>XXXX</code>）は、管理者に聞いてください。<strong>管理者の方は、待たずに、②③（ツールを入れる・sft を入れる）から始めてください。</strong></p>
 </div>
 
 <figure class="diagram">
@@ -27,13 +27,11 @@
     <div class="arrow">→</div>
     <div class="node dev"><span class="who">② 入れる</span><strong>ツール</strong><small>Git・Node.js・sf・gh・VS Code</small></div>
     <div class="arrow">→</div>
-    <div class="node dev"><span class="who">③ 置く</span><strong>sf-tools</strong><small>git clone（1 回だけ）</small></div>
+    <div class="node dev"><span class="who">③ 入れる</span><strong>sft</strong><small>npm install -g（1 回だけ）</small></div>
     <div class="arrow">→</div>
-    <div class="node dev"><span class="who">④ 設定</span><strong>PATH</strong><small>コマンド名だけで呼べるように</small></div>
-    <div class="arrow">→</div>
-    <div class="node ok"><span class="who">⑤ 始める</span><strong>基本の使い方</strong><small>sf-job.sh で作業開始</small></div>
+    <div class="node ok"><span class="who">④ 始める</span><strong>基本の使い方</strong><small>sft job で作業開始</small></div>
   </div>
-  <figcaption>この順に進めます。②〜④は、パソコンごとに、最初の 1 回だけです。</figcaption>
+  <figcaption>この順に進めます。②③は、パソコンごとに、最初の 1 回だけです。</figcaption>
 </figure>
 
 <h2 id="tools">必要なツール</h2>
@@ -41,29 +39,34 @@
 <table>
   <thead><tr><th>ツール</th><th>確認コマンド</th><th>何に使うか</th><th>Windows での入れ方</th></tr></thead>
   <tbody>
-    <tr><td>Git（Git Bash）</td><td><code>git --version</code></td><td>変更の履歴の管理・フック</td><td><a href="https://git-scm.com/download/win">公式サイト</a>のインストーラーを実行</td></tr>
-    <tr><td>Node.js</td><td><code>node --version</code></td><td>Salesforce CLI（npm 版）を入れるために必要。<strong>Salesforce CLI より先に</strong>入れます（npm も、これに付いてきます）</td><td><a href="https://nodejs.org/">公式サイト</a>のインストーラー（LTS）を実行、または <code>winget install --id OpenJS.NodeJS.LTS</code></td></tr>
+    <tr><td>Git（Windows は Git for Windows）</td><td><code>git --version</code></td><td>変更の履歴の管理・フック</td><td><a href="https://git-scm.com/download/win">公式サイト</a>のインストーラーを実行</td></tr>
+    <tr><td>Node.js</td><td><code>node --version</code></td><td><code>sft</code> と Salesforce CLI を動かします。<strong>24 以上</strong>が必要です。<strong>Salesforce CLI より先に</strong>入れます（npm も、これに付いてきます）</td><td><a href="https://nodejs.org/">公式サイト</a>のインストーラー（LTS）を実行、または <code>winget install --id OpenJS.NodeJS.LTS</code></td></tr>
     <tr><td>Salesforce CLI（<strong>npm 版</strong>）</td><td><code>sf --version</code></td><td>組織への接続・反映・取得</td><td><code>npm install -g @salesforce/cli</code>（<strong>公式インストーラー版は使えません</strong>。入れる順番は<a href="#order">次の節</a>、理由と入れ替えは<a href="#npm">その次の節</a>で説明します）</td></tr>
     <tr><td>GitHub CLI</td><td><code>gh --version</code></td><td>GitHub へのログイン・作業用のブランチの作成・PR の状況の確認（管理者は、リポジトリの作成や認証情報の登録にも使います）</td><td><code>winget install --id GitHub.cli</code></td></tr>
-    <tr><td>Visual Studio Code</td><td><code>code --version</code></td><td>エディタの起動・コミットメッセージの入力（<code>sf-push.sh</code> は、<code>code</code> コマンドがないと動きません）。Salesforce の拡張機能（Salesforce Extension Pack）を、事前に入れておくのがおすすめです（<a href="#vscode-ext">下の囲み</a>）</td><td><code>winget install --id Microsoft.VisualStudioCode</code></td></tr>
+    <tr><td>Visual Studio Code</td><td><code>code --version</code></td><td>エディタの起動・コミットメッセージの入力（<code>sft push</code> のコミットメッセージの入力に使います）。Salesforce の拡張機能（Salesforce Extension Pack）を、事前に入れておくのがおすすめです（<a href="#vscode-ext">下の囲み</a>）</td><td><code>winget install --id Microsoft.VisualStudioCode</code></td></tr>
     <tr><td>Java（<strong>17 以上</strong>の JDK）</td><td><code>java -version</code></td><td>VS Code の Apex 拡張（Apex の補完・定義ジャンプ・エラー表示を行う言語サーバー）が使います。sf-tools のコマンド自体は、Java がなくても動きます（<a href="#vscode-ext">下の囲み</a>）</td><td><code>winget install --id Microsoft.OpenJDK.17</code>（管理者の確認画面が出ます。出せないときは、zip 版を展開する方法が、<a href="../admin/troubleshooting.html#dev-java">困ったときの節</a>にあります）。入れたら、環境変数 <code>JAVA_HOME</code> も、その JDK のフォルダに設定します（同じ節）</td></tr>
     <tr><td>Slack</td><td>—</td><td>リリース結果の通知を受け取る</td><td><a href="https://slack.com/downloads/windows">公式サイト</a>のインストーラーを実行</td></tr>
   </tbody>
 </table>
-<p>まとめて確認するには、次の 1 行を、Git Bash（Mac はターミナル）に貼り付けます。バージョンが 5 行並べば、そろっています。途中で「command not found」と出たら、そのツールが、まだ入っていません。</p>
-<pre><code>git --version && node --version && sf --version && gh --version && code --version</code></pre>
+<p>確かめるには、次を 1 行ずつターミナルに入力します。それぞれ版が表示されれば、そろっています。「認識されていません」「command not found」と出たら、そのツールが、まだ入っていません。</p>
+<pre><code>git --version
+node --version
+sf --version
+gh --version
+code --version</code></pre>
 <div class="box" id="vscode-ext">
   <div class="title">VS Code には、Salesforce の拡張機能を入れておくのがおすすめです</div>
   <p>VS Code で開発するときは、Salesforce の拡張機能（<strong>Salesforce Extension Pack</strong>）を、事前に入れておくことをお勧めします。sf-tools のコマンド自体は、拡張機能がなくても動きますが、Apex や LWC の編集や、組織の参照が、ずっと楽になります。</p>
   <p>プロジェクト（<code>force-XXXX</code>）を VS Code で開くと、推奨の拡張機能の案内が出ます（プロジェクトの <code>.vscode/extensions.json</code> に、推奨の一覧があります）。案内から、そのまま入れられます。</p>
-  <p><strong>Apex 拡張は、Java 17 以上が必要です。</strong>Java が古い（11 など）と、Apex の言語サーバーが起動せず、「telemetry handler is null」のような、原因の分かりにくいエラーが出ます。<code>sf-refresh.sh</code>（<code>sf-start.sh</code> が、起動のたびに実行します）が、Java のバージョンを確かめ、17 未満のとき・見つからないときに、警告を表示します（警告だけで、作業は止まりません）。見る場所は、環境変数 <code>JAVA_HOME</code>（なければ PATH の <code>java</code>）です。VS Code・ターミナル・sf-tools が、同じ Java を見るようにするため、JAVA_HOME を設定してください（<a href="../admin/troubleshooting.html#dev-java">設定のしかたは、困ったときの節</a>）。</p>
-  <p>なお、管理者が使う <code>sf-project.sh</code> は、Java 17 以上と、Salesforce の拡張機能が入っていないと、最初の確認で止まります（管理者が、開発者と同じ環境をそろえて、指導するためです）。</p>
+  <p><strong>Apex 拡張は、Java 17 以上が必要です。</strong>Java が古い（11 など）と、Apex の言語サーバーが起動せず、「telemetry handler is null」のような、原因の分かりにくいエラーが出ます。<code>sft</code> の起動のときに（手元の準備 <code>sft doctor</code> が）Java のバージョンを確かめ、17 未満のとき・見つからないときに、警告を表示します（警告だけで、作業は止まりません）。見る場所は、環境変数 <code>JAVA_HOME</code>（なければ PATH の <code>java</code>）です。VS Code・ターミナル・sf-tools が、同じ Java を見るようにするため、JAVA_HOME を設定してください（<a href="../admin/troubleshooting.html#dev-java">設定のしかたは、困ったときの節</a>）。</p>
+  <p>なお、管理者が使う <code>sft project create</code> は、Java 17 以上と、Salesforce の拡張機能が入っていないと、最初の確認で止まります（管理者が、開発者と同じ環境をそろえて、指導するためです）。</p>
 </div>
 <div class="box">
-  <div class="title">シェルについて</div>
+  <div class="title">ターミナルについて</div>
   <ul>
-    <li>Bash 3.2 以上で動きます。Windows は Git for Windows の <strong>Git Bash</strong>、Mac は標準の <code>/bin/bash</code> のままで動きます。</li>
-    <li>Windows では、<strong>Git Bash</strong> を使ってください。PowerShell やコマンドプロンプトでは動きません。Mac は、標準のターミナル（zsh）から、そのまま使えます。</li>
+    <li>Windows は <strong>Windows Terminal</strong> か <strong>VS Code のターミナル</strong>（PowerShell）がおすすめです。Mac は、標準のターミナルでかまいません。</li>
+    <li>Git for Windows に付いてくる Git Bash の窓（mintty）では、キー 1 つの読み取りができないことがあります。そのときは番号を打って Enter を押す形になり、秘密の文字列（トークン）の入力は受け付けません。</li>
+    <li>PowerShell で「スクリプトの実行が無効」と出るときは、<code>sft.cmd</code> で呼ぶか、次を 1 回だけ実行します: <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></li>
   </ul>
 </div>
 
@@ -71,13 +74,13 @@
 <p>順番を守らないと、あとで入れ直しになることがあります。特に、<strong>Salesforce CLI は、Node.js のあとに、npm の入れ先を確かめてから</strong>入れます。上から順に進めてください。</p>
 <ol class="steps">
   <li>
-    <p><strong>Git（Git Bash）</strong>を入れます。このあとのコマンドは、すべて Git Bash で実行します。</p>
+    <p><strong>Git（Git for Windows）</strong>を入れます。コミット・プッシュのときの自動チェック（フック）にも使われます。</p>
   </li>
   <li>
-    <p><strong>Node.js（LTS）</strong>を入れます。npm は、Node.js に付いてきます。古い Node.js だと、新しい npm が入らないことがあるため、<strong>新しい LTS 版</strong>をお勧めします。</p>
+    <p><strong>Node.js（24 以上の LTS）</strong>を入れます。npm は、Node.js に付いてきます。</p>
   </li>
   <li>
-    <p><strong>npm の入れ先を確かめます</strong>（Git Bash を開き直してから）。</p>
+    <p><strong>npm の入れ先を確かめます</strong>（ターミナルを開き直してから）。</p>
     <pre><code>npm config get prefix</code></pre>
     <p><code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code> のような、<strong>自分のフォルダ</strong>なら、そのまま次へ進みます。<code>C:\Program Files\nodejs</code> のように、<strong>Program Files の下</strong>なら、先に<a href="#npm-prefix">入れ先を自分のフォルダに変えます</a>（最初の 1 回だけ）。Program Files の下は、書き込みに管理者権限が要り、あとの更新が失敗するためです。</p>
   </li>
@@ -90,12 +93,12 @@
     <p><strong>GitHub CLI・VS Code・Slack</strong>を入れます。この 3 つは、ほかのツールと順番の関係がありません。</p>
   </li>
   <li>
-    <p>上の「まとめて確認」の 1 行で、確かめます。あわせて、<code>sf</code> の場所が 1 つだけで、自分のフォルダの下にあることも、確かめてください。</p>
-    <pre><code>type -a sf</code></pre>
-    <p>2 行以上出るときは、古い <code>sf</code> が、まだ残っています（<a href="#npm-switch">入れ替え</a>へ）。</p>
+    <p>上の確認のコマンドで、確かめます。あわせて、<code>sf</code> の場所が 1 つだけで、自分のフォルダの下にあることも、確かめてください（PowerShell）。</p>
+    <pre><code>where.exe sf</code></pre>
+    <p>別の場所（<code>C:\Program Files\sf</code> など）も出るときは、古い <code>sf</code> が残っています（<a href="#npm-switch">入れ替え</a>へ）。<code>sf</code> と <code>sf.cmd</code> のように、同じフォルダに 2 行出るのは正常です。</p>
   </li>
 </ol>
-<p><strong>Mac・Linux:</strong> 入れ先の設定は、ふつう要りません。書き込みの権限のエラー（<code>EACCES</code>）が出たときだけ、同じ考え方で、自分のフォルダに変えてください。</p>
+<p><strong>Mac:</strong> 入れ先の設定は、ふつう要りません。書き込みの権限のエラー（<code>EACCES</code>）が出たときだけ、同じ考え方で、自分のフォルダに変えてください。</p>
 
 <h2 id="npm">Salesforce CLI は npm 版を使う</h2>
 <div class="box ok">
@@ -105,42 +108,34 @@
 <p>sf-tools は、Salesforce CLI（<code>sf</code>）の <strong>npm 版</strong>（<code>npm install -g @salesforce/cli</code>）で動かすことを前提にしています。npm 版も、Salesforce が案内しているインストール方法の 1 つです。</p>
 
 <h3 id="npm-why">理由</h3>
-<p>Windows の Git Bash で、<strong>公式インストーラー版</strong>の Salesforce CLI を使うと、<code>sf</code> は成功しても、終了コード 1（失敗を表す値）を返し続けることがあります。同じバージョンの npm 版は、正しく返します。</p>
+<p>Windows で、<strong>公式インストーラー版</strong>の Salesforce CLI を使うと、<code>sf</code> は成功しても、終了コード 1（失敗を表す値）を返し続けることがあります。同じバージョンの npm 版は、正しく返します。</p>
 <p>sf-tools は、コマンドが成功したかどうかを、この終了コードで判断します。そのため、公式インストーラー版では、成功した処理も、失敗として扱われてしまいます。</p>
 
 <h3 id="npm-check">確認する方法</h3>
-<p>次のコマンドを実行して、<code>終了コード=0</code> と表示されれば、問題ありません。</p>
-<pre><code>command -v sf; sf --version; echo "終了コード=$?"</code></pre>
-<p>sf-tools も、起動するときに、同じ確認をします。0 でなかったときの動きは、次のとおりです。</p>
-<table>
-  <thead><tr><th>コマンド</th><th>終了コードが 0 でないとき</th></tr></thead>
-  <tbody>
-    <tr><td><code>sf-project.sh</code></td><td>案内を表示して、<strong>そこで止まります</strong></td></tr>
-    <tr><td>そのほかの <code>sf</code> を使うコマンド（<code>sf-start.sh</code>・<code>sf-release.sh</code>（ランチャーの Dryrun・Deploy も）・<code>sf-metasync.sh</code>・<code>sf-update-secret.sh</code>・<code>sf-test-types.sh</code>）</td><td>案内を表示して、<strong>そこで止まります</strong>。途中で中途半端に止まるより、最初に止めるほうが安全だからです</td></tr>
-    <tr><td><code>sf-refresh.sh</code>（<code>sf-start.sh</code> が裏で実行します）</td><td>警告を表示するだけで、続けます。止めてしまうと、sf-tools 自身の更新が、止まってしまうためです</td></tr>
-  </tbody>
-</table>
-<p>2 行目のコマンドは、確認に成功すると、同じ場所の <code>sf</code> なら、24 時間は確認を省略します。<code>sf</code> がまだ入っていないときは、この確認はしません（<code>sf</code> を使う手順で、エラーになります）。</p>
+<p>次の 2 つを順に実行して、2 つ目が <code>0</code> と表示されれば、問題ありません（PowerShell）。</p>
+<pre><code>sf --version
+$LASTEXITCODE</code></pre>
+<p><code>sft</code> も、<code>sf</code> を使うときに同じ確認をします。0 でないとき、<code>sft doctor</code>（起動のたびに動きます）は警告だけで続け、反映・同期などの <code>sf</code> を使うコマンドは、案内を表示して止まります。途中で中途半端に止まるより、最初に止めるほうが安全だからです。</p>
 
 <h3 id="npm-prefix">npm の入れ先を、自分のフォルダにする（Windows・最初の 1 回だけ）</h3>
 <p>まず、いまの入れ先を確かめます。</p>
 <pre><code>npm config get prefix</code></pre>
-<p><code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code> のような自分のフォルダなら、この手順は要りません。<code>C:\Program Files\nodejs</code> のように <strong>Program Files の下</strong>なら、書き込みに管理者権限が要ります。このままだと、<code>sf-update-cli.sh</code> が「Salesforce CLI のアップデートに失敗しました」「npm のインストール先に書き込めません」と警告し、更新できません。入れ先を自分のフォルダに変えると、以降は管理者権限なしで更新できます。</p>
+<p><code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code> のような自分のフォルダなら、この手順は要りません。<code>C:\Program Files\nodejs</code> のように <strong>Program Files の下</strong>なら、書き込みに管理者権限が要ります。このままだと、<code>sft update-cli</code> が Salesforce CLI を更新できません。入れ先を自分のフォルダに変えると、以降は管理者権限なしで更新できます。</p>
 <ol class="steps">
   <li>
-    <p>Program Files の側に、<code>sf</code> を入れてしまっているときだけ、消します。<strong>管理者権限の Git Bash</strong>（Git Bash を右クリックして「管理者として実行」）で、実行します。入れていなければ、飛ばします。</p>
+    <p>Program Files の側に、<code>sf</code> を入れてしまっているときだけ、消します。<strong>管理者権限の PowerShell</strong>（右クリックして「管理者として実行」）で、実行します。入れていなければ、飛ばします。</p>
     <pre><code>npm uninstall -g @salesforce/cli</code></pre>
   </li>
   <li>
-    <p>入れ先を、自分のフォルダに変えます（ふつうの Git Bash で）。<strong>パスは、実際の場所で書きます。</strong>Git Bash では、<code>%APPDATA%</code> が展開されず、「いま居るフォルダの下の <code>%APPDATA%</code> という名前のフォルダ」として扱われて、プロジェクトの中に <code>sf</code> が入ってしまいます。</p>
-    <pre><code>npm config set prefix "C:\Users\（ユーザー名）\AppData\Roaming\npm"</code></pre>
+    <p>入れ先を、自分のフォルダに変えます（ふつうの PowerShell で）。</p>
+    <pre><code>npm config set prefix "$env:APPDATA\npm"</code></pre>
   </li>
   <li>
-    <p><code>sf</code> を入れます。確認は、<code>sf --version</code> と <code>type -a sf</code>（<code>sf</code> の場所が、自分のフォルダの 1 つだけであること）です。</p>
+    <p><code>sf</code> を入れます。確認は、<code>sf --version</code> と <code>where.exe sf</code>（<code>sf</code> の場所が、自分のフォルダの下だけであること）です。</p>
     <pre><code>npm install -g @salesforce/cli</code></pre>
   </li>
 </ol>
-<p><code>command not found</code> と出るときは、<code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code> が、PATH に入っているかを確かめてください（<code>echo $PATH</code>）。</p>
+<p><code>command not found</code> と出るときは、<code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code> が、PATH に入っているかを確かめてください（<code>$env:Path</code>）。</p>
 
 <h3 id="npm-switch">インストーラー版から npm 版へ入れ替える（Windows）</h3>
 <p>順番が大切です。<strong>古い <code>sf</code> を先に消してから</strong>、npm 版を入れます。古い <code>sf</code> が残っていると、PATH の順番によっては、そちらが先に見つかり、新しい <code>sf</code> が使われないためです。</p>
@@ -148,62 +143,62 @@
   <li><p>公式インストーラー版を、アンインストールします（「設定 → アプリ」の「Salesforce CLI」、または <code>C:\sf\Uninstall.exe</code>）。管理者の確認画面が出ることがあります。</p></li>
   <li><p>自動更新で増えた <code>%LOCALAPPDATA%\sf\client</code> を、削除します（エクスプローラーのアドレス欄に貼り付けると、開けます）。</p></li>
   <li><p><a href="#npm-prefix">npm の入れ先</a>を確かめて、Program Files の下なら、自分のフォルダに変えます。そのあと、npm 版を入れます: <code>npm install -g @salesforce/cli</code></p></li>
-  <li><p><strong>新しい</strong> Git Bash を開いて、上の確認コマンドを実行します。あわせて <code>type -a sf</code>（場所が 1 つだけ）と <code>sf org list</code>（これまでの組織が表示される）も、確かめてください。</p></li>
+  <li><p><strong>新しい</strong>ターミナルを開いて、上の確認コマンドを実行します。あわせて <code>where.exe sf</code>（自分のフォルダの下だけ）と <code>sf org list</code>（これまでの組織が表示される）も、確かめてください。</p></li>
 </ol>
 <div class="box warn">
   <div class="title">この 2 つのフォルダは、削除しないでください</div>
   <p><code>~/.sf</code> と <code>~/.sfdx</code> には、組織のログイン情報が入っています。入れ替えても、このログイン情報は残ります。VS Code を使っている場合は、入れ替えたあとに、VS Code を再起動してください。</p>
 </div>
-<p><strong>更新するとき:</strong> 自動で更新されます（下の「<a href="#auto-update">自動で行われる更新</a>」）。<code>sf-update-cli.sh</code> が、npm 版を <code>npm install -g @salesforce/cli@latest</code> で更新します（手動でも、同じコマンドです。もう最新なら、入れ直しません）。npm 版でない <code>sf</code> は、<code>sf update</code> で更新します。「更新に失敗しました」と出るときは、<a href="#npm-prefix">npm の入れ先</a>を確かめてください。</p>
-<p><strong>Mac・Linux:</strong> 同じく、npm 版をおすすめします。ほかの方法（pkg や Homebrew など）で入れた場合も、上の確認コマンドで終了コード 0 になれば、そのまま使えます。</p>
+<p><strong>更新するとき:</strong> 自動では更新しません（<a href="#auto-update">更新のしかた</a>）。</p>
+<p><strong>Mac:</strong> 同じく、npm 版をおすすめします。ほかの方法（pkg や Homebrew など）で入れた場合も、上の確認で終了コード 0 になれば、そのまま使えます。</p>
 
-<h2 id="install">sf-tools をインストールする</h2>
+<h2 id="install">sft を入れる</h2>
 
-<h3 id="clone">sf-tools を置く</h3>
-<pre><code>git clone https://github.com/tama-create/sf-tools.git ~/sf-tools</code></pre>
+<h3 id="path">コマンドを入れる</h3>
+<p>パソコンごとに、最初の 1 回だけです。今は正式な版の前のため、試しの版 <code>next</code> を指定します。</p>
+<pre><code>npm install -g @tama-create/sf-tools@next</code></pre>
+<p>どこからでも <code>sft</code> と打てるようになります。確かめます。</p>
+<pre><code>sft --version</code></pre>
+<div class="box warn">
+  <div class="title"><code>npx sft</code> は使わないでください</div>
+  <p>npm の <code>sft</code> という名前は、別の人のパッケージです。パッケージ名は <code>@tama-create/sf-tools</code> です。</p>
+</div>
+<p><strong>プロジェクトの版:</strong> 各プロジェクト（<code>force-XXXX</code>）は、使う版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。プロジェクトの中で <code>sft</code> を打つと、固定した版に引き継がれて動きます。固定した版がまだ入っていなければ、確認のうえ <code>npm ci --prefix sf-tools</code> で入れます。信頼できないリポジトリの中では、<code>sft</code> を動かさないでください（git のフックと同じ扱いです）。</p>
 
-<h3 id="path">PATH を設定する（おすすめ）</h3>
-<p>シェルの設定ファイルに、次の 1 行を追加すると、どこからでも、コマンド名だけで呼び出せます。</p>
+<h3 id="auto-update">更新のしかた</h3>
+<p>sf-tools もツールも、<strong>勝手には更新しません</strong>。作業の途中で動きが変わらないためです。</p>
 <table>
-  <thead><tr><th>環境</th><th>設定ファイル</th></tr></thead>
+  <thead><tr><th>もの</th><th>更新する人と方法</th></tr></thead>
   <tbody>
-    <tr><td>Windows（Git Bash）・Linux</td><td><code>~/.bashrc</code></td></tr>
-    <tr><td>Mac（標準のターミナル = zsh）</td><td><code>~/.zshrc</code></td></tr>
+    <tr><td>プロジェクトが固定した sf-tools の版</td><td>管理者が <code>sft project upgrade &lt;版&gt;</code> で上げ、ふつうの変更と同じく PR で反映します</td></tr>
+    <tr><td>パソコンに入れた <code>sft</code></td><td>各自が、入れるときと同じ <code>npm install -g</code> を実行します</td></tr>
+    <tr><td>npm・Salesforce CLI・Git（Windows のみ）</td><td>各自が <code>sft update-cli</code> を実行します。失敗したものは、最後に一覧で出ます</td></tr>
   </tbody>
 </table>
-<pre><code># sf-tools
-export PATH="$HOME/sf-tools/bin:$PATH"</code></pre>
-<p>追加したら、<code>source ~/.bashrc</code>（Mac は <code>source ~/.zshrc</code>）を実行して、反映します。ターミナルを開き直しても、同じです。PATH を設定しないときは、<code>~/sf-tools/bin/sf-job.sh</code> のように、場所を付けて実行します。</p>
-
-<h3 id="auto-update">自動で行われる更新</h3>
-<p>sf-tools の置き直しや、ツールの更新は、自分で行う必要はありません。<code>sf-start.sh</code>（<code>sf-job.sh</code> からも動きます）が、毎回、裏で <code>sf-refresh.sh</code> を実行し、次のことを行います。</p>
+<p>新しい版（sf-tools・Salesforce CLI）があると、<code>sft</code> の起動のときに 1 行で知らせます（問い合わせは 24 時間に 1 回まで。環境変数 <code>SFT_NO_UPDATE_CHECK=1</code> で省けます）。</p>
+<p><code>sft</code> を起動するたびに、手元の準備（<code>sft doctor</code>）が、次を確かめます。</p>
 <ul>
-  <li><code>~/sf-tools</code> を、最新に更新します（<code>git pull</code>）。</li>
-  <li>プロジェクトの設定ファイル（<code>sf-tools/config/</code> の <code>metadata.txt</code>・<code>branches.txt</code>）があるかを確かめます。</li>
-  <li>Git のフック（<code>pre-commit</code> / <code>pre-push</code>。コミット・プッシュのときに自動で動くチェック）を設置します。</li>
-  <li>作業用のブランチのとき、ターゲットファイルを置くフォルダ（<code>sf-tools/release/&lt;ブランチ名&gt;/</code>）を用意します。このブランチの作業の資料の入口（<code>README.md</code>）の雛形も置きます（<a href="../reference/structure.html#branch-docs">置き場所の決まり</a>）。</li>
-  <li>プロジェクトに必要な部品を入れます（<code>npm install</code>。入れ済みなら省きます）。</li>
-  <li>前回から 24 時間以上たっていれば、<code>sf-update-cli.sh</code> で、開発ツールを最新にします: <code>npm</code>・Salesforce CLI（<code>sf</code>）と、<strong>Windows の Git Bash では Git for Windows も</strong>（<code>git update-git-for-windows</code>）。Mac・Linux・WSL の Git は、更新しません（それぞれのパッケージ管理の方法で、更新してください）。</li>
-  <li>Salesforce CLI の入れ替えが、前回の途中で切れていたとき（パソコンの電源が切れたなど）は、更新せず、<code>sf-update-cli.log</code> に「入れ替えが、前回の途中で切れた跡があります」と、跡の場所と直し方を残します。次からは、<code>sf-start.sh</code> などの起動の画面にも、同じ警告が出ます（直して、次の自動の更新で跡がないと確かめられると、消えます）。前回の更新が途中で切れたことは、次の <code>sf-start.sh</code> で気づき、24 時間を待たずに確かめ直します。</li>
+  <li>プロジェクトの設定ファイル（<code>sf-tools/config/</code> の <code>metadata.txt</code>・<code>branches.txt</code>）があるか。</li>
+  <li><code>sf</code> と Java の状態（問題があれば警告）。</li>
+  <li>Git のフック（<code>pre-commit</code> / <code>pre-push</code>）が、この版のものか（違えば入れ直します）。</li>
+  <li>作業用のブランチのとき、ターゲットファイルを置くフォルダ（<code>sf-tools/release/&lt;ブランチ名&gt;/</code>）と、作業の資料の入口（<code>README.md</code>）の雛形（<a href="../reference/structure.html#branch-docs">置き場所の決まり</a>）。</li>
+  <li>プロジェクトに必要な部品（<code>npm install</code>。入れ済みなら省きます）。</li>
 </ul>
-<p>どれかが失敗しても、作業は止まりません（更新できなかったものは、<code>sf-update-cli.log</code> の最後に名前が並び、失敗の理由（<code>npm</code> の出力の末尾）も、その上に残ります）。<code>npm</code> は Node に同梱されていて、最新の <code>npm</code> は Node が新しくないと入らないことがあります。そのときは、<code>npm</code> は更新せず、Node の更新を案内します（<code>sf-update-cli.sh</code> を手動で実行すると、画面に出ます）。結果は、<code>force-*</code> フォルダの中の <code>sf-tools/logs/sf-start.log</code>・<code>sf-refresh.log</code>・<code>sf-update-cli.log</code> で確かめられます。</p>
 
 <h2 id="env">動作環境</h2>
 <p>実際に動かして確かめた環境だけを書いています。</p>
 <table>
   <thead><tr><th>環境</th><th>使う場面</th><th>確認した内容</th></tr></thead>
   <tbody>
-    <tr><td><strong>Windows</strong>（Git Bash）</td><td>手元のパソコン（開発者・管理者）</td><td>✅ 自動テストに合格。さらに、実際の GitHub と Salesforce で、初期セットアップから、リリースと削除まで、通しで動かして確認しました</td></tr>
-    <tr><td><strong>Mac</strong>（macOS）</td><td>手元のパソコン</td><td>✅ 同じ確認を、Mac mini の実機で行いました</td></tr>
-    <tr><td><strong>WSL</strong>（Windows の中で動く Ubuntu）</td><td>sf-tools 自体の開発（テストを速く動かす）だけ。プロジェクト（<code>force-*</code>）での利用は対象外です</td><td>（以前、手元のパソコンとして同じ確認をしました。対象外にしたため、今後は確かめません）</td></tr>
+    <tr><td><strong>Windows 11</strong></td><td>手元のパソコン（開発者・管理者）</td><td>✅ 実際の GitHub と Salesforce で、プロジェクトの作成から、リリースと削除まで、通しで動かして確認しました</td></tr>
+    <tr><td><strong>macOS</strong>（GitHub Actions の <code>macos-latest</code>）</td><td>手元のパソコン</td><td>✅ 手元側の操作を、自動の通し検証で確認しました。<strong>Mac の実機では未確認</strong>です</td></tr>
     <tr><td><strong>Linux</strong>（GitHub Actions のサーバー）</td><td>自動で動く部分（人は触りません）: 変更の検証・Salesforce へのリリース・メタデータの同期</td><td>✅ 実際の Salesforce に対して、検証・リリース・同期が成功することを確認しました</td></tr>
   </tbody>
 </table>
 <ul>
-  <li><strong>自動テスト</strong>とは、プログラムの各部分が正しく動くかを、機械が確かめる仕組みです。GitHub 上で、変更のたびに自動で実行されます。Linux・Mac・Windows の 3 つの環境で、合格しています。</li>
+  <li><strong>自動テスト</strong>とは、プログラムの各部分が正しく動くかを、機械が確かめる仕組みです。変更のたびに、Windows・macOS・Linux の 3 つで実行しています。</li>
   <li>Linux のパソコンを、手元で使うことは、想定していません（Linux は、自動で動くサーバーとしてだけ使います）。</li>
-  <li>プロジェクト（<code>force-*</code>）は、<strong>Windows（Git Bash）と Mac で使います。WSL は対象外です</strong>。WSL の中から Windows のフォルダ（<code>/mnt/c</code>）を開くと、とても遅くなり、Windows の道具と WSL の道具が混ざって、気づかないうちに別のものが使われることもあるためです。</li>
-  <li>Mac は、標準のターミナル（zsh）と標準の Bash のままで動きます。Bash を入れ直す必要はありません。</li>
+  <li>プロジェクト（<code>force-*</code>）は、<strong>Windows と Mac で使います。WSL は対象外です</strong>。WSL の中から Windows のフォルダ（<code>/mnt/c</code>）を開くと、とても遅くなり、Windows の道具と WSL の道具が混ざって、気づかないうちに別のものが使われることもあるためです。</li>
 </ul>
 
 <h3 id="scope">確認の範囲（Salesforce の組織）</h3>
@@ -220,7 +215,7 @@ export PATH="$HOME/sf-tools/bin:$PATH"</code></pre>
 <ul>
   <li>動作の確認は、<strong>Developer Edition</strong>（Sales・Service の標準機能つき）の組織で行いました。Sales Cloud・Service Cloud・Experience Cloud など、特定の製品を前提にした確認は、していません。ほかのエディション（Enterprise など）や Sandbox でも、確認していません。</li>
   <li>本番から取り込むメタデータの種類は、各プロジェクトの設定ファイル（<code>sf-tools/config/metadata.txt</code>）に、書き足せます。書き足した種類は、確認していません。ただ、リリースは、内部で Salesforce CLI を使って行うので、CLI が対応している種類なら、原則としてリリースできる見込みです。</li>
-  <li>メタデータの種類ごとの確認の表（sf-tools の <code>config/metadata-capability.txt</code>）は、Developer Edition（API 64.0）で確かめた結果です。表で「できない（ng）」の種類を、ターゲットファイルに書くと、<code>sf-check.sh</code> がエラーにします。表にない種類は、止めません。</li>
+  <li>メタデータの種類ごとの確認の表（sf-tools の <code>config/metadata-capability.txt</code>）は、Developer Edition（API 64.0）で確かめた結果です。表で「できない（ng）」の種類を、ターゲットファイルに書くと、<code>sft check</code> がエラーにします。表にない種類は、止めません。</li>
   <li>組織や権限によって、結果が変わることもあります。本番に使う前に、自分用の組織で確かめることをお勧めします。</li>
 </ul>
 

@@ -30,26 +30,19 @@
 
 <h2 id="overview">全体の構成（登場人物と、使っているもの）</h2>
 <p>sf-tools には、3 種類の人が関わり、4 つの場所（手元のパソコン・GitHub・Salesforce の組織・Slack）を使います。まず、全体を、1 枚の図で見てください。</p>
-<p><strong>この図の見方:</strong> 上から下へ読みます（人 → 手元のパソコン → GitHub → Salesforce の組織 → Slack → 業務担当）。①②の番号は、作業の順番です。管理者が先に準備し、そのあとで、開発者が始めます。</p>
-<figure class="photo" id="fig-overview-image">
-  <a href="assets/system-overview.png"><img src="assets/system-overview.png" width="1024" height="1536" loading="lazy" alt="システム構成図。上から順に、①管理者（sf-project.sh で土台を作る・保守する）、②開発者（sf-job.sh で始めて、ランチャーで進める。手元のパソコンの中に、sf-tools のスクリプト集と作業用のフォルダ、Git・VS Code・Salesforce CLI・GitHub CLI・Node.js がある）、GitHub（リポジトリ force-XXXX。ブランチ・PR・保護のルール・認証情報と、GitHub Actions の 4 つのワークフロー）、Salesforce の組織（共有の環境 develop・staging・main は Actions が JWT 認証で接続し、手元からは反映できない。自分用の組織は手元から直接試す）、Slack（結果の通知）、業務担当（通知を見る）。GitHub から Salesforce へは、マージするとリリース。Salesforce の本番から GitHub の main へは、平日 3 時間おきに変更を取り込む。"></a>
-  <figcaption>画像をクリックすると、大きく表示します。下の「文字で読む版」は、同じ内容です（色の凡例つき）。</figcaption>
-</figure>
-<details>
-<summary>文字で読む版（同じ内容。色の凡例つき）</summary>
-<p>実線の矢印（↓）と実線の箱は、人が行うこと、点線の矢印（⇣）と点線の箱は、自動で動くことです。</p>
+<p><strong>この図の見方:</strong> 上から下へ読みます（人 → 手元のパソコン → GitHub → Salesforce の組織 → Slack → 業務担当）。①②の番号は、作業の順番です。管理者が先に準備し、そのあとで、開発者が始めます。実線の矢印（↓）と実線の箱は人が行うこと、点線の矢印（⇣）と点線の箱は自動で動くことです。</p>
 <figure class="diagram" id="fig-overview">
   <p class="lane-label">誰が、どこで、何を使って、何が自動で動くのか</p>
   <p class="legend"><span class="sw admin"></span>管理者が用意・操作する<span class="sw dev"></span>開発者が使う<span class="sw ok"></span>業務担当<span class="sw auto"></span>自動で動く</p>
   <div class="tiles">
-    <div class="node admin"><span class="who">🔑 プロジェクト管理者（① 先に）</span><strong>土台を作る・保守する</strong><small>sf-project.sh で、GitHub のリポジトリ・Salesforce への接続・Slack・認証情報を用意する</small></div>
-    <div class="node dev"><span class="who">💻 開発者（② 管理者の準備のあと）</span><strong>毎日、作って、送る</strong><small>sf-job.sh で始めて、ランチャーの番号で進める</small></div>
+    <div class="node admin"><span class="who">🔑 プロジェクト管理者（① 先に）</span><strong>土台を作る・保守する</strong><small>sft project create で、GitHub のリポジトリ・Salesforce への接続・Slack・認証情報を用意する</small></div>
+    <div class="node dev"><span class="who">💻 開発者（② 管理者の準備のあと）</span><strong>毎日、作って、送る</strong><small>sft job で始めて、ランチャーの番号で進める</small></div>
   </div>
   <div class="down">↓<small>手元のパソコンで、コマンドを実行する</small></div>
   <div class="phase layer">
-    <p class="ph-title">💻 手元のパソコン<small>Windows（Git Bash）・Mac</small></p>
+    <p class="ph-title">💻 手元のパソコン<small>Windows・Mac</small></p>
     <div class="tiles">
-      <div class="node dev"><span class="who">sf-tools のスクリプト集</span><strong>~/sf-tools</strong><small>ランチャー（番号で選ぶメニュー）も、ここにある</small></div>
+      <div class="node dev"><span class="who">コマンド</span><strong>sft</strong><small>npm で入れる。ランチャー（番号で選ぶメニュー）もこれ</small></div>
       <div class="node dev"><span class="who">作業用のフォルダ</span><strong>force-XXXX</strong><small>プロジェクトのクローン。ここで作って、自分用の組織で試す</small></div>
       <div class="node auto"><span class="who">Git のフック</span><strong>commit・push の前に確認</strong><small>ターゲットファイルの書き方など</small></div>
     </div>
@@ -66,7 +59,7 @@
   </div>
   <div class="updown">
     <div class="down">⇣<small>マージすると、リリース</small></div>
-    <div class="down">⇡<small>本番の変更を、main へ取り込む（平日 3 時間おき）</small></div>
+    <div class="down">⇡<small>本番の変更を、main へ取り込む（平日 1 日 4 回）</small></div>
   </div>
   <div class="phase layer">
     <p class="ph-title">☁️ Salesforce の組織</p>
@@ -86,16 +79,15 @@
   <div class="flow">
     <div class="node ok"><span class="who">👀 業務担当</span><strong>結果を見る</strong><small>コマンドは、ほぼ使わない</small></div>
   </div>
-  <figcaption>実線は人が行うこと、点線は自動で動くことです。管理者の準備（sf-project.sh）が終わってから、開発者が始めます（並行しては進められません）。共有の環境の組織へは、手元からではなく、GitHub Actions だけが反映します。</figcaption>
+  <figcaption>実線は人が行うこと、点線は自動で動くことです。管理者の準備（sft project create）が終わってから、開発者が始めます（並行しては進められません）。共有の環境の組織へは、手元からではなく、GitHub Actions だけが反映します。</figcaption>
 </figure>
-</details>
 
 <h3 id="overview-people">登場人物</h3>
 <table>
   <thead><tr><th>役割</th><th>やること</th><th>使うもの</th></tr></thead>
   <tbody>
-    <tr><td>🔑 プロジェクト管理者（先に）</td><td>最初に 1 回、土台を作ります（GitHub のリポジトリ・ブランチと保護のルール・Salesforce への接続・Slack・認証情報・ワークフロー）。あとから、認証情報の更新・ワークフローの更新・構成の変更と診断（段階の追加・取り外し・接続先の付け替え・状態の確認）・動作の確認を行います。</td><td><code>sf-project.sh</code>（<code>--add-tier</code>・<code>--reconnect</code>・<code>--status</code>・<code>--verify</code>）・<code>sf-update-secret.sh</code>・<code>sf-update-workflows.sh</code></td></tr>
-    <tr><td>💻 開発者（管理者の準備のあと）</td><td>作業を始めて、手元で作り、自分用の組織で試して、push と PR で送ります。</td><td><code>sf-job.sh</code>・<code>sf-start.sh</code> が開くランチャー（Check・Dryrun・Push・PullRequest など）</td></tr>
+    <tr><td>🔑 プロジェクト管理者（先に）</td><td>最初に 1 回、土台を作ります（GitHub のリポジトリ・ブランチと保護のルール・Salesforce への接続・Slack・認証情報・ワークフロー）。あとから、認証情報の更新・ワークフローの更新・構成の変更と診断（段階の追加・取り外し・接続先の付け替え・状態の確認）・動作の確認を行います。</td><td><code>sft project</code>（<code>create</code>・<code>add-tier</code>・<code>remove-tier</code>・<code>reconnect</code>・<code>status</code>・<code>verify</code>・<code>update-secret</code>・<code>update-workflows</code>・<code>upgrade</code>）</td></tr>
+    <tr><td>💻 開発者（管理者の準備のあと）</td><td>作業を始めて、手元で作り、自分用の組織で試して、push と PR で送ります。</td><td><code>sft job</code>・<code>sft</code> が開くランチャー（Check・Dryrun・Deploy・Push &amp; PR など）</td></tr>
     <tr><td>👀 業務担当</td><td>Slack に届く、結果の通知を見ます。</td><td>Slack（コマンドを使う必要は、ほとんどありません）</td></tr>
   </tbody>
 </table>
@@ -104,14 +96,13 @@
 <table>
   <thead><tr><th>場所</th><th>もの</th><th>何のために</th></tr></thead>
   <tbody>
-    <tr><td rowspan="8">💻 手元のパソコン</td><td><code>~/sf-tools</code></td><td>sf-tools のスクリプト集。各プロジェクトのフォルダから呼び出します</td></tr>
-    <tr><td>ランチャー（<code>sf-start.sh</code> が開く）</td><td>コマンドを、番号で選んで実行するメニュー</td></tr>
+    <tr><td rowspan="7">💻 手元のパソコン</td><td><code>sft</code>（npm の <code>@tama-create/sf-tools</code>）</td><td>sf-tools のコマンド。プロジェクトが版を固定していれば、中の版が動きます。引数なしで打つと、ランチャー（番号で選ぶメニュー）が開きます</td></tr>
     <tr><td>作業用のフォルダ（<code>force-XXXX</code> のクローン）</td><td>ここで作ります。設定は <code>sf-tools/config/</code>、リリースの対象は <code>sf-tools/release/&lt;ブランチ名&gt;/</code> のターゲットファイルに書きます（ブランチ名は、ジョブ名と同じ）</td></tr>
-    <tr><td>Git（Windows は Git Bash）</td><td>変更の履歴の管理。commit・push の前に、フック（pre-commit・pre-push）が、ターゲットファイルなどを確かめます</td></tr>
+    <tr><td>Git</td><td>変更の履歴の管理。commit・push の前に、フック（pre-commit・pre-push）が、ターゲットファイルなどを確かめます</td></tr>
     <tr><td>VS Code（Salesforce の拡張機能）</td><td>エディタの起動・コミットメッセージの入力。拡張機能は、入れておくのがおすすめです</td></tr>
     <tr><td>Salesforce CLI（<code>sf</code>。<strong>npm 版</strong>）</td><td>組織への接続・反映・取得</td></tr>
     <tr><td>GitHub CLI（<code>gh</code>）</td><td>GitHub へのログイン・作業用のブランチの作成・PR の状況の確認（管理者は、リポジトリの作成・認証情報の登録にも）</td></tr>
-    <tr><td>Node.js</td><td>Salesforce CLI を入れるために必要</td></tr>
+    <tr><td>Node.js（24 以上）</td><td><code>sft</code> と Salesforce CLI を動かします</td></tr>
     <tr><td rowspan="5">🐙 GitHub</td><td>リポジトリ <code>force-XXXX</code></td><td>ブランチ <code>main</code>・<code>staging</code>・<code>develop</code>（段階の数は 1〜3）と、作業用のブランチを置きます</td></tr>
     <tr><td>PR</td><td>変更の取り込みの依頼。レビューと、自動の検証の結果を、ここで見ます</td></tr>
     <tr><td>ブランチの保護（Ruleset）</td><td><code>main</code>・<code>staging</code> の削除・強制プッシュを禁止し、必須チェックが通るまで、マージを止めます（GitHub のプランによっては、設定できません）</td></tr>
@@ -130,10 +121,10 @@
       <tr><td><code>wf-validate</code>（PR の検証）</td><td>PR の作成・更新のたび</td><td>dry-run で検証し、結果を PR にコメントする</td></tr>
       <tr><td><code>wf-sequence</code>（マージ順序の確認）</td><td><code>main</code>・<code>staging</code> への PR</td><td>一方通行の決まり（<code>develop</code> → <code>staging</code> → <code>main</code> に、同じコミットのまま上げる）を確かめ、破っていればマージを止める</td></tr>
       <tr><td><code>wf-release</code>（リリース）</td><td>PR のマージ</td><td>一方通行の決まりを確かめてから、対応する組織へリリースし、Slack に通知する（破っていれば、組織へ出さない）</td></tr>
-      <tr><td><code>wf-metasync</code>（本番の自動同期）</td><td>平日 3 時間おき</td><td>本番の組織のメタデータを、<code>main</code> へ取り込む</td></tr>
+      <tr><td><code>wf-metasync</code>（本番の自動同期）</td><td>平日の 9・12・15・18 時</td><td>本番の組織のメタデータを、<code>main</code> へ取り込む</td></tr>
     </tbody>
   </table>
-  <p><code>wf-validate</code>・<code>wf-release</code>・<code>wf-metasync</code> は、動くたびに、公開されている sf-tools を取ってきて、その中のスクリプトを使います。くわしくは、<a href="design/cicd.html#workflows">ワークフローの全体像</a>にあります。</p>
+  <p>4 つとも、動くたびに、プロジェクトが固定した版の sf-tools を npm から入れて（<code>npm ci</code>）使います。手元と同じ版で動きます。くわしくは、<a href="design/cicd.html#workflows">ワークフローの全体像</a>にあります。</p>
 </details>
 
 <h2 id="position">sf-tools の位置づけ</h2>
@@ -165,14 +156,14 @@
   <figcaption>どちらが良い・悪い、ではなく、別のアプローチです。左は、組織を中心に、右は、Git を中心に、変更を進めます。</figcaption>
 </figure>
 <p>内部では、Salesforce CLI（<code>sf</code>）を使っています。CLI は強力ですが、使いこなすのが難しいため、sf-tools が包んで、日々の作業を「<strong>番号を選ぶだけ</strong>」にしました。コマンドの寄せ集めではなく、開発の流れと、自動の仕組み（GitHub Actions）が、一続きでつながる仕組みです。</p>
-<p>技術的には、パソコンの <code>~/sf-tools</code> に置いたスクリプト（Bash）を、各プロジェクトのフォルダから呼び出す作りです。共有の環境（本番など）への検証とリリースは、GitHub Actions（GitHub 上の自動処理）が行います。手元のパソコンから試せるのは、自分用の組織（個人の Sandbox など）だけです。</p>
+<p>技術的には、npm で配る <code>sft</code> というコマンドです。各プロジェクトのフォルダが、使う版を固定します。共有の環境（本番など）への検証とリリースは、GitHub Actions（GitHub 上の自動処理）が行います。手元のパソコンから試せるのは、自分用の組織（個人の Sandbox など）だけです。</p>
 
 <h2 id="features">sf-tools の特長（4 つ）</h2>
 <div class="cards">
   <a class="card" href="#f-setup">
     <span class="tag">特長 1</span>
     <h3>土台を、コマンド 1 つで作れる</h3>
-    <p>sf-project.sh が、対話しながら順に案内して、リポジトリから接続・自動処理までを用意します。</p>
+    <p>sft project create が、対話しながら順に案内して、リポジトリから接続・自動処理までを用意します。</p>
   </a>
   <a class="card" href="#f-git">
     <span class="tag">特長 2</span>
@@ -187,16 +178,16 @@
   <a class="card" href="#f-os">
     <span class="tag">特長 4</span>
     <h3>Windows・Mac のどちらでも動く</h3>
-    <p>追加のインストールなしで、どの環境でも、同じように使えます。</p>
+    <p>同じコマンド・同じメニューで使えます。</p>
   </a>
 </div>
 
 <h3 id="f-setup">土台を、コマンド 1 つで作れる</h3>
-<p>管理者が <code>sf-project.sh</code> を実行すると、<strong>対話しながら、順に案内します</strong>（ウィザード）。GitHub のリポジトリの作成から、ワークフローの配置まで、手作業の設定は、ほぼ要りません。かかる時間の目安は、30〜60 分です（ブラウザでの作業と、Salesforce の反映待ちを含みます）。</p>
+<p>管理者が <code>sft project create</code> を実行すると、<strong>対話しながら、順に案内します</strong>（ウィザード）。GitHub のリポジトリの作成から、ワークフローの配置まで、手作業の設定は、ほぼ要りません。かかる時間の目安は、30〜60 分です（ブラウザでの作業と、Salesforce の反映待ちを含みます）。</p>
 <figure class="diagram">
   <p class="lane-label">土台を、コマンド 1 つで</p>
   <div class="flow">
-    <div class="node admin"><span class="who">🔑 管理者</span><strong>sf-project.sh</strong><small>コマンドは、これ 1 つ</small></div>
+    <div class="node admin"><span class="who">🔑 管理者</span><strong>sft project create</strong><small>コマンドは、これ 1 つ</small></div>
   </div>
   <div class="down">↓<small>対話しながら、順に案内する</small></div>
   <div class="tiles c3">
@@ -208,7 +199,7 @@
     <div class="node auto"><span class="who">⚙️</span><strong>ワークフロー</strong><small>GitHub Actions の自動処理</small></div>
   </div>
   <div class="say">人がやるのは、おもに、ブラウザでの作業（Salesforce へのログイン・GitHub のトークン（PAT）の発行・Slack の Bot Token とチャンネル ID の用意）と、画面への貼り付けです。手順は、画面に案内が出ます。</div>
-  <figcaption>点線の箱は、sf-project.sh が、自動で用意するものです。ブランチの保護は、GitHub のプランによっては、設定できないことがあります（<a href="admin/setup.html">最初のセットアップ</a>）。</figcaption>
+  <figcaption>点線の箱は、sft project create が、自動で用意するものです。ブランチの保護は、GitHub のプランによっては、設定できないことがあります（<a href="admin/setup.html">最初のセットアップ</a>）。</figcaption>
 </figure>
 
 <h3 id="f-git">リリースが、Git の流れの中で起きる</h3>
@@ -221,37 +212,37 @@
     <div class="node ok"><span class="who">🤖</span><strong>反映の前に自動チェック</strong><small>ターゲットファイル・dry-run・順序</small></div>
     <div class="node ok"><span class="who">🪜</span><strong>決まった順序で進む</strong><small>develop → staging → main</small></div>
   </div>
-  <figcaption>共有の環境へは、決まった順序で進みます。順序を飛ばした PR には警告が出て、環境のブランチどうしの直接の PR は、エラーになります（<a href="design/cicd.html#order">マージの順序</a>）。</figcaption>
+  <figcaption>共有の環境へは、決まった順序で進みます。同じものを順に上げる一方通行です。順序を飛ばした PR は、検査で止まり、組織へは出ません（<a href="design/cicd.html#order">マージの順序</a>）。</figcaption>
 </figure>
 
 <h3 id="f-sync">本番の変更を、定期的に Git へ取り込む</h3>
-<p>本番（<code>prod</code> の名前で接続した、<code>main</code> の組織）の最新のメタデータを、<strong>平日に 1 日 4 回（3 時間おき）</strong>、Git の <code>main</code> へ取り込み、ほかの段階のブランチにも伝えます。sf-tools を使わないリリース（変更セット・本番の直接の修正）があっても、Git は、あとで本番に追いつきます。</p>
+<p>本番（<code>prod</code> の名前で接続した、<code>main</code> の組織）の最新のメタデータを、<strong>平日に 1 日 4 回（日本時間の 9・12・15・18 時）</strong>、Git の <code>main</code> へ取り込みます。sf-tools を使わないリリース（変更セット・本番の直接の修正）があっても、Git は、あとで本番に追いつきます。</p>
 <figure class="diagram">
   <p class="lane-label">本番の変更も、Git に追いつく</p>
   <div class="flow">
     <div class="node warn"><span class="who">sf-tools を通らない変更</span><strong>変更セット・直接の修正</strong><small>本番の組織で、直接行ったもの</small></div>
     <div class="arrow labeled"><span class="g">⇢</span><span class="lb">直接の変更</span></div>
     <div class="node admin"><span class="who">Salesforce</span><strong>本番の組織</strong><small>prod の名前で接続した、main の組織</small></div>
-    <div class="arrow labeled"><span class="g">→</span><span class="lb">取り込み（平日 3 時間おき）</span><span class="g">←</span><span class="lb">リリース（PR のマージ）</span></div>
+    <div class="arrow labeled"><span class="g">→</span><span class="lb">取り込み（平日 1 日 4 回）</span><span class="g">←</span><span class="lb">リリース（PR のマージ）</span></div>
     <div class="node dev"><span class="who">Git</span><strong>main ブランチ</strong><small>本番の最新の状態</small></div>
-    <div class="arrow labeled"><span class="g">→</span><span class="lb">伝える</span></div>
-    <div class="node ok"><span class="who">Git</span><strong>ほかの段階のブランチ</strong><small>staging・develop</small></div>
+    <div class="arrow labeled"><span class="g">→</span><span class="lb">push のときに取り込む</span></div>
+    <div class="node ok"><span class="who">Git</span><strong>作業ブランチ</strong><small>そこから develop → staging → main へ</small></div>
   </div>
-  <figcaption>点線は、sf-tools を通らない変更です。取り込みは、日本時間の平日 9・12・15・18 時です。伝えるのは Git の上だけで、ほかの段階の組織には、反映しません。取り込むのは、各プロジェクトの sf-tools/config/metadata.txt に書いた種類だけです。</figcaption>
+  <figcaption>点線は、sf-tools を通らない変更です。取り込むのは、各プロジェクトの sf-tools/config/metadata.txt に書いた種類だけです。</figcaption>
 </figure>
-<p>その上で開発するので、古い状態を土台にした作業や、気づかない上書きを、避けやすくなります。重なった変更は、早い段階で（<code>sf-push.sh</code> が <code>main</code> を取り込むときや、PR の時点で）見つかり、止まります。</p>
+<p>その上で開発するので、古い状態を土台にした作業や、気づかない上書きを、避けやすくなります。重なった変更は、早い段階で（<code>sft push</code> が <code>main</code> を取り込むときや、PR の時点で）見つかり、止まります。</p>
 
 <h3 id="f-os">Windows・Mac のどちらでも動く</h3>
-<p>Bash の入れ直しなどの、追加のインストールなしで、どの環境でも、同じように使えます（Windows は Git Bash、Mac は標準のターミナルと標準の Bash のまま）。確かめた内容は、<a href="guide/install.html#env">動作環境</a>にあります。</p>
+<p><code>sft</code> は Node.js で動くので、Windows と Mac で、同じコマンド・同じメニューで使えます。確かめた内容は、<a href="guide/install.html#env">動作環境</a>にあります。</p>
 <figure class="diagram">
   <p class="lane-label">どの環境でも、同じように</p>
   <div class="tiles">
-    <div class="node dev"><span class="who">💻 手元</span><strong>Windows</strong><small>Git Bash</small></div>
-    <div class="node dev"><span class="who">💻 手元</span><strong>Mac</strong><small>標準のターミナル・標準の Bash</small></div>
+    <div class="node dev"><span class="who">💻 手元</span><strong>Windows</strong><small>Windows Terminal・VS Code など</small></div>
+    <div class="node dev"><span class="who">💻 手元</span><strong>Mac</strong><small>標準のターミナル・VS Code など</small></div>
   </div>
   <div class="down">↓<small>同じコマンド・同じメニュー</small></div>
   <div class="flow">
-    <div class="node ok"><span class="who">🔢 ランチャー</span><strong>sf-start.sh</strong><small>番号を選ぶだけのメニューを開く</small></div>
+    <div class="node ok"><span class="who">🔢 ランチャー</span><strong>sft</strong><small>番号を選ぶだけのメニューを開く</small></div>
   </div>
   <div class="down">↓<small>push・PR・マージ</small></div>
   <div class="flow">
@@ -279,23 +270,23 @@
 <h2 id="flow">まず、全体の流れ</h2>
 <div class="box warn">
   <div class="title">順番が決まっています。管理者の準備が先です</div>
-  <p>sf-tools は、<strong>管理者が、sf-tools の雛形で作った、決まった形のリポジトリ（<code>force-XXXX</code>）</strong>の上でしか動きません。そのため、<strong>最初に、管理者が、リポジトリを作ります。開発者は、それが終わってから始めます。管理者と開発者の作業は、並行して進められません。</strong>リポジトリがまだないうちに、開発者が <code>sf-job.sh</code> を実行しても、止まります。</p>
+  <p>sf-tools は、<strong>管理者が、sf-tools の雛形で作った、決まった形のリポジトリ（<code>force-XXXX</code>）</strong>の上でしか動きません。そのため、<strong>最初に、管理者が、リポジトリを作ります。開発者は、それが終わってから始めます。管理者と開発者の作業は、並行して進められません。</strong>リポジトリがまだないうちに、開発者が <code>sft job</code> を実行しても、止まります。</p>
 </div>
 <figure class="diagram">
   <p class="lane-label">🔑 ① 管理者（最初に、1 回だけ）</p>
   <div class="flow">
-    <div class="node admin"><span class="who">🔑 管理者</span><strong>sf-project.sh を実行</strong><small>雛形から、リポジトリ force-XXXX を作る</small></div>
+    <div class="node admin"><span class="who">🔑 管理者</span><strong>sft project create を実行</strong><small>雛形から、リポジトリ force-XXXX を作る</small></div>
     <div class="arrow">→</div>
-    <div class="node admin"><span class="who">🔑 管理者</span><strong>接続と設定を整える</strong><small>Salesforce 組織・認証情報・ブランチの保護・自動処理（sf-project.sh が、順に案内する）</small></div>
+    <div class="node admin"><span class="who">🔑 管理者</span><strong>接続と設定を整える</strong><small>Salesforce 組織・認証情報・ブランチの保護・自動処理（sft project create が、順に案内する）</small></div>
     <div class="arrow">→</div>
     <div class="node ok"><span class="who">✅ できあがり</span><strong>開発者に連絡する</strong><small>リポジトリ名（force-XXXX）を知らせる</small></div>
   </div>
   <div class="gate">⛔ ここが終わるまで、開発者は、何もできません</div>
   <p class="lane-label">💻 ② 開発者（毎日）</p>
   <div class="flow">
-    <div class="node dev"><span class="who">💻 開発者</span><strong>sf-job.sh</strong><small>新しい作業を始める（ランチャーが開く）</small></div>
+    <div class="node dev"><span class="who">💻 開発者</span><strong>sft job</strong><small>新しい作業を始める（ランチャーが開く）</small></div>
     <div class="arrow">→</div>
-    <div class="node dev"><span class="who">💻 開発者</span><strong>ランチャーで進める</strong><small>作る → Check → 自分の組織で試す（Dryrun・Deploy）→ push → PR（PullRequest）。メニューの番号を押すだけ</small></div>
+    <div class="node dev"><span class="who">💻 開発者</span><strong>ランチャーで進める</strong><small>作る → Check → 自分の組織で試す（Dryrun・Deploy）→ 送って PR（Push &amp; PR）。メニューの番号を押すだけ</small></div>
     <div class="arrow">→</div>
     <div class="node auto"><span class="who">🤖 自動</span><strong>自動でチェック</strong><small>PR を作ると、GitHub Actions が、ターゲットファイル・dry-run・マージの順序を検証</small></div>
     <div class="arrow">→</div>
@@ -340,33 +331,30 @@
 </div>
 <ol class="steps">
   <li>
-    <p>sf-tools をパソコンに置いて、どこからでも使えるようにします（最初の 1 回だけです）。</p>
-    <pre><code>git clone https://github.com/tama-create/sf-tools.git ~/sf-tools
-echo 'export PATH="$HOME/sf-tools/bin:$PATH"' &gt;&gt; ~/.bashrc    # Mac は ~/.zshrc</code></pre>
-    <p>そのあと、ターミナルを開き直します。</p>
+    <p><code>sft</code> を入れます（最初の 1 回だけです。今は正式な版の前のため、試しの版 <code>next</code> を指定します）。</p>
+    <pre><code>npm install -g @tama-create/sf-tools@next</code></pre>
   </li>
   <li>
-    <p>作業フォルダ（作業用のフォルダを置く場所。おすすめは <code>~/sf</code> のような短い名前）で、新しい作業を始めます。ジョブ名（作業の名前。ブランチの名前になります。例: <code>JOB-20261025</code>）を入力すると、作業用のブランチとコピーの準備、Salesforce の自分用の組織へのログイン、VS Code の起動までが進みます。初めてのときは、プロジェクトの名前（<code>force-XXXX</code> の <code>XXXX</code>）も聞かれます（<a href="guide/basics.html">初めての作業</a>）。</p>
-    <pre><code>mkdir -p ~/sf &amp;&amp; cd ~/sf
-sf-job.sh</code></pre>
+    <p>作業フォルダ（作業用のフォルダを置く場所。おすすめは、短い名前のフォルダ）を作って、その中で、新しい作業を始めます。ジョブ名（作業の名前。ブランチの名前になります。例: <code>JOB-20261025</code>）を入力すると、作業用のブランチとコピーの準備、Salesforce の自分用の組織へのログイン、VS Code の起動までが進みます。初めてのときは、プロジェクトの名前（<code>force-XXXX</code> の <code>XXXX</code>）も聞かれます（<a href="guide/basics.html">基本の使い方</a>）。</p>
+    <pre><code>sft job</code></pre>
   </li>
   <li>
-    <p>作業を始めると、VS Code が開き、ターミナルには<strong>ランチャー（メニュー）</strong>が自動で開きます。変更を書いたら、ランチャーの番号のキーを押して進めます（<code>[1]</code> で確認、<code>[2]</code> で自分の組織で試す、<code>[4]</code> で変更を送る、<code>[5]</code> で次の段階へ PR を出す）。コマンドを覚える必要は、ありません。</p>
+    <p>作業を始めると、VS Code が開き、ターミナルには<strong>ランチャー（メニュー）</strong>が自動で開きます。変更を書いたら、番号のキーを押して進めます。コマンドを覚える必要は、ありません。</p>
     <pre><code>  [1] Check        ターゲットファイルの構文チェック
   [2] Dryrun       現在接続中の組織へリリース検証
   [3] Deploy       現在接続中の組織へリリース
-  [4] Push         変更をコミット &amp; プッシュ
-  [5] PullRequest  次の段階へプルリクエストを出す（出し先を確かめる）
   ──────────
-  [6] Start        開発環境を起動（VS Code のターミナルでは出ません）
-  [7] SwitchOrg    接続組織を切り替えて Start 実行（同上）</code></pre>
-    <p>ふだんの順番は、<code>[1]</code> Check → <code>[2]</code> Dryrun（自分の組織で試す）→ <code>[4]</code> Push（送る）→ <code>[5]</code> PullRequest（次の段階へ PR を出す）です。番号は、使う順に並んでいます（<code>[3]</code> Deploy は、自分の組織に実際に反映したいときに使います）。</p>
-    <p>コマンドに慣れている方は、<code>sf-push.sh</code> のように、直接打つこともできます。メニューを出し直したいときは、<code>sf-start.sh</code> と打ちます（くわしくは<a href="guide/daily.html#launcher">日々の開発の流れ</a>）。</p>
+  [4] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  ──────────
+  [5] Start        開発環境を起動（VS Code のターミナルでは出ません）
+  [6] SwitchOrg    接続組織を切り替える（同上）</code></pre>
+    <p>ふだんの順番は、<code>[1]</code> Check → <code>[2]</code> Dryrun（自分の組織で試す）→ <code>[4]</code> Push &amp; PR（送って、次の段階へ PR を出す）です。<code>[3]</code> Deploy は、自分の組織に実際に反映したいときに使います。</p>
+    <p>コマンドに慣れている方は、<code>sft push</code> のように、直接打つこともできます。翌日からは、プロジェクトのフォルダで <code>sft</code> と打つと、ランチャーが開きます（くわしくは<a href="guide/daily.html#launcher">日々の開発の流れ</a>）。</p>
   </li>
 </ol>
 <div class="box ok">
-  <div class="title">Windows・Mac で、動作を確かめています</div>
-  <p>Windows は Git Bash（PowerShell・コマンドプロンプトでは動きません）、Mac は標準のターミナルで使えます（WSL は対象外です）。実際に動かして確かめた環境の一覧は、<a href="guide/install.html#env">動作環境</a>にあります。</p>
+  <div class="title">確かめた環境</div>
+  <p>Windows と Mac で使います（WSL は対象外です）。実際に動かして確かめた環境の一覧は、<a href="guide/install.html#env">動作環境</a>にあります。</p>
 </div>
 
 </main>

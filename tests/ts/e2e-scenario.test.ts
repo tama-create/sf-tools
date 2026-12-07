@@ -151,3 +151,25 @@ test("Hello World の追加: リリース対象・空の remove-target・4 フ�
   );
   assert.equal(calls.filter((c) => c.endsWith("|true")).length, 1);
 });
+
+test("管理者用のクローンがなければ、update-secret・sync-wf・manual-delete は、実行できないと返す（書き込まない）", async () => {
+  const { updateSecret, syncWf } = await import("../e2e/scn-admin.ts");
+  const { manualDelete } = await import("../e2e/scn-github.ts");
+  const e = fakeEnv(() => ({ code: 1 }));
+  const s = {
+    ...(e.s as object),
+    info: { work: "/c/home/o/e2e-1", repoName: "force-e2e-1", project: "e2e-1" },
+    rc: { fs: { kind: () => "missing" }, exists: () => false, homeDir: "/h", env: {} },
+    restore: new Restorer(() => {}),
+  } as never;
+  assert.match((await updateSecret(s)) ?? "", /管理者用のクローン/);
+  assert.match((await syncWf(s)) ?? "", /管理者用のクローン/);
+  assert.match((await manualDelete(s)) ?? "", /管理者用のクローン/);
+});
+
+test("シナリオの順番: 読み取り → 管理 → 書き込みの大きいもの（実行の順番どおり）", () => {
+  assert.deepEqual(
+    SCENARIOS.map((x) => x.name),
+    ["log-secrets", "manual-delete", "update-secret", "sync-wf", "validate-fail"],
+  );
+});

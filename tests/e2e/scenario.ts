@@ -36,10 +36,16 @@ import { checkSf, loadGuardedEnv, makeRunCtx } from "./run-context.ts";
 import { Checker, formatElapsed } from "./run-core.ts";
 import { projectInfo } from "./run-project.ts";
 import { Restorer, repoSnapshot, type Scenario, type ScnEnv, snapshotDiff } from "./scenario-core.ts";
+import { ADMIN_SCENARIOS } from "./scn-admin.ts";
 import { GITHUB_SCENARIOS } from "./scn-github.ts";
 
 /** シナリオの一覧（実行の順番どおり）。tier-switch は段階を変えるため、最後 */
-export const SCENARIOS: readonly Scenario[] = [...GITHUB_SCENARIOS];
+export const SCENARIOS: readonly Scenario[] = [
+  GITHUB_SCENARIOS[0] as Scenario,
+  GITHUB_SCENARIOS[1] as Scenario,
+  ...ADMIN_SCENARIOS,
+  GITHUB_SCENARIOS[2] as Scenario,
+];
 
 const USAGE = "使い方: node tests/e2e/scenario.ts [--list] [-y] [--repo force-e2e-日時] <シナリオ名>...（詳細は、ファイル冒頭のコメント）";
 

@@ -396,8 +396,9 @@ export async function helloFlow(h: HelloEnv, resume: boolean): Promise<void> {
     );
     for (let j = i + 1; j < n; j++) {
       const later = tiers[j] as string;
-      await chk.chk(`リリース後: まだ、${later} の組織には、${VERIFY_APEX_HELLO} が入っていない（意図した組織にだけ入る）`, () =>
-        apexIs(h, later, VERIFY_APEX_HELLO, 0),
+      // 管理用ログインをやり直してから調べる（sft の起動の sf org logout が、同じユーザーの別名を消すことがあるため）
+      await chk.chk(`リリース後: まだ、${later} の組織には、${VERIFY_APEX_HELLO} が入っていない（意図した組織にだけ入る）`, async () =>
+        (await adminLoginOk(h, later)) && (await apexIs(h, later, VERIFY_APEX_HELLO, 0)),
       );
     }
     // 最初の段階（develop など）をリリースしたあと、その環境ブランチから main へ、直接 PR を出す（許可されない）→ 失敗する。マージはしない
@@ -453,8 +454,9 @@ export async function helloFlow(h: HelloEnv, resume: boolean): Promise<void> {
     await chk.chk(`削除後: Salesforce から ${VERIFY_APEX_HELLO_TEST} が消えた${tag(h, t)}`, () => apexIs(h, t, VERIFY_APEX_HELLO_TEST, 0));
     for (let j = i + 1; j < n; j++) {
       const later = tiers[j] as string;
-      await chk.chk(`削除後: まだ、${later} の組織には、${VERIFY_APEX_HELLO} が残っている（意図した組織にだけ作用する）`, () =>
-        apexIs(h, later, VERIFY_APEX_HELLO, 1),
+      // 削除用ジョブの sft の起動が、sf org logout で、同じユーザーの別名（main の管理用）を消す → ログインをやり直してから調べる（2 層の実機で確認）
+      await chk.chk(`削除後: まだ、${later} の組織には、${VERIFY_APEX_HELLO} が残っている（意図した組織にだけ作用する）`, async () =>
+        (await adminLoginOk(h, later)) && (await apexIs(h, later, VERIFY_APEX_HELLO, 1)),
       );
     }
   }

@@ -233,7 +233,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         await verifyAdmin(rc, chk, state, info, initOut, opts, nativePath);
         const logs = [
           { name: "sft-create の出力", text: rc.readFile(initOut) },
-          { name: "sft-create-rerun の出力", text: rc.readFile(`${tmp}/sft-create-rerun.out`), optional: opts.interrupt },
+          { name: "sft-create-rerun の出力", text: rc.readFile(`${tmp}/sft-create-rerun.out`) },
         ];
         await verifyNoLeaks(rc, chk, logs);
       }

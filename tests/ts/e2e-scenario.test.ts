@@ -209,3 +209,17 @@ test("cross-os: 作業フォルダの外なら、何も作らず、実行でき�
   assert.match((await crossOs(s)) ?? "", /作業フォルダの外/);
   assert.equal(restore.pending, 0, "何も登録しない");
 });
+
+test("元に戻す: 同じものを、同時に 2 回頼まれても、1 回だけ動かす（終了シグナルの後始末と、通常の後始末が重なるとき）", async () => {
+  const r = new Restorer(() => {});
+  let n = 0;
+  r.add("A", async () => {
+    n++;
+    await new Promise((x) => setTimeout(x, 20));
+    return true;
+  });
+  const [a, b] = await Promise.all([r.runAll(), r.runAll()]);
+  assert.equal(a, true);
+  assert.equal(b, true);
+  assert.equal(n, 1);
+});

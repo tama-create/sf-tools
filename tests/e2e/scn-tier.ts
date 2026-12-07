@@ -44,7 +44,9 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
   let openPr: string | null = null;
   const made: string[] = []; // 作ったブランチ
   // 実行前のブランチの一覧。sft が作ったブランチ（system-add-tier-*・system-remove-tier-*）は、途中で失敗しても、これとの差で見つけて、後始末する
-  const before = new Set((await repo.gh.branches()) ?? []);
+  const beforeList = await repo.gh.branches();
+  if (beforeList === null) return "ブランチの一覧を取得できません（実行前の状態を記録できないため、実行しません）";
+  const before = new Set(beforeList);
   const devFiles: string[] = []; // 対象の段階に入った Hello World のファイル（実行前から有ったものは除く）
   const keep = new Set<string>();
   const okBranch = (b: string): boolean => /^(system-(add|remove)-tier-(staging|develop)-[0-9]{14}|e2e-ts-[0-9]{6}b?)$/.test(b);

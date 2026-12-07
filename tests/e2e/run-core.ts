@@ -14,6 +14,9 @@ import { formatFileTail } from "./report.ts";
 const NL = String.fromCharCode(10);
 const CR = String.fromCharCode(13);
 
+/** 終了シグナルを受けて、後始末に入っているか（onTermination が立てる） */
+let terminating = false;
+
 export type Log = (level: string, text: string) => void;
 
 // ------------------------------------------------------------------------------
@@ -31,6 +34,12 @@ export class Checker {
 
   /** 確認を 1 つ行う。fn が true（または、例外なしで真）なら PASS。例外は、FAIL として記録する。戻り値は、PASS か */
   async chk(desc: string, fn: () => boolean | Promise<boolean>): Promise<boolean> {
+    // 終了シグナルを受けたあとは、新しい確認（実環境への操作）を始めない。後始末と並行して、書き込みが進まないようにする
+    if (terminating) {
+      this.log("WARNING", `  （中断中のため、省略: ${desc}）`);
+      this.fail++;
+      return false;
+    }
     let ok = false;
     try {
       ok = await fn();
@@ -271,9 +280,11 @@ export function onTermination(
   exit: (code: number) => void = (c) => process.exit(c),
 ): () => void {
   let running = false;
+  terminating = false;
   const handler = (signal: string) => (): void => {
     if (running) return;
     running = true;
+    terminating = true;
     log("WARNING", `${signal} を受けました。書き込んだものを元に戻してから、終了します...`);
     cleanup()
       .catch((e) => log("ERROR", `後始末で例外: ${e instanceof Error ? e.message : String(e)}`))
@@ -283,5 +294,6 @@ export function onTermination(
   for (const [sig, fn] of pairs) source.on(sig, fn);
   return () => {
     for (const [sig, fn] of pairs) source.off(sig, fn);
+    terminating = false;
   };
 }

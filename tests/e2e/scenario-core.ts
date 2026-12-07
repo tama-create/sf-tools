@@ -11,7 +11,7 @@ import type { Checker } from "./run-core.ts";
 import type { ProjectInfo, RunCtx } from "./run-project.ts";
 
 /** 元に戻す処理の 1 つ。fn は、戻せたら true */
-type Restore = { label: string; fn: () => Promise<boolean>; done: boolean };
+type Restore = { label: string; fn: () => Promise<boolean>; done: boolean; inflight?: Promise<boolean> };
 
 export class Restorer {
   private readonly items: Restore[] = [];
@@ -27,8 +27,16 @@ export class Restorer {
     return { now: () => this.run(item) };
   }
 
-  private async run(item: Restore): Promise<boolean> {
-    if (item.done) return true;
+  private run(item: Restore): Promise<boolean> {
+    if (item.done) return Promise.resolve(true);
+    // 終了シグナルの後始末と、通常の後始末が重なっても、同じものを、二重に動かさない
+    item.inflight ??= this.exec(item).finally(() => {
+      item.inflight = undefined;
+    });
+    return item.inflight;
+  }
+
+  private async exec(item: Restore): Promise<boolean> {
     let ok = false;
     try {
       ok = await item.fn();

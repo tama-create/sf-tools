@@ -232,3 +232,24 @@ test("画面に流す出力: 改行までを、行ごとに伏せて出す（値
   }
   assert.equal(written.join(""), "token=***\nrest");
 });
+
+test("終了シグナルのあと: 新しい確認は始めない（省略として失敗に数える）。外すと、また動く", async () => {
+  const { onTermination } = await import("../e2e/run-core.ts");
+  const handlers = new Map<string, () => void>();
+  const source = { on: (s: string, f: () => void) => void handlers.set(s, f), off: (s: string) => void handlers.delete(s) };
+  const stop = onTermination(
+    async () => {},
+    () => {},
+    source as never,
+    () => {},
+  );
+  const chk = new Checker(() => {});
+  let ran = 0;
+  handlers.get("SIGINT")?.();
+  assert.equal(await chk.chk("x", () => ++ran > 0), false);
+  assert.equal(ran, 0, "中断中は、確認の中身を動かさない");
+  assert.equal(chk.fail, 1);
+  await new Promise((r) => setImmediate(r));
+  stop();
+  assert.equal(await chk.chk("y", () => ++ran > 0), true);
+});

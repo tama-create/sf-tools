@@ -47,7 +47,7 @@
 |---|---|
 | 終了コード | `exit-codes.ts`: 0 成功・1 失敗・20 AI 操作の確認待ち・130 中断 |
 | 文書の生成 | `tools/docs-gen.ts`: `Command`・`EXIT` から `doc/reference/commands.md`（全部を生成）と、文書の中の `gen:` の枠を作る。`--check`（テストも検査）・`--update`・`--list`。設計は `doc/design/docs-generation-design.md`。API リファレンスは `npm run docs:api`（TypeDoc。`typedoc/` に分けてある） |
-| ログ | `logger.ts`・`log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ（失敗時は `[ENV]` の版の行も）。`logger.ts` の `createLogger`（`error.log`・`[ENV]`）は、いまはどのコマンドも使っていない |
+| ログ | `log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ（失敗時は `[ENV]` の版の行も）。|
 | 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
 | 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`ui/keys.ts` |

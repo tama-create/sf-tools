@@ -70,7 +70,6 @@ dist/core/log/log-session.js
 dist/core/log/log-start.js
 dist/core/log/log-status.js
 dist/core/log/log-summarize.js
-dist/core/log/logger.js
 dist/core/project/login-url.js
 dist/core/daily/manifest-build.js
 dist/core/shared/mask.js

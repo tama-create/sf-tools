@@ -49,7 +49,7 @@ test("冒頭コメントの中の @ は退避してある（コード片の中�
  * export した関数・定数・型・クラスの説明（直前の TSDoc のコメント）がないものの数の、上限。
  * 新しく足す export には、必ず説明を付ける。説明を足して数が減ったら、この数を下げる（上げてはいけない）
  */
-const UNDOCUMENTED_EXPORTS_MAX = 223;
+const UNDOCUMENTED_EXPORTS_MAX = 218;
 
 test("export したものの説明（TSDoc）が、増えない", () => {
     const undocumented: string[] = [];

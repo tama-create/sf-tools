@@ -29,8 +29,11 @@ export type Plan = {
     sub: string;
     argv: string[];
     timeoutMs: number;
-    /** あれば、一時のファイルに書いて `-m <ファイル>` で渡す文（コミットのメッセージ） */
-    messageText?: string;
+    /**
+     * sft_push のとき、AI が渡したコミットのメッセージ。**子には渡さない**（`-m` を渡すと、push は質問を出さずに、取り込み・ステージ・
+     * コミット・プッシュまで進んでしまう）。確認待ちの依頼の記録にだけ入れ、人が「画面で実行」を押したときに、拡張機能が `-m` で渡す
+     */
+    pendingMessage?: string;
 };
 
 type Args = Record<string, unknown>;
@@ -86,7 +89,8 @@ export const TOOLS: readonly ToolSpec[] = [
     },
     {
         name: "sft_pr_status",
-        description: "次に PR を出す段階を判定する（読み取りだけ）。",
+        description:
+            "次に PR を出す段階を判定する（組織・GitHub には書かない。手元のログへの書き込みと git fetch だけ）。",
         inputSchema: none,
         plan: simple("pr", ["--status"], MIN),
     },
@@ -123,7 +127,7 @@ export const TOOLS: readonly ToolSpec[] = [
         name: "sft_push",
         confirm: true,
         description:
-            "変更をコミット・プッシュする。**確認の質問で止まり、答えは渡せない**（人が答える）。message は、コミットのメッセージ（1 行・200 文字まで）。",
+            "変更をコミット・プッシュする。**何も実行せず、確認待ちで止まる**（取り込み・コミット・プッシュは、人が VS Code の拡張機能の「画面で実行」か端末で動かしたときだけ）。message は、コミットのメッセージ（1 行・200 文字まで）で、人への通知に出る。",
         inputSchema: {
             type: "object",
             properties: {
@@ -139,7 +143,7 @@ export const TOOLS: readonly ToolSpec[] = [
             // biome-ignore lint/suspicious/noControlCharactersInRegex: 制御文字（改行を含む）を、メッセージに入れさせない
             if (typeof m !== "string" || m.trim() === "" || m.length > 200 || /[\u0000-\u001f\u007f]/.test(m))
                 return { ok: false, error: "message は、制御文字（改行を含む）のない、200 文字までの 1 行です" };
-            return { ok: true, plan: { sub: "push", argv: [], timeoutMs: 30 * MIN, messageText: `${m.trim()}\n` } };
+            return { ok: true, plan: { sub: "push", argv: [], timeoutMs: 30 * MIN, pendingMessage: m.trim() } };
         },
     },
 ];
@@ -161,7 +165,7 @@ export type PendingRecord = {
 /** 確認待ちで止まった書き込みの道具から、依頼の記録を作る（質問の名前は、`[確認待ち] 名前: …` の行から。秘密は伏せる） */
 export function pendingRecord(tool: ToolSpec, plan: Plan, stdout: string, stderr: string, now: Date): PendingRecord {
     const question = /\[確認待ち\]\s+([a-z][a-z0-9.-]*):/.exec(`${stdout}\n${stderr}`)?.[1] ?? "";
-    const message = plan.messageText === undefined ? undefined : maskSecrets(plan.messageText.trim());
+    const message = plan.pendingMessage === undefined ? undefined : maskSecrets(plan.pendingMessage);
     return {
         v: 1,
         tool: tool.name,

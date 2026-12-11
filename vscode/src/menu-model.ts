@@ -237,6 +237,6 @@ export function pendingText(p: PendingRequest): string {
     const what =
         p.sub === "deploy"
             ? "sft deploy（組織へ強制リリース）"
-            : `sft push（コミット・プッシュ。メッセージ: 「${p.message ?? ""}」）`;
-    return `AI が ${what} の実行を求めています。確認の質問が出るので、人が答えてください。`;
+            : `sft push（origin/main の取り込み・カレント配下の全変更のコミット・プッシュ。メッセージ: 「${p.message ?? ""}」）`;
+    return `AI が ${what} の実行を求めています。「画面で実行」を押すと、そのまま実行されます（AI は、まだ何も実行していません）。`;
 }

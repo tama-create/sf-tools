@@ -112,7 +112,9 @@ test("tools/call: 引数から、動かす計画を作る（子に渡す引数�
         calls.map((c) => [c.sub, ...c.argv]),
         [["status", "--json"], ["dryrun", "-n"], ["deploy", "-n"], ["log", "pull", "--max", "10"], ["push"]],
     );
-    assert.equal(calls[4]?.messageText, "修正しました\n");
+    assert.equal(calls[4]?.pendingMessage, "修正しました");
+    // 子には -m を渡さない（渡すと push は質問なしで、取り込み・コミット・プッシュまで進む）。AI 操作では、メッセージなしで確認待ち（20）になる
+    assert.ok(!calls[4]?.argv.includes("-m"));
     assert.ok((calls[1]?.timeoutMs ?? 0) >= 30 * 60_000);
 });
 
@@ -281,13 +283,13 @@ test("確認待ちの依頼: sft_deploy が 20 で止まったら記録する（
 });
 
 test("確認待ちの依頼: sft_push は、メッセージ（前後の空白を除き、秘密は伏せる）を記録する", async () => {
-    const t = withPending(asking("push.confirm"));
+    const t = withPending(asking("push.message"));
     await t.send(call(1, "sft_push", { message: `  修正 gho_${"a".repeat(36)}  ` }));
     assert.equal(t.saved.length, 1);
     assert.equal(t.saved[0]?.sub, "push");
     assert.ok(t.saved[0]?.message?.startsWith("修正 gho_"));
     assert.ok(!t.saved[0]?.message?.includes("aaaaaaaa"));
-    assert.equal(t.saved[0]?.question, "push.confirm");
+    assert.equal(t.saved[0]?.question, "push.message");
 });
 
 test("確認待ちの依頼: 20 以外（成功・失敗・時間切れ）と、読むだけの道具は、依頼を残さない（A の道具は、記録に触れない）", async () => {

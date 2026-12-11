@@ -2,7 +2,7 @@
 # sf-tools の開発用の pre-commit: コミットする .ts・.js を Prettier で整えて、整えたものをコミットに含める。
 # 入れ方: npm run hooks:install（git config core.hooksPath .githooks）。整形の正本は .prettierrc.json
 
-files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(src|tests|tools|bin|lib|vscode/src)/.*\.(ts|js)$')
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^(src|tests|tools|bin|lib|vscode/src)/.*\.(ts|js)$')
 [ -z "$files" ] && exit 0
 
 # 一部だけステージしたファイルは、整えると、ステージしていない変更まで混ざるので、止める

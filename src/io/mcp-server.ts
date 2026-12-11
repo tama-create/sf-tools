@@ -5,33 +5,18 @@
  *
  * @packageDocumentation
  */
-import { join } from "node:path";
 import type { McpServer, PendingRecord, Plan } from "../core/shared/mcp.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
-import { realTempDeps } from "./temp-dir.ts";
 
 /** 子を動かす関数（実物は box.run。引数の配列で起動する） */
 export function makeCall(box: Toolbox, entry: string) {
-    const temp = realTempDeps("sft-mcp-");
     return async (plan: Plan, signal: AbortSignal) => {
-        let dir: string | null = null;
-        try {
-            const argv = [...plan.argv];
-            if (plan.messageText !== undefined) {
-                dir = temp.makeTempDir();
-                const file = join(dir, "message.txt");
-                box.files.writeText(file, plan.messageText);
-                argv.push("-m", file);
-            }
-            const r = await box.run(process.execPath, [entry, plan.sub, ...argv], {
-                env: { SF_TOOLS_AI: "1", SF_TOOLS_ANSWERS: undefined, GITHUB_ACTIONS: undefined },
-                timeoutMs: plan.timeoutMs,
-                signal,
-            });
-            return { code: r.code, stdout: r.stdout, stderr: r.stderr, timedOut: r.timedOut };
-        } finally {
-            if (dir !== null) temp.removeDir(dir);
-        }
+        const r = await box.run(process.execPath, [entry, plan.sub, ...plan.argv], {
+            env: { SF_TOOLS_AI: "1", SF_TOOLS_ANSWERS: undefined, GITHUB_ACTIONS: undefined },
+            timeoutMs: plan.timeoutMs,
+            signal,
+        });
+        return { code: r.code, stdout: r.stdout, stderr: r.stderr, timedOut: r.timedOut };
     };
 }
 

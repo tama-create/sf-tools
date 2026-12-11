@@ -318,8 +318,12 @@ export async function sequencePrCheck(
         await chk.chk(`${label}: コメントの文言が正しい（${text}）`, () => repo.commentHas(prn, text));
         await chk.chk(`${label}: Slack への通知が成功した（ok:true）`, () => repo.gh.logHas(sid, '"ok":true'));
     }
+    const bRel = await repo.gh.latestPrRun("wf-release.yml", head);
     await chk.chk(`${label}: PR を、マージせずに閉じた`, () => repo.prClose(prn));
     await repo.cancelPrRuns(head); // 走り出した検証（wf-validate）を止める（取り消せなくても、続ける）
+    // PR を閉じても wf-release が起動する（対象なしで、すぐ終わる）。一覧に出るのが遅れると、同じブランチの次の PR の実行の基準（latestPrRun）に
+    // 入らず、次の PR の wf-release と取り違える（実機 2026-12-12: 印・ログイン・Slack・クラスの 4 件が、誤って失敗した）。ここで待ち切る
+    await repo.gh.waitPrRun("wf-release.yml", head, bRel);
 }
 
 // ------------------------------------------------------------------------------

@@ -20,6 +20,11 @@ const hms = (): string => {
     return `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 };
 
+/** ワークフローの定義に、workflow_dispatch（手動の起動）の条件があるか。コメントは除く（雛形は、ないことをコメントで説明している） */
+export function hasDispatchTrigger(def: string): boolean {
+    return def.split("\n").some((l) => l.replace(/#.*$/, "").includes("workflow_dispatch"));
+}
+
 export async function tierSwitch(s: ScnEnv): Promise<string | null> {
     const { rc, repo, chk, restore, info, allowMainCommits } = s;
     const clone = `${info.work}/admin/${info.repoName}`;
@@ -192,7 +197,7 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
         // 通信の失敗を「できない」と取り違えないよう、ワークフローの定義に workflow_dispatch がないことも、読んで確かめる
         // コメント（雛形は「workflow_dispatch は、ない」と説明している）は除いて見る（`on: [push, workflow_dispatch]` の書き方も拾う）
         const def = await repo.gh.fileText("main", ".github/workflows/wf-release.yml");
-        const trigger = (def ?? "").split("\n").some((l) => l.replace(/#.*$/, "").includes("workflow_dispatch"));
+        const trigger = hasDispatchTrigger(def ?? "");
         return def !== null && !trigger && (await repo.gh.dispatch("wf-release.yml", t)) === null;
     });
 

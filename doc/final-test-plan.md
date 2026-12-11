@@ -31,14 +31,24 @@ e2e は、公開済みの sft を入れて動かす（`E2E_SFT`。開発中の `
 |---|---|---|---|
 | 1 | 調整の残りのうち、e2e を要するもの（R1 `project verify`・`runMetasync` の分割、R4 `SF_TOOLS_BRANCH` の残骸）を、**公開の前に**直す（直したあと、同じ e2e で確かめる） | Claude | mm は委任済み |
 | 2 | 試しの版を公開する | TAMAさん（ログイン・2 段階認証）＋ Claude（手順） | **その回の指示** |
-| 3 | e2e を、Actions の `e2e.yml` で手動で動かす（`development`。対象のパスが `main` との差分にあるか: `node tools/needs-e2e.ts`）。赤なら直して、版を上げて、2 に戻る | Claude | 試しの版の公開ごとに、指示 |
-| 4 | 実機の Windows の通し（`tests/e2e/run.ts --layout 3`。約 65 分）。`doc/stage6-plan.md` 4.1 の注意に従う | Claude | — |
+| 3 | e2e を、Actions の `e2e.yml` で手動で動かす（`development`。対象のパスが `main` との差分にあるか: `node tools/needs-e2e.ts`）。赤なら、**全部を動かし直さず**、失敗した場面だけを、残したリポジトリで `scenario.ts` で確かめて直す（e2e の方針の 2.3）。版を上げた公開と全部の再実行は、直したものが配布物のときだけ | Claude | 試しの版の公開ごとに、指示 |
+| 4 | （省く）実機の Windows の通しは、Actions の e2e（Windows・全部）と同じ `run.ts` なので、重ねて動かさない（4 章） | — | — |
 | 5 | **macOS の実機確認**（5 章） | TAMAさん（Mac の操作）＋ Claude（手順の用意） | — |
 | 6 | VS Code 拡張機能・MCP の確認（6 章） | TAMAさん＋ Claude | — |
 | 7 | 独立したレビュー（全体）。指摘に対応し、レビュアーが承認するまで「通った」としない | 独立したエージェント | 指示があれば |
 | 8 | `main` の Ruleset `protect-main` の必須チェックを、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）` に変える | TAMAさんの確認のうえ | **GitHub の設定。確認が要る** |
 | 9 | rr（`development` → `main`）。`CLAUDE.md` 1.3.2 の手順 | Claude | **rr の指示** |
 | 10 | 正式版の公開（`latest`）と、拡張機能の配布（`.vsix`・Marketplace・Open VSX。公開者のアカウントの決定が要る） | TAMAさん＋ Claude | **その回の指示** |
+
+### 2.3 e2e の方針（無料枠は月 2,000 分。2026-12-12 の時点で、12 月は 1,085 分を使用）
+
+e2e は、長く（約 40 分）、テスト用の組織の無料枠を使う。**回数を減らし、動かすなら 1 回で通す。**
+
+1. **全部の e2e は、コードを凍結したあと、公開する版で 1 回だけ**動かす。その成功が、rr の条件（`node tools/needs-e2e.ts --last-change` 以降の成功）も満たす。そのあとに配布物（`src/` `lib/` `templates/` `config/`）を変えたら、やり直し。変えるものは、先にまとめる。
+2. **動かす前に、手元で、安く確かめる**（無料枠を使わない）: `npm run check`（e2e の部品の単体テストを含む）。e2e の検査が、**実物（雛形・設定）を読む**ものは、実物に対する単体テストを先に足す（例: `tests/ts/e2e-scn-tier.test.ts`）。
+3. **失敗したら、全部を動かし直さない。** 原因を直したあと、失敗した場面だけを、残したリポジトリで `node tests/e2e/scenario.ts` で確かめる。全部の再実行は、配布物を直したときだけ。
+4. **同じものを重ねて動かさない。** Actions の e2e（Windows・全部）と実機の通しは、同じ `run.ts`。実機は、Actions で見えない問題（手元の環境だけの失敗）を疑うときだけ。
+5. **mm では動かさない**（これまでどおり）。失敗の原因が、検査側（e2e の部品）か、製品側かを、まず切り分けてから直す。
 
 ## 3. e2e（Actions）で確かめること
 
@@ -48,7 +58,9 @@ e2e は、公開済みの sft を入れて動かす（`E2E_SFT`。開発中の `
 - **今回の e2e で、初めて新しいコードで確かめるもの**: core のフォルダ移動（読み込みの経路）・コードレビューの修正（`metasync` の後始末・`key-file` の削除範囲・ロックの回収）・`status`・`menu`（`--json`）・`--events`・`mcp` が、実際のプロジェクトで壊れていないこと。
 - 枠が尽きていないこと（確認コマンドは、メモリの `project_e2e_actions_quota`）。
 
-## 4. 実機の Windows の通し
+## 4. 実機の Windows の通し（省く。2026-12-12）
+
+> Actions の e2e（Windows・全部）と同じ `run.ts` のため、重ねて動かさない（2.3 の 4）。2026-12-12 に 1 回動かし、179 件成功（dev.18・55eab56）。手元の環境だけの失敗を疑うときの手順として、残す。
 
 - `tests/e2e/run.ts --layout 3`。公開した試しの版を `E2E_SFT` に指定する。gh は、鍵一式の `E2E_GH_USER` のトークンで動かす。PATH に `C:/Git/usr/bin` を足す。
 - 合格の基準: 失敗 0 件（前回は 180 件成功）。
@@ -72,7 +84,7 @@ CI の macOS は、単体テストだけを確かめている。実機では、�
 
 - [ ] `development` の CI が全緑・`npm run check` が通る・`node tools/docs-stamp.ts --check`・`node tools/docs-gen.ts --check`・`npm run vscode:build`
 - [ ] e2e（Actions）が、公開する版のコミット以降で成功している（dev.18・76f6c0f では成功済み。**独立レビューの対応（abf387d。`mcp.ts` ほか）が dev.18 のあとなので、公開する版でもう一度**。公開する版がこれ以降に変わったら、やり直し）
-- [ ] 実機の Windows の通しが成功（済み・2026-12-12）・macOS の実機確認が済み（未）
+- [ ] macOS の実機確認が済み（未）。実機の Windows の通しは、2026-12-12 に成功済み・以後は省く
 - [x] 独立レビューの指摘への対応を、レビュアーが承認している（2026-12-12・abf387d。`doc/code-review-20261211.md` 6 章）
 - [ ] `package.json` の `private` を外す（公開の直前に指示を受けてから）・版の番号の確定
 - [ ] Ruleset の必須チェック名を変えた（確認済み）

@@ -3,7 +3,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { commands } from "../../src/commands/index.ts";
 import { menuItems } from "../../src/commands/menu.ts";
-import { isSafeName, parseMenu, terminalCommand, visibleItems } from "../../vscode/src/menu-model.ts";
+import {
+    isSafeName,
+    parseMenu,
+    parseStatus,
+    statusLines,
+    terminalCommand,
+    visibleItems,
+} from "../../vscode/src/menu-model.ts";
 
 const item = (name: string, order: number, group: number) => ({
     name,
@@ -46,4 +53,24 @@ test("本物の表: sft menu の出力を、拡張機能が読める（形がず
         visibleItems("items" in parsed ? parsed.items : []).map((i) => i.label),
         ["Check", "Dryrun", "Deploy", "Push & PR"],
     );
+});
+
+test("sft status の出力を読んで、表示の行にする: 正しい形・版が違う・ないものは出さない", () => {
+    const ok = parseStatus('{"v":1,"branch":"feature/x","org":"dev1","changes":3,"logState":"on","logWarning":""}');
+    assert.ok("status" in ok);
+    assert.deepEqual("status" in ok ? statusLines(ok.status) : [], [
+        "ブランチ: feature/x",
+        "組織: dev1",
+        "変更: 3 件",
+        "デバッグログ: on",
+    ]);
+    const none = parseStatus('{"v":1,"branch":"","org":"","changes":0}');
+    assert.deepEqual("status" in none ? statusLines(none.status) : [], [
+        "（ブランチの上にいません）",
+        "組織: （接続していません）",
+        "変更: 0 件",
+    ]);
+    assert.ok("error" in parseStatus('{"v":2}'));
+    assert.ok("error" in parseStatus("x"));
+    assert.ok("error" in parseStatus('{"v":1,"branch":1}'));
 });

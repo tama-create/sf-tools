@@ -62,7 +62,7 @@
 </table>
 
 <h3>自動で実行されるコマンド</h3>
-<p><code>sft doctor</code>・<code>sft hook run</code>・<code>sft metasync</code>・<code>sft ci</code> です。このほかに、VS Code の拡張機能が画面の項目を読むための <code>sft menu --json</code>（読み取りだけで、何も変えません）があります。<a href="commands-auto.html">自動実行コマンド</a>に説明があります。</p>
+<p><code>sft doctor</code>・<code>sft hook run</code>・<code>sft metasync</code>・<code>sft ci</code> です。このほかに、VS Code の拡張機能が画面の項目を読むための <code>sft menu --json</code>（項目の表）と <code>sft status --json</code>（ブランチ・接続先の組織・変更の数・デバッグログの状態）があります。どちらも読み取りだけで、何も変えません。<a href="commands-auto.html">自動実行コマンド</a>に説明があります。</p>
 
 <h2 id="admin">管理者専用コマンドの安全ガード</h2>
 <p>🔑 のついたコマンドは<strong>管理者専用</strong>です。実行すると、最初に赤い警告ボックスが表示されて、続けてよいかを聞かれます。警告は、必ず確認とセットで、表示だけで先へ進むことはありません。まちがえて実行したときは、<code>N</code> か <code>q</code> で、止められます（Enter で進む確認でも、<code>N</code> / <code>q</code> で止まります）。</p>

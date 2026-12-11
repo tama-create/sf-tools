@@ -75,3 +75,45 @@ export function terminalCommand(sftPath: string, name: string): string {
     if (sftPath.includes('"')) throw new Error("sft の場所に、引用符は使えません");
     return `node "${sftPath}" ${name}`;
 }
+
+/** `sft status --json` の中身（形の版 1） */
+export type Status = {
+    branch: string;
+    org: string;
+    changes: number;
+    logState: string;
+    logWarning: string;
+};
+
+/** `sft status --json` の出力を読む。形が違えば、理由つき */
+export function parseStatus(stdout: string): { status: Status } | { error: string } {
+    let data: unknown;
+    try {
+        data = JSON.parse(stdout);
+    } catch {
+        return { error: "sft status の出力を JSON として読めません" };
+    }
+    const d = (typeof data === "object" && data !== null ? data : {}) as Partial<Status> & { v?: unknown };
+    if (d.v !== 1) return { error: `sft status の形の版が違います（v=${String(d.v)}。この拡張機能は v=1 に対応）` };
+    if (typeof d.branch !== "string" || typeof d.org !== "string" || typeof d.changes !== "number")
+        return { error: "sft status の出力の形が違います" };
+    return {
+        status: {
+            branch: d.branch,
+            org: d.org,
+            changes: d.changes,
+            logState: typeof d.logState === "string" ? d.logState : "",
+            logWarning: typeof d.logWarning === "string" ? d.logWarning : "",
+        },
+    };
+}
+
+/** 状況の表示（行の並び）。ないものは出さない。ブランチの上にいなければ、そう出す */
+export function statusLines(s: Status): string[] {
+    const lines = [s.branch === "" ? "（ブランチの上にいません）" : `ブランチ: ${s.branch}`];
+    lines.push(`組織: ${s.org === "" ? "（接続していません）" : s.org}`);
+    lines.push(`変更: ${s.changes} 件`);
+    if (s.logState !== "") lines.push(`デバッグログ: ${s.logState}`);
+    if (s.logWarning !== "") lines.push(`⚠ ${s.logWarning}`);
+    return lines;
+}

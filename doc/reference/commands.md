@@ -33,6 +33,7 @@
 | `sft project` | プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版の固定を上げる） | 人 |  |
 | `sft push` | カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる） | 人・AI | Push & PR（変更をコミット・プッシュして、PR を出す） |
 | `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | GitHub Actions・人・AI |  |
+| `sft status` | いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ） | 人・AI |  |
 | `sft switch-org` | 接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗したら元に戻す） | 人 | SwitchOrg（接続組織を切り替える） |
 | `sft update-cli` | npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する） | 人 |  |
 | `sft version` | 版を表示する | 人・AI・GitHub Actions |  |
@@ -340,7 +341,17 @@ git フックの本体（フックから呼ばれる）と、フックの入れ�
 |---|---|
 | `20` | 確認待ち（AI 操作で、リリースの確認が要る） |
 
-### 3.16 `sft switch-org`
+### 3.16 `sft status`
+
+いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ）
+
+**オプション**
+
+| オプション | 内容 |
+|---|---|
+| `--json` | JSON で出す（いまは、この形だけ） |
+
+### 3.17 `sft switch-org`
 
 接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗したら元に戻す）
 
@@ -350,7 +361,7 @@ git フックの本体（フックから呼ばれる）と、フックの入れ�
 |---|---|
 | `-v, --verbose` | コマンドの応答をコンソールにも表示する |
 
-### 3.17 `sft update-cli`
+### 3.18 `sft update-cli`
 
 npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する）
 
@@ -360,6 +371,6 @@ npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗して�
 |---|---|
 | `-v, --verbose` | コマンドの応答をコンソールにも表示する |
 
-### 3.18 `sft version`
+### 3.19 `sft version`
 
 版を表示する

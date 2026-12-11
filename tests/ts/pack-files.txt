@@ -30,6 +30,7 @@ dist/commands/project.js
 dist/commands/push.js
 dist/commands/release.js
 dist/commands/start.js
+dist/commands/status.js
 dist/commands/switch-org.js
 dist/commands/update-cli.js
 dist/commands/version.js
@@ -93,6 +94,7 @@ dist/core/daily/push.js
 dist/core/daily/release.js
 dist/core/shared/scoped-box.js
 dist/core/daily/start.js
+dist/core/daily/status.js
 dist/core/daily/switch-org.js
 dist/core/daily/test-types.js
 dist/core/shared/toolbox.js

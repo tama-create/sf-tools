@@ -22,6 +22,7 @@ import { prCommand } from "./pr.ts";
 import { projectCommand } from "./project.ts";
 import { pushCommand } from "./push.ts";
 import { releaseCommand } from "./release.ts";
+import { statusCommand } from "./status.ts";
 import { switchOrgCommand } from "./switch-org.ts";
 import { updateCliCommand } from "./update-cli.ts";
 import { versionCommand } from "./version.ts";
@@ -44,6 +45,7 @@ export const commands: readonly Command[] = [
     projectCommand,
     logged(pushCommand),
     logged(releaseCommand),
+    statusCommand,
     switchOrgCommand,
     updateCliCommand,
     versionCommand,

@@ -3,10 +3,10 @@
  *
  * 【決まり】（doc/design/rebuild-design.md 6.5。作るときの 4 つの決まり）
  *   1. 開いただけで、プロジェクトのファイルを書き換えない（設定ファイルにも書かない）
- *   2. 組織・ブランチの表示は、古い保存の情報を使わない（この版は、表示しない）
+ *   2. 組織・ブランチの表示は、古い保存の情報を使わない（読み直すたびに、今のフォルダから `sft status --json` で読む。確かめている間は「確かめています」だけを出す）
  *   3. 利用状況を、外へ送らない（テレメトリなし）
  *   4. 部品を、勝手に入れたり更新したりしない（固定された sft がなければ、知らせるだけ）
- *   開いたとき・読み直しで動かすのは、読み取りだけの `sft menu --json` だけ。ほかの操作は、人がボタンを押したときだけ
+ *   開いたとき・読み直しで動かすのは、読み取りだけの `sft menu --json`・`sft status --json` だけ。ほかの操作は、人がボタンを押したときだけ
  *
  * @packageDocumentation
  */
@@ -14,7 +14,15 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import * as vscode from "vscode";
-import { type MenuItem, PINNED_SFT, parseMenu, terminalCommand, visibleItems } from "./menu-model";
+import {
+    type MenuItem,
+    PINNED_SFT,
+    parseMenu,
+    parseStatus,
+    statusLines,
+    terminalCommand,
+    visibleItems,
+} from "./menu-model";
 
 type Node = { kind: "item"; item: MenuItem } | { kind: "note"; text: string };
 
@@ -26,16 +34,10 @@ function pinnedSft(): string | null {
     return existsSync(path) ? path : null;
 }
 
-/** 読み取りだけの sft menu --json を、同期でなく起動して読む（画面を止めない） */
-function readMenu(sft: string): Promise<{ items: MenuItem[] } | { error: string }> {
+/** 読み取りだけのサブコマンド（menu・status）を、同期でなく起動して、標準出力を返す（画面を止めない。プロジェクトのフォルダで動かす） */
+function readOnly(sft: string, cwd: string, sub: "menu" | "status"): Promise<string | null> {
     return new Promise((resolve) => {
-        execFile("node", [sft, "menu", "--json"], { timeout: 15_000 }, (err, stdout) => {
-            if (err)
-                resolve({
-                    error: "sft menu を動かせません（node が使えるか、固定された sft が壊れていないか確かめてください）",
-                });
-            else resolve(parseMenu(stdout));
-        });
+        execFile("node", [sft, sub, "--json"], { cwd, timeout: 15_000 }, (err, stdout) => resolve(err ? null : stdout));
     });
 }
 
@@ -44,22 +46,39 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
     readonly onDidChangeTreeData = this.changed.event;
     private nodes: Node[] = [{ kind: "note", text: "確かめています…" }];
 
+    /** 読み直す。確かめている間は、前の値を出さない（古い情報で、組織やブランチを見せない） */
     async load(): Promise<void> {
+        this.nodes = [{ kind: "note", text: "確かめています…" }];
+        this.changed.fire();
         const sft = pinnedSft();
-        if (sft === null) {
+        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        if (sft === null || root === undefined) {
             this.nodes = [
                 {
                     kind: "note",
                     text: "固定された sft が見つかりません（sf-tools/node_modules）。端末で sft を開いて、準備してください",
                 },
             ];
-        } else {
-            const menu = await readMenu(sft);
-            this.nodes =
-                "error" in menu
-                    ? [{ kind: "note", text: menu.error }]
-                    : visibleItems(menu.items).map((item) => ({ kind: "item", item }));
+            this.changed.fire();
+            return;
         }
+        const [statusOut, menuOut] = await Promise.all([readOnly(sft, root, "status"), readOnly(sft, root, "menu")]);
+        const nodes: Node[] = [];
+        const status = statusOut === null ? null : parseStatus(statusOut);
+        if (status === null || "error" in status)
+            nodes.push({
+                kind: "note",
+                text: status === null ? "状況を読めません（node と sft の状態を確かめてください）" : status.error,
+            });
+        else for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
+        const menu = menuOut === null ? null : parseMenu(menuOut);
+        if (menu === null || "error" in menu)
+            nodes.push({
+                kind: "note",
+                text: menu === null ? "項目を読めません（node と sft の状態を確かめてください）" : menu.error,
+            });
+        else for (const item of visibleItems(menu.items)) nodes.push({ kind: "item", item });
+        this.nodes = nodes;
         this.changed.fire();
     }
 
@@ -94,6 +113,12 @@ export function activate(context: vscode.ExtensionContext): void {
             const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
             terminal.show();
             terminal.sendText(terminalCommand(sft, name));
+        }),
+    );
+    // ウィンドウに戻ったときに、読み直す（別の窓・端末で、ブランチや組織が変わっているため）
+    context.subscriptions.push(
+        vscode.window.onDidChangeWindowState((e) => {
+            if (e.focused) void provider.load();
         }),
     );
     void provider.load();

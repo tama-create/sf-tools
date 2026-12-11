@@ -73,7 +73,7 @@ CI の macOS は、単体テストだけを確かめている。実機では、�
 - [ ] `development` の CI が全緑・`npm run check` が通る・`node tools/docs-stamp.ts --check`・`node tools/docs-gen.ts --check`・`npm run vscode:build`
 - [ ] e2e（Actions）が、公開する版のコミット以降で成功している（dev.18・76f6c0f では成功済み。**独立レビューの対応（abf387d。`mcp.ts` ほか）が dev.18 のあとなので、公開する版でもう一度**。公開する版がこれ以降に変わったら、やり直し）
 - [ ] 実機の Windows の通しが成功（済み・2026-12-12）・macOS の実機確認が済み（未）
-- [ ] 独立レビューの指摘への対応を、レビュアーが承認している
+- [x] 独立レビューの指摘への対応を、レビュアーが承認している（2026-12-12・abf387d。`doc/code-review-20261211.md` 6 章）
 - [ ] `package.json` の `private` を外す（公開の直前に指示を受けてから）・版の番号の確定
 - [ ] Ruleset の必須チェック名を変えた（確認済み）
 - [ ] 公開物の中身（`npm pack`）に、秘密・不要なファイルがない

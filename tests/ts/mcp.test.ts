@@ -7,7 +7,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type McpDeps, McpServer, PROTOCOL_VERSIONS, RESULT_LIMIT, TOOLS } from "../../src/core/shared/mcp.ts";
+import {
+    type McpDeps,
+    McpServer,
+    type PendingRecord,
+    PROTOCOL_VERSIONS,
+    RESULT_LIMIT,
+    TOOLS,
+} from "../../src/core/shared/mcp.ts";
+import { makePending, PENDING_FILE } from "../../src/io/mcp-server.ts";
+import { fakeToolbox } from "./fake-toolbox.ts";
 
 /** 応答の行（テストで読む項目だけ。実際には、ないものもある） */
 type Rpc = {
@@ -234,4 +243,96 @@ test("本物の起動（先に npm run build が要る）: 標準入出力で、
     assert.equal(status.isError, false);
     assert.match(status.content[0].text, /"v":1/);
     assert.equal(byId(4).error.code, -32602);
+});
+
+const NOW = new Date("2026-12-11T10:00:00.000Z");
+const asking = (name: string) => ({
+    code: 20,
+    stdout: `[確認待ち] ${name}: 続けますか？`,
+    stderr: "",
+    timedOut: false,
+});
+
+/** 依頼の記録の呼び出しを集める */
+function withPending(result: Awaited<ReturnType<McpDeps["call"]>>) {
+    const log: string[] = [];
+    const saved: PendingRecord[] = [];
+    const s = server({
+        call: async () => result,
+        now: () => NOW,
+        pending: {
+            save: (r) => {
+                log.push("save");
+                saved.push(r);
+            },
+            clear: () => log.push("clear"),
+        },
+    });
+    return { ...s, log, saved };
+}
+
+test("確認待ちの依頼: sft_deploy が 20 で止まったら記録する（質問の名前・時刻。メッセージなし）。呼ぶ前に、前の依頼を消す", async () => {
+    const t = withPending(asking("deploy.force"));
+    await t.send(call(1, "sft_deploy"));
+    assert.deepEqual(t.log, ["clear", "save"]);
+    assert.deepEqual(t.saved, [
+        { v: 1, tool: "sft_deploy", sub: "deploy", question: "deploy.force", at: NOW.toISOString() },
+    ]);
+});
+
+test("確認待ちの依頼: sft_push は、メッセージ（前後の空白を除き、秘密は伏せる）を記録する", async () => {
+    const t = withPending(asking("push.confirm"));
+    await t.send(call(1, "sft_push", { message: `  修正 gho_${"a".repeat(36)}  ` }));
+    assert.equal(t.saved.length, 1);
+    assert.equal(t.saved[0]?.sub, "push");
+    assert.ok(t.saved[0]?.message?.startsWith("修正 gho_"));
+    assert.ok(!t.saved[0]?.message?.includes("aaaaaaaa"));
+    assert.equal(t.saved[0]?.question, "push.confirm");
+});
+
+test("確認待ちの依頼: 20 以外（成功・失敗・時間切れ）と、読むだけの道具は、依頼を残さない（A の道具は、記録に触れない）", async () => {
+    for (const result of [
+        okResult,
+        { code: 1, stdout: "", stderr: "x", timedOut: false },
+        { code: 20, stdout: "", stderr: "", timedOut: true },
+    ]) {
+        const t = withPending(result);
+        await t.send(call(1, "sft_deploy"));
+        assert.deepEqual(t.log, ["clear", "clear"]);
+        assert.deepEqual(t.saved, []);
+    }
+    const a = withPending(asking("x.y"));
+    await a.send(call(1, "sft_check"));
+    await a.send(call(2, "sft_status"));
+    assert.deepEqual(a.log, []);
+    a.s.close();
+    assert.deepEqual(a.log, ["clear"]);
+});
+
+test("確認待ちの依頼: 記録に失敗しても、道具の結果（確認待ち）は変わらない。AI への返答に、通知の案内がある", async () => {
+    const s = server({
+        call: async () => asking("deploy.force"),
+        pending: {
+            save: () => {
+                throw new Error("書けない");
+            },
+            clear: () => {
+                throw new Error("消せない");
+            },
+        },
+    });
+    const r = (await s.send(call(1, "sft_deploy"))).result;
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /【確認待ち】/);
+    assert.match(r.content[0].text, /人に通知が出ます/);
+});
+
+test("依頼の置き場: sf-tools/logs/mcp-pending.json に 1 件書き、消せる（makePending）", () => {
+    const t = fakeToolbox();
+    const p = makePending(t.box);
+    p.save({ v: 1, tool: "sft_deploy", sub: "deploy", question: "deploy.force", at: NOW.toISOString() });
+    assert.equal(JSON.parse(t.files.get(PENDING_FILE) ?? "{}").sub, "deploy");
+    p.clear();
+    assert.equal(t.files.has(PENDING_FILE), false);
+    assert.equal(PENDING_FILE, "sf-tools/logs/mcp-pending.json");
 });

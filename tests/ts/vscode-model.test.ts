@@ -9,9 +9,13 @@ import {
     eventsArgs,
     isSafeName,
     mcpArgs,
+    PENDING_RELATIVE,
+    PENDING_TTL_MS,
     parseEventLine,
     parseMenu,
+    parsePending,
     parseStatus,
+    pendingText,
     statusLines,
     terminalCommand,
     visibleItems,
@@ -131,4 +135,57 @@ test("sft 側の出す行を、拡張機能の読み取りが読める（形が�
 test("MCP サーバーの起動の引数: 固定された sft の場所と mcp。使えない文字は拒否", () => {
     assert.deepEqual(mcpArgs("/p/sft.js"), ["/p/sft.js", "mcp"]);
     assert.throws(() => mcpArgs("a\0b"), /使えない文字/);
+});
+
+const NOW = Date.parse("2026-12-11T10:00:00.000Z");
+const pend = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+        v: 1,
+        tool: "sft_deploy",
+        sub: "deploy",
+        question: "deploy.force",
+        at: "2026-12-11T09:55:00.000Z",
+        ...over,
+    });
+
+test("依頼の読み取り: 正しい deploy・push。メッセージの形・サブコマンド・版・時刻・期限を検査する（ファイルは信用しない）", () => {
+    const d = parsePending(pend(), NOW);
+    assert.ok("pending" in d && d.pending.sub === "deploy" && d.pending.question === "deploy.force");
+    const p = parsePending(pend({ tool: "sft_push", sub: "push", message: "修正しました" }), NOW);
+    assert.ok("pending" in p && p.pending.message === "修正しました");
+    const bad: Record<string, unknown>[] = [
+        { v: 2 },
+        { sub: "release" },
+        { tool: "sft_push" },
+        { sub: "push", tool: "sft_push" },
+        { sub: "push", tool: "sft_push", message: "a\nb" },
+        { sub: "push", tool: "sft_push", message: "a".repeat(201) },
+        { message: "deploy にメッセージはない" },
+        { question: "Bad Name" },
+        { at: "壊れた" },
+        { at: "2026-12-11T09:44:00.000Z" },
+        { at: "2026-12-11T11:00:00.000Z" },
+    ];
+    for (const o of bad) assert.ok("ignore" in parsePending(pend(o), NOW), JSON.stringify(o));
+    assert.ok("ignore" in parsePending("壊れた", NOW));
+    assert.ok("ignore" in parsePending("[]", NOW));
+    assert.equal(PENDING_TTL_MS, 15 * 60_000);
+    assert.equal(PENDING_RELATIVE, "sf-tools/logs/mcp-pending.json");
+});
+
+test("通知の文: 何を頼まれたかを全部出す（push はメッセージの全文）。eventsArgs の追加の引数は -m <ファイル> だけ", () => {
+    assert.match(pendingText({ tool: "sft_deploy", sub: "deploy", question: "", at: "x" }), /sft deploy/);
+    assert.match(
+        pendingText({ tool: "sft_push", sub: "push", message: "全文です", question: "", at: "x" }),
+        /「全文です」/,
+    );
+    assert.deepEqual(eventsArgs("/p/sft.js", "push", ["-m", "/tmp/m.txt"]), [
+        "/p/sft.js",
+        "push",
+        "--events",
+        "-m",
+        "/tmp/m.txt",
+    ]);
+    for (const extra of [["-m"], ["--force"], ["-m", "--x"], ["-m", ""], ["-m", "a", "b"], ["-x", "a"]])
+        assert.throws(() => eventsArgs("/p/sft.js", "push", extra), /-m <ファイル>/, JSON.stringify(extra));
 });

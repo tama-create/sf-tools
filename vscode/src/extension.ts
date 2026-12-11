@@ -11,7 +11,8 @@
  * @packageDocumentation
  */
 import { execFile, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import {
@@ -20,10 +21,13 @@ import {
     eventsArgs,
     type MenuItem,
     mcpArgs,
+    PENDING_RELATIVE,
     PINNED_SFT,
     parseEventLine,
     parseMenu,
+    parsePending,
     parseStatus,
+    pendingText,
     statusLines,
     terminalCommand,
     visibleItems,
@@ -111,10 +115,17 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
  * `sft <名前> --events` を動かし、出力を出力の欄に写し、問いを VS Code の入力画面に写す（設計: doc/design/events-protocol.md）。
  * 答えは、必ず人が入れる（自動で返さない）。画面を閉じたら cancel（Ctrl+C と同じ）
  */
-function runWithEvents(sft: string, root: string, name: string, channel: vscode.OutputChannel): void {
+function runWithEvents(
+    sft: string,
+    root: string,
+    name: string,
+    channel: vscode.OutputChannel,
+    extra: readonly string[] = [],
+    onDone?: () => void,
+): void {
     channel.show(true);
     channel.appendLine(`--- sft ${name} ---`);
-    const child = spawn("node", eventsArgs(sft, name), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
     let buffered = "";
     let finished = false;
     // 問いは 1 つずつ（sft は、答えが来るまで次の問いを出さない）
@@ -157,8 +168,40 @@ function runWithEvents(sft: string, root: string, name: string, channel: vscode.
     child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
     child.on("error", (e) => channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`));
     child.on("close", () => {
+        onDone?.();
         if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
     });
+}
+
+/**
+ * AI が MCP で求めた、確認待ちの依頼（sf-tools/logs/mcp-pending.json）を読み、人に通知する（設計: doc/design/d20-human-confirmation.md）。
+ * 読むだけ（ファイルを書き換えない）。人が「画面で実行」を押したときだけ、同じコマンドを `--events` で動かす（自動では動かさない）。
+ * 同じ依頼は、1 回だけ通知する（処理済みの記録は、VS Code の workspaceState）
+ */
+async function checkPending(context: vscode.ExtensionContext, channel: vscode.OutputChannel): Promise<void> {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const sft = pinnedSft();
+    if (root === undefined || sft === null) return;
+    let text: string;
+    try {
+        text = readFileSync(join(root, PENDING_RELATIVE), "utf8");
+    } catch {
+        return;
+    }
+    const parsed = parsePending(text, Date.now());
+    if ("ignore" in parsed) return;
+    const request = parsed.pending;
+    if (context.workspaceState.get<string>("sftools.handledPending") === request.at) return;
+    await context.workspaceState.update("sftools.handledPending", request.at);
+    const choice = await vscode.window.showWarningMessage(pendingText(request), "画面で実行", "無視");
+    if (choice !== "画面で実行") return;
+    if (request.sub === "push") {
+        // メッセージは、通知に全文を出したものだけを、一時のファイルに書いて渡す
+        const dir = mkdtempSync(join(tmpdir(), "sft-push-"));
+        const file = join(dir, "message.txt");
+        writeFileSync(file, `${request.message ?? ""}\n`, "utf8");
+        runWithEvents(sft, root, "push", channel, ["-m", file], () => rmSync(dir, { recursive: true, force: true }));
+    } else runWithEvents(sft, root, request.sub, channel);
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -198,6 +241,17 @@ export function activate(context: vscode.ExtensionContext): void {
             },
         }),
     );
+    // AI の確認待ちの依頼を見て、人に通知する（ファイルの変化と、開いたとき）
+    const root = vscode.workspace.workspaceFolders?.[0];
+    if (root !== undefined) {
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, PENDING_RELATIVE));
+        context.subscriptions.push(
+            watcher,
+            watcher.onDidCreate(() => void checkPending(context, channel)),
+            watcher.onDidChange(() => void checkPending(context, channel)),
+        );
+        void checkPending(context, channel);
+    }
     // ウィンドウに戻ったときに、読み直す（別の窓・端末で、ブランチや組織が変わっているため）
     context.subscriptions.push(
         vscode.window.onDidChangeWindowState((e) => {

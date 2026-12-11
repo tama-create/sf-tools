@@ -158,14 +158,85 @@ export function answerLine(id: number, value?: string): string {
 /** Y/N/q の選択肢の表示名（key の問いの choices が y・n・q のとき） */
 export const CHOICE_LABELS: Readonly<Record<string, string>> = { y: "はい (Y)", n: "いいえ (N)", q: "中止 (q)" };
 
-/** `sft <名前> --events` の起動の引数（node に渡す） */
-export function eventsArgs(sftPath: string, name: string): string[] {
+/** `sft <名前> --events` の起動の引数（node に渡す）。追加の引数は、`-m <メッセージのファイル>` の 1 組だけ許す（push のメッセージ） */
+export function eventsArgs(sftPath: string, name: string, extra: readonly string[] = []): string[] {
     if (!isSafeName(name)) throw new Error(`使えない名前です: ${name}`);
-    return [sftPath, name, "--events"];
+    const okExtra =
+        extra.length === 0 ||
+        (extra.length === 2 && extra[0] === "-m" && extra[1] !== "" && !(extra[1] ?? "-").startsWith("-"));
+    if (!okExtra) throw new Error("追加の引数は、-m <ファイル> だけです");
+    return [sftPath, name, "--events", ...extra];
 }
 
 /** MCP サーバー（`sft mcp`）を起動する引数（node に渡す。固定された sft の場所を、そのまま使う） */
 export function mcpArgs(sftPath: string): string[] {
     if (sftPath.includes("\0")) throw new Error("sft の場所に、使えない文字があります");
     return [sftPath, "mcp"];
+}
+
+/** AI が求めた、確認待ちの依頼（`sf-tools/logs/mcp-pending.json`。形の版 1。設計: doc/design/d20-human-confirmation.md） */
+export type PendingRequest = {
+    tool: "sft_deploy" | "sft_push";
+    sub: "deploy" | "push";
+    message?: string;
+    question: string;
+    at: string;
+};
+
+/** 依頼の置き場（プロジェクトからの相対） */
+export const PENDING_RELATIVE = "sf-tools/logs/mcp-pending.json";
+
+/** 依頼の有効期限（ミリ秒）。過ぎたものは、通知しない */
+export const PENDING_TTL_MS = 15 * 60_000;
+
+/** 依頼を読む。形が違う・期限切れ・動かしてよくないサブコマンドは、理由つきで ignore（ファイルは、信用しない） */
+export function parsePending(text: string, nowMs: number): { pending: PendingRequest } | { ignore: string } {
+    let d: Record<string, unknown>;
+    try {
+        const data: unknown = JSON.parse(text);
+        if (typeof data !== "object" || data === null) return { ignore: "形が違います" };
+        d = data as Record<string, unknown>;
+    } catch {
+        return { ignore: "JSON として読めません" };
+    }
+    if (d.v !== 1) return { ignore: "形の版が違います" };
+    const pair =
+        d.sub === "deploy" && d.tool === "sft_deploy"
+            ? "deploy"
+            : d.sub === "push" && d.tool === "sft_push"
+              ? "push"
+              : null;
+    if (pair === null) return { ignore: "動かしてよいサブコマンドではありません" };
+    const question = typeof d.question === "string" ? d.question : "";
+    if (question !== "" && !/^[a-z][a-z0-9.-]*$/.test(question)) return { ignore: "質問の名前の形が違います" };
+    let message: string | undefined;
+    if (pair === "push") {
+        const m = d.message;
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: 制御文字（改行を含む）を、メッセージに入れさせない
+        if (typeof m !== "string" || m.trim() === "" || m.length > 200 || /[\u0000-\u001f\u007f]/.test(m))
+            return { ignore: "メッセージの形が違います" };
+        message = m;
+    } else if (d.message !== undefined) return { ignore: "deploy に、メッセージはありません" };
+    const at = typeof d.at === "string" ? Date.parse(d.at) : Number.NaN;
+    if (Number.isNaN(at)) return { ignore: "時刻を読めません" };
+    if (nowMs - at > PENDING_TTL_MS) return { ignore: "期限切れです" };
+    if (at - nowMs > 60_000) return { ignore: "時刻が未来です" };
+    return {
+        pending: {
+            tool: pair === "deploy" ? "sft_deploy" : "sft_push",
+            sub: pair,
+            ...(message === undefined ? {} : { message }),
+            question,
+            at: String(d.at),
+        },
+    };
+}
+
+/** 通知の文（何を頼まれたかを、全部見せる。push はメッセージの全文） */
+export function pendingText(p: PendingRequest): string {
+    const what =
+        p.sub === "deploy"
+            ? "sft deploy（組織へ強制リリース）"
+            : `sft push（コミット・プッシュ。メッセージ: 「${p.message ?? ""}」）`;
+    return `AI が ${what} の実行を求めています。確認の質問が出るので、人が答えてください。`;
 }

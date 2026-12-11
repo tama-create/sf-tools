@@ -38,6 +38,8 @@ type Args = Record<string, unknown>;
 /** 道具の定義 */
 export type ToolSpec = {
     name: string;
+    /** 書き込みの道具（確認の質問で止まる）。止まったときは、人への依頼を記録する（設計: doc/design/d20-human-confirmation.md） */
+    confirm?: boolean;
     description: string;
     inputSchema: {
         type: "object";
@@ -111,6 +113,7 @@ export const TOOLS: readonly ToolSpec[] = [
     },
     {
         name: "sft_deploy",
+        confirm: true,
         description:
             "接続中の自分用の組織へ、強制リリースする。**確認の質問で止まり、答えは渡せない**（人が、VS Code の拡張機能か端末で答える）。質問の名前と文を返す。",
         inputSchema: none,
@@ -118,6 +121,7 @@ export const TOOLS: readonly ToolSpec[] = [
     },
     {
         name: "sft_push",
+        confirm: true,
         description:
             "変更をコミット・プッシュする。**確認の質問で止まり、答えは渡せない**（人が答える）。message は、コミットのメッセージ（1 行・200 文字まで）。",
         inputSchema: {
@@ -140,6 +144,34 @@ export const TOOLS: readonly ToolSpec[] = [
     },
 ];
 
+/** 確認待ちの依頼の記録（`sf-tools/logs/mcp-pending.json`。形の版 1。拡張機能が読んで、人に通知する） */
+export type PendingRecord = {
+    v: 1;
+    tool: string;
+    /** 人が動かすサブコマンド（deploy か push） */
+    sub: string;
+    /** sft_push のときだけ: AI が渡したコミットのメッセージ */
+    message?: string;
+    /** 止まった質問の名前（例: deploy.force）。読めなければ空 */
+    question: string;
+    /** 依頼した時刻（ISO 8601）。拡張機能は、15 分で無視する */
+    at: string;
+};
+
+/** 確認待ちで止まった書き込みの道具から、依頼の記録を作る（質問の名前は、`[確認待ち] 名前: …` の行から。秘密は伏せる） */
+export function pendingRecord(tool: ToolSpec, plan: Plan, stdout: string, stderr: string, now: Date): PendingRecord {
+    const question = /\[確認待ち\]\s+([a-z][a-z0-9.-]*):/.exec(`${stdout}\n${stderr}`)?.[1] ?? "";
+    const message = plan.messageText === undefined ? undefined : maskSecrets(plan.messageText.trim());
+    return {
+        v: 1,
+        tool: tool.name,
+        sub: plan.sub,
+        ...(message === undefined ? {} : { message }),
+        question,
+        at: now.toISOString(),
+    };
+}
+
 /** 子の結果を、AI に返す文にする（伏せ字・上限・終了コード 20 の案内） */
 export function resultText(code: number, stdout: string, stderr: string): string {
     const parts = [stdout.trim(), stderr.trim()].filter((s) => s !== "");
@@ -148,7 +180,7 @@ export function resultText(code: number, stdout: string, stderr: string): string
         text = `${text.slice(0, RESULT_LIMIT)}\n…（${text.length - RESULT_LIMIT} 文字を省きました）`;
     const head =
         code === EXIT.needAnswer
-            ? "【確認待ち】この操作は、人の確認が要ります。質問は下のとおりです。AI は答えを渡せません。人に、VS Code の拡張機能の「画面で実行」か端末で、実行してもらってください。\n"
+            ? "【確認待ち】この操作は、人の確認が要ります。質問は下のとおりです。AI は答えを渡せません。人に、VS Code の拡張機能の「画面で実行」か端末で、実行してもらってください（VS Code の拡張機能があれば、人に通知が出ます）。\n"
             : "";
     return `${head}${text}\n（終了コード ${code}）`.trim();
 }
@@ -162,6 +194,10 @@ export type McpDeps = {
         plan: Plan,
         signal: AbortSignal,
     ) => Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }>;
+    /** 確認待ちの依頼を、記録する・消す（省くと、記録しない） */
+    pending?: { save: (record: PendingRecord) => void; clear: () => void };
+    /** 今の時刻（省くと、実際の時刻。テストで差し替える） */
+    now?: () => Date;
 };
 
 type Id = string | number | null;
@@ -228,6 +264,20 @@ export class McpServer {
         }
     }
 
+    /** 終了時に、人への依頼の記録を消す */
+    close(): void {
+        this.settle(() => this.deps.pending?.clear());
+    }
+
+    /** 記録の書き込み・削除に失敗しても、道具の結果は変えない（記録は、通知のための補助） */
+    private settle(action: () => void): void {
+        try {
+            action();
+        } catch {
+            // 補助
+        }
+    }
+
     private async callTool(id: Id, params: Args): Promise<string> {
         const tool = TOOLS.find((t) => t.name === params.name);
         if (!tool) return fail(id, -32602, `知らない道具です: ${String(params.name)}`);
@@ -248,7 +298,24 @@ export class McpServer {
         const key = id === null ? "" : String(id);
         if (key !== "") this.running.set(key, controller);
         try {
+            if (tool.confirm) this.settle(() => this.deps.pending?.clear());
             const r = await this.deps.call(planned.plan, controller.signal);
+            if (tool.confirm) {
+                // 確認待ちで止まったら、人への依頼を記録する（拡張機能が通知する）。それ以外は、依頼を残さない
+                this.settle(() =>
+                    r.code === EXIT.needAnswer && !r.timedOut
+                        ? this.deps.pending?.save(
+                              pendingRecord(
+                                  tool,
+                                  planned.plan,
+                                  r.stdout,
+                                  r.stderr,
+                                  (this.deps.now ?? (() => new Date()))(),
+                              ),
+                          )
+                        : this.deps.pending?.clear(),
+                );
+            }
             if (r.timedOut)
                 return text(`時間の上限を超えたため、止めました。\n${resultText(r.code, r.stdout, r.stderr)}`, true);
             return text(resultText(r.code, r.stdout, r.stderr), r.code !== EXIT.ok);

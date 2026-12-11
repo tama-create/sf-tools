@@ -18,7 +18,7 @@ import { basename } from "node:path";
 import type { Command } from "../core/shared/command.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";
 import { McpServer } from "../core/shared/mcp.ts";
-import { makeCall, serveMcp } from "../io/mcp-server.ts";
+import { makeCall, makePending, serveMcp } from "../io/mcp-server.ts";
 import { readVersion } from "../io/package-version.ts";
 
 /** `sft mcp` のサブコマンドの定義 */
@@ -47,8 +47,13 @@ export const mcpCommand: Command = {
             version: readVersion(),
             inProject: basename(process.cwd()).startsWith("force-"),
             call: makeCall(box, entry),
+            pending: makePending(box),
         });
-        await serveMcp(server);
+        try {
+            await serveMcp(server);
+        } finally {
+            server.close();
+        }
         return EXIT.ok;
     },
 };

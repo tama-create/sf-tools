@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { join } from "node:path";
-import type { McpServer, Plan } from "../core/shared/mcp.ts";
+import type { McpServer, PendingRecord, Plan } from "../core/shared/mcp.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { realTempDeps } from "./temp-dir.ts";
 
@@ -32,6 +32,20 @@ export function makeCall(box: Toolbox, entry: string) {
         } finally {
             if (dir !== null) temp.removeDir(dir);
         }
+    };
+}
+
+/** 確認待ちの依頼の置き場（プロジェクトの logs/。git 管理外）。書く・消すだけ（読むのは、拡張機能） */
+export const PENDING_FILE = "sf-tools/logs/mcp-pending.json";
+
+/** 確認待ちの依頼を、書く・消す（`sft mcp` の本体に渡す） */
+export function makePending(box: Toolbox): { save: (record: PendingRecord) => void; clear: () => void } {
+    return {
+        save: (record) => {
+            box.files.makeDir("sf-tools/logs");
+            box.files.writeText(PENDING_FILE, `${JSON.stringify(record)}\n`);
+        },
+        clear: () => box.files.removeFile(PENDING_FILE),
     };
 }
 

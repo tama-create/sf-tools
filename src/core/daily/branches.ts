@@ -1,6 +1,10 @@
-// ブランチと段階（branches.txt）の判定。シェル版の lib/branches.sh の移し先（doc/design/rebuild-design.md 11.2 の段階 1）。
-// core は Node 専用の機能を使わない（3.4）ので、ファイルは読まず、中身の文字列を受け取る。
-// 画面に出す警告は、戻り値の warnings に入れて返す（出すかどうかは、呼ぶ側が決める）
+/**
+ * ブランチと段階（branches.txt）の判定。シェル版の lib/branches.sh の移し先（doc/design/rebuild-design.md 11.2 の段階 1）。
+ * core は Node 専用の機能を使わない（3.4）ので、ファイルは読まず、中身の文字列を受け取る。
+ * 画面に出す警告は、戻り値の warnings に入れて返す（出すかどうかは、呼ぶ側が決める）
+ *
+ * @packageDocumentation
+ */
 
 /** 段階の名前。並びは、常にこの順（branches.txt の並びには頼らない） */
 export type Tier = "main" | "staging" | "develop";

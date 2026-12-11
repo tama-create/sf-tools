@@ -1,7 +1,11 @@
-// sft hook install / remove: force-* の git フックの入れ替え（bin/sf-hook.sh・bin/sf-unhook.sh の移し先。設計 5.7）。
-// 入れるフックは、node で、凍結した入口（sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js）の `hook run` を呼ぶだけの数行。
-// 守り: 入口がまだないプロジェクトには入れない（入れると、すべてのコミットが止まるため。止める側に倒す）。
-// remove は、sf-tools が入れた pre-push だけを消す（目印の行で見分ける。pre-commit は残す: sf-unhook.sh と同じ。2026-12-04 の決定）
+/**
+ * sft hook install / remove: force-* の git フックの入れ替え（bin/sf-hook.sh・bin/sf-unhook.sh の移し先。設計 5.7）。
+ * 入れるフックは、node で、凍結した入口（sf-tools/node_modules/\@tama-create/sf-tools/bin/sft.js）の `hook run` を呼ぶだけの数行。
+ * 守り: 入口がまだないプロジェクトには入れない（入れると、すべてのコミットが止まるため。止める側に倒す）。
+ * remove は、sf-tools が入れた pre-push だけを消す（目印の行で見分ける。pre-commit は残す: sf-unhook.sh と同じ。2026-12-04 の決定）
+ *
+ * @packageDocumentation
+ */
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** フックが呼ぶ、凍結した入口（プロジェクトのルートからの相対パス。設計 4.6・5.7） */

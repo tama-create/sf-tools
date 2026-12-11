@@ -1,15 +1,19 @@
-// ターゲットファイル（deploy-target.txt / remove-target.txt）から、マニフェストを作る。シェル版の lib/manifest.sh
-// （manifest_parse_list・manifest_generate・manifest_build）の移し先（doc/design/rebuild-design.md 11.2 の段階 2）。
-// release（組織へ出す）と promote-check（一方通行の確認の R2）が共有する。sf は、渡された道具の箱だけで呼ぶ（7.2）。
-//
-// 【決まり】（シェル版から移したもの。動きは変えない）
-//   - リストの行: [files] セクション（既定）は --source-dir、[members] セクションは --metadata。# で始まる行・空行は無視。
-//     行末の CR と前後の空白は除く
-//   - [files] と [members] は、別々に sf project generate manifest で作り、統合する
-//     （両方を同時に渡すと、sf は共通部分だけ（重なりがなければ空）を返し、しかも成功として終わるため）
-//   - 作ったものにメンバーが 1 つもなければ、失敗にする（NothingToDeploy の成功扱いで、見落とさないため）
-//   - deploy-target.txt が空で remove-target.txt にだけ対象があるときは、メンバーのない package.xml（version 60.0）を作る
-//   - 反映と削除の重なりの確認・組織にない削除の対象を外す処理は、組織に出すときの処理なので、ここではしない
+/**
+ * ターゲットファイル（deploy-target.txt / remove-target.txt）から、マニフェストを作る。シェル版の lib/manifest.sh
+ * （manifest_parse_list・manifest_generate・manifest_build）の移し先（doc/design/rebuild-design.md 11.2 の段階 2）。
+ * release（組織へ出す）と promote-check（一方通行の確認の R2）が共有する。sf は、渡された道具の箱だけで呼ぶ（7.2）。
+ *
+ * 【決まり】（シェル版から移したもの。動きは変えない）
+ *   - リストの行: [files] セクション（既定）は --source-dir、[members] セクションは --metadata。# で始まる行・空行は無視。
+ *     行末の CR と前後の空白は除く
+ *   - [files] と [members] は、別々に sf project generate manifest で作り、統合する
+ *     （両方を同時に渡すと、sf は共通部分だけ（重なりがなければ空）を返し、しかも成功として終わるため）
+ *   - 作ったものにメンバーが 1 つもなければ、失敗にする（NothingToDeploy の成功扱いで、見落とさないため）
+ *   - deploy-target.txt が空で remove-target.txt にだけ対象があるときは、メンバーのない package.xml（version 60.0）を作る
+ *   - 反映と削除の重なりの確認・組織にない削除の対象を外す処理は、組織に出すときの処理なので、ここではしない
+ *
+ * @packageDocumentation
+ */
 
 import type { Toolbox } from "../shared/toolbox.ts";
 import { mergePackageXml } from "./package-xml.ts";

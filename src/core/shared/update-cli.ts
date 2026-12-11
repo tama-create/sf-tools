@@ -1,10 +1,14 @@
-// sft update-cli: npm・Salesforce CLI・Git（Windows のみ）を最新にする（bin/sf-update-cli.sh の移し先）。人が単独で動かす（設計 1.2 の 5。
-// 自動では動かさない）。どの手順が失敗しても続け、最後に、更新できなかったものを一覧する（終了コードは 0）。
-//   0. sf の更新のロック（~/.sf-tools-upgrade.lock。sf-log が、あるあいだ sf を呼ばずに待つ）を取る。ほかが動いていれば何もせずに終わる
-//   1. npm: 今の版と最新が違えば npm install -g npm@latest（--dry-run は使わない: npm/cli#9800）。「Not compatible」は Node の更新の案内だけ
-//   2. sf: 先に、npm の置き場所の @salesforce/ の下に、入れ替えが途中で切れた跡がないかを見る（あれば更新せず、印のファイルに書く。
-//      自動では直さない）。npm 版なら、版が違うときだけ npm install -g @salesforce/cli@latest（同じ版の入れ直しはしない）。それ以外は sf update
-//   3. Git: Windows だけ git update-git-for-windows --yes
+/**
+ * sft update-cli: npm・Salesforce CLI・Git（Windows のみ）を最新にする（bin/sf-update-cli.sh の移し先）。人が単独で動かす（設計 1.2 の 5。
+ * 自動では動かさない）。どの手順が失敗しても続け、最後に、更新できなかったものを一覧する（終了コードは 0）。
+ *   0. sf の更新のロック（~/.sf-tools-upgrade.lock。sf-log が、あるあいだ sf を呼ばずに待つ）を取る。ほかが動いていれば何もせずに終わる
+ *   1. npm: 今の版と最新が違えば npm install -g npm\@latest（--dry-run は使わない: npm/cli#9800）。「Not compatible」は Node の更新の案内だけ
+ *   2. sf: 先に、npm の置き場所の \@salesforce/ の下に、入れ替えが途中で切れた跡がないかを見る（あれば更新せず、印のファイルに書く。
+ *      自動では直さない）。npm 版なら、版が違うときだけ npm install -g \@salesforce/cli\@latest（同じ版の入れ直しはしない）。それ以外は sf update
+ *   3. Git: Windows だけ git update-git-for-windows --yes
+ *
+ * @packageDocumentation
+ */
 import type { Toolbox } from "./toolbox.ts";
 
 export type UpdateCliDeps = {

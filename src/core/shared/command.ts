@@ -1,6 +1,10 @@
-// サブコマンドの定義の形と、--help の文を作る関数（doc/design/rebuild-design.md 3.1・3.3）。
-// 定義は 1 つの表にまとめ、--help・ランチャーのメニュー・文書のコマンド一覧を、そこから作る。
-// core は Node 専用の機能を使わない（3.4）
+/**
+ * サブコマンドの定義の形と、--help の文を作る関数（doc/design/rebuild-design.md 3.1・3.3）。
+ * 定義は 1 つの表にまとめ、--help・ランチャーのメニュー・文書のコマンド一覧を、そこから作る。
+ * core は Node 専用の機能を使わない（3.4）
+ *
+ * @packageDocumentation
+ */
 import type { Toolbox } from "./toolbox.ts";
 
 /** 使い手（3.2） */

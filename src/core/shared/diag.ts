@@ -1,14 +1,18 @@
-// セットアップの状態の診断（sft project status・verify が使う）。シェル版の lib/diag.sh の移し先（doc/design/rebuild-design.md 11.2）。
-// リポジトリのセットアップが、どこまで正しくできているかを、GitHub から読み取って、項目ごとに表示する。何も変更しない（読み取りのみ）。
-// 記号: ✓ できている / ✗ 不足（直し方を、すぐ下に出す。不足の数に数える）/ ！ 注意（数えない）/ ？ 確認できなかった（数えない）。
-// 確認する項目（「段階」は、渡したブランチ名。PROD / STG / DEV の接尾辞は main / staging / develop だけ）:
-//   1. リポジトリ: GitHub にあるか / 段階のブランチ / ワークフロー 4 本。廃止した wf-propagate.yml が残っていれば ！
-//   2. Secrets: PAT_TOKEN / SLACK_BOT_TOKEN / SF_PRIVATE_KEY / 段階ごとの SF_CONSUMER_KEY_*
-//   3. Variables: SLACK_CHANNEL_ID / 段階ごとの SF_USERNAME_* / SF_INSTANCE_URL_*（SF_ORG_ID_* がなければ ！）
-//   4. ブランチ保護: Ruleset protect-main / protect-staging の必須チェックの名前が、requiredStatusCheckNames と過不足なく一致するか
-//      （Ruleset がない・読めないときは ？）
-//   5. 直近の実行: wf-metasync / wf-release / wf-validate の直近 1 回（成功 ✓、成功以外の完了 ！、未実行・実行中・失敗 ？）
-// Salesforce 側（JWT 接続）は、ログインが必要なため、ここでは確かめない。表示は、すべて標準エラー（色は付けない）
+/**
+ * セットアップの状態の診断（sft project status・verify が使う）。シェル版の lib/diag.sh の移し先（doc/design/rebuild-design.md 11.2）。
+ * リポジトリのセットアップが、どこまで正しくできているかを、GitHub から読み取って、項目ごとに表示する。何も変更しない（読み取りのみ）。
+ * 記号: ✓ できている / ✗ 不足（直し方を、すぐ下に出す。不足の数に数える）/ ！ 注意（数えない）/ ？ 確認できなかった（数えない）。
+ * 確認する項目（「段階」は、渡したブランチ名。PROD / STG / DEV の接尾辞は main / staging / develop だけ）:
+ *   1. リポジトリ: GitHub にあるか / 段階のブランチ / ワークフロー 4 本。廃止した wf-propagate.yml が残っていれば ！
+ *   2. Secrets: PAT_TOKEN / SLACK_BOT_TOKEN / SF_PRIVATE_KEY / 段階ごとの SF_CONSUMER_KEY_*
+ *   3. Variables: SLACK_CHANNEL_ID / 段階ごとの SF_USERNAME_* / SF_INSTANCE_URL_*（SF_ORG_ID_* がなければ ！）
+ *   4. ブランチ保護: Ruleset protect-main / protect-staging の必須チェックの名前が、requiredStatusCheckNames と過不足なく一致するか
+ *      （Ruleset がない・読めないときは ？）
+ *   5. 直近の実行: wf-metasync / wf-release / wf-validate の直近 1 回（成功 ✓、成功以外の完了 ！、未実行・実行中・失敗 ？）
+ * Salesforce 側（JWT 接続）は、ログインが必要なため、ここでは確かめない。表示は、すべて標準エラー（色は付けない）
+ *
+ * @packageDocumentation
+ */
 import { requiredStatusCheckNames } from "../daily/branches.ts";
 import type { Toolbox } from "./toolbox.ts";
 

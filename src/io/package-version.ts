@@ -1,5 +1,9 @@
-// sft の版を、package.json から読む。
-// src/io/ と dist/io/ は、どちらも package.json の 2 つ下にあるので、開発中も公開物も同じ指定で読める
+/**
+ * sft の版を、package.json から読む。
+ * src/io/ と dist/io/ は、どちらも package.json の 2 つ下にあるので、開発中も公開物も同じ指定で読める
+ *
+ * @packageDocumentation
+ */
 import { readFileSync } from "node:fs";
 
 export function readVersion(): string {

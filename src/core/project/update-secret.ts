@@ -1,9 +1,13 @@
-// sft project update-secret: GitHub Actions の JWT 認証に使う Secrets・Variables を、対話で更新する（管理者向け。bin/sf-update-secret.sh の移し先）。
-//   1. 管理者向けの警告と確認（Actions の上では省く）・origin からリポジトリ・gh の認証ユーザーがオーナー（または組織の管理者）か・sf の確認
-//   2. メニュー: 1) 秘密鍵 2) コンシューマーキー 3) ユーザー名 4) すべて
-//   3. 2〜4 は、一時的なホームの中で JWT の接続テストをし（ユーザーの sf の認証・エイリアスは変わらない）、組織の種類を確かめてから登録する。
-//      本番組織と、種類を判定できない組織は、main（PROD）にしか、つながない（STG・DEV は、登録の前に止める）
-//   値は、ログにも画面にも出さない（コンシューマーキーは伏せ字。秘密鍵とコンシューマーキーは、gh の標準入力で渡す）
+/**
+ * sft project update-secret: GitHub Actions の JWT 認証に使う Secrets・Variables を、対話で更新する（管理者向け。bin/sf-update-secret.sh の移し先）。
+ *   1. 管理者向けの警告と確認（Actions の上では省く）・origin からリポジトリ・gh の認証ユーザーがオーナー（または組織の管理者）か・sf の確認
+ *   2. メニュー: 1) 秘密鍵 2) コンシューマーキー 3) ユーザー名 4) すべて
+ *   3. 2〜4 は、一時的なホームの中で JWT の接続テストをし（ユーザーの sf の認証・エイリアスは変わらない）、組織の種類を確かめてから登録する。
+ *      本番組織と、種類を判定できない組織は、main（PROD）にしか、つながない（STG・DEV は、登録の前に止める）
+ *   値は、ログにも画面にも出さない（コンシューマーキーは伏せ字。秘密鍵とコンシューマーキーは、gh の標準入力で渡す）
+ *
+ * @packageDocumentation
+ */
 
 import { contentLines } from "../daily/branches.ts";
 import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../daily/org.ts";

@@ -1,0 +1,15 @@
+{
+    "$schema": "https://typedoc.org/schema.json",
+    "name": "sf-tools（sft）API リファレンス",
+    "tsconfig": "./tsconfig.json",
+    "entryPoints": ["../src"],
+    "entryPointStrategy": "expand",
+    "exclude": ["../src/**/*-deps.ts"],
+    "out": "./out",
+    "readme": "none",
+    "excludePrivate": true,
+    "excludeInternal": true,
+    "validation": { "notExported": false, "invalidLink": true, "notDocumented": false },
+    "treatWarningsAsErrors": false,
+    "skipErrorChecking": true
+}

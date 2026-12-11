@@ -1,8 +1,12 @@
-// ログイン先（URL）を選ぶ。lib/org.sh の org_choose_login_url の移し先（sft project update-secret・sft のログインが使う）。
-// 組織の種類ではなく、ログイン先の URL を選ぶ（エイリアスの名前では決めない。Developer Edition や別名の本番もあるため）。
-//   [1] https://login.salesforce.com / [2] https://test.salesforce.com（Enter = 2。安全なおすすめ）/ [3] 組織の URL を入力（https で、
-//   salesforce.com または force.com 配下）。q・入力の終わりで中断。
-//   環境変数（envName。値は login / test / URL）があれば、聞かずにそれを使う（形が違えば、誤り）
+/**
+ * ログイン先（URL）を選ぶ。lib/org.sh の org_choose_login_url の移し先（sft project update-secret・sft のログインが使う）。
+ * 組織の種類ではなく、ログイン先の URL を選ぶ（エイリアスの名前では決めない。Developer Edition や別名の本番もあるため）。
+ *   [1] https://login.salesforce.com / [2] https://test.salesforce.com（Enter = 2。安全なおすすめ）/ [3] 組織の URL を入力（https で、
+ *   salesforce.com または force.com 配下）。q・入力の終わりで中断。
+ *   環境変数（envName。値は login / test / URL）があれば、聞かずにそれを使う（形が違えば、誤り）
+ *
+ * @packageDocumentation
+ */
 import type { Toolbox } from "../shared/toolbox.ts";
 
 export const LOGIN_URL = "https://login.salesforce.com";

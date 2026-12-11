@@ -1,5 +1,9 @@
-// sft log status: デバッグログの状態を表示する（読み取りのみ）。sf-log.sh status（phases/log/status.sh 10 章）の移し先。
-// 取得役の行（5.6）: 別の環境が扱っているか・記録が読めるかで、言い切らない（シェル版の status_collector_line と同じ判断。自分の環境は node）
+/**
+ * sft log status: デバッグログの状態を表示する（読み取りのみ）。sf-log.sh status（phases/log/status.sh 10 章）の移し先。
+ * 取得役の行（5.6）: 別の環境が扱っているか・記録が読めるかで、言い切らない（シェル版の status_collector_line と同じ判断。自分の環境は node）
+ *
+ * @packageDocumentation
+ */
 
 import { getTargetOrg } from "../daily/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

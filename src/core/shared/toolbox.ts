@@ -1,6 +1,10 @@
-// 道具の箱の形（doc/design/rebuild-design.md 7.2）: 外との出入り（コマンドの実行・ファイル・時刻・画面）を、コマンドに渡すための型。
-// 本物は src/io/toolbox.ts が作る。テストでは偽物を渡し、sf・gh・git の応答を決めて確かめる。
-// core は型だけを持つ
+/**
+ * 道具の箱の形（doc/design/rebuild-design.md 7.2）: 外との出入り（コマンドの実行・ファイル・時刻・画面）を、コマンドに渡すための型。
+ * 本物は src/io/toolbox.ts が作る。テストでは偽物を渡し、sf・gh・git の応答を決めて確かめる。
+ * core は型だけを持つ
+ *
+ * @packageDocumentation
+ */
 
 /** 画面への出口。1 回の呼び出しで 1 行 */
 export type Output = {

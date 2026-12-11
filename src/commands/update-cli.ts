@@ -1,4 +1,8 @@
-// sft update-cli: npm・Salesforce CLI・Git の更新（人が単独で動かす。自動では動かさない）。本体は src/core/shared/update-cli.ts
+/**
+ * sft update-cli: npm・Salesforce CLI・Git の更新（人が単独で動かす。自動では動かさない）。本体は src/core/shared/update-cli.ts
+ *
+ * @packageDocumentation
+ */
 import type { Command } from "../core/shared/command.ts";
 import { runUpdateCli } from "../core/shared/update-cli.ts";
 import { realUpdateCliDeps } from "../io/update-cli-deps.ts";

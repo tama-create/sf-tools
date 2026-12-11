@@ -1,4 +1,8 @@
-// sft switch-org: 接続する組織の切り替え。本体は src/core/daily/switch-org.ts
+/**
+ * sft switch-org: 接続する組織の切り替え。本体は src/core/daily/switch-org.ts
+ *
+ * @packageDocumentation
+ */
 
 import { runSwitchOrg } from "../core/daily/switch-org.ts";
 import type { Command } from "../core/shared/command.ts";

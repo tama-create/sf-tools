@@ -1,8 +1,12 @@
-// ログと、ログに残すコマンドの実行（今の lib/common.sh の log・run を引き継ぐ）。
-//   - 成否は、終了コードだけで決める。ただし、出力に「変更なし」の印があれば、終了コードより優先して「変更なし」
-//   - コマンドの出力は [OUT] の行でログに残す。失敗は、同じフォルダの error.log にも追記し、道具の版を 1 回だけ書く
-//   - 伏せ字は、コマンドの行にも出力にもかける（今のシェル版はコマンドの行だけ。漏れを減らすために広げた）
-// 出入りは道具の箱を使う（core は Node 専用の機能を使わない）
+/**
+ * ログと、ログに残すコマンドの実行（今の lib/common.sh の log・run を引き継ぐ）。
+ *   - 成否は、終了コードだけで決める。ただし、出力に「変更なし」の印があれば、終了コードより優先して「変更なし」
+ *   - コマンドの出力は [OUT] の行でログに残す。失敗は、同じフォルダの error.log にも追記し、道具の版を 1 回だけ書く
+ *   - 伏せ字は、コマンドの行にも出力にもかける（今のシェル版はコマンドの行だけ。漏れを減らすために広げた）
+ * 出入りは道具の箱を使う（core は Node 専用の機能を使わない）
+ *
+ * @packageDocumentation
+ */
 import { createLineWriter } from "../shared/lines.ts";
 import { maskSecrets } from "../shared/mask.ts";
 import type { RunOptions, RunResult, Toolbox } from "../shared/toolbox.ts";

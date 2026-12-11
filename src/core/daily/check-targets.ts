@@ -1,17 +1,21 @@
-// ターゲットファイル（deploy-target.txt / remove-target.txt）の構文チェック。シェル版の bin/sf-check.sh の移し先
-// （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。release・push・フック・ランチャーが呼ぶ。
-// 外との出入りは、渡された道具の箱だけ（7.2）。作業ディレクトリは、プロジェクトのルート
-//
-// 【処理】
-//   1. 各ターゲットファイルを 1 行ずつ検証する（CR と前後の空白を除き、空行と # の行は読み飛ばす。セクションは [files] / [members]。
-//      最初のマーカーより前は [files]）
-//        [files]  : リポジトリの外を指すパス（絶対パス・.. を含むパス）・存在しないパス・認めないフォルダはエラー。
-//                   フォルダは、lwc/<名前>・aura/<名前>・objects/<名前> だけ書ける（リリース・削除の対象が広がりすぎるため）
-//        [members]: 「種別名:メンバー名」の形でない（: がない・先頭か末尾が :）ときはエラー
-//   2. エラーでない行について、種類の可否を確認する（metadata-capability.txt。deploy は release 列・remove は delete 列。
-//      ng はエラー・limited は警告）。SF_CHECK_IGNORE_CAPABILITY=1 で省略できる
-//   3. テストクラス不足を確認する（警告のみ）
-// 【シェル版との違い】@isTest を含む .cls の探索（Step B）は、.git と node_modules の中を見ない（速さのため。リリースの対象になる場所ではない）
+/**
+ * ターゲットファイル（deploy-target.txt / remove-target.txt）の構文チェック。シェル版の bin/sf-check.sh の移し先
+ * （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。release・push・フック・ランチャーが呼ぶ。
+ * 外との出入りは、渡された道具の箱だけ（7.2）。作業ディレクトリは、プロジェクトのルート
+ *
+ * 【処理】
+ *   1. 各ターゲットファイルを 1 行ずつ検証する（CR と前後の空白を除き、空行と # の行は読み飛ばす。セクションは [files] / [members]。
+ *      最初のマーカーより前は [files]）
+ *        [files]  : リポジトリの外を指すパス（絶対パス・.. を含むパス）・存在しないパス・認めないフォルダはエラー。
+ *                   フォルダは、lwc/<名前>・aura/<名前>・objects/<名前> だけ書ける（リリース・削除の対象が広がりすぎるため）
+ *        \[members\]: 「種別名:メンバー名」の形でない（: がない・先頭か末尾が :）ときはエラー
+ *   2. エラーでない行について、種類の可否を確認する（metadata-capability.txt。deploy は release 列・remove は delete 列。
+ *      ng はエラー・limited は警告）。SF_CHECK_IGNORE_CAPABILITY=1 で省略できる
+ *   3. テストクラス不足を確認する（警告のみ）
+ * 【シェル版との違い】\@isTest を含む .cls の探索（Step B）は、.git と node_modules の中を見ない（速さのため。リリースの対象になる場所ではない）
+ *
+ * @packageDocumentation
+ */
 
 import type { Toolbox } from "../shared/toolbox.ts";
 import { type CapabilityRow, checkCapability, typeOfPath } from "./metadata-types.ts";

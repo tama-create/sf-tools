@@ -1,4 +1,8 @@
-// sft job: 作業用のブランチとジョブフォルダの準備。本体は src/core/daily/job.ts
+/**
+ * sft job: 作業用のブランチとジョブフォルダの準備。本体は src/core/daily/job.ts
+ *
+ * @packageDocumentation
+ */
 
 import { runJob } from "../core/daily/job.ts";
 import { createAsk } from "../core/shared/ai-answers.ts";

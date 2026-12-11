@@ -1,4 +1,8 @@
-// sft push: カレント配下をコミットしてプッシュする（本体は src/core/daily/push.ts）
+/**
+ * sft push: カレント配下をコミットしてプッシュする（本体は src/core/daily/push.ts）
+ *
+ * @packageDocumentation
+ */
 
 import { runPr } from "../core/daily/pr.ts";
 import { runPush } from "../core/daily/push.ts";

@@ -1,29 +1,33 @@
-// sft project verify: 実際のリポジトリと組織で、リリース・削除が動くことを検証する（管理者向け）。phases/init/verify.sh の移し先。
-// 既定は、誰も使わない Hello World の Apex（SfToolsE2eHello / SfToolsE2eHelloTest）を、各段階にリリースして、削除する。
-// オプション:
-//   --plan（診断と実行内容の表示だけ）・--no-metasync（環境の確認の wf-metasync を省く）・--cleanup（削除だけ。# @ignore-missing を付ける）
-//   --components: Hello World の代わりに、パターン別のサンプル（verify-samples.ts）を develop の組織だけに入れて消す（develop がなければ止める）。
-//     develop に、サンプル以外のラベルを含む labels のファイルがあれば、CustomLabels を含めない
-//   --with-objects（--components と）: オブジェクト系も含め、削除を 2 段階（段階 2 = 項目・オブジェクト）にする
-//   --validate-only（--components と。--cleanup とは不可）: PR を出して wf-validate の成功を確かめ、マージせずに閉じる（組織に何も反映しない）
-// 流れ:
-//   0. GitHub Actions の上・force-* でない・origin が GitHub でない・gh の認証ユーザーがオーナー（組織なら有効な管理者）でなければ止める。
-//      段階はリモートのブランチから（main は必須。staging があれば staging、develop と staging の両方があれば develop も。develop → staging → main）
-//   1. 診断（diag.ts の runDiag。不足があれば止める）。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める
-//   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
-//   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。SF_VERIFY_CONFIRMED=1 なら省く（sf-project から呼ばれたとき）
-//   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
-//      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sf-tools の取得のステップも。--no-metasync で省く）。NG があれば止める
-//   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
-//      空の削除対象）、段階ごとに PR → wf-validate → マージ → wf-release。失敗したワークフローは、ログの末尾を表示して 1 回だけ再実行する。
-//      段階ごとに確かめる: その段階の JWT ログインが成功・ほかの段階のログインは skipped・接続ユーザーが登録済みでログに出ている・
-//      ログに SfToolsE2eHello が出ている（Slack の通知の成功は、注意の表示だけ）。確認の失敗は記録して続け、流れの失敗は案内を出して 1
-//   5. 削除（--validate-only 以外）: main（--components は develop）の先頭から verify-*-delete-HHMMSS（ファイルの削除と削除対象）を作り、
-//      同じ順に PR → wf-validate → マージ → wf-release と、同じ確認。--with-objects は続けて verify-comp-delete2-HHMMSS（項目・オブジェクト。
-//      ログに SfToolsE2eHello__c が出ていること）
-//   5b. 作業用ブランチを消す（名前が verify-(hello|comp)(-delete|-delete2)-HHMMSS で、開いている PR がないものだけ）。途中で止めたときは残す
-//   6. 確認の成功・失敗の件数。終了コード: 0 = すべて成功（--plan を含む）/ 1 = 失敗した確認がある・止めた / 20 = 確認待ち（AI 操作）
-// ログファイルは、sft project の入口が sf-tools/logs/project-verify.log に書く（src/core/log/log-box.ts）
+/**
+ * sft project verify: 実際のリポジトリと組織で、リリース・削除が動くことを検証する（管理者向け）。phases/init/verify.sh の移し先。
+ * 既定は、誰も使わない Hello World の Apex（SfToolsE2eHello / SfToolsE2eHelloTest）を、各段階にリリースして、削除する。
+ * オプション:
+ *   --plan（診断と実行内容の表示だけ）・--no-metasync（環境の確認の wf-metasync を省く）・--cleanup（削除だけ。# \@ignore-missing を付ける）
+ *   --components: Hello World の代わりに、パターン別のサンプル（verify-samples.ts）を develop の組織だけに入れて消す（develop がなければ止める）。
+ *     develop に、サンプル以外のラベルを含む labels のファイルがあれば、CustomLabels を含めない
+ *   --with-objects（--components と）: オブジェクト系も含め、削除を 2 段階（段階 2 = 項目・オブジェクト）にする
+ *   --validate-only（--components と。--cleanup とは不可）: PR を出して wf-validate の成功を確かめ、マージせずに閉じる（組織に何も反映しない）
+ * 流れ:
+ *   0. GitHub Actions の上・force-* でない・origin が GitHub でない・gh の認証ユーザーがオーナー（組織なら有効な管理者）でなければ止める。
+ *      段階はリモートのブランチから（main は必須。staging があれば staging、develop と staging の両方があれば develop も。develop → staging → main）
+ *   1. 診断（diag.ts の runDiag。不足があれば止める）。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める
+ *   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
+ *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。SF_VERIFY_CONFIRMED=1 なら省く（sf-project から呼ばれたとき）
+ *   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
+ *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sf-tools の取得のステップも。--no-metasync で省く）。NG があれば止める
+ *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
+ *      空の削除対象）、段階ごとに PR → wf-validate → マージ → wf-release。失敗したワークフローは、ログの末尾を表示して 1 回だけ再実行する。
+ *      段階ごとに確かめる: その段階の JWT ログインが成功・ほかの段階のログインは skipped・接続ユーザーが登録済みでログに出ている・
+ *      ログに SfToolsE2eHello が出ている（Slack の通知の成功は、注意の表示だけ）。確認の失敗は記録して続け、流れの失敗は案内を出して 1
+ *   5. 削除（--validate-only 以外）: main（--components は develop）の先頭から verify-*-delete-HHMMSS（ファイルの削除と削除対象）を作り、
+ *      同じ順に PR → wf-validate → マージ → wf-release と、同じ確認。--with-objects は続けて verify-comp-delete2-HHMMSS（項目・オブジェクト。
+ *      ログに SfToolsE2eHello__c が出ていること）
+ *   5b. 作業用ブランチを消す（名前が verify-(hello|comp)(-delete|-delete2)-HHMMSS で、開いている PR がないものだけ）。途中で止めたときは残す
+ *   6. 確認の成功・失敗の件数。終了コード: 0 = すべて成功（--plan を含む）/ 1 = 失敗した確認がある・止めた / 20 = 確認待ち（AI 操作）
+ * ログファイルは、sft project の入口が sf-tools/logs/project-verify.log に書く（src/core/log/log-box.ts）
+ *
+ * @packageDocumentation
+ */
 
 import { originRepo } from "../daily/origin.ts";
 import { stripTermCodes } from "../log/log-format.ts";

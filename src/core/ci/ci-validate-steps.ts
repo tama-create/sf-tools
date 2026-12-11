@@ -1,7 +1,11 @@
-// wf-validate.yml の中のシェルの移し先（sft ci validate-stack・validate-release・validate-comment・validate-gate）。
-// 入力は環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
-// 実行のログは、VALIDATE_LOG（既定 /tmp/sf_result.txt）に溜め、PR のコメントに載せる。
-// validate-stack は、PR の先端のコミットを取得した作業ツリー（force-promote-check）の中で動かす（working-directory）
+/**
+ * wf-validate.yml の中のシェルの移し先（sft ci validate-stack・validate-release・validate-comment・validate-gate）。
+ * 入力は環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
+ * 実行のログは、VALIDATE_LOG（既定 /tmp/sf_result.txt）に溜め、PR のコメントに載せる。
+ * validate-stack は、PR の先端のコミットを取得した作業ツリー（force-promote-check）の中で動かす（working-directory）
+ *
+ * @packageDocumentation
+ */
 
 import { type ReleaseDeps, runRelease } from "../daily/release.ts";
 import { EXIT } from "../shared/exit-codes.ts";

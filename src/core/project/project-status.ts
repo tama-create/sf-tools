@@ -1,19 +1,23 @@
-// sft project status: セットアップの診断と、段階ごとの Salesforce の接続先の一覧（phases/init/status.sh の移し先）。
-// force-* の中で動かす。何も変更しない（読み取りのみ。管理者向けの警告・確認は出さない）。
-// 流れ:
-//   1. フォルダ名が force- で始まらなければ止める。origin から owner/repo を求める（GitHub でなければ止める）
-//   2. セットアップの診断（diag.ts の runDiag）。対象の段階は main と、手元の sf-tools/config/branches.txt にある staging / develop
-//      （tierList の規則: 段階の名前でない行は無視・develop は staging もあるときだけ）
-//   3. 段階ごとの接続先: Variables（SF_INSTANCE_URL_* / SF_USERNAME_* / SF_ORG_KIND_* / SF_ORG_ID_* / SF_ORG_NAME_* / SF_ORG_CHECKED_*）。
-//      URL もユーザーもない段階は「（未接続）」。同じ組織 ID が前の段階にあれば WARNING（循環）。
-//      保存された種類が本番で、main 以外なら ERROR（本番は main のみ: F8。終了コード 1）。どの段階にも接続がなければ WARNING
-//   4. 段階の切り替え（origin/main の branches.txt。doc/design/tier-scaling-design.md 7 章）: git fetch origin main（失敗は WARNING で省く）のあと、
-//      有効な段階の表示・名前でない行の WARNING・staging のない develop は ERROR（終了コード 1）。
-//      無効の段階に、ブランチ・接続情報・その段階を対象にする Ruleset が残っていれば INFO。
-//      origin/main の workflow が段階の切り替えに対応していなければ WARNING（tierSwitchWfProblems）。
-//      Variable SF_TOOLS_BRANCH が、未設定・main・development のどれでもなければ WARNING。origin/main に branches.txt がなければ WARNING
-// 表示する組織の情報は「GitHub に保存された値」で、いまログインして確かめた値ではない。
-// 終了コード: 0 = 不足なし・違反なし / 1 = 診断で不足がある・本番が main 以外にある・staging のない develop がある・止めたとき
+/**
+ * sft project status: セットアップの診断と、段階ごとの Salesforce の接続先の一覧（phases/init/status.sh の移し先）。
+ * force-* の中で動かす。何も変更しない（読み取りのみ。管理者向けの警告・確認は出さない）。
+ * 流れ:
+ *   1. フォルダ名が force- で始まらなければ止める。origin から owner/repo を求める（GitHub でなければ止める）
+ *   2. セットアップの診断（diag.ts の runDiag）。対象の段階は main と、手元の sf-tools/config/branches.txt にある staging / develop
+ *      （tierList の規則: 段階の名前でない行は無視・develop は staging もあるときだけ）
+ *   3. 段階ごとの接続先: Variables（SF_INSTANCE_URL_* / SF_USERNAME_* / SF_ORG_KIND_* / SF_ORG_ID_* / SF_ORG_NAME_* / SF_ORG_CHECKED_*）。
+ *      URL もユーザーもない段階は「（未接続）」。同じ組織 ID が前の段階にあれば WARNING（循環）。
+ *      保存された種類が本番で、main 以外なら ERROR（本番は main のみ: F8。終了コード 1）。どの段階にも接続がなければ WARNING
+ *   4. 段階の切り替え（origin/main の branches.txt。doc/design/tier-scaling-design.md 7 章）: git fetch origin main（失敗は WARNING で省く）のあと、
+ *      有効な段階の表示・名前でない行の WARNING・staging のない develop は ERROR（終了コード 1）。
+ *      無効の段階に、ブランチ・接続情報・その段階を対象にする Ruleset が残っていれば INFO。
+ *      origin/main の workflow が段階の切り替えに対応していなければ WARNING（tierSwitchWfProblems）。
+ *      Variable SF_TOOLS_BRANCH が、未設定・main・development のどれでもなければ WARNING。origin/main に branches.txt がなければ WARNING
+ * 表示する組織の情報は「GitHub に保存された値」で、いまログインして確かめた値ではない。
+ * 終了コード: 0 = 不足なし・違反なし / 1 = 診断で不足がある・本番が main 以外にある・staging のない develop がある・止めたとき
+ *
+ * @packageDocumentation
+ */
 
 import { tierList } from "../daily/branches.ts";
 import type { OrgKind } from "../daily/org.ts";

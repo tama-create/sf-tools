@@ -1,5 +1,9 @@
-// sft log: 手元の目録（logs/apex/.index）から、要約に入れるログを選ぶ部分（phases/log/pull.sh の 8 章の「選び方」・phases/log/fetch.sh の index_* の移し先）。
-// 外との出入りはしない（純粋な関数だけ）。目録は 1 行 1 ログのタブ区切りで、2 列目が ID、3 列目が開始時刻（UTC）
+/**
+ * sft log: 手元の目録（logs/apex/.index）から、要約に入れるログを選ぶ部分（phases/log/pull.sh の 8 章の「選び方」・phases/log/fetch.sh の index_* の移し先）。
+ * 外との出入りはしない（純粋な関数だけ）。目録は 1 行 1 ログのタブ区切りで、2 列目が ID、3 列目が開始時刻（UTC）
+ *
+ * @packageDocumentation
+ */
 export const ID_RE = /^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$/;
 export const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 

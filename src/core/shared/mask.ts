@@ -1,5 +1,9 @@
-// 秘密の値を、画面とログに出さないための伏せ字（今の lib/common.sh の _mask_secrets を引き継ぎ、広げたもの）。
-// 知っている形だけを伏せる。形の分からない秘密は伏せられないので、秘密を含む応答は、ログに出さない指定（logOutput: false）を使う
+/**
+ * 秘密の値を、画面とログに出さないための伏せ字（今の lib/common.sh の _mask_secrets を引き継ぎ、広げたもの）。
+ * 知っている形だけを伏せる。形の分からない秘密は伏せられないので、秘密を含む応答は、ログに出さない指定（logOutput: false）を使う
+ *
+ * @packageDocumentation
+ */
 
 const MASK = "***masked***";
 const keyBegin = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;

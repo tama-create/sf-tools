@@ -1,7 +1,11 @@
-// 全体の sft が、自分で動くか、プロジェクトの中の版へ渡すかの判定（doc/design/rebuild-design.md 4.2）。
-// 事実（ファイルの中身）は src/io/pinned-project.ts が集め、ここは判定だけをする。
-// 決まり: 版を固定したプロジェクトの中では、固定した版と違う版のまま動くことはない。
-// 少しでも固定の書き方がおかしいときは、自分の版で動かずに止まる
+/**
+ * 全体の sft が、自分で動くか、プロジェクトの中の版へ渡すかの判定（doc/design/rebuild-design.md 4.2）。
+ * 事実（ファイルの中身）は src/io/pinned-project.ts が集め、ここは判定だけをする。
+ * 決まり: 版を固定したプロジェクトの中では、固定した版と違う版のまま動くことはない。
+ * 少しでも固定の書き方がおかしいときは、自分の版で動かずに止まる
+ *
+ * @packageDocumentation
+ */
 
 export const PACKAGE_NAME = "@tama-create/sf-tools";
 /** 受け入れる入手元（package-lock.json の resolved は、この後ろに sf-tools-版.tgz を付けた形だけ） */

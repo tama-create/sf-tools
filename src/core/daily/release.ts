@@ -1,23 +1,27 @@
-// sft ci release / sft release: ターゲットファイルから、組織へ検証（既定）またはリリースする。シェル版の bin/sf-release.sh の移し先
-// （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。
-//
-// 【使い方】 release [--validate|--dry-run] [-r|--release] [-n|--no-open] [-f|--force] [-t|--target ALIAS] [-j|--json] [-v]
-//   既定は検証モード（sf project deploy start --dry-run）。-r で、実際に組織へ反映する。
-//
-// 【安全ガード】（落とさないこと。doc/dev-reference.md の「共有環境の保護」）
-//   - 本物の GitHub Actions の外では、接続先が予約名（prod / staging / develop / main）なら、検証でも中断する。
-//     名前を付け替えた本番組織も止めるため、組織の種類も確認し、本番・種類を確認できない組織は、中断する（止める側に倒す）
-//   - 本物の Actions の外で、-r（リリース）のとき（SF_DEPLOY_CONFIRMED=1 でなければ）、確認（Y/N/q）を出す。
-//     AI 操作（SF_TOOLS_AI=1）では、確認の答えを受け取る仕組みが、まだないため、聞かずに終了コード 20（確認待ち）で止まる
-//
-// 【処理の流れ】
-//   1. sf が動くことを確かめる 2. 接続先を決める（引数 > SF_TARGET_ORG > sf org display）3. 保護ガード 4. 確認
-//   5. sf-tools/release/branch_name.txt のブランチの deploy-target.txt・remove-target.txt を、checkTargets で検査する
-//   6. @isTest のテストクラスを検出して表示する（あれば、9 で RunSpecifiedTests にする。マニフェストの作成の前に行う）
-//   7. マニフェストを作る（対象が 1 件もなければ、何もせず 0 で終わる）。反映と削除の両方にあるものがあれば、中断する
-//   8. 削除の対象のうち、組織にないもの（すでに消えたもの）を外す（# @ignore-missing があれば、しない）
-//   9. sf project deploy start を実行する
-// 終了コード: 0 = 成功（対象なしを含む）／ 1 = 中断・失敗／ 20 = 確認待ち（AI 操作）
+/**
+ * sft ci release / sft release: ターゲットファイルから、組織へ検証（既定）またはリリースする。シェル版の bin/sf-release.sh の移し先
+ * （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。
+ *
+ * 【使い方】 release [--validate|--dry-run] [-r|--release] [-n|--no-open] [-f|--force] [-t|--target ALIAS] [-j|--json] [-v]
+ *   既定は検証モード（sf project deploy start --dry-run）。-r で、実際に組織へ反映する。
+ *
+ * 【安全ガード】（落とさないこと。doc/dev-reference.md の「共有環境の保護」）
+ *   - 本物の GitHub Actions の外では、接続先が予約名（prod / staging / develop / main）なら、検証でも中断する。
+ *     名前を付け替えた本番組織も止めるため、組織の種類も確認し、本番・種類を確認できない組織は、中断する（止める側に倒す）
+ *   - 本物の Actions の外で、-r（リリース）のとき（SF_DEPLOY_CONFIRMED=1 でなければ）、確認（Y/N/q）を出す。
+ *     AI 操作（SF_TOOLS_AI=1）では、確認の答えを受け取る仕組みが、まだないため、聞かずに終了コード 20（確認待ち）で止まる
+ *
+ * 【処理の流れ】
+ *   1. sf が動くことを確かめる 2. 接続先を決める（引数 > SF_TARGET_ORG > sf org display）3. 保護ガード 4. 確認
+ *   5. sf-tools/release/branch_name.txt のブランチの deploy-target.txt・remove-target.txt を、checkTargets で検査する
+ *   6. \@isTest のテストクラスを検出して表示する（あれば、9 で RunSpecifiedTests にする。マニフェストの作成の前に行う）
+ *   7. マニフェストを作る（対象が 1 件もなければ、何もせず 0 で終わる）。反映と削除の両方にあるものがあれば、中断する
+ *   8. 削除の対象のうち、組織にないもの（すでに消えたもの）を外す（# \@ignore-missing があれば、しない）
+ *   9. sf project deploy start を実行する
+ * 終了コード: 0 = 成功（対象なしを含む）／ 1 = 中断・失敗／ 20 = 確認待ち（AI 操作）
+ *
+ * @packageDocumentation
+ */
 
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

@@ -1,18 +1,22 @@
-// sft project reconnect <main|staging|develop>: 1 つの段階の接続先（Salesforce 組織）を付け替える（管理者向け。phases/init/reconnect.sh の移し先）。
-// 「お試しで Sandbox に入れた → 本番に入れる」「組織を作り直した」ときなどに、1 つの段階の接続先だけを、外部クライアントアプリの
-// 自動作成まで含めて、やり直す。段階（ブランチ）は増やさない（増やすのは add-tier。鍵・ユーザー名だけの更新は update-secret）。
-// 流れ:
-//   1. 段階が main（prod も main）/ staging / develop 以外・force-* でない・origin が GitHub でないときは止める。
-//      staging / develop は、sf-tools/config/branches.txt にその行がなければ止める
-//   2. いまの接続（Variables のログイン先・種類・ユーザー・組織名・組織 ID）を表示し、管理者向けの警告 → gh の認証ユーザーが
-//      オーナー（組織なら有効な管理者）か → 「付け替えますか？」（いいえは止める。Actions の上でも省かない）
-//   3. ~/.sf-jwt/<リポジトリ名>/server.key・server.crt のどちらかがなければ止める
-//   4. registerJwtSecretEca（eca.ts）: ログイン → 種類の確認（本番は main のみ）→ アプリの作成 → 鍵の取得 → JWT の接続テスト → 登録
-//   5. 以前の組織 ID と新しい組織 ID が両方あって違うときは、以前の組織にアプリ SF_TOOLS_<名前> が残ることと、削除の場所を表示する
-//      （自動では消さない）。以前の組織 ID が保存されていなかったときは、確認を促す INFO を表示する
-// 途中で止まったときに残るもの（自動では戻さない）: deploy のあとで止まると新しい組織にアプリが残る。登録は 1 つずつ行うため、
-// 途中で止まると新旧の値が混ざる（もう一度 reconnect を実行してそろえる）
-// 終了コード: 0 = OK / 1 = 止めた / 20 = AI 操作の確認待ち
+/**
+ * sft project reconnect <main|staging|develop>: 1 つの段階の接続先（Salesforce 組織）を付け替える（管理者向け。phases/init/reconnect.sh の移し先）。
+ * 「お試しで Sandbox に入れた → 本番に入れる」「組織を作り直した」ときなどに、1 つの段階の接続先だけを、外部クライアントアプリの
+ * 自動作成まで含めて、やり直す。段階（ブランチ）は増やさない（増やすのは add-tier。鍵・ユーザー名だけの更新は update-secret）。
+ * 流れ:
+ *   1. 段階が main（prod も main）/ staging / develop 以外・force-* でない・origin が GitHub でないときは止める。
+ *      staging / develop は、sf-tools/config/branches.txt にその行がなければ止める
+ *   2. いまの接続（Variables のログイン先・種類・ユーザー・組織名・組織 ID）を表示し、管理者向けの警告 → gh の認証ユーザーが
+ *      オーナー（組織なら有効な管理者）か → 「付け替えますか？」（いいえは止める。Actions の上でも省かない）
+ *   3. ~/.sf-jwt/<リポジトリ名>/server.key・server.crt のどちらかがなければ止める
+ *   4. registerJwtSecretEca（eca.ts）: ログイン → 種類の確認（本番は main のみ）→ アプリの作成 → 鍵の取得 → JWT の接続テスト → 登録
+ *   5. 以前の組織 ID と新しい組織 ID が両方あって違うときは、以前の組織にアプリ SF_TOOLS_<名前> が残ることと、削除の場所を表示する
+ *      （自動では消さない）。以前の組織 ID が保存されていなかったときは、確認を促す INFO を表示する
+ * 途中で止まったときに残るもの（自動では戻さない）: deploy のあとで止まると新しい組織にアプリが残る。登録は 1 つずつ行うため、
+ * 途中で止まると新旧の値が混ざる（もう一度 reconnect を実行してそろえる）
+ * 終了コード: 0 = OK / 1 = 止めた / 20 = AI 操作の確認待ち
+ *
+ * @packageDocumentation
+ */
 
 import { contentLines } from "../daily/branches.ts";
 import { originRepo } from "../daily/origin.ts";

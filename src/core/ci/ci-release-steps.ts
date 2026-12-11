@@ -1,7 +1,11 @@
-// wf-release.yml の中のシェルの移し先（sft ci release-info・release-run・release-mark・slack-release）。
-// release-mark は、MARK_ONLY=true のとき、組織へは出さずに印だけを付ける（版・ワークフローの PR。呼ぶ前に R0〜R3 を確かめること）。
-// 入力は、環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
-// 終了コード: 0 = 成功／ 1 = 失敗（release-mark は、印を付けられなかったとき。やり直しは「Re-run jobs」）
+/**
+ * wf-release.yml の中のシェルの移し先（sft ci release-info・release-run・release-mark・slack-release）。
+ * release-mark は、MARK_ONLY=true のとき、組織へは出さずに印だけを付ける（版・ワークフローの PR。呼ぶ前に R0〜R3 を確かめること）。
+ * 入力は、環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
+ * 終了コード: 0 = 成功／ 1 = 失敗（release-mark は、印を付けられなかったとき。やり直しは「Re-run jobs」）
+ *
+ * @packageDocumentation
+ */
 
 import { type ReleaseDeps, runRelease } from "../daily/release.ts";
 import { EXIT } from "../shared/exit-codes.ts";

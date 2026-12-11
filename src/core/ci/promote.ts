@@ -1,8 +1,12 @@
-// 一方通行のリリース（develop → staging → main）の確認の、判定の部分。シェル版の bin/sf-promote-check.sh の移し先
-// （doc/design/rebuild-design.md 11.2 の段階 2。規則の正本は doc/design/one-way-promotion-design.md 3.2）。
-// この部品は、GitHub・git から集めた事実を受け取って判定するだけ（読み取りのみ・外と話さない）。
-// 集める側（gh・git worktree・manifest_build）は、`sft ci promote-check` の側で、道具の箱を通して行う。
-// 規則: R0 前提（満たさなければ 2 = 判断できない）/ R1 順序 / R2 積み重ね / R3 環境ブランチ
+/**
+ * 一方通行のリリース（develop → staging → main）の確認の、判定の部分。シェル版の bin/sf-promote-check.sh の移し先
+ * （doc/design/rebuild-design.md 11.2 の段階 2。規則の正本は doc/design/one-way-promotion-design.md 3.2）。
+ * この部品は、GitHub・git から集めた事実を受け取って判定するだけ（読み取りのみ・外と話さない）。
+ * 集める側（gh・git worktree・manifest_build）は、`sft ci promote-check` の側で、道具の箱を通して行う。
+ * 規則: R0 前提（満たさなければ 2 = 判断できない）/ R1 順序 / R2 積み重ね / R3 環境ブランチ
+ *
+ * @packageDocumentation
+ */
 
 import { compareBytes } from "../daily/package-xml.ts";
 

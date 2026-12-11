@@ -1,5 +1,9 @@
-// sft metasync: main の組織のメタデータを、main ブランチへ同期する（管理者向け。Actions の wf-metasync が毎日呼ぶ）。
-// 本体は src/core/daily/metasync.ts（計画・反映などの Node の部品は lib/metasync.js）
+/**
+ * sft metasync: main の組織のメタデータを、main ブランチへ同期する（管理者向け。Actions の wf-metasync が毎日呼ぶ）。
+ * 本体は src/core/daily/metasync.ts（計画・反映などの Node の部品は lib/metasync.js）
+ *
+ * @packageDocumentation
+ */
 
 import { runMetasync } from "../core/daily/metasync.ts";
 import type { Command } from "../core/shared/command.ts";

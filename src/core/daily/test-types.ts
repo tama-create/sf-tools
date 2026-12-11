@@ -1,9 +1,13 @@
-// sft admin test-types: メタデータの種類ごとに、リリースと削除ができるかを、実際の組織で確かめる（管理者向け。bin/sf-test-types.sh の移し先）。
-// 種類ごとの最小のサンプル・作成・削除の本体は、これまでどおり Node の lib/typecheck.js を node で動かす（名前に SfToolsE2eMin を
-// 含むものだけを作って消す判定も、そちらにある）。ここでは、その前の安全の確認と、--coverage の突き合わせをする。
-// 安全の確認（緩めないこと: CLAUDE.md 2.4）: GitHub Actions の上・--org がない・予約名（prod・staging・develop・main）・
-//   sf の終了コードが 0 でない・組織の情報を読めない・本番・種類を判定できない → 何もせずに止める
-// 警告と確認は、--list・--coverage（読み取りのみ）でも出す（-y で確認だけを省ける）
+/**
+ * sft admin test-types: メタデータの種類ごとに、リリースと削除ができるかを、実際の組織で確かめる（管理者向け。bin/sf-test-types.sh の移し先）。
+ * 種類ごとの最小のサンプル・作成・削除の本体は、これまでどおり Node の lib/typecheck.js を node で動かす（名前に SfToolsE2eMin を
+ * 含むものだけを作って消す判定も、そちらにある）。ここでは、その前の安全の確認と、--coverage の突き合わせをする。
+ * 安全の確認（緩めないこと: CLAUDE.md 2.4）: GitHub Actions の上・--org がない・予約名（prod・staging・develop・main）・
+ *   sf の終了コードが 0 でない・組織の情報を読めない・本番・種類を判定できない → 何もせずに止める
+ * 警告と確認は、--list・--coverage（読み取りのみ）でも出す（-y で確認だけを省ける）
+ *
+ * @packageDocumentation
+ */
 import type { Ask } from "../shared/ai-answers.ts";
 import { createLineWriter } from "../shared/lines.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

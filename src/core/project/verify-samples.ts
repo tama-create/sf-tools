@@ -1,15 +1,19 @@
-// リリースの仕組みの確認用サンプル（パターン別のコンポーネント）。lib/verify-samples.sh の移し先。
-// sft project verify --components が、develop の組織に、リリースして、削除する。名前は、すべて SfToolsE2eHello 系（誰も使わない）。
-// 目的は「種類ごとに書き方（ターゲットファイルの書式・パス・メンバー名）が違っても、リリースの仕組みが動く」ことの確認。
-//   段階 1（先に削除する）: ApexClass（SfToolsE2eHello・SfToolsE2eHelloTest・SfToolsE2eHelloTriggerTest）・ApexTrigger・LWC（バンドル。
-//     [files] に .js）・Aura（[members]。LWC と名前空間が同じため別名）・Flow（Draft）・PermissionSet・Layout（名前に空白・ハイフン）・
-//     EmailTemplate（フォルダ付き・名前に $）・CustomLabels（1 ファイルに複数のメンバー）
-//   段階 2（段階 1 のあとで削除する）: CustomObject（SfToolsE2eHello__c）・CustomField（Note__c）
-// 含めるもの（options）:
-//   objects: オブジェクト系（トリガーとそのテスト・Layout・オブジェクト・項目）。削除したオブジェクトの名前は 15 日間予約されるため、
-//     通しでは --with-objects のときだけ。検証のみは常に含める。Layout は削除対象にせず、オブジェクトの削除に任せる（最後の 1 つは消せない）
-//   flow: Flow。API で削除できない場合があるため、検証のみと --cleanup（リポジトリのファイルの削除）だけ。削除対象には含めない
-//   labels: CustomLabels。develop に、サンプル以外のラベルを含む labels のファイルがあれば含めない（上書きして消さないため）
+/**
+ * リリースの仕組みの確認用サンプル（パターン別のコンポーネント）。lib/verify-samples.sh の移し先。
+ * sft project verify --components が、develop の組織に、リリースして、削除する。名前は、すべて SfToolsE2eHello 系（誰も使わない）。
+ * 目的は「種類ごとに書き方（ターゲットファイルの書式・パス・メンバー名）が違っても、リリースの仕組みが動く」ことの確認。
+ *   段階 1（先に削除する）: ApexClass（SfToolsE2eHello・SfToolsE2eHelloTest・SfToolsE2eHelloTriggerTest）・ApexTrigger・LWC（バンドル。
+ *     [files] に .js）・Aura（[members]。LWC と名前空間が同じため別名）・Flow（Draft）・PermissionSet・Layout（名前に空白・ハイフン）・
+ *     EmailTemplate（フォルダ付き・名前に $）・CustomLabels（1 ファイルに複数のメンバー）
+ *   段階 2（段階 1 のあとで削除する）: CustomObject（SfToolsE2eHello__c）・CustomField（Note__c）
+ * 含めるもの（options）:
+ *   objects: オブジェクト系（トリガーとそのテスト・Layout・オブジェクト・項目）。削除したオブジェクトの名前は 15 日間予約されるため、
+ *     通しでは --with-objects のときだけ。検証のみは常に含める。Layout は削除対象にせず、オブジェクトの削除に任せる（最後の 1 つは消せない）
+ *   flow: Flow。API で削除できない場合があるため、検証のみと --cleanup（リポジトリのファイルの削除）だけ。削除対象には含めない
+ *   labels: CustomLabels。develop に、サンプル以外のラベルを含む labels のファイルがあれば含めない（上書きして消さないため）
+ *
+ * @packageDocumentation
+ */
 import { APEX_META, HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST, type VerifySet } from "./verify-gh.ts";
 
 export const SAMPLE_NAME = VERIFY_APEX_HELLO;

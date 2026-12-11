@@ -1,14 +1,18 @@
-// sft doctor: 手元の準備と確認（bin/sf-refresh.sh の移し先。設計 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
-//   1. sf-tools/config/metadata.txt・branches.txt がなければ止める（プロジェクトの破損。生成はしない）
-//   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
-//      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
-//      （シェル版の sf-refresh.sh の check_java_cli --cache と同じ。失敗は記録せず、毎回確認する）。sf は、シェル版と同じく毎回確かめる
-//   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がなければ、入れない）
-//   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
-//      main・detached HEAD では、release/<ブランチ>/ を作らない
-//   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
-// なくしたもの（設計 2.4.1）: ~/sf-tools の git pull（版の固定）・24 時間ごとの裏の sf-update-cli.sh（自動の更新はしない）。
-// 未了: コピー元（config/install/release/）を npm の公開物に入れる（公開の直前）
+/**
+ * sft doctor: 手元の準備と確認（bin/sf-refresh.sh の移し先。設計 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
+ *   1. sf-tools/config/metadata.txt・branches.txt がなければ止める（プロジェクトの破損。生成はしない）
+ *   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
+ *      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
+ *      （シェル版の sf-refresh.sh の check_java_cli --cache と同じ。失敗は記録せず、毎回確認する）。sf は、シェル版と同じく毎回確かめる
+ *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がなければ、入れない）
+ *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
+ *      main・detached HEAD では、release/<ブランチ>/ を作らない
+ *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
+ * なくしたもの（設計 2.4.1）: ~/sf-tools の git pull（版の固定）・24 時間ごとの裏の sf-update-cli.sh（自動の更新はしない）。
+ * 未了: コピー元（config/install/release/）を npm の公開物に入れる（公開の直前）
+ *
+ * @packageDocumentation
+ */
 import { HOOK_ENTRY, hookScript, runHookInstall } from "../project/hook-install.ts";
 import type { Toolbox } from "./toolbox.ts";
 

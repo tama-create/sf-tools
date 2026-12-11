@@ -1,10 +1,14 @@
-// 今いる場所の Git の作業ツリーの中で、sf-tools の版を固定したプロジェクトを探して、事実を集める（doc/design/rebuild-design.md 4.2）。
-// 版を固定したプロジェクト = sf-tools/package.json の依存の欄に @tama-create/sf-tools がある。
-// 探すのは、今いる場所から、作業ツリーの一番上まで。それより上は見ない（上の階層に置かれたファイルを、確認なしで実行しないため）。
-//   一番上は git に聞く（.git という名前があるだけでは信じない。ほかの利用者が持つリポジトリは、git の safe.directory の確認で
-//   失敗する）。git の中でなければ固定なし。git に聞けない・ほかの理由で失敗するときは、例外にして止める。
-//   上のどこにも固定の指定がなければ、git は呼ばない（上の階層のファイルは、指定があるかを見るだけで、使わない）
-// 今のシェル版の force-* は sf-tools/ に package.json がないので、固定なしになる
+/**
+ * 今いる場所の Git の作業ツリーの中で、sf-tools の版を固定したプロジェクトを探して、事実を集める（doc/design/rebuild-design.md 4.2）。
+ * 版を固定したプロジェクト = sf-tools/package.json の依存の欄に \@tama-create/sf-tools がある。
+ * 探すのは、今いる場所から、作業ツリーの一番上まで。それより上は見ない（上の階層に置かれたファイルを、確認なしで実行しないため）。
+ *   一番上は git に聞く（.git という名前があるだけでは信じない。ほかの利用者が持つリポジトリは、git の safe.directory の確認で
+ *   失敗する）。git の中でなければ固定なし。git に聞けない・ほかの理由で失敗するときは、例外にして止める。
+ *   上のどこにも固定の指定がなければ、git は呼ばない（上の階層のファイルは、指定があるかを見るだけで、使わない）
+ * 今のシェル版の force-* は sf-tools/ に package.json がないので、固定なしになる
+ *
+ * @packageDocumentation
+ */
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { type Declared, PACKAGE_NAME, type PinFacts } from "../core/shared/delegate.ts";

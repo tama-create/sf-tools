@@ -31,6 +31,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check --error-on-warnings",
     "format": "prettier --write \"{src,tests,tools,bin,lib}/**/*.{ts,js}\" && biome check --write",
+    "docs:api": "npm --prefix typedoc install --no-audit --no-fund && npm --prefix typedoc run build",
     "format:check": "prettier --check \"{src,tests,tools,bin,lib}/**/*.{ts,js}\"",
     "test": "node --test --test-timeout=120000 \"tests/ts/**/*.test.ts\"",
     "check": "npm run typecheck && npm run format:check && npm run lint && npm run build && npm run test",

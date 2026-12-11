@@ -1,10 +1,14 @@
-// sft ci check-branch: wf-validate の「対象ファイル確認」ジョブの中身。templates/.github/workflows/wf-validate.yml の
-// 該当ステップ（tier-switch v1 と、デプロイ対象ファイルの確認）の移し先（doc/design/rebuild-design.md 4.6・11.2 の段階 2）。
-// 入力は環境変数 HEAD_REF（PR の元のブランチ）・BASE_REF（マージ先）。結果は GITHUB_OUTPUT に skip=true|false で書く。
-// wf-release の「リリース対象確認」も、同じ手順を使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
-// （と GH_TOKEN）があれば、対象が空で skip=true のとき、PR が変えるファイルに版・ワークフロー（sf-tools/package.json・
-// package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の「印だけ付ける」ジョブが使う。設計 4.3）。
-// 終了コード: 0 = 判定できた（skip の値を見る）／ 1 = main を取得できない（段階が分からないまま進めない）
+/**
+ * sft ci check-branch: wf-validate の「対象ファイル確認」ジョブの中身。templates/.github/workflows/wf-validate.yml の
+ * 該当ステップ（tier-switch v1 と、デプロイ対象ファイルの確認）の移し先（doc/design/rebuild-design.md 4.6・11.2 の段階 2）。
+ * 入力は環境変数 HEAD_REF（PR の元のブランチ）・BASE_REF（マージ先）。結果は GITHUB_OUTPUT に skip=true|false で書く。
+ * wf-release の「リリース対象確認」も、同じ手順を使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
+ * （と GH_TOKEN）があれば、対象が空で skip=true のとき、PR が変えるファイルに版・ワークフロー（sf-tools/package.json・
+ * package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の「印だけ付ける」ジョブが使う。設計 4.3）。
+ * 終了コード: 0 = 判定できた（skip の値を見る）／ 1 = main を取得できない（段階が分からないまま進めない）
+ *
+ * @packageDocumentation
+ */
 
 import type { Toolbox } from "../shared/toolbox.ts";
 import { isToolingPath } from "./promote.ts";

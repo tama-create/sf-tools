@@ -1,5 +1,9 @@
-// git フックの本体（sft hook run pre-commit / pre-push）。シェル版の phases/hook/precommit.sh・prepush.sh の移し先。
-// フックは、凍結した入口を node で呼ぶ数行だけ（doc/design/rebuild-design.md 5.7）。ここが、判断を受け持つ。終了コード 0 以外 = コミット・プッシュを中止する。
+/**
+ * git フックの本体（sft hook run pre-commit / pre-push）。シェル版の phases/hook/precommit.sh・prepush.sh の移し先。
+ * フックは、凍結した入口を node で呼ぶ数行だけ（doc/design/rebuild-design.md 5.7）。ここが、判断を受け持つ。終了コード 0 以外 = コミット・プッシュを中止する。
+ *
+ * @packageDocumentation
+ */
 
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

@@ -1,6 +1,10 @@
-// sft project create の共通の部品: 状態ファイル（admin/.sf-init-XXXX.env）と進捗ファイル（.progress）・Phase に渡すもの・止め方。
-// 状態ファイルの形は、シェル版（phases/init/）と同じ KEY="値" の行（既存の管理者用フォルダを、そのまま続きから使えるように）。
-// 同じキーが何度も出るときは、最後の行の値（シェル版は source で読むため）。
+/**
+ * sft project create の共通の部品: 状態ファイル（admin/.sf-init-XXXX.env）と進捗ファイル（.progress）・Phase に渡すもの・止め方。
+ * 状態ファイルの形は、シェル版（phases/init/）と同じ KEY="値" の行（既存の管理者用フォルダを、そのまま続きから使えるように）。
+ * 同じキーが何度も出るときは、最後の行の値（シェル版は source で読むため）。
+ *
+ * @packageDocumentation
+ */
 import type { Ask } from "../shared/ai-answers.ts";
 import type { DoctorDeps } from "../shared/doctor.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

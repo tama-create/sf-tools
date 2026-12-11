@@ -1,20 +1,24 @@
-// sft log start・stop: 自分のユーザーのデバッグログを取り始める（TraceFlag を作る・延ばす）・止める（消す）。
-// sf-log.sh start（手動の道。phases/log/start.sh の 6 章）・stop（phases/log/stop.sh の 9 章・common.sh の do_cleanup）の移し先。
-// start:
-//   1. 接続先・予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID。別の環境（シェル版の取得役など）が扱っていれば止める
-//   2. AI への送信の注意を表示して確認（log.start。-y で省く）
-//   3. DebugLevel「sf_tools_log_<level>」を名前で探し、あれば上書き・なければ作る（2 つ以上なら止める）
-//   4. 自分のユーザーの TraceFlag: 手元の .state の TRACE_FLAG_ID で、ほかに有効な USER_DEBUG がなければ、延ばす（開始 = 今・期限 = 今から
-//      --hours 時間）。ほかの有効な USER_DEBUG が 2 つ以上なら止める。1 つなら、表示して確認（log.replace。-y で省く）のあと、期限を
-//      「元の期限」と「今から 2 分後」の早いほうに縮め（消さない）、その 1 秒後（過ぎていれば今）から作る。なければ今から作る
-//   5. 組織を切り替えていたら、前の組織の、自分が作った TraceFlag を消す（消せなければ WARNING）
-//   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
-//      組織のログの量を表示し、700MB を超えていれば WARNING
-// stop:
-//   取得役（シェル版）が動いていれば止める（止めない。別の環境のプロセスには触れない）。.state の TRACE_FLAG_ID の TraceFlag を消す
-//   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.owners と .claim（自分の環境のもの）を消す。
-//   DebugLevel・手元のログは消さない
-// 自動の取り始め（sft の起動から）は log-session.ts が、ここの ensureTraceFlag（auto）・recordStart を使う
+/**
+ * sft log start・stop: 自分のユーザーのデバッグログを取り始める（TraceFlag を作る・延ばす）・止める（消す）。
+ * sf-log.sh start（手動の道。phases/log/start.sh の 6 章）・stop（phases/log/stop.sh の 9 章・common.sh の do_cleanup）の移し先。
+ * start:
+ *   1. 接続先・予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID。別の環境（シェル版の取得役など）が扱っていれば止める
+ *   2. AI への送信の注意を表示して確認（log.start。-y で省く）
+ *   3. DebugLevel「sf_tools_log_<level>」を名前で探し、あれば上書き・なければ作る（2 つ以上なら止める）
+ *   4. 自分のユーザーの TraceFlag: 手元の .state の TRACE_FLAG_ID で、ほかに有効な USER_DEBUG がなければ、延ばす（開始 = 今・期限 = 今から
+ *      --hours 時間）。ほかの有効な USER_DEBUG が 2 つ以上なら止める。1 つなら、表示して確認（log.replace。-y で省く）のあと、期限を
+ *      「元の期限」と「今から 2 分後」の早いほうに縮め（消さない）、その 1 秒後（過ぎていれば今）から作る。なければ今から作る
+ *   5. 組織を切り替えていたら、前の組織の、自分が作った TraceFlag を消す（消せなければ WARNING）
+ *   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
+ *      組織のログの量を表示し、700MB を超えていれば WARNING
+ * stop:
+ *   取得役（シェル版）が動いていれば止める（止めない。別の環境のプロセスには触れない）。.state の TRACE_FLAG_ID の TraceFlag を消す
+ *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.owners と .claim（自分の環境のもの）を消す。
+ *   DebugLevel・手元のログは消さない
+ * 自動の取り始め（sft の起動から）は log-session.ts が、ここの ensureTraceFlag（auto）・recordStart を使う
+ *
+ * @packageDocumentation
+ */
 
 import { isReservedOrgAlias } from "../daily/branches.ts";
 import { getTargetOrg, orgLocalReleaseCheck } from "../daily/org.ts";

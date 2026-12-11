@@ -1,4 +1,8 @@
-// sft dryrun: 組織への検証（dry-run）を動かす（シェル版の sf-dryrun.sh の移し先。release に、引数をそのまま渡す。release の既定が検証モード）
+/**
+ * sft dryrun: 組織への検証（dry-run）を動かす（シェル版の sf-dryrun.sh の移し先。release に、引数をそのまま渡す。release の既定が検証モード）
+ *
+ * @packageDocumentation
+ */
 
 import { runRelease } from "../core/daily/release.ts";
 import type { Command } from "../core/shared/command.ts";

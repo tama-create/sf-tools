@@ -1,25 +1,29 @@
-// sft project create: 新しい force-XXXX を GitHub に作り、sf-tools とつなぐまでを進める（管理者向け。bin/sf-project.sh と
-// phases/project/ の args・start・env・finish の移し先。Phase 1〜10 は create-setup.ts・create-connect.ts）。
-// 【使い方】 作業フォルダ（sft job を動かす場所）で sft project create [--owner OWNER] [--project XXXX] [--resume N | --only N]
-// 【流れ】
-//   1. 引数（--only・--resume は 1〜10 の整数だけ）。admin・force-* の中（Git の作業ツリーの一番上が force-* も）では動かさない
-//   2. オーナーと XXXX を決める（引数 → gh のログインの管理者の組織と自分 → 入力。既存の名前は、この作業フォルダの admin に、そのクローンか
-//      状態ファイルがあるときだけ受け付ける）
-//   3. 開始画面（通しの実行は、作るもの・用意するもの・9 つのステップを出して Enter を待つ。--resume N（2 以上）・--only は「続行しますか？」）→
-//      gh の認証ユーザーがオーナー（組織なら有効な管理者）か
-//   4. admin/ を作る（ここから、admin/logs/project-create.log にも記録する: log-box.ts）。admin/force-XXXX が別のリポジトリのクローンなら止める。同時実行のロック（admin/.sf-init-XXXX.lock の中の PID。
-//      PID がもういなければ引き継ぐ）
-//   5. 前回の状態: 進捗が 2〜9 で同じリポジトリなら「続きをやる / 最初から / 中断」。完了済みなら「接続を見る / 動作を確かめる /
-//      最初から / 終了」（状態ファイルが残っていれば、先に後片付け）。完了済みで --resume・--only は止める
-//   6. 新しく始めるとき: クローンの完了の印を 0 にし、状態ファイルを消す
-//   7. Phase を順に動かす（「続きをやる」は Phase 1 を足す）。Phase 2 以降の成功ごとに、進捗（SF_INIT_DONE_PHASE・SF_INIT_DONE_AT・
-//      SF_INIT_SFT_VERSION）を上書きする（--only のときは書かない）。失敗したら、やり直し方を出して止める
-//   8. 後処理（終わりが Phase 10 のとき）: Token の値の行を消す → 最初のメタデータの同期（wf-metasync を起動して待ち、クローンに pull）→
-//      動作の確認を聞く（通しの実行・端末のときだけ）→ admin ブランチにして push → 完了の印を付けて状態ファイルを消す → 完了画面
-// 【シェル版から変えたもの】 ~/sf-tools の最新化（git pull と、自分の動かし直し）はしない。代わりに、進捗に sft の版を書き、版が違う
-//   進捗からは再開しない（doc/design/rebuild-design.md 2.4.2）。Ctrl+C は無効にしない
-// 【終了コード】 0 = 成功（完了済みの画面の「見る」「終了」を含む）/ 1 = 止めた / 20 = AI 操作の確認待ち。完了済みの画面の「動作を確かめる」は、
-//   その終了コード
+/**
+ * sft project create: 新しい force-XXXX を GitHub に作り、sf-tools とつなぐまでを進める（管理者向け。bin/sf-project.sh と
+ * phases/project/ の args・start・env・finish の移し先。Phase 1〜10 は create-setup.ts・create-connect.ts）。
+ * 【使い方】 作業フォルダ（sft job を動かす場所）で sft project create [--owner OWNER] [--project XXXX] [--resume N | --only N]
+ * 【流れ】
+ *   1. 引数（--only・--resume は 1〜10 の整数だけ）。admin・force-* の中（Git の作業ツリーの一番上が force-* も）では動かさない
+ *   2. オーナーと XXXX を決める（引数 → gh のログインの管理者の組織と自分 → 入力。既存の名前は、この作業フォルダの admin に、そのクローンか
+ *      状態ファイルがあるときだけ受け付ける）
+ *   3. 開始画面（通しの実行は、作るもの・用意するもの・9 つのステップを出して Enter を待つ。--resume N（2 以上）・--only は「続行しますか？」）→
+ *      gh の認証ユーザーがオーナー（組織なら有効な管理者）か
+ *   4. admin/ を作る（ここから、admin/logs/project-create.log にも記録する: log-box.ts）。admin/force-XXXX が別のリポジトリのクローンなら止める。同時実行のロック（admin/.sf-init-XXXX.lock の中の PID。
+ *      PID がもういなければ引き継ぐ）
+ *   5. 前回の状態: 進捗が 2〜9 で同じリポジトリなら「続きをやる / 最初から / 中断」。完了済みなら「接続を見る / 動作を確かめる /
+ *      最初から / 終了」（状態ファイルが残っていれば、先に後片付け）。完了済みで --resume・--only は止める
+ *   6. 新しく始めるとき: クローンの完了の印を 0 にし、状態ファイルを消す
+ *   7. Phase を順に動かす（「続きをやる」は Phase 1 を足す）。Phase 2 以降の成功ごとに、進捗（SF_INIT_DONE_PHASE・SF_INIT_DONE_AT・
+ *      SF_INIT_SFT_VERSION）を上書きする（--only のときは書かない）。失敗したら、やり直し方を出して止める
+ *   8. 後処理（終わりが Phase 10 のとき）: Token の値の行を消す → 最初のメタデータの同期（wf-metasync を起動して待ち、クローンに pull）→
+ *      動作の確認を聞く（通しの実行・端末のときだけ）→ admin ブランチにして push → 完了の印を付けて状態ファイルを消す → 完了画面
+ * 【シェル版から変えたもの】 ~/sf-tools の最新化（git pull と、自分の動かし直し）はしない。代わりに、進捗に sft の版を書き、版が違う
+ *   進捗からは再開しない（doc/design/rebuild-design.md 2.4.2）。Ctrl+C は無効にしない
+ * 【終了コード】 0 = 成功（完了済みの画面の「見る」「終了」を含む）/ 1 = 止めた / 20 = AI 操作の確認待ち。完了済みの画面の「動作を確かめる」は、
+ *   その終了コード
+ *
+ * @packageDocumentation
+ */
 
 import { redactedOrigin } from "../daily/origin.ts";
 import { fileLoggedBox } from "../log/log-box.ts";

@@ -1,6 +1,10 @@
-// sft deploy: 現在の開発物を、接続先の組織へ強制リリースする（シェル版の sf-deploy.sh の移し先。release --release --force のラッパー）。
-// 個人用の Sandbox / Developer Edition / Scratch Org への強制リリース用。共有環境（予約名）と本番の拒否は、確認より前に行い、緩めない。
-// AI 操作（SF_TOOLS_AI=1）の質問の名前は deploy.force。終了コード: 中断 1・確認待ち 20・それ以外は release のもの
+/**
+ * sft deploy: 現在の開発物を、接続先の組織へ強制リリースする（シェル版の sf-deploy.sh の移し先。release --release --force のラッパー）。
+ * 個人用の Sandbox / Developer Edition / Scratch Org への強制リリース用。共有環境（予約名）と本番の拒否は、確認より前に行い、緩めない。
+ * AI 操作（SF_TOOLS_AI=1）の質問の名前は deploy.force。終了コード: 中断 1・確認待ち 20・それ以外は release のもの
+ *
+ * @packageDocumentation
+ */
 
 import type { Ask } from "../shared/ai-answers.ts";
 import { EXIT } from "../shared/exit-codes.ts";

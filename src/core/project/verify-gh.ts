@@ -1,10 +1,14 @@
-// リポジトリの検証（sft project verify）の部品: GitHub での PR・ワークフローの実行の待ちと読み取り・API でのブランチとファイルの操作・
-// Hello World の Apex の本文。lib/verify-common.sh の移し先（e2e（tests/e2e）は、シェル版を使い続ける）。
-// どのリポジトリを操作してよいかの安全ガードは、呼ぶ側が行う。gh の失敗は、戻り値（null・false・空）で返す（例外にしない）。
-// 環境変数（任意。シェル版と同じ名前と既定値）:
-//   VERIFY_GH_TIMEOUT（gh 1 回の上限の秒。120）・VERIFY_POLL_SEC（間隔の秒。5）・VERIFY_WF_TIMEOUT（完了を待つ上限の秒。1200）・
-//   VERIFY_RUN_FIND_TRIES（起動を待つ回数。24）・VERIFY_CONCLUSION_TRIES（結果の読み直しの回数。6）・VERIFY_LOG_TRIES（ログの読み直し。12）・
-//   VERIFY_DISPATCH_TRIES（手動起動・その実行の検索の回数。12）。E2E_ の名前（DISPATCH 以外）も読む
+/**
+ * リポジトリの検証（sft project verify）の部品: GitHub での PR・ワークフローの実行の待ちと読み取り・API でのブランチとファイルの操作・
+ * Hello World の Apex の本文。lib/verify-common.sh の移し先（e2e（tests/e2e）は、シェル版を使い続ける）。
+ * どのリポジトリを操作してよいかの安全ガードは、呼ぶ側が行う。gh の失敗は、戻り値（null・false・空）で返す（例外にしない）。
+ * 環境変数（任意。シェル版と同じ名前と既定値）:
+ *   VERIFY_GH_TIMEOUT（gh 1 回の上限の秒。120）・VERIFY_POLL_SEC（間隔の秒。5）・VERIFY_WF_TIMEOUT（完了を待つ上限の秒。1200）・
+ *   VERIFY_RUN_FIND_TRIES（起動を待つ回数。24）・VERIFY_CONCLUSION_TRIES（結果の読み直しの回数。6）・VERIFY_LOG_TRIES（ログの読み直し。12）・
+ *   VERIFY_DISPATCH_TRIES（手動起動・その実行の検索の回数。12）。E2E_ の名前（DISPATCH 以外）も読む
+ *
+ * @packageDocumentation
+ */
 import type { Toolbox } from "../shared/toolbox.ts";
 
 export const VERIFY_APEX_HELLO = "SfToolsE2eHello";

@@ -1,5 +1,9 @@
-// sft release: ターゲットファイルから、組織へ検証（既定）またはリリースする（Actions の wf-release・wf-validate と、sft deploy・dryrun が呼ぶ内部のコマンド）。
-// 本体と安全ガードは src/core/daily/release.ts
+/**
+ * sft release: ターゲットファイルから、組織へ検証（既定）またはリリースする（Actions の wf-release・wf-validate と、sft deploy・dryrun が呼ぶ内部のコマンド）。
+ * 本体と安全ガードは src/core/daily/release.ts
+ *
+ * @packageDocumentation
+ */
 
 import { runRelease } from "../core/daily/release.ts";
 import type { Command } from "../core/shared/command.ts";

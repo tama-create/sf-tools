@@ -1,19 +1,23 @@
-// 取得役: ランチャーが開いているあいだ、同じプロセスの中で、デバッグログを組織から取り続ける（設計 6.3。別のプロセスを起こさない）。
-// sf-log.sh collect（phases/log/collect.sh の 9c 章）の移し先。
-//   1. 印（logs/apex/.collector: PID・STARTED・ORG・RUNTIME=node・HEARTBEAT）と名乗り（.claim）を、手元の状態のロックの中で書く。
-//      別の環境（シェル版）が扱っていれば・同じ組織の node の取得役が生きていれば、動かない
-//   2. 5 秒ごとに目を覚まし、次を繰り返す（collectorStep）:
-//      a. 生きている合図（30 秒ごとに HEARTBEAT・.claim の AT）
-//      b. 止まる: 停止の依頼（requests/stop）・印の入れ替わり（PID が自分でない）・12 時間
-//      c. 取得（間隔（SF_LOG_INTERVAL。既定 180 秒）が来た・pull の依頼（requests/pull.<ID>）がある・前回の取り残しがある）:
-//         取得のロック（.fetch.lock）を 1 回だけ試し、取れたら 1 回の取得（log-pull.ts の fetchRound）。追いついたら拾い直し。
-//         取得の前に集めた依頼に、done.<ID>（RESULT=ok / error）で応える。失敗は、間隔を倍に（最大 600 秒）
-//      d. 自分の TraceFlag が、まだ自分のものか（なくなった・別の sf-tools の有効な TraceFlag に引き継がれた）を確かめ、
-//         残りが 60 分未満なら、今から 2 時間に延ばす
-//      e. 5 分より古い依頼・応答（AT で判断）を消す
-//   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（TraceFlag は消さない。消すのは、ランチャーの終わり（leave））
-// sf の更新（sft update-cli・sf-update-cli.sh）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない。シェル版と同じ）。
-// 持ち主の一覧（.owners）の見張りはしない（sft と同じプロセスの中で動き、sft が終われば一緒に終わる。持ち主の出入りは log-session.ts）
+/**
+ * 取得役: ランチャーが開いているあいだ、同じプロセスの中で、デバッグログを組織から取り続ける（設計 6.3。別のプロセスを起こさない）。
+ * sf-log.sh collect（phases/log/collect.sh の 9c 章）の移し先。
+ *   1. 印（logs/apex/.collector: PID・STARTED・ORG・RUNTIME=node・HEARTBEAT）と名乗り（.claim）を、手元の状態のロックの中で書く。
+ *      別の環境（シェル版）が扱っていれば・同じ組織の node の取得役が生きていれば、動かない
+ *   2. 5 秒ごとに目を覚まし、次を繰り返す（collectorStep）:
+ *      a. 生きている合図（30 秒ごとに HEARTBEAT・.claim の AT）
+ *      b. 止まる: 停止の依頼（requests/stop）・印の入れ替わり（PID が自分でない）・12 時間
+ *      c. 取得（間隔（SF_LOG_INTERVAL。既定 180 秒）が来た・pull の依頼（requests/pull.<ID>）がある・前回の取り残しがある）:
+ *         取得のロック（.fetch.lock）を 1 回だけ試し、取れたら 1 回の取得（log-pull.ts の fetchRound）。追いついたら拾い直し。
+ *         取得の前に集めた依頼に、done.<ID>（RESULT=ok / error）で応える。失敗は、間隔を倍に（最大 600 秒）
+ *      d. 自分の TraceFlag が、まだ自分のものか（なくなった・別の sf-tools の有効な TraceFlag に引き継がれた）を確かめ、
+ *         残りが 60 分未満なら、今から 2 時間に延ばす
+ *      e. 5 分より古い依頼・応答（AT で判断）を消す
+ *   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（TraceFlag は消さない。消すのは、ランチャーの終わり（leave））
+ * sf の更新（sft update-cli・sf-update-cli.sh）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない。シェル版と同じ）。
+ * 持ち主の一覧（.owners）の見張りはしない（sft と同じプロセスの中で動き、sft が終われば一緒に終わる。持ち主の出入りは log-session.ts）
+ *
+ * @packageDocumentation
+ */
 
 import type { Toolbox } from "../shared/toolbox.ts";
 import {

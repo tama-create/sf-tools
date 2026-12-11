@@ -1,10 +1,14 @@
-// sft pr: 次の段階へ PR を出す（出し先を確かめる。シェル版の sf-pr.sh の移し先）。
-// 判断は、一方通行のリリースの確認（promote-check --plan。doc/design/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
-// --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。
-// --auto: sft push の最後に呼ぶ。出し先は判定のとおり。題名は作業ブランチ名・本文はコミットの一覧で、gh で作る（gh が使えなければ、従来どおりブラウザで PR 作成画面を開く）。
-//   レビュアーは、sf-tools/config/reviewers.txt（1 行に 1 人の GitHub ユーザー名・# はコメント）があれば作成後に付ける（付けられなくても PR は残す）。なければ指定しない（CODEOWNERS があれば GitHub が自動で指定する）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす。速くするため、R2 の確認は省く = promote-check --quick）。
-// 対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるときは、PR を勧めない（--create はエラー）。
-// 終了コード: 0 = 正常／ 1 = エラー（決まりを破っている・判断できない・中断など）／ 20 = 確認待ち（AI 操作で、pr.create の答えがない）
+/**
+ * sft pr: 次の段階へ PR を出す（出し先を確かめる。シェル版の sf-pr.sh の移し先）。
+ * 判断は、一方通行のリリースの確認（promote-check --plan。doc/design/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
+ * --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。
+ * --auto: sft push の最後に呼ぶ。出し先は判定のとおり。題名は作業ブランチ名・本文はコミットの一覧で、gh で作る（gh が使えなければ、従来どおりブラウザで PR 作成画面を開く）。
+ *   レビュアーは、sf-tools/config/reviewers.txt（1 行に 1 人の GitHub ユーザー名・# はコメント）があれば作成後に付ける（付けられなくても PR は残す）。なければ指定しない（CODEOWNERS があれば GitHub が自動で指定する）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす。速くするため、R2 の確認は省く = promote-check --quick）。
+ * 対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるときは、PR を勧めない（--create はエラー）。
+ * 終了コード: 0 = 正常／ 1 = エラー（決まりを破っている・判断できない・中断など）／ 20 = 確認待ち（AI 操作で、pr.create の答えがない）
+ *
+ * @packageDocumentation
+ */
 
 import { type PromoteDeps, runPromoteCheck } from "../ci/promote-check.ts";
 import type { Ask } from "../shared/ai-answers.ts";

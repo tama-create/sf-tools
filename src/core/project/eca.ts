@@ -1,16 +1,20 @@
-// 外部クライアントアプリ（ECA）を自動で作り、JWT の認証情報を GitHub に登録する（phases/init/init-common.sh の generate_eca_metadata・
-// register_jwt_secret_eca の移し先）。sft project の reconnect・add-tier・create（create-connect.ts の Phase 10）が使う。
-// 流れ（registerJwtSecretEca）:
-//   1. ログイン先の URL を選ぶ（login-url.ts。SF_INIT_LOGIN_URL_<接尾辞> があれば聞かない）
-//   2. 一時エイリアス sf-tools-<接尾辞> を外してから、sf org login web（ブラウザ。失敗・時間切れは止める）
-//   3. ユーザー名 → 組織の種類（本番と、種類を判定できない組織は main にしかつながない。アプリを作る前に確かめる）→ プロファイル名
-//   4. メタデータ（5 ファイルと sfdx-project.json）を一時フォルダに作り、sf project deploy start でアプリを作る
-//   5. sf project retrieve start でコンシューマー鍵を取る（値は画面・ログに出さない）。一時フォルダを消し、一時エイリアスを外す
-//      （3〜5 の失敗でも、一時エイリアスと一時フォルダは、外して・消してから止める）
-//   6. JWT の接続テスト（一時的なホームの中。反映待ちのため SF_INIT_JWT_RETRIES 回（既定 20）・SF_INIT_JWT_INTERVAL 秒（既定 30）ごと）。
-//      最後まで失敗したら、テストを飛ばして登録だけするかを聞く（いいえは止める。アプリは組織に残る）
-//   7. SF_CONSUMER_KEY_<接尾辞>（Secret。標準入力で渡す）・SF_USERNAME_<接尾辞>・SF_INSTANCE_URL_<接尾辞>（Variable）を、この順に登録し、
-//      組織の情報（SF_ORG_ID・NAME・KIND・CHECKED。読めたときだけ）を保存する
+/**
+ * 外部クライアントアプリ（ECA）を自動で作り、JWT の認証情報を GitHub に登録する（phases/init/init-common.sh の generate_eca_metadata・
+ * register_jwt_secret_eca の移し先）。sft project の reconnect・add-tier・create（create-connect.ts の Phase 10）が使う。
+ * 流れ（registerJwtSecretEca）:
+ *   1. ログイン先の URL を選ぶ（login-url.ts。SF_INIT_LOGIN_URL_<接尾辞> があれば聞かない）
+ *   2. 一時エイリアス sf-tools-<接尾辞> を外してから、sf org login web（ブラウザ。失敗・時間切れは止める）
+ *   3. ユーザー名 → 組織の種類（本番と、種類を判定できない組織は main にしかつながない。アプリを作る前に確かめる）→ プロファイル名
+ *   4. メタデータ（5 ファイルと sfdx-project.json）を一時フォルダに作り、sf project deploy start でアプリを作る
+ *   5. sf project retrieve start でコンシューマー鍵を取る（値は画面・ログに出さない）。一時フォルダを消し、一時エイリアスを外す
+ *      （3〜5 の失敗でも、一時エイリアスと一時フォルダは、外して・消してから止める）
+ *   6. JWT の接続テスト（一時的なホームの中。反映待ちのため SF_INIT_JWT_RETRIES 回（既定 20）・SF_INIT_JWT_INTERVAL 秒（既定 30）ごと）。
+ *      最後まで失敗したら、テストを飛ばして登録だけするかを聞く（いいえは止める。アプリは組織に残る）
+ *   7. SF_CONSUMER_KEY_<接尾辞>（Secret。標準入力で渡す）・SF_USERNAME_<接尾辞>・SF_INSTANCE_URL_<接尾辞>（Variable）を、この順に登録し、
+ *      組織の情報（SF_ORG_ID・NAME・KIND・CHECKED。読めたときだけ）を保存する
+ *
+ * @packageDocumentation
+ */
 
 import { type OrgInfo, orgKind, parseOrgInfo } from "../daily/org.ts";
 import type { Ask } from "../shared/ai-answers.ts";

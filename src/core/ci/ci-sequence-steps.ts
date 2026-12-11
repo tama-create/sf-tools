@@ -1,8 +1,12 @@
-// wf-sequence.yml の中のシェルの移し先（sft ci sequence-branch・sequence-check・slack-sequence・sequence-comment）。
-// 入力は環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
-// 結果は GITHUB_OUTPUT に書く（なければ、画面に出す）。
-// sequence-branch は、対象が空でも、環境ブランチと、版・ワークフローを変える PR（REPOSITORY・PR_NUMBER で変更の一覧を読む。読めなければ素通りさせない）は、
-// 順序チェックを行う（skip=false。設計 4.3 の R1）
+/**
+ * wf-sequence.yml の中のシェルの移し先（sft ci sequence-branch・sequence-check・slack-sequence・sequence-comment）。
+ * 入力は環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
+ * 結果は GITHUB_OUTPUT に書く（なければ、画面に出す）。
+ * sequence-branch は、対象が空でも、環境ブランチと、版・ワークフローを変える PR（REPOSITORY・PR_NUMBER で変更の一覧を読む。読めなければ素通りさせない）は、
+ * 順序チェックを行う（skip=false。設計 4.3 の R1）
+ *
+ * @packageDocumentation
+ */
 
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

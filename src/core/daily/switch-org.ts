@@ -1,7 +1,11 @@
-// sft switch-org: 接続する組織を切り替える（bin/sf-switch-org.sh の移し先）。
-// 手元の接続設定（.sf/config.json・.sfdx/sfdx-config.json）を退避してから消し、ログインからやり直させる（deps.relogin）。
-// やり直しが失敗し、新しい設定が書かれていなければ、退避した元の設定を戻す（設定がないまま終わらないため）。
-// ログインのやり直しの本体は、sft の起動の準備と同じ loginOrg（src/core/daily/start.ts。エイリアスの入力から）
+/**
+ * sft switch-org: 接続する組織を切り替える（bin/sf-switch-org.sh の移し先）。
+ * 手元の接続設定（.sf/config.json・.sfdx/sfdx-config.json）を退避してから消し、ログインからやり直させる（deps.relogin）。
+ * やり直しが失敗し、新しい設定が書かれていなければ、退避した元の設定を戻す（設定がないまま終わらないため）。
+ * ログインのやり直しの本体は、sft の起動の準備と同じ loginOrg（src/core/daily/start.ts。エイリアスの入力から）
+ *
+ * @packageDocumentation
+ */
 import type { Toolbox } from "../shared/toolbox.ts";
 
 export type SwitchOrgDeps = {

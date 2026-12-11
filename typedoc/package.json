@@ -1,0 +1,12 @@
+{
+    "name": "sf-tools-typedoc",
+    "private": true,
+    "description": "API リファレンス（TSDoc → HTML）を作るための、独立した環境。本体は TypeScript 7 で、TypeDoc は 6.0 までしか対応していないため、ここに分けてある（公開物には含まれない）",
+    "scripts": {
+        "build": "typedoc"
+    },
+    "devDependencies": {
+        "typedoc": "0.28.20",
+        "typescript": "6.0.3"
+    }
+}

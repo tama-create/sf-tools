@@ -1,5 +1,9 @@
-// 可否の表（config/metadata-capability.txt）を読む。場所は、環境変数 SF_CHECK_CAPABILITY_FILE か、パッケージの config/。
-// 表のファイルがなければ null（可否の確認をしない。シェル版の sf-check.sh と同じ）
+/**
+ * 可否の表（config/metadata-capability.txt）を読む。場所は、環境変数 SF_CHECK_CAPABILITY_FILE か、パッケージの config/。
+ * 表のファイルがなければ null（可否の確認をしない。シェル版の sf-check.sh と同じ）
+ *
+ * @packageDocumentation
+ */
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type CapabilityRow, parseCapabilityTable } from "../core/daily/metadata-types.ts";

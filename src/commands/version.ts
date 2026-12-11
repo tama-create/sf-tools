@@ -1,4 +1,8 @@
-// sft version: 版を表示する
+/**
+ * sft version: 版を表示する
+ *
+ * @packageDocumentation
+ */
 import type { Command } from "../core/shared/command.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";
 import { readVersion } from "../io/package-version.ts";

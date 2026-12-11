@@ -1,9 +1,13 @@
-// package.xml 形式のマニフェストの統合と比較。シェル版の lib/package-xml.sh（merge_package_xml・manifest_overlap・
-// manifest_missing_in_org・manifest_drop_pairs）の移し先（doc/design/rebuild-design.md 11.2 の段階 1）。
-// core は Node 専用の機能を使わない（3.4）ので、ファイルは読まず、XML の文字列を受け取る。
-// 読み方はシェル版と同じ「行ごと」: 各 <types> の <members> を、次の <name> の種類のものとする
-// （sf が生成する形が前提。<name> が <members> より前にある XML は、正しく読めない）。
-// 並び順は LC_ALL=C の sort -u と同じ（UTF-8 のバイト順。JS の既定の UTF-16 順とは、日本語の名前で食い違う）
+/**
+ * package.xml 形式のマニフェストの統合と比較。シェル版の lib/package-xml.sh（merge_package_xml・manifest_overlap・
+ * manifest_missing_in_org・manifest_drop_pairs）の移し先（doc/design/rebuild-design.md 11.2 の段階 1）。
+ * core は Node 専用の機能を使わない（3.4）ので、ファイルは読まず、XML の文字列を受け取る。
+ * 読み方はシェル版と同じ「行ごと」: 各 <types> の <members> を、次の <name> の種類のものとする
+ * （sf が生成する形が前提。<name> が <members> より前にある XML は、正しく読めない）。
+ * 並び順は LC_ALL=C の sort -u と同じ（UTF-8 のバイト順。JS の既定の UTF-16 順とは、日本語の名前で食い違う）
+ *
+ * @packageDocumentation
+ */
 
 const MEMBERS = /<members>/;
 const NAME = /<name>/;

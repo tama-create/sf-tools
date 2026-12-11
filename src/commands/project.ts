@@ -1,7 +1,11 @@
-// sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/project/update-workflows.ts）・
-// update-secret（src/core/project/update-secret.ts）・status（src/core/project/project-status.ts）・verify（src/core/project/project-verify.ts）・
-// reconnect（src/core/project/project-reconnect.ts）・add-tier・remove-tier（src/core/project/project-tier.ts）・create（src/core/project/project-create.ts）。
-// upgrade は、sft の版の固定を上げる（package.json・ロックの書き換えまで。ワークフローは update-workflows）
+/**
+ * sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/project/update-workflows.ts）・
+ * update-secret（src/core/project/update-secret.ts）・status（src/core/project/project-status.ts）・verify（src/core/project/project-verify.ts）・
+ * reconnect（src/core/project/project-reconnect.ts）・add-tier・remove-tier（src/core/project/project-tier.ts）・create（src/core/project/project-create.ts）。
+ * upgrade は、sft の版の固定を上げる（package.json・ロックの書き換えまで。ワークフローは update-workflows）
+ *
+ * @packageDocumentation
+ */
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileLoggedBox } from "../core/log/log-box.ts";

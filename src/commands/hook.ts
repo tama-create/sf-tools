@@ -1,5 +1,9 @@
-// sft hook run <pre-commit|pre-push>: git フックの本体。フック（.git/hooks/）は、これを node で呼ぶだけ。本体は src/core/daily/hook.ts
-// sft hook install / remove: フックの入れ替え（src/core/project/hook-install.ts）
+/**
+ * sft hook run <pre-commit|pre-push>: git フックの本体。フック（.git/hooks/）は、これを node で呼ぶだけ。本体は src/core/daily/hook.ts
+ * sft hook install / remove: フックの入れ替え（src/core/project/hook-install.ts）
+ *
+ * @packageDocumentation
+ */
 
 import { runPreCommit, runPrePush } from "../core/daily/hook.ts";
 import { hookVersionProblem, runHookInstall, runHookRemove } from "../core/project/hook-install.ts";

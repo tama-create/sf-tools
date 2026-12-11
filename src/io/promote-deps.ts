@@ -1,4 +1,8 @@
-// promote-check の外の部品の本物（一時フォルダ・マニフェストの作成）。テストは、偽物を渡す（src/core/ci/promote-check.ts）
+/**
+ * promote-check の外の部品の本物（一時フォルダ・マニフェストの作成）。テストは、偽物を渡す（src/core/ci/promote-check.ts）
+ *
+ * @packageDocumentation
+ */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

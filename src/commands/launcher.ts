@@ -1,6 +1,10 @@
-// sft（引数なし・force-* の中）: ランチャーを開く（本体は src/ui/launcher.ts）。サブコマンドの表の 1 行ではなく、表から項目を作る側。
-// 項目: menu を持つコマンドを order の順に並べる。VS Code のターミナル（TERM_PROGRAM=vscode）では、切り替えの組（group 2）を出さない。
-// 裏の判定（sft pr --status）は、同じプロセスの中で、画面に何も出さず・入力を受けずに動かす（別のプロセスを起こさない: 6.3）
+/**
+ * sft（引数なし・force-* の中）: ランチャーを開く（本体は src/ui/launcher.ts）。サブコマンドの表の 1 行ではなく、表から項目を作る側。
+ * 項目: menu を持つコマンドを order の順に並べる。VS Code のターミナル（TERM_PROGRAM=vscode）では、切り替えの組（group 2）を出さない。
+ * 裏の判定（sft pr --status）は、同じプロセスの中で、画面に何も出さず・入力を受けずに動かす（別のプロセスを起こさない: 6.3）
+ *
+ * @packageDocumentation
+ */
 import { basename } from "node:path";
 import type { Command } from "../core/shared/command.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";

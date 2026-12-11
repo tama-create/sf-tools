@@ -1,22 +1,26 @@
-// tools/docs-stamp.ts - コードの冒頭コメントと、文書の「見直しの印（スタンプ）」を管理する
-// シェル版の tests/docs-stamp.sh の移し先（段階 6 の H。doc/stage6-plan.md）。
-// 3 階層の文書（doc/doc-style.md）で、階層 1（コードの冒頭コメント）が変わったのに、それに基づく文書（階層 2・3）が見直されないまま
-// 残ることを、検出するための道具。文書を自動で書き換えることは、しない（検出だけ）。
-//
-// 【仕組み】
-//   doc/doc-stamps.txt に、「どの文書が、どのコードの冒頭コメントに基づくか」と、見直した時点の冒頭コメントのチェックサムを、1 行ずつ書く。
-//   書式: 文書 | コード | チェックサム | 見直した時点のコミット   （チェックサムが - なら、まだ見直していない）
-//   冒頭コメントは、ファイルの先頭から続く // の行（最初に // でない行が出るまで）。
-//
-// 【使い方】
-//   node tools/docs-stamp.ts --check               # 印が合っているかを調べる（問題があれば一覧を出して終了コード 1）
-//   node tools/docs-stamp.ts --list                # 印の一覧を表示する
-//   node tools/docs-stamp.ts --diff <文書>         # その文書の基になるコードの、前回の見直しからの変更（git diff の // の行）
-//   node tools/docs-stamp.ts --update <文書> [<コード>]   # 文書を読み直したあとで、印を付け直す
-//
-// 【補足】
-//   ・src/commands/ の .ts（index.ts を除く）が、1 つも文書の基になっていないとき、--check は失敗する（新しいコマンドの文書を忘れないため）
-//   ・--update は「文書を読み直して、必要な修正をした」という意味。<コード> を付けると、その 1 本の印だけを付け直す
+/**
+ * tools/docs-stamp.ts - コードの冒頭コメントと、文書の「見直しの印（スタンプ）」を管理する
+ * シェル版の tests/docs-stamp.sh の移し先（段階 6 の H。doc/stage6-plan.md）。
+ * 3 階層の文書（doc/doc-style.md）で、階層 1（コードの冒頭コメント）が変わったのに、それに基づく文書（階層 2・3）が見直されないまま
+ * 残ることを、検出するための道具。文書を自動で書き換えることは、しない（検出だけ）。
+ *
+ * 【仕組み】
+ *   doc/doc-stamps.txt に、「どの文書が、どのコードの冒頭コメントに基づくか」と、見直した時点の冒頭コメントのチェックサムを、1 行ずつ書く。
+ *   書式: 文書 | コード | チェックサム | 見直した時点のコミット   （チェックサムが - なら、まだ見直していない）
+ *   冒頭コメントは、ファイルの先頭の TSDoc（`@packageDocumentation` の付いたブロック）。古い形（先頭から続く // の行）も、同じ本文として読む。
+ *
+ * 【使い方】
+ *   node tools/docs-stamp.ts --check               # 印が合っているかを調べる（問題があれば一覧を出して終了コード 1）
+ *   node tools/docs-stamp.ts --list                # 印の一覧を表示する
+ *   node tools/docs-stamp.ts --diff <文書>         # その文書の基になるコードの、前回の見直しからの変更（git diff のコメントの行）
+ *   node tools/docs-stamp.ts --update <文書> [<コード>]   # 文書を読み直したあとで、印を付け直す
+ *
+ * 【補足】
+ *   ・src/commands/ の .ts（index.ts を除く）が、1 つも文書の基になっていないとき、--check は失敗する（新しいコマンドの文書を忘れないため）
+ *   ・--update は「文書を読み直して、必要な修正をした」という意味。<コード> を付けると、その 1 本の印だけを付け直す
+ *
+ * @packageDocumentation
+ */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,13 +31,38 @@ export const STAMPS_FILE = "doc/doc-stamps.txt";
 
 export type Row = { doc: string; code: string; stamp: string; commit: string };
 
-/** ファイルの先頭から続く // の行（冒頭コメント） */
+/**
+ * 冒頭コメントの本文（印のチェックサムの対象）。次の 2 つの形を、同じ本文として読む。
+ *
+ * - TSDoc: ファイルの先頭の `/** ... @packageDocumentation *\/`（Markdown の記号と衝突する `@`・`[`・`]` は `\@`・`\[`・`\]`、`*\/` は `*\\/` と書いてあるので、戻す）
+ * - 古い形: ファイルの先頭から続く `//` の行
+ *
+ * 先頭の `#!` の行と `"use strict";` の行は飛ばす。本文は、行頭の飾り（`//`・` * `）を除いた行を、改行でつないだもの
+ */
 export function headerOf(text: string): string {
+    const lines = text.replace(/\r/g, "").split("\n");
+    let i = 0;
+    if (lines[i]?.startsWith("#!")) i++;
+    if (lines[i]?.trim() === '"use strict";') i++;
     const out: string[] = [];
-    for (const line of text.replace(/\r/g, "").split("\n")) {
-        if (!line.startsWith("//")) break;
-        out.push(line);
+    if (lines[i]?.trim() === "/**") {
+        for (i++; i < lines.length; i++) {
+            const line = lines[i] ?? "";
+            if (line.trim() === "*/") break;
+            const body = line.replace(/^\s*\*( |$)/, "");
+            if (body === "@packageDocumentation") continue;
+            out.push(
+                body.replaceAll("\\@", "@").replaceAll("\\[", "[").replaceAll("\\]", "]").replaceAll("*\\/", "*/"),
+            );
+        }
+    } else {
+        for (; i < lines.length; i++) {
+            const line = lines[i] ?? "";
+            if (!line.startsWith("//")) break;
+            out.push(line.slice(2).replace(/^ /, ""));
+        }
     }
+    while (out.length > 0 && out[out.length - 1] === "") out.pop();
     return out.join("\n");
 }
 
@@ -145,7 +174,7 @@ export function main(
                 console.log(
                     git(["diff", r.commit, "--", r.code])
                         .split("\n")
-                        .filter((l) => /^[+-]\s*\/\//.test(l))
+                        .filter((l) => /^[+-]\s*(\/\/|\/\*\*|\*)/.test(l))
                         .join("\n"),
                 );
         }

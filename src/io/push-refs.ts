@@ -1,5 +1,9 @@
-// pre-push フックの標準入力（git が渡す、push する参照の一覧）を読む。端末から手で動かしたときは、読まない（待たない）。
-// 1 行ごとに最大 2 秒待つ（フックの先で止まらないため）
+/**
+ * pre-push フックの標準入力（git が渡す、push する参照の一覧）を読む。端末から手で動かしたときは、読まない（待たない）。
+ * 1 行ごとに最大 2 秒待つ（フックの先で止まらないため）
+ *
+ * @packageDocumentation
+ */
 import { createInterface } from "node:readline";
 
 export async function readPushRefs(): Promise<string> {

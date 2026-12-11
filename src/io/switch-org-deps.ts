@@ -1,4 +1,8 @@
-// sft switch-org の外の部品の本物。ログインのやり直しは、sft の起動の準備と同じ loginOrg（src/core/daily/start.ts）で行う
+/**
+ * sft switch-org の外の部品の本物。ログインのやり直しは、sft の起動の準備と同じ loginOrg（src/core/daily/start.ts）で行う
+ *
+ * @packageDocumentation
+ */
 import { basename } from "node:path";
 import { loginOrg } from "../core/daily/start.ts";
 import type { SwitchOrgDeps } from "../core/daily/switch-org.ts";

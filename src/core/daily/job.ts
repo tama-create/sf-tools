@@ -1,11 +1,15 @@
-// sft job: 作業用のブランチを GitHub に作り、ジョブフォルダにクローンして、ランチャーを開く（bin/sf-job.sh の移し先）。
-// 作業フォルダ（admin・force-* の外）で実行する。オーナーの権限の確認はしない（開発者が毎日使うため。読み書きの権限は GitHub が確かめる）。
-// AI 操作（SF_TOOLS_AI=1）では、gh のログインもランチャーも動かさず、クローンまでで終わる（doc/design/ai-operation-design.md 11.3）。
-// 質問の名前: job.existing（同名のブランチがあるとき）・job.create（最後の確認）。答えがなければ 20（ブランチの作成・クローンの前）。
-// プロジェクトの特定: 引数 → 作業フォルダのクローン（1 種類なら自動・複数なら番号で選ぶ）→ 対話（オーナーは gh の候補から、XXXX は入力と確認）。
-// ジョブ名: --name か、入力（使えない名前・同名のフォルダ・N のときは聞き直す。--name のときは中断）。
-// AI 操作では、対話の代わりに確認待ち（名前なし。20）で止まる（AI は --project・--owner・--name を付けて動かす）。
-// gh が未認証なら、gh auth login は動かさず、事実を出して止める。クローンのあとは、クローン先で sft（引数なし）を打つのと同じ手順（版の固定の確認・中の版への受け渡し → 起動の準備とランチャー。src/io/job-deps.ts）
+/**
+ * sft job: 作業用のブランチを GitHub に作り、ジョブフォルダにクローンして、ランチャーを開く（bin/sf-job.sh の移し先）。
+ * 作業フォルダ（admin・force-* の外）で実行する。オーナーの権限の確認はしない（開発者が毎日使うため。読み書きの権限は GitHub が確かめる）。
+ * AI 操作（SF_TOOLS_AI=1）では、gh のログインもランチャーも動かさず、クローンまでで終わる（doc/design/ai-operation-design.md 11.3）。
+ * 質問の名前: job.existing（同名のブランチがあるとき）・job.create（最後の確認）。答えがなければ 20（ブランチの作成・クローンの前）。
+ * プロジェクトの特定: 引数 → 作業フォルダのクローン（1 種類なら自動・複数なら番号で選ぶ）→ 対話（オーナーは gh の候補から、XXXX は入力と確認）。
+ * ジョブ名: --name か、入力（使えない名前・同名のフォルダ・N のときは聞き直す。--name のときは中断）。
+ * AI 操作では、対話の代わりに確認待ち（名前なし。20）で止まる（AI は --project・--owner・--name を付けて動かす）。
+ * gh が未認証なら、gh auth login は動かさず、事実を出して止める。クローンのあとは、クローン先で sft（引数なし）を打つのと同じ手順（版の固定の確認・中の版への受け渡し → 起動の準備とランチャー。src/io/job-deps.ts）
+ *
+ * @packageDocumentation
+ */
 import type { Ask } from "../shared/ai-answers.ts";
 import { ghOwnerCandidates } from "../shared/gh-identity.ts";
 import { normalizeProjectName } from "../shared/identity.ts";

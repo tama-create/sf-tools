@@ -1,5 +1,9 @@
-// sft project create の外の部品の本物（入力の画面・作業フォルダ・雛形の場所・ブラウザ・PID・版・ファイルの権限）。
-// テストは、偽物を渡す（src/core/project/project-create.ts）
+/**
+ * sft project create の外の部品の本物（入力の画面・作業フォルダ・雛形の場所・ブラウザ・PID・版・ファイルの権限）。
+ * テストは、偽物を渡す（src/core/project/project-create.ts）
+ *
+ * @packageDocumentation
+ */
 import { chmodSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ProjectCreateDeps } from "../core/project/project-create.ts";

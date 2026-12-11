@@ -1,24 +1,28 @@
-// sft project add-tier <staging|develop>・remove-tier <staging|develop> [--purge-secrets]: 段階を増やす・外す（管理者向け。
-// phases/init/add_tier.sh・remove_tier.sh の移し先。設計は doc/design/tier-scaling-design.md）。
-// 共通: 確かめは、書き換える版（origin/main の sf-tools/config/branches.txt）で行う（作業ツリー（admin など）の版は食い違うことがある）。
-// main へは直接 push しない（作業用ブランチ system-<add|remove>-tier-<段階>-<YYYYMMDDHHMMSS> を origin/main から作り、PR にする）。
-// 終わったら、実行前のブランチ（管理者用のクローンでは admin）に戻る。途中の失敗で残ったもの（ブランチ・組織のアプリ・Secrets）は、自動では戻さない。
-// add-tier の流れ:
-//   1. force-*・origin・段階（staging / develop）・origin/main を取得・branches.txt にまだない・develop は staging が先
-//   2. 管理者向けの警告 → gh の認証ユーザー → 「続行しますか？」（Actions の上でも省かない）→ 未コミットの変更があれば止める
-//   3. 接続情報（SF_CONSUMER_KEY_<接尾辞>・SF_USERNAME_<接尾辞>・SF_INSTANCE_URL_<接尾辞>）が 3 つとも残っていれば（remove-tier で外した段階）、
-//      残っている情報を表示して「つなぎ直さずに、段階だけ戻しますか？」。はいなら接続を飛ばす。それ以外は、鍵と証明書を確かめて
-//      registerJwtSecretEca（eca.ts）でつなぐ
-//   4. git checkout main。origin に段階のブランチがなければ origin/main から作って push（あれば作らず、main より遅れていれば知らせる）
-//   5. 作業用ブランチで branches.txt の末尾に段階を足し、commit・push --no-verify・gh pr create --base main。実行前のブランチに戻る
-// remove-tier の流れ（段階を外す PR を作るだけ。ブランチ・Secrets / Variables・Ruleset・組織の中のものは変えない）:
-//   1. force-*・origin・段階・origin/main の branches.txt にある・staging は develop が先に外れている
-//   2. origin/main の workflow が段階の切り替えに対応しているか（tierSwitchWfProblems）。していなければ止める
-//   3. 影響の表示（読み取りのみ）: a. 段階にだけある変更 b. 段階をマージ先にする PR c. 接続情報の名前 d. 段階を対象にする Ruleset
-//   4. 警告 → gh の認証ユーザー → 確認 → 未コミットの確認 → 作業用ブランチで行を消し、PR にする → 実行前のブランチに戻る
-// remove-tier --purge-secrets（PR のマージ後）: origin/main にまだ行があれば止める。決まった名前の接続情報のうち、あるものを表示 →
-//   警告 → gh の認証ユーザー → 確認 → 1 つずつ消す（失敗が 1 つでもあれば 1。もう一度実行すると残りだけ消す）
-// 終了コード: 0 = OK / 1 = 止めた・purge の一部の失敗 / 20 = AI 操作の確認待ち
+/**
+ * sft project add-tier <staging|develop>・remove-tier <staging|develop> [--purge-secrets]: 段階を増やす・外す（管理者向け。
+ * phases/init/add_tier.sh・remove_tier.sh の移し先。設計は doc/design/tier-scaling-design.md）。
+ * 共通: 確かめは、書き換える版（origin/main の sf-tools/config/branches.txt）で行う（作業ツリー（admin など）の版は食い違うことがある）。
+ * main へは直接 push しない（作業用ブランチ system-<add|remove>-tier-<段階>-<YYYYMMDDHHMMSS> を origin/main から作り、PR にする）。
+ * 終わったら、実行前のブランチ（管理者用のクローンでは admin）に戻る。途中の失敗で残ったもの（ブランチ・組織のアプリ・Secrets）は、自動では戻さない。
+ * add-tier の流れ:
+ *   1. force-*・origin・段階（staging / develop）・origin/main を取得・branches.txt にまだない・develop は staging が先
+ *   2. 管理者向けの警告 → gh の認証ユーザー → 「続行しますか？」（Actions の上でも省かない）→ 未コミットの変更があれば止める
+ *   3. 接続情報（SF_CONSUMER_KEY_<接尾辞>・SF_USERNAME_<接尾辞>・SF_INSTANCE_URL_<接尾辞>）が 3 つとも残っていれば（remove-tier で外した段階）、
+ *      残っている情報を表示して「つなぎ直さずに、段階だけ戻しますか？」。はいなら接続を飛ばす。それ以外は、鍵と証明書を確かめて
+ *      registerJwtSecretEca（eca.ts）でつなぐ
+ *   4. git checkout main。origin に段階のブランチがなければ origin/main から作って push（あれば作らず、main より遅れていれば知らせる）
+ *   5. 作業用ブランチで branches.txt の末尾に段階を足し、commit・push --no-verify・gh pr create --base main。実行前のブランチに戻る
+ * remove-tier の流れ（段階を外す PR を作るだけ。ブランチ・Secrets / Variables・Ruleset・組織の中のものは変えない）:
+ *   1. force-*・origin・段階・origin/main の branches.txt にある・staging は develop が先に外れている
+ *   2. origin/main の workflow が段階の切り替えに対応しているか（tierSwitchWfProblems）。していなければ止める
+ *   3. 影響の表示（読み取りのみ）: a. 段階にだけある変更 b. 段階をマージ先にする PR c. 接続情報の名前 d. 段階を対象にする Ruleset
+ *   4. 警告 → gh の認証ユーザー → 確認 → 未コミットの確認 → 作業用ブランチで行を消し、PR にする → 実行前のブランチに戻る
+ * remove-tier --purge-secrets（PR のマージ後）: origin/main にまだ行があれば止める。決まった名前の接続情報のうち、あるものを表示 →
+ *   警告 → gh の認証ユーザー → 確認 → 1 つずつ消す（失敗が 1 つでもあれば 1。もう一度実行すると残りだけ消す）
+ * 終了コード: 0 = OK / 1 = 止めた・purge の一部の失敗 / 20 = AI 操作の確認待ち
+ *
+ * @packageDocumentation
+ */
 
 import { originRepo } from "../daily/origin.ts";
 import type { Ask } from "../shared/ai-answers.ts";

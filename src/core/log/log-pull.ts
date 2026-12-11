@@ -1,20 +1,24 @@
-// sft log pull: 新しいデバッグログを組織から取り、AI が最初に読む要約（logs/apex/latest.md）を作る。
-// sf-log.sh pull（phases/log/pull.sh の 8 章・phases/log/fetch.sh の 7 章）の、取得役がいないときの道の移し先。組織には書き込まない。
-//   1. 接続先（-o > SF_TARGET_ORG > sf org display）。予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID
-//   2. 取得役（node。log-collector.ts）が生きていれば、自分では取らず、依頼（requests/pull.<ID>）を置いて、応答（done.<ID>）を最大 90 秒待つ。
-//      別の環境（シェル版の sf-log.sh）が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が
-//      node 以外・.collector の STARTED が 12 時間以内で HEARTBEAT が 30 分以内）
-//   3. しおり（.state）が別の組織・ユーザーのものなら、今から取り直す（LAST_FETCH = 30 分前・要約のしおり = 今の目録の最後）
-//   4. 取得のロック（.fetch.lock。最大 90 秒）を持ち、しおり（LAST_FETCH・LAST_FETCH_ID）から古い順に取る（1 回 50 本・最大 4 回）。
-//      一覧は全ユーザーの見出し（画面・ログに出さない）、本文は自分のログだけを保存する。取りたいログより新しいログがすべて自分のもの
-//      なら -n でまとめて、それ以外は -i で 1 本ずつ。本文は一時フォルダに書かせ、取りたい ID 以外は中を読まずに消す。
-//      追いついたら、遅れて現れたログを拾い直す（今から 30 分前（LATE_FROM があれば早いほう）からしおりまで。200 本ずつ最大 5 回）
-//   5. 保存: logs/apex/<日付>/<時刻>_<ID>_<操作>.log（PC のタイムゾーン）と、目録 logs/apex/.index
-//   6. 要約のロック（.read.lock。最大 90 秒）を持って要約し（log-summarize.ts の writeSummary）、しおりを進める
-//      （--since・ロックが取れないときは進めない）
-// ロックは「PID 環境 時刻」の印のフォルダ（シェル版と同じ形。環境は node。シェル版からは別の環境に見えるので、10 分で古いとみなされる）。
-// 古い .state（LAST_READ・LAST_READ_IDS）からの移し替えは、要約（log-summarize.ts の writeSummary）が行う。
-// sf の更新は待たない（シェル版の pull と同じ。待つのは取得役と自動の取り始め）
+/**
+ * sft log pull: 新しいデバッグログを組織から取り、AI が最初に読む要約（logs/apex/latest.md）を作る。
+ * sf-log.sh pull（phases/log/pull.sh の 8 章・phases/log/fetch.sh の 7 章）の、取得役がいないときの道の移し先。組織には書き込まない。
+ *   1. 接続先（-o > SF_TARGET_ORG > sf org display）。予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID
+ *   2. 取得役（node。log-collector.ts）が生きていれば、自分では取らず、依頼（requests/pull.<ID>）を置いて、応答（done.<ID>）を最大 90 秒待つ。
+ *      別の環境（シェル版の sf-log.sh）が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が
+ *      node 以外・.collector の STARTED が 12 時間以内で HEARTBEAT が 30 分以内）
+ *   3. しおり（.state）が別の組織・ユーザーのものなら、今から取り直す（LAST_FETCH = 30 分前・要約のしおり = 今の目録の最後）
+ *   4. 取得のロック（.fetch.lock。最大 90 秒）を持ち、しおり（LAST_FETCH・LAST_FETCH_ID）から古い順に取る（1 回 50 本・最大 4 回）。
+ *      一覧は全ユーザーの見出し（画面・ログに出さない）、本文は自分のログだけを保存する。取りたいログより新しいログがすべて自分のもの
+ *      なら -n でまとめて、それ以外は -i で 1 本ずつ。本文は一時フォルダに書かせ、取りたい ID 以外は中を読まずに消す。
+ *      追いついたら、遅れて現れたログを拾い直す（今から 30 分前（LATE_FROM があれば早いほう）からしおりまで。200 本ずつ最大 5 回）
+ *   5. 保存: logs/apex/<日付>/<時刻>_<ID>_<操作>.log（PC のタイムゾーン）と、目録 logs/apex/.index
+ *   6. 要約のロック（.read.lock。最大 90 秒）を持って要約し（log-summarize.ts の writeSummary）、しおりを進める
+ *      （--since・ロックが取れないときは進めない）
+ * ロックは「PID 環境 時刻」の印のフォルダ（シェル版と同じ形。環境は node。シェル版からは別の環境に見えるので、10 分で古いとみなされる）。
+ * 古い .state（LAST_READ・LAST_READ_IDS）からの移し替えは、要約（log-summarize.ts の writeSummary）が行う。
+ * sf の更新は待たない（シェル版の pull と同じ。待つのは取得役と自動の取り始め）
+ *
+ * @packageDocumentation
+ */
 import { isReservedOrgAlias } from "../daily/branches.ts";
 import { getTargetOrg, orgLocalReleaseCheck } from "../daily/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
@@ -53,7 +57,7 @@ const BODY_RE = /^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?\.log$/;
 
 // ---- 日時（lib/apexlog.js の parseTime・fmtZ・time local と同じ） ----
 
-/** YYYY-MM-DDTHH:MM:SS[.sss](Z|±HHMM|±HH:MM) を UTC のミリ秒に。形が違えば null */
+/** `YYYY-MM-DDTHH:MM:SS[.sss](Z|±HHMM|±HH:MM)` を UTC のミリ秒に。形が違えば null */
 export function parseTime(s: string): number | null {
     const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:?\d{2})$/.exec(s);
     if (!m) return null;

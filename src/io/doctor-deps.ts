@@ -1,4 +1,8 @@
-// sft doctor の外の部品の本物（雛形の場所・更新時刻・node の場所・実行権限・OS・印のファイル）。テストは、偽物を渡す（src/core/shared/doctor.ts）
+/**
+ * sft doctor の外の部品の本物（雛形の場所・更新時刻・node の場所・実行権限・OS・印のファイル）。テストは、偽物を渡す（src/core/shared/doctor.ts）
+ *
+ * @packageDocumentation
+ */
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

@@ -1,11 +1,15 @@
-// コマンド名から、実際に起動するものを決める（doc/design/rebuild-design.md 7.1）。
-//   - Windows 以外: 名前のまま起動する（PATH は OS が探す）
-//   - Windows: PATH の絶対パスのフォルダだけを自分で探し、完全なパスで起動する
-//     （名前のまま起動すると、今いるフォルダの同じ名前の実行ファイルが先に動くおそれがある）
-//       .exe・.com      → そのまま起動する
-//       npm の起動ファイル → 中の JavaScript を、今の Node で直接起動する（cmd.exe を通さない）
-//       npm.cmd         → npm.cmd と同じ順で npm-cli.js を探す
-//       そのほかの .cmd   → 許されたときだけ cmd.exe を通す
+/**
+ * コマンド名から、実際に起動するものを決める（doc/design/rebuild-design.md 7.1）。
+ *   - Windows 以外: 名前のまま起動する（PATH は OS が探す）
+ *   - Windows: PATH の絶対パスのフォルダだけを自分で探し、完全なパスで起動する
+ *     （名前のまま起動すると、今いるフォルダの同じ名前の実行ファイルが先に動くおそれがある）
+ *       .exe・.com      → そのまま起動する
+ *       npm の起動ファイル → 中の JavaScript を、今の Node で直接起動する（cmd.exe を通さない）
+ *       npm.cmd         → npm.cmd と同じ順で npm-cli.js を探す
+ *       そのほかの .cmd   → 許されたときだけ cmd.exe を通す
+ *
+ * @packageDocumentation
+ */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { parseNodeShim } from "../core/shared/windows-shim.ts";

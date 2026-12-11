@@ -1,5 +1,9 @@
-// git の origin からの、プロジェクトの特定。シェル版の lib/identity.sh の origin_repo・discover_clones・git_origin_redacted の移し先
-// （doc/design/rebuild-design.md 11.2 の段階 1）。git は、渡された道具の箱だけで呼ぶ（7.2）
+/**
+ * git の origin からの、プロジェクトの特定。シェル版の lib/identity.sh の origin_repo・discover_clones・git_origin_redacted の移し先
+ * （doc/design/rebuild-design.md 11.2 の段階 1）。git は、渡された道具の箱だけで呼ぶ（7.2）
+ *
+ * @packageDocumentation
+ */
 
 import { parseGithubRemote } from "../shared/identity.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

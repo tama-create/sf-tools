@@ -1,5 +1,9 @@
-// ブラウザで URL を開く（シェル版の open_browser の移し先）。開けなくても、呼び出し側が URL を表示するため、失敗は黙って返す。
-// URL は、sf-tools が作った https:// の形だけを渡す（利用者の入力を、そのまま渡さない）
+/**
+ * ブラウザで URL を開く（シェル版の open_browser の移し先）。開けなくても、呼び出し側が URL を表示するため、失敗は黙って返す。
+ * URL は、sf-tools が作った https:// の形だけを渡す（利用者の入力を、そのまま渡さない）
+ *
+ * @packageDocumentation
+ */
 import { spawn } from "node:child_process";
 
 export async function openBrowser(url: string): Promise<void> {

@@ -1,4 +1,8 @@
-// [Y/N/q] の確認（今の lib/input.sh の ask_yn を引き継ぐ）。人に聞くときだけ使う（AI・Actions は、呼ぶ前に止める）
+/**
+ * [Y/N/q] の確認（今の lib/input.sh の ask_yn を引き継ぐ）。人に聞くときだけ使う（AI・Actions は、呼ぶ前に止める）
+ *
+ * @packageDocumentation
+ */
 import type { Input } from "../core/shared/toolbox.ts";
 
 export type Answer = "yes" | "no" | "quit" | "interrupted";

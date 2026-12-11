@@ -1,21 +1,25 @@
-// sft の起動からの自動のデバッグログ（sf-log.sh begin・start --auto・leave の移し先。phases/log/status.sh 10b 章・start.sh 6 章・stop.sh 9b 章）。
-// begin（ランチャーを開く前。sf を呼ばない）:
-//   1. GitHub Actions の上・予約名の組織では取らない
-//   2. 答え（logs/apex/.consent の AUTO・ORG・VERSION）があれば、それに従う。なければ注意を表示して聞く（Y/N/q。端末でなければ、
-//      今回は取らず、答えも保存しない）
-//   3. 持ち主の一覧（.owners）に自分の印（PID:起動の時刻:node）を足す。同じロックの中で、別の環境（シェル版）が扱っていないかを
-//      確かめ、名乗り（.claim）を書く。後始末の最中（CLOSING）なら、終わるまで最大 60 秒待つ
-//   4. .status を starting にして、裏（同じプロセスの中）で準備と取得役を始める
-// 裏の準備（start --auto）: 本番・種類を確認できない組織は取らない。答えの組織 ID を照らし合わせる（違えば答えを消す）。
-//   DebugLevel・TraceFlag（自動の規則: log-start.ts の ensureTraceFlag の auto）・.state・.status。
-//   取らない判断は STATE=skipped、失敗は 30 秒後に 1 回だけやり直し、だめなら STATE=error（どちらも REASON に理由）。
-//   準備ができたら取得役（log-collector.ts）になる。同じ組織の取得役が、別の sft で動いていれば、30 秒ごとに入れ替わりを待つ
-// leave（ランチャーを閉じたあと）: 裏を止めて待ち、持ち主の一覧から自分を外す。生きている持ち主が残れば何もしない。
-//   誰もいなければ、CLOSING を書いて、TraceFlag を消し（あわせて、組織に取り残された期限切れの sft の TraceFlag も消す。有効なものは触らない）・.state の TRACE_FLAG_ID を空に・.status を stopped にし、印・名乗りを消す
-// 裏の表示は、画面に出さず、sf-tools/logs/sf-log.log に書く（ランチャーの画面を崩さない）
-// 裏の準備の前に、sf の更新（sft update-cli・sf-update-cli.sh）が動いていれば、終わるまで最大 10 分待つ（sf の入れ替えの途中に、sf を呼ばない。
-//   シェル版の wait_sf_upgrade と同じ。.status の WARNING に、待っていることを書く。待つあいだに中断されたら、準備をやめる）
-// 組織の切り替え（ランチャーの中の sft switch-org）は、start.ts が、leave のあと新しい組織で beginLog し直す
+/**
+ * sft の起動からの自動のデバッグログ（sf-log.sh begin・start --auto・leave の移し先。phases/log/status.sh 10b 章・start.sh 6 章・stop.sh 9b 章）。
+ * begin（ランチャーを開く前。sf を呼ばない）:
+ *   1. GitHub Actions の上・予約名の組織では取らない
+ *   2. 答え（logs/apex/.consent の AUTO・ORG・VERSION）があれば、それに従う。なければ注意を表示して聞く（Y/N/q。端末でなければ、
+ *      今回は取らず、答えも保存しない）
+ *   3. 持ち主の一覧（.owners）に自分の印（PID:起動の時刻:node）を足す。同じロックの中で、別の環境（シェル版）が扱っていないかを
+ *      確かめ、名乗り（.claim）を書く。後始末の最中（CLOSING）なら、終わるまで最大 60 秒待つ
+ *   4. .status を starting にして、裏（同じプロセスの中）で準備と取得役を始める
+ * 裏の準備（start --auto）: 本番・種類を確認できない組織は取らない。答えの組織 ID を照らし合わせる（違えば答えを消す）。
+ *   DebugLevel・TraceFlag（自動の規則: log-start.ts の ensureTraceFlag の auto）・.state・.status。
+ *   取らない判断は STATE=skipped、失敗は 30 秒後に 1 回だけやり直し、だめなら STATE=error（どちらも REASON に理由）。
+ *   準備ができたら取得役（log-collector.ts）になる。同じ組織の取得役が、別の sft で動いていれば、30 秒ごとに入れ替わりを待つ
+ * leave（ランチャーを閉じたあと）: 裏を止めて待ち、持ち主の一覧から自分を外す。生きている持ち主が残れば何もしない。
+ *   誰もいなければ、CLOSING を書いて、TraceFlag を消し（あわせて、組織に取り残された期限切れの sft の TraceFlag も消す。有効なものは触らない）・.state の TRACE_FLAG_ID を空に・.status を stopped にし、印・名乗りを消す
+ * 裏の表示は、画面に出さず、sf-tools/logs/sf-log.log に書く（ランチャーの画面を崩さない）
+ * 裏の準備の前に、sf の更新（sft update-cli・sf-update-cli.sh）が動いていれば、終わるまで最大 10 分待つ（sf の入れ替えの途中に、sf を呼ばない。
+ *   シェル版の wait_sf_upgrade と同じ。.status の WARNING に、待っていることを書く。待つあいだに中断されたら、準備をやめる）
+ * 組織の切り替え（ランチャーの中の sft switch-org）は、start.ts が、leave のあと新しい組織で beginLog し直す
+ *
+ * @packageDocumentation
+ */
 import { isReservedOrgAlias } from "../daily/branches.ts";
 import { orgLocalReleaseCheck } from "../daily/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

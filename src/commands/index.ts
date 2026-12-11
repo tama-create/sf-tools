@@ -1,4 +1,8 @@
-// サブコマンドの表。コマンドを足すときは、1 コマンド 1 ファイルで作り、ここに並べる
+/**
+ * サブコマンドの表。コマンドを足すときは、1 コマンド 1 ファイルで作り、ここに並べる
+ *
+ * @packageDocumentation
+ */
 
 import { commandLogged } from "../core/log/log-box.ts";
 import type { Command } from "../core/shared/command.ts";

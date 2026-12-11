@@ -1,5 +1,9 @@
-// sft pr: 次の段階へ PR を出す（出し先を確かめる）。本体は src/core/daily/pr.ts
-// ランチャーの項目にはしない（PR は、Push の最後に出す。Push 済みで PR だけ出し直したいときに、このコマンドを使う）
+/**
+ * sft pr: 次の段階へ PR を出す（出し先を確かめる）。本体は src/core/daily/pr.ts
+ * ランチャーの項目にはしない（PR は、Push の最後に出す。Push 済みで PR だけ出し直したいときに、このコマンドを使う）
+ *
+ * @packageDocumentation
+ */
 
 import { runPr } from "../core/daily/pr.ts";
 import { createAsk } from "../core/shared/ai-answers.ts";

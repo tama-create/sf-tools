@@ -1,4 +1,8 @@
-// sft log の外の部品の本物（lib/apexlog.js の場所・印のフォルダのロック・一時フォルダ・プロセスの生死）。テストは、偽物を渡す
+/**
+ * sft log の外の部品の本物（lib/apexlog.js の場所・印のフォルダのロック・一時フォルダ・プロセスの生死）。テストは、偽物を渡す
+ *
+ * @packageDocumentation
+ */
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

@@ -1,12 +1,16 @@
-// sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。設計 4.3。新設）。
-//   1. 警告と確認（Actions の上でも省かない。環境ブランチの上では動かさない。追跡しているファイルに未コミットの変更があれば止める）
-//   2. その版が npm にあるか確かめる（npm view <名前>@<版> version。読み取りのみ。確認の質問の前）。ない版には書き換えない。今より古い版へは、警告に書く
-//   3. sf-tools/package.json の依存の版を書き換え、sf-tools/package-lock.json を作り直す（npm install --package-lock-only --ignore-scripts）。
-//      失敗・中断なら、package.json とロックを元に戻して止める（ロックが元からなければ、作りかけを消す）
-// コミット・プッシュはしない（update-workflows と同じ）。**ワークフローは、ここでは書き換えない**: 新しい版の雛形を知っているのは新しい版だけのため
-//   （設計 4.3 の「古い版から新しい版への受け渡し --finish」は、まだ作らない）。続きの手順を表示する:
-//   npm ci --prefix sf-tools --ignore-scripts → sft project update-workflows → 同じ作業ブランチで sft push → PR（develop → staging → main の順。一方通行の規則）
-// 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし）
+/**
+ * sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。設計 4.3。新設）。
+ *   1. 警告と確認（Actions の上でも省かない。環境ブランチの上では動かさない。追跡しているファイルに未コミットの変更があれば止める）
+ *   2. その版が npm にあるか確かめる（npm view <名前>\@<版> version。読み取りのみ。確認の質問の前）。ない版には書き換えない。今より古い版へは、警告に書く
+ *   3. sf-tools/package.json の依存の版を書き換え、sf-tools/package-lock.json を作り直す（npm install --package-lock-only --ignore-scripts）。
+ *      失敗・中断なら、package.json とロックを元に戻して止める（ロックが元からなければ、作りかけを消す）
+ * コミット・プッシュはしない（update-workflows と同じ）。**ワークフローは、ここでは書き換えない**: 新しい版の雛形を知っているのは新しい版だけのため
+ *   （設計 4.3 の「古い版から新しい版への受け渡し --finish」は、まだ作らない）。続きの手順を表示する:
+ *   npm ci --prefix sf-tools --ignore-scripts → sft project update-workflows → 同じ作業ブランチで sft push → PR（develop → staging → main の順。一方通行の規則）
+ * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし）
+ *
+ * @packageDocumentation
+ */
 
 import { branchList, isProtectedBranch } from "../daily/branches.ts";
 import { isNewer } from "../daily/new-version.ts";

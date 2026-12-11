@@ -1,5 +1,9 @@
-// sft の本体の入口: 引数を見て、サブコマンドの表から振り分ける。
-// 引数は main の引数で受け取る（process.argv を直接読まない。全体の sft から、中の版へ渡すときに呼ばれるため: 4.2）
+/**
+ * sft の本体の入口: 引数を見て、サブコマンドの表から振り分ける。
+ * 引数は main の引数で受け取る（process.argv を直接読まない。全体の sft から、中の版へ渡すときに呼ばれるため: 4.2）
+ *
+ * @packageDocumentation
+ */
 import { basename } from "node:path";
 import { commands } from "./commands/index.ts";
 import { openStart } from "./commands/start.ts";

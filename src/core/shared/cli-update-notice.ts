@@ -1,7 +1,11 @@
-// 「Salesforce CLI の新しい版があります」の知らせ（設計 1.2 の 5・4.3）。自動では更新しない（更新は、人が sft update-cli を単独で動かす）。
-// 今の sf の版（sf --version の `@salesforce/cli/2.1.3`）と、npm の最新（npm view @salesforce/cli version）を比べる。
-// npm への問い合わせは、24 時間に 1 回まで（記録のファイルに書く）。失敗したら 5 分は試さず、黙って知らせない。GitHub Actions では動かさない。
-// 記録: {"at": 時刻, "version": npm の最新}。失敗したときは {"failedAt": 時刻}。壊れていたら、確かめ直す
+/**
+ * 「Salesforce CLI の新しい版があります」の知らせ（設計 1.2 の 5・4.3）。自動では更新しない（更新は、人が sft update-cli を単独で動かす）。
+ * 今の sf の版（sf --version の `@salesforce/cli/2.1.3`）と、npm の最新（npm view \@salesforce/cli version）を比べる。
+ * npm への問い合わせは、24 時間に 1 回まで（記録のファイルに書く）。失敗したら 5 分は試さず、黙って知らせない。GitHub Actions では動かさない。
+ * 記録: {"at": 時刻, "version": npm の最新}。失敗したときは {"failedAt": 時刻}。壊れていたら、確かめ直す
+ *
+ * @packageDocumentation
+ */
 import { isNewer, LOOKUP_TIMEOUT_MS, RETRY_MS } from "../daily/new-version.ts";
 import type { Toolbox } from "./toolbox.ts";
 

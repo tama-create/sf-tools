@@ -7,8 +7,14 @@ import { check, type Fs, headerOf, main, parseStamps, stampOf, update } from "..
 const CODE = '// 一行目\r\n// 二行目\r\nimport x from "y";\n// 本体のコメントは含めない\n';
 
 test("冒頭コメント: 先頭から続く // の行だけ（改行の違いは同じ）。本体の変更では印が変わらず、冒頭の変更では変わる", () => {
-    assert.equal(headerOf(CODE), "// 一行目\n// 二行目");
+    assert.equal(headerOf(CODE), "一行目\n二行目");
     assert.equal(headerOf("const a = 1;\n// x\n"), "");
+    // TSDoc の形（@ と */ の退避を戻す。@packageDocumentation の行と末尾の空行は本文に含めない。#! と "use strict" の行は飛ばす）
+    const tsdoc = '/**\n * 一行目\n *\n * 二行目 \\@x *\\/\n *\n * @packageDocumentation\n */\nimport x from "y";\n';
+    assert.equal(headerOf(tsdoc), "一行目\n\n二行目 @x */");
+    assert.equal(headerOf(`#!/usr/bin/env node\n"use strict";\n${tsdoc}`), headerOf(tsdoc));
+    // 同じ本文なら、古い形（//）と TSDoc で、印が同じ
+    assert.equal(stampOf("// 一行目\n//\n// 二行目 @x */\n"), stampOf(tsdoc));
     assert.equal(stampOf(CODE), stampOf("// 一行目\n// 二行目\nconst other = 2;\n"));
     assert.notEqual(stampOf(CODE), stampOf("// 一行目\n// 変えた\n"));
 });

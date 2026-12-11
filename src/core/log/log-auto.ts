@@ -1,6 +1,10 @@
-// sft log auto on|off: sf-start のときにデバッグログを自動で取るか（このプロジェクトの答え）を変える。
-// sf-log.sh auto（phases/log/status.sh 10 章の cmd_auto）の移し先。logs/apex/.consent だけを書く（組織には書き込まない）。
-// 別の環境（シェル版の sf-log.sh など）が、このプロジェクトのログを扱っていれば止める（5.6。シェル版と同じ）。.consent は、手元の状態のロックの中で書く
+/**
+ * sft log auto on|off: sf-start のときにデバッグログを自動で取るか（このプロジェクトの答え）を変える。
+ * sf-log.sh auto（phases/log/status.sh 10 章の cmd_auto）の移し先。logs/apex/.consent だけを書く（組織には書き込まない）。
+ * 別の環境（シェル版の sf-log.sh など）が、このプロジェクトのログを扱っていれば止める（5.6。シェル版と同じ）。.consent は、手元の状態のロックの中で書く
+ *
+ * @packageDocumentation
+ */
 
 import { getTargetOrg } from "../daily/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";

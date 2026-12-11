@@ -1,9 +1,13 @@
-// sft project update-workflows: force-* の .github/workflows/ を、sf-tools の雛形に合わせる（管理者向け。bin/sf-update-workflows.sh の移し先）。
-// 違いを表示し、確認のうえ、雛形のファイルで上書きする。コミット・プッシュはしない。--check は違いがあるかだけ（警告・確認なし。違えば 1）。
-// --remove <ファイル名> は、雛形から廃止されたワークフローだけを消す（確認は 2 回）。
-// 警告と確認は、GitHub Actions の上でも省かない（CLAUDE.md 2.4 の例外）。環境ブランチの上では動かさない。
-// なくしたもの: sf-tools 自身が遅れていれば更新して再実行する手順（版の固定。設計 2.4.2: 自分の更新はしない）。
-// 未了: 雛形（templates/.github/workflows/）を npm の公開物に入れる（公開の直前）
+/**
+ * sft project update-workflows: force-* の .github/workflows/ を、sf-tools の雛形に合わせる（管理者向け。bin/sf-update-workflows.sh の移し先）。
+ * 違いを表示し、確認のうえ、雛形のファイルで上書きする。コミット・プッシュはしない。--check は違いがあるかだけ（警告・確認なし。違えば 1）。
+ * --remove <ファイル名> は、雛形から廃止されたワークフローだけを消す（確認は 2 回）。
+ * 警告と確認は、GitHub Actions の上でも省かない（CLAUDE.md 2.4 の例外）。環境ブランチの上では動かさない。
+ * なくしたもの: sf-tools 自身が遅れていれば更新して再実行する手順（版の固定。設計 2.4.2: 自分の更新はしない）。
+ * 未了: 雛形（templates/.github/workflows/）を npm の公開物に入れる（公開の直前）
+ *
+ * @packageDocumentation
+ */
 
 import { branchList, isProtectedBranch } from "../daily/branches.ts";
 import type { Ask } from "../shared/ai-answers.ts";

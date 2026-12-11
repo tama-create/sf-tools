@@ -1,15 +1,19 @@
-// 入口（bin/sft.js）から呼ぶ、起動の最初の手順（doc/design/rebuild-design.md 4.2）:
-//   版を固定したプロジェクトの中なら、そろっているかを確かめて、中の版へ渡す。固定がなければ、自分で動く。
-//
-// 全体の sft と中の版の受け渡しの約束（約束の版 1。凍結する: 4.7）
-//   - 中の版の入口 sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js を、同じプロセスで読み込む
-//   - 読み込まれた入口は、process.argv の引数で動き、終了コードを process.exitCode に入れてから、読み込みを終える
-//   - 渡す側は、環境変数 SFT_DELEGATED に「約束の版|渡す先の入口」を入れる
-//   - 受けた側は、この環境変数をすぐ消し（子のプロセスが、版の確認を飛ばさないように）、もう一度は渡さない。
-//     宛先が自分でなければ、止まる（同じ所へ、何度も渡さないように）
-//
-// 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
-// 入れ直しても、読み込み済みの古いコードが動き続けるため
+/**
+ * 入口（bin/sft.js）から呼ぶ、起動の最初の手順（doc/design/rebuild-design.md 4.2）:
+ *   版を固定したプロジェクトの中なら、そろっているかを確かめて、中の版へ渡す。固定がなければ、自分で動く。
+ *
+ * 全体の sft と中の版の受け渡しの約束（約束の版 1。凍結する: 4.7）
+ *   - 中の版の入口 sf-tools/node_modules/\@tama-create/sf-tools/bin/sft.js を、同じプロセスで読み込む
+ *   - 読み込まれた入口は、process.argv の引数で動き、終了コードを process.exitCode に入れてから、読み込みを終える
+ *   - 渡す側は、環境変数 SFT_DELEGATED に「約束の版|渡す先の入口」を入れる
+ *   - 受けた側は、この環境変数をすぐ消し（子のプロセスが、版の確認を飛ばさないように）、もう一度は渡さない。
+ *     宛先が自分でなければ、止まる（同じ所へ、何度も渡さないように）
+ *
+ * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
+ * 入れ直しても、読み込み済みの古いコードが動き続けるため
+ *
+ * @packageDocumentation
+ */
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { pathToFileURL } from "node:url";

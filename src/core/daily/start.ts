@@ -1,20 +1,24 @@
-// sft（引数なし・force-* の中）の起動の準備。bin/sf-start.sh の移し先（doc/design/rebuild-design.md 2 章: 「組織に接続し、手元の準備をして、ランチャーを開く」）。
-//   1. 接続の確認: .sf/config.json があり、やり直しの指定（forceRelogin）がなければ、sf org display --json。エイリアスが取れ、組織 ID が
-//      00D で始まれば接続済み（ログインを省く）。connectedStatus が認証の期限切れ・取り消しなら、WARNING でログインし直す。
-//      sf の失敗・JSON でないときは、未接続として扱う。通信の失敗など、ほかの connectedStatus は接続済みとして進む
-//   2. 未接続（またはやり直し）のログイン（loginOrg）: エイリアスの入力（空は聞き直し・q と入力の終わりで中断）→
-//      sf alias unset vscodeOrg（失敗は無視）→ ログイン先の選択（login-url.ts。環境変数 SF_INIT_LOGIN_URL_START で指定できる）→
-//      sf org logout（失敗は無視）→ sf org login web --set-default（ブラウザ。失敗したら中断し、設定ファイルは書かない）
-//   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く。
-//      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「@<手順書>」・AGENTS.md の
-//      「<手順書>」。手順書は sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
-//   4. 手元の準備（sft doctor。今の sf-refresh.sh の代わり。裏ではなく、ランチャーの前に動かす。失敗しても WARNING で進む）
-//   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
-//   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
-//      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
-// なくしたもの: sf-tools の git pull と、24 時間ごとの CLI の自動の更新（版の固定・人が sft update-cli を動かす: 設計 1.2 の 5・2.4）。更新の「知らせ」だけは、src/commands/start.ts が起動時に出す。
-//   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 4.1）。
-// sf の確認は、シェル版の sf-refresh.sh と同じく、doctor が毎回確かめる（Java は 24 時間省く）
+/**
+ * sft（引数なし・force-* の中）の起動の準備。bin/sf-start.sh の移し先（doc/design/rebuild-design.md 2 章: 「組織に接続し、手元の準備をして、ランチャーを開く」）。
+ *   1. 接続の確認: .sf/config.json があり、やり直しの指定（forceRelogin）がなければ、sf org display --json。エイリアスが取れ、組織 ID が
+ *      00D で始まれば接続済み（ログインを省く）。connectedStatus が認証の期限切れ・取り消しなら、WARNING でログインし直す。
+ *      sf の失敗・JSON でないときは、未接続として扱う。通信の失敗など、ほかの connectedStatus は接続済みとして進む
+ *   2. 未接続（またはやり直し）のログイン（loginOrg）: エイリアスの入力（空は聞き直し・q と入力の終わりで中断）→
+ *      sf alias unset vscodeOrg（失敗は無視）→ ログイン先の選択（login-url.ts。環境変数 SF_INIT_LOGIN_URL_START で指定できる）→
+ *      sf org logout（失敗は無視）→ sf org login web --set-default（ブラウザ。失敗したら中断し、設定ファイルは書かない）
+ *   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く。
+ *      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「\@<手順書>」・AGENTS.md の
+ *      「<手順書>」。手順書は sf-tools/node_modules/\@tama-create/sf-tools/doc/ai-dev-loop.md）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
+ *   4. 手元の準備（sft doctor。今の sf-refresh.sh の代わり。裏ではなく、ランチャーの前に動かす。失敗しても WARNING で進む）
+ *   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
+ *   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
+ *      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
+ * なくしたもの: sf-tools の git pull と、24 時間ごとの CLI の自動の更新（版の固定・人が sft update-cli を動かす: 設計 1.2 の 5・2.4）。更新の「知らせ」だけは、src/commands/start.ts が起動時に出す。
+ *   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 4.1）。
+ * sf の確認は、シェル版の sf-refresh.sh と同じく、doctor が毎回確かめる（Java は 24 時間省く）
+ *
+ * @packageDocumentation
+ */
 
 import type { LogSession } from "../log/log-session.ts";
 import type { LoginUrlPrompts } from "../project/login-url.ts";

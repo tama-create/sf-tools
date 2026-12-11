@@ -1,6 +1,10 @@
-// 道具の箱を、別のフォルダの中で使う形にする（sft project create が、作業フォルダ → admin/ → admin/force-XXXX と場所を変えるため）。
-// 相対のパスは dir の下として読み書きし、コマンドは dir（cwd の指定があれば dir からの相対）で動かす。絶対のパスは、そのまま使う。
-// シェル版は cd で場所を変えていた。ここでは、プロセスの場所（process.chdir）は変えない（ほかの処理に影響させないため）
+/**
+ * 道具の箱を、別のフォルダの中で使う形にする（sft project create が、作業フォルダ → admin/ → admin/force-XXXX と場所を変えるため）。
+ * 相対のパスは dir の下として読み書きし、コマンドは dir（cwd の指定があれば dir からの相対）で動かす。絶対のパスは、そのまま使う。
+ * シェル版は cd で場所を変えていた。ここでは、プロセスの場所（process.chdir）は変えない（ほかの処理に影響させないため）
+ *
+ * @packageDocumentation
+ */
 import type { Toolbox } from "./toolbox.ts";
 
 /** 絶対のパスか（/ で始まる・Windows のドライブ C:\ や C:/・\\ で始まる） */

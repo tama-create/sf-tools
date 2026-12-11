@@ -1,4 +1,8 @@
-// sft metasync の外の部品の本物（一時フォルダ・lib/metasync.js と config/ の場所・今日の日付）。テストは、偽物を渡す（src/core/daily/metasync.ts）
+/**
+ * sft metasync の外の部品の本物（一時フォルダ・lib/metasync.js と config/ の場所・今日の日付）。テストは、偽物を渡す（src/core/daily/metasync.ts）
+ *
+ * @packageDocumentation
+ */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,4 +1,8 @@
-// 一時フォルダの本物（作る・消す）。テストは、偽物を渡す
+/**
+ * 一時フォルダの本物（作る・消す）。テストは、偽物を渡す
+ *
+ * @packageDocumentation
+ */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

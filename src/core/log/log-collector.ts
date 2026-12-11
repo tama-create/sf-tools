@@ -35,6 +35,7 @@ import { ID_RE, ISO_RE, kvGet, kvSet } from "./log-select.ts";
 import { countToday } from "./log-start.ts";
 import { parseTraceFlags } from "./log-status.ts";
 
+/** 取得役が使う部品（pull の部品に、プロセスの ID と生死の確認・sf の更新中かの確認を足したもの） */
 export type CollectorDeps = LogPullDeps & {
     pid: number;
     pidAlive: (pid: number) => boolean;
@@ -49,13 +50,16 @@ const COLLECTOR_F = `${APEX}/.collector`;
 const CLAIM_F = `${APEX}/.claim`;
 const LOCK_DIR = `${APEX}/.lock`;
 const FETCH_LOCK = `${APEX}/.fetch.lock`;
+/** 取得役への依頼（pull.<ID>）と応答（done.<ID>）を置くフォルダ */
 export const REQ_DIR = `${APEX}/requests`;
 const MIX_STALE = 1800;
 const MAX_RUN = 43200;
 const HB_EVERY = 30;
+/** 取得役が動く間隔（ミリ秒） */
 export const TICK_MS = 5000;
 const REQ_ID_RE = /^[0-9]+_[0-9]+_[0-9]+$/;
 
+/** 動いている取得役の状態（道具の箱・部品・組織・ユーザー・間隔・開始と次の時刻など） */
 export type Collector = {
     box: Toolbox;
     deps: CollectorDeps;

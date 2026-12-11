@@ -13,6 +13,7 @@ import { loadCapabilityTable } from "../io/capability-file.ts";
 import { realHookInstallDeps } from "../io/hook-install-deps.ts";
 import { readPushRefs } from "../io/push-refs.ts";
 
+/** sft hook のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const hookCommand: Command = {
     name: "hook",
     summary: "git フックの本体（フックから呼ばれる）と、フックの入れ替え（install・remove）",

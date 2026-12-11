@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+/** sft の npm のパッケージ名 */
 export const PACKAGE_NAME = "@tama-create/sf-tools";
 /** 受け入れる入手元（package-lock.json の resolved は、この後ろに sf-tools-版.tgz を付けた形だけ） */
 export const REGISTRY_PREFIX = `https://registry.npmjs.org/${PACKAGE_NAME}/-/`;
@@ -30,6 +31,7 @@ export type PinFacts = {
     entry: string | null;
 };
 
+/** 起動の計画: 自分で動く・中の版へ渡す・npm ci でそろえる・固定が壊れていて止まる */
 export type Plan =
     /** 固定がない場所: 自分で動く */
     | { kind: "self" }
@@ -42,6 +44,7 @@ export type Plan =
 const exactVersion = /^\d+\.\d+\.\d+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$/;
 const allowedSections = ["dependencies", "devDependencies"];
 
+/** 固定の事実（ファイルの中身）から、起動の計画を決める。判定だけで、外とは話さない */
 export function decidePlan(facts: PinFacts | null): Plan {
     if (!facts) return { kind: "self" };
     const { folder, declared, lock, installed, completed, entry } = facts;

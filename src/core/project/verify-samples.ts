@@ -16,18 +16,22 @@
  */
 import { APEX_META, HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST, type VerifySet } from "./verify-gh.ts";
 
+/** サンプルの基本の名前（Hello World と同じ） */
 export const SAMPLE_NAME = VERIFY_APEX_HELLO;
+/** サンプルのカスタムオブジェクトの名前 */
 export const SAMPLE_OBJ = "SfToolsE2eHello__c";
 const LWC = "sfToolsE2eHello";
 const AURA = "SfToolsE2eHelloAura";
 const B = "force-app/main/default";
 const API = "64.0";
+/** サンプルのカスタムラベルのファイルのパス */
 export const SAMPLE_LABELS_PATH = `${B}/labels/CustomLabels.labels-meta.xml`;
 const TRIGGER = "SfToolsE2eHelloTrigger";
 const TRIGGER_TEST = "SfToolsE2eHelloTriggerTest";
 const LAYOUT = `${SAMPLE_OBJ}-${SAMPLE_NAME} Layout`;
 const HEAD = '<?xml version="1.0" encoding="UTF-8"?>';
 
+/** サンプルに含めるもの（オブジェクト・フロー・ラベル） */
 export type SampleOptions = { objects: boolean; flow: boolean; labels: boolean };
 
 /** labels のファイルが、サンプル自身のもの（サンプルのラベルだけ。前回の検証の残り）か */

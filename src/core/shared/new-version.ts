@@ -16,6 +16,7 @@ export const RETRY_MS = 5 * 60 * 1000;
 /** npm view の上限。遅い通信（実機で 7〜12 秒）でも終わらせる。起動は待たせない（呼ぶ側が、先に進む。start.ts） */
 export const LOOKUP_TIMEOUT_MS = 20_000;
 
+/** 新しい版の知らせが使う部品（今の版・npm への問い合わせ・記録のファイルなど） */
 export type NewVersionDeps = {
     /** 今の sft の版 */
     current: string;

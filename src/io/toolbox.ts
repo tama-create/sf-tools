@@ -17,6 +17,7 @@ import type { Toolbox } from "../core/shared/toolbox.ts";
 import { terminalInput } from "./keys.ts";
 import { run } from "./run.ts";
 
+/** 本物の道具の箱を作る */
 export function realToolbox(): Toolbox {
     return {
         run,

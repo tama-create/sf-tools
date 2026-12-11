@@ -18,10 +18,12 @@ import { upgradeRunning } from "./update-cli-deps.ts";
 /** 別の環境のロックは、10 分で古いとみなす（シェル版の FOREIGN_LOCK_AGE と同じ） */
 const FOREIGN_LOCK_AGE = 600;
 
+/** 要約が使う部品の本物（lib/apexlog.js の場所。環境変数 SF_APEXLOG_JS で差し替えられる） */
 export function realLogSummarizeDeps(box: Toolbox): LogSummarizeDeps {
     return { apexlogJs: box.env("SF_APEXLOG_JS") || fileURLToPath(new URL("../../lib/apexlog.js", import.meta.url)) };
 }
 
+/** そのプロセスが生きているか */
 export function pidAlive(pid: number): boolean {
     try {
         process.kill(pid, 0);
@@ -86,6 +88,7 @@ export function folderLock(): LogPullDeps["lock"] {
     };
 }
 
+/** pull が使う部品の本物（印のフォルダのロック・一時フォルダ・フォルダの削除など） */
 export function realLogPullDeps(box: Toolbox): LogPullDeps {
     return {
         ...realLogSummarizeDeps(box),

@@ -40,6 +40,7 @@ import { ghOwnerProblem } from "./update-secret.ts";
 import { EMPTY_TARGET, HELLO_SET, VerifyGh, type VerifySet } from "./verify-gh.ts";
 import { labelsFileIsOurs, SAMPLE_LABELS_PATH, SAMPLE_OBJ, sampleSet } from "./verify-samples.ts";
 
+/** sft project verify が使う部品（フォルダ名・セットアップの診断など） */
 export type ProjectVerifyDeps = {
     folderName: string;
     /** セットアップの診断（✗ の数）。省くと diag.ts の runDiag */
@@ -674,6 +675,7 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
     return 1;
 }
 
+/** sft project verify の本体。実際のリポジトリと組織で、リリース・削除が動くことを検証する。終了コードを返す */
 export async function runProjectVerify(
     args: readonly string[],
     box: Toolbox,

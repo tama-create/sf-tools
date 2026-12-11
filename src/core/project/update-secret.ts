@@ -19,6 +19,7 @@ import { base64 } from "./verify-gh.ts";
 
 export { LOGIN_URL, TEST_URL } from "./login-url.ts";
 
+/** update-secret が人に聞く部品（空でない 1 行など。q で中断は "quit"） */
 export type SecretPrompts = {
     /** 空でない 1 行（q で中断は "quit"） */
     text: (prompt: string) => Promise<string | "quit">;
@@ -27,6 +28,7 @@ export type SecretPrompts = {
     choose: (title: string, items: readonly string[]) => Promise<number | "quit">;
 };
 
+/** sft project update-secret が使う部品（質問・ホームなど） */
 export type UpdateSecretDeps = {
     prompts: SecretPrompts;
     home: string;

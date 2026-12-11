@@ -45,13 +45,7 @@ test("冒頭コメントの中の @ は退避してある（コード片の中�
     }
 });
 
-/**
- * export した関数・定数・型・クラスの説明（直前の TSDoc のコメント）がないものの数の、上限。
- * 新しく足す export には、必ず説明を付ける。説明を足して数が減ったら、この数を下げる（上げてはいけない）
- */
-const UNDOCUMENTED_EXPORTS_MAX = 218;
-
-test("export したものの説明（TSDoc）が、増えない", () => {
+test("export したものには、すべて説明（TSDoc）がある", () => {
     const undocumented: string[] = [];
     for (const f of files.filter((f) => f.startsWith("src/"))) {
         const lines = readFileSync(`${root}${f}`, "utf8").replace(/\r/g, "").split("\n");
@@ -62,12 +56,9 @@ test("export したものの説明（TSDoc）が、増えない", () => {
             if (!(lines[j] ?? "").trim().endsWith("*/")) undocumented.push(`${f}:${i + 1}`);
         });
     }
-    assert.ok(
-        undocumented.length <= UNDOCUMENTED_EXPORTS_MAX,
-        `説明のない export が増えました（${undocumented.length} 件 > ${UNDOCUMENTED_EXPORTS_MAX}）。足したものに TSDoc のコメントを付けてください:\n${undocumented.slice(-5).join("\n")}`,
-    );
-    assert.ok(
-        undocumented.length >= UNDOCUMENTED_EXPORTS_MAX,
-        `説明を足して ${undocumented.length} 件に減りました。UNDOCUMENTED_EXPORTS_MAX を ${undocumented.length} に下げてください`,
+    assert.deepEqual(
+        undocumented,
+        [],
+        `説明のない export があります（${undocumented.length} 件）。直前に TSDoc のコメントを付けてください`,
     );
 });

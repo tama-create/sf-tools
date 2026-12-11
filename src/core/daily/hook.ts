@@ -11,6 +11,7 @@ import type { Toolbox } from "../shared/toolbox.ts";
 import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
 
+/** git フックが使う部品（可否の表・push する参照の一覧など） */
 export type HookDeps = {
     capability: () => ReadonlyMap<string, CapabilityRow> | null;
     /** push する参照の一覧（git が、フックの標準入力に渡す。1 行 = 「<ローカルの ref> <sha> <リモートの ref> <sha>」）。端末から手で動かしたときは、空 */

@@ -10,6 +10,7 @@
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ID_RE, indexMark, kvGet, kvSet, migrateOldMark, parseIndex, selectLogs } from "./log-select.ts";
 
+/** 要約が使う部品（lib/apexlog.js の場所など） */
 export type LogSummarizeDeps = {
     /** lib/apexlog.js の場所 */
     apexlogJs: string;
@@ -17,6 +18,7 @@ export type LogSummarizeDeps = {
 
 const APEX_DIR = "logs/apex";
 
+/** 要約のオプション（本数の上限・この時刻以降）を読む。誤りがあれば、画面に出す文を返す */
 export function parseSummaryArgs(args: readonly string[]): { max: number; since: number | null } | string {
     let max = 50;
     let since: number | null = null;
@@ -48,6 +50,7 @@ function localStamp(d: Date): string {
     return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+/** 要約の指定（本数の上限・この時刻以降） */
 export type SummarizeOptions = {
     max: number;
     since: number | null;
@@ -135,6 +138,7 @@ export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: S
     return 0;
 }
 
+/** sft log summarize の本体。手元の目録から要約（latest.md）を作る。終了コードを返す */
 export async function runLogSummarize(args: readonly string[], box: Toolbox, deps: LogSummarizeDeps): Promise<number> {
     const parsed = parseSummaryArgs(args);
     if (typeof parsed === "string") {

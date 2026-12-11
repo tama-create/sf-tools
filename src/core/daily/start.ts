@@ -25,6 +25,7 @@ import type { LoginUrlPrompts } from "../project/login-url.ts";
 import { chooseLoginUrl } from "../project/login-url.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** 起動の準備が使う部品（フォルダ名・ログイン先の質問・手元の準備・ランチャー・デバッグログの自動の取り始め） */
 export type StartDeps = {
     folderName: string;
     prompts: LoginUrlPrompts;
@@ -127,6 +128,7 @@ function aiGuidanceMissing(box: Toolbox): string[] {
     return missing;
 }
 
+/** 起動の準備（組織への接続の確認・手元の準備）を行う。終了コードを返す */
 export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
     const err = (l: string) => box.output.err(l);
     if (!deps.folderName.startsWith("force-")) {

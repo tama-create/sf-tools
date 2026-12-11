@@ -9,6 +9,7 @@ import type { Toolbox } from "../core/shared/toolbox.ts";
 import { chooseNumber, readOrQuit } from "../ui/prompt.ts";
 import { realTempDeps } from "./temp-dir.ts";
 
+/** sft project update-secret の外の部品の本物を作る */
 export function realUpdateSecretDeps(box: Toolbox): UpdateSecretDeps {
     return {
         ...realTempDeps("sf-tools-home."),

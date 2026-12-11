@@ -8,6 +8,7 @@
  */
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** 組織の切り替えが使う部品（ログインからのやり直し） */
 export type SwitchOrgDeps = {
     /** ログインからやり直す（接続済みでも、エイリアスの入力から）。戻り値は終了コード。動かせなければ null */
     relogin: (args: readonly string[]) => Promise<number | null>;
@@ -17,6 +18,7 @@ export type SwitchOrgDeps = {
 
 const CONFIGS = [".sf/config.json", ".sfdx/sfdx-config.json"] as const;
 
+/** sft switch-org の本体。接続設定を退避して消し、ログインからやり直す。失敗したら元に戻す。終了コードを返す */
 export async function runSwitchOrg(args: readonly string[], box: Toolbox, deps: SwitchOrgDeps): Promise<number> {
     const rest = args.filter((a) => a !== "-v" && a !== "--verbose");
     if (rest.length > 0) {

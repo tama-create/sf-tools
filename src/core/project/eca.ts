@@ -23,6 +23,7 @@ import { chooseLoginUrl, type LoginUrlPrompts } from "./login-url.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { orgGuardProblem } from "./update-secret.ts";
 
+/** ECA の作成が使う部品（ログイン先の質問・一時フォルダなど） */
 export type EcaDeps = {
     prompts: LoginUrlPrompts;
     makeTempDir: () => string;
@@ -32,6 +33,7 @@ export type EcaDeps = {
     nowText: () => string;
 };
 
+/** ECA を作る対象 1 つ（リポジトリ・Secret の接尾辞・段階・表示名・接続テストのエイリアス・鍵と証明書） */
 export type EcaTarget = {
     /** owner/repo */
     repo: string;
@@ -44,6 +46,7 @@ export type EcaTarget = {
     certFile: string;
 };
 
+/** ECA の作成を、決めた終了コードで止めるための例外 */
 export class EcaStop extends Error {
     readonly code: number;
     constructor(code: number, message: string) {

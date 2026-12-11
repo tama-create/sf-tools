@@ -6,12 +6,14 @@
  */
 import { createLineMasker } from "./mask.ts";
 
+/** 出力を行にまとめて出す部品（push で足し、flush で残りを出す） */
 export type LineWriter = {
     push: (chunk: string) => void;
     /** 残り（改行のない最後の行）を出す */
     flush: () => void;
 };
 
+/** 少しずつ届く出力を、行にまとめ、秘密を伏せ字にしてから emit に渡す部品を作る */
 export function createLineWriter(emit: (line: string) => void): LineWriter {
     let pending = "";
     const mask = createLineMasker();

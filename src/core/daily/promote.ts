@@ -20,6 +20,7 @@ const MARK_CREATOR = "github-actions[bot]";
 /** 終了コード（この確認だけの意味。0 = すべて満たす／スキップ・1 = 破った・2 = 判断できない） */
 export const PROMOTE_EXIT = { ok: 0, violated: 1, cannotJudge: 2 } as const;
 
+/** コミットの commit status 1 件（context・作成日時・状態・作った人・リンク）。「組織に出した」の印の読み取りに使う */
 export type CommitStatus = {
     context: string;
     /** ISO 8601 */
@@ -29,6 +30,7 @@ export type CommitStatus = {
     targetUrl: string;
 };
 
+/** ワークフローの実行 1 件（実行したリポジトリ・ファイルのパス・きっかけ・結果・コミット） */
 export type RunInfo = {
     /** 実行のリポジトリの full_name */
     repository: string;
@@ -167,8 +169,10 @@ export function nextTier(
     return { ok: true, next: missing === "" ? "none" : missing };
 }
 
+/** 破られた規則（R1・R2・R3）と、その内容 */
 export type Violation = { rule: "R1" | "R2" | "R3"; detail: string };
 
+/** 一方通行の確認の結果（モード・合否・スキップか・ブランチ・コミット・次の段階・破られた規則・エラー） */
 export type PromoteResult = {
     mode: "pr" | "plan";
     ok: boolean;

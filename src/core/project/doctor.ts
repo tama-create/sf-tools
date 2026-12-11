@@ -17,6 +17,7 @@
 import type { Toolbox } from "../shared/toolbox.ts";
 import { HOOK_ENTRY, hookScript, runHookInstall } from "./hook-install.ts";
 
+/** sft doctor が使う部品（雛形の場所・OS・実行できるかの確認など） */
 export type DoctorDeps = {
     /** config/install/release/ の場所（雛形のコピー元） */
     releaseTemplateDir: string;
@@ -222,6 +223,7 @@ async function npmInstall(box: Toolbox, deps: DoctorDeps): Promise<void> {
     if (r === null || r.code !== 0) box.output.err("[WARNING] npm install に失敗しました（続行します）");
 }
 
+/** sft doctor の本体。手元の準備と確認をする（止めるのは設定ファイルがないときだけ）。終了コードを返す */
 export async function runDoctor(args: readonly string[], box: Toolbox, deps: DoctorDeps): Promise<number> {
     const rest = args.filter((a) => a !== "-v" && a !== "--verbose");
     if (rest.length > 0) {

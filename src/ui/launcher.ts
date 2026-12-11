@@ -26,6 +26,7 @@ import {
 } from "../core/shared/launcher-status.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 
+/** ランチャーの項目 1 つ（番号のキーで動くサブコマンド） */
 export type LauncherItem = {
     /** サブコマンドの名前（▶ の行に出す） */
     name: string;
@@ -36,6 +37,7 @@ export type LauncherItem = {
     run: () => Promise<number>;
 };
 
+/** ランチャーが使う部品（項目・フォルダ名・色・見直しの待ち・裏の判定とその時間切れ） */
 export type LauncherDeps = {
     items: readonly LauncherItem[];
     folderName: string;
@@ -74,6 +76,7 @@ const readOrNull = (box: Toolbox, path: string): string | null => {
     }
 };
 
+/** ランチャーを動かす。番号のキーですぐ動き、終わるとメニューに戻る。q と入力の終わりで終了（0） */
 export async function runLauncher(args: readonly string[], box: Toolbox, deps: LauncherDeps): Promise<number> {
     const paint = makePaint(deps.color);
     const err = (l: string) => box.output.err(l);

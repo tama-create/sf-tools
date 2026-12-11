@@ -80,6 +80,7 @@ export async function verifyPat(box: Toolbox, token: string, repo: string, proje
     return true;
 }
 
+/** Phase 6: GitHub の Token（PAT）を作って確かめ、Secret PAT_TOKEN に登録する */
 export async function phasePatToken(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const s = state(ctx, "REPO_FULL_NAME", "PROJECT_NAME");
@@ -140,6 +141,7 @@ export async function phasePatToken(ctx: CreateCtx): Promise<void> {
     box.output.err("[SUCCESS] 完了: PAT_TOKEN の設定 OK。");
 }
 
+/** Phase 7: Slack の Bot Token とチャンネル ID を登録する */
 export async function phaseSlack(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const s = state(ctx, "REPO_FULL_NAME", "PROJECT_NAME");
@@ -245,6 +247,7 @@ export const PUSH_AUTH = [
     'credential.helper=!f() { echo username=x-access-token; echo "password=$SF_INIT_PUSH_TOKEN"; }; f',
 ];
 
+/** Phase 8: 初回のコミットを作り、main と各段階のブランチを push する */
 export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     const s = state(ctx, "REPO_DIR", "REPO_FULL_NAME");
     const token = s.PAT_TOKEN_VALUE ?? "";
@@ -368,6 +371,7 @@ export async function deleteExistingRuleset(box: Toolbox, repo: string, name: st
     }
 }
 
+/** Phase 9: リポジトリの設定（既定のブランチ・マージの方法・Ruleset） */
 export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const err = (l: string) => box.output.err(l);
@@ -519,6 +523,7 @@ const TIERS = [
     { min: 3, alias: "develop", suffix: "DEV", tier: "develop", label: "開発組織" },
 ] as const;
 
+/** Phase 10: Salesforce の接続（JWT の鍵と証明書を用意し、段階ごとに ECA と Secret を登録する） */
 export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const err = (l: string) => box.output.err(l);

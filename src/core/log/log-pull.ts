@@ -26,6 +26,7 @@ import { ID_RE, ISO_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select
 import { readOrgUser } from "./log-status.ts";
 import { type LogSummarizeDeps, parseSummaryArgs, writeSummary } from "./log-summarize.ts";
 
+/** pull が使う部品（要約の部品に、ロック・一時フォルダ・フォルダの削除などを足したもの） */
 export type LogPullDeps = LogSummarizeDeps & {
     /** 印のフォルダのロック（作れたら自分のもの）。tries 回（0.2 秒ごと）待っても取れなければ false */
     lock: { take: (path: string, tries: number) => Promise<boolean>; drop: (path: string) => void };
@@ -45,6 +46,7 @@ const LOCK_DIR = `${APEX}/.lock`;
 const FETCH_LOCK = `${APEX}/.fetch.lock`;
 const READ_LOCK = `${APEX}/.read.lock`;
 const LOG_FILE = "sf-tools/logs/sf-log.log";
+/** このプログラムの実行環境の名前（取得役の印に書く。別の環境と区別する） */
 export const RUNTIME_SELF = "node";
 const MIX_STALE = 1800;
 const MAX_RUN = 43200;
@@ -103,6 +105,7 @@ export function localParts(ms: number): { date: string; time: string } {
 
 // ---- 一覧 ----
 
+/** ログの一覧の 1 行（ID・自分のものか・開始・長さ・所要時間・操作・状態） */
 export type LogRow = { id: string; mine: boolean; start: string; len: number; dur: number; op: string; status: string };
 
 const cell = (v: unknown): string =>
@@ -163,6 +166,7 @@ export function opSlug(op: string): string {
 
 type Ctx = { box: Toolbox; deps: LogPullDeps; org: string; userId: string };
 
+/** 取得の記録（LOG_FILE）へ、日時とレベルをつけて 1 行足す。書けなくても止めない */
 export function note(box: Toolbox, level: "INFO" | "WARNING", message: string): void {
     const d = box.clock.now();
     const p = (n: number) => String(n).padStart(2, "0");
@@ -175,6 +179,7 @@ export function note(box: Toolbox, level: "INFO" | "WARNING", message: string): 
     }
 }
 
+/** ファイルがあれば読み、なければ空の文字にする */
 export const read = (box: Toolbox, path: string): string => (box.files.exists(path) ? box.files.readText(path) : "");
 
 /** .state などを、短いロックの中で書き換える */
@@ -601,6 +606,7 @@ async function summarize(
     }
 }
 
+/** sft log pull の本体。新しいログを取って、要約（latest.md）を作る。終了コードを返す */
 export async function runLogPull(args: readonly string[], box: Toolbox, deps: LogPullDeps): Promise<number> {
     try {
         return await pull(args, box, deps);

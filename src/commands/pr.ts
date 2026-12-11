@@ -12,6 +12,7 @@ import { openBrowser } from "../io/open-browser.ts";
 import { realPromoteDeps } from "../io/promote-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
+/** sft pr のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const prCommand: Command = {
     name: "pr",
     summary: "次の段階へ PR を出す（出し先を確かめる）",

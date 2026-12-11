@@ -10,6 +10,7 @@ import type { Command } from "../core/shared/command.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { runLauncher } from "../ui/launcher.ts";
 
+/** ランチャーの項目を、menu を持つコマンドから order の順に作る（VS Code のターミナルでは、切り替えの組を出さない） */
 export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwitched?: () => Promise<void>) {
     const vscode = box.env("TERM_PROGRAM") === "vscode";
     return commands
@@ -54,6 +55,7 @@ function quietBox(box: Toolbox): Toolbox {
     };
 }
 
+/** 起動と同時に始めた裏の判定（完了を待つ promise と、完了したかの確認） */
 export type EarlyCheck = { promise: Promise<unknown>; done: () => boolean };
 
 /**
@@ -73,6 +75,7 @@ export function startEarlyCheck(commands: readonly Command[], box: Toolbox): Ear
     return { promise, done: () => finished };
 }
 
+/** ランチャーを開く。裏の判定は、同じプロセスの中で、画面に何も出さずに動かす */
 export async function openLauncher(
     commands: readonly Command[],
     box: Toolbox,

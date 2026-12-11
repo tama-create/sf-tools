@@ -13,6 +13,7 @@ export type Answer = "yes" | "no" | "quit" | "interrupted";
 
 const ITEM = /^([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)=([yn])$/;
 
+/** SF_TOOLS_ANSWERS を読んだ結果（名前ごとの y / n・または、形の誤り） */
 export type AnswerTable = { ok: true; items: Map<string, "y" | "n"> } | { ok: false; error: string };
 
 /** SF_TOOLS_ANSWERS を読む。形が違う・同じ名前が 2 つあれば、失敗 */

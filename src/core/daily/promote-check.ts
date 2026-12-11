@@ -330,6 +330,7 @@ export function countTargets(box: Toolbox, path: string): number | null {
     return n;
 }
 
+/** sft ci promote-check の本体。一方通行のリリースの確認をする（読み取りのみ）。終了コードを返す */
 export async function runPromoteCheck(args: readonly string[], box: Toolbox, deps: PromoteDeps): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     const fail2 = (text: string): number => {

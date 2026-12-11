@@ -65,6 +65,7 @@ function maskJwtRun(run: string): string {
     return out.join(".");
 }
 
+/** 知っている形の秘密（Token・認証 URL・鍵など）を伏せ字にして返す */
 export function maskSecrets(text: string): string {
     const masked = rules.reduce((t, [pattern, replacement]) => t.replace(pattern, replacement), text);
     return masked.replace(/[A-Za-z0-9_.-]+/g, maskJwtRun);

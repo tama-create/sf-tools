@@ -60,6 +60,7 @@ import { runProjectVerify } from "./project-verify.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 import { VerifyGh } from "./verify-gh.ts";
 
+/** sft project create が使う部品（作成の部品に、ワークフローの雛形の場所などを足したもの） */
 export type ProjectCreateDeps = CreateDeps & {
     /** ワークフローの雛形（status の確かめに使う） */
     workflowTemplateDir: string;
@@ -95,6 +96,7 @@ const STEP_PURPOSES = [
 const TOTAL = 9;
 //                 Phase: 0  1  2  3  4  5  6  7  8  9  10
 const PHASE_STEP = [0, 1, 2, 3, 3, 4, 5, 6, 7, 7, 8];
+/** Phase の見出し（番号の位置に合わせた並び。0 番は空） */
 export const PHASE_TITLES = [
     "",
     "準備の確認",
@@ -132,6 +134,7 @@ const USAGE = [
     "  sft project create --only N           # Phase N のみ実行",
 ].join("\n");
 
+/** sft project create の引数（--owner・--project・--resume・--only）を読む */
 export function parseCreateArgs(args: readonly string[]): Args {
     const a: Args = { owner: "", project: "", only: null, resume: 1 };
     const phase = (opt: string, v: string | undefined): number => {
@@ -825,6 +828,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
     return 0;
 }
 
+/** sft project create の本体。Phase 1〜10 を順に進める。終了コードを返す */
 export async function runProjectCreate(
     args: readonly string[],
     box: Toolbox,

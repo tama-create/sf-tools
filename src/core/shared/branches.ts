@@ -20,6 +20,7 @@ export function contentLines(text: string): string[] {
         .filter((line) => !/^\s*#/.test(line) && line.trim() !== "");
 }
 
+/** ブランチの一覧と、警告 */
 export type BranchList = { branches: string[]; warnings: string[] };
 
 /**
@@ -40,6 +41,7 @@ export function branchList(text: string | null, fileName = "sf-tools/config/bran
     return { branches, warnings: [] };
 }
 
+/** 段階の読み取り結果（成功なら段階の一覧と警告・失敗ならエラー） */
 export type TierResult = { ok: true; tiers: Tier[]; warnings: string[] } | { ok: false; error: string };
 
 /**

@@ -13,6 +13,7 @@ import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "../shar
 import type { Toolbox } from "../shared/toolbox.ts";
 import { type ReleaseDeps, runRelease } from "./release.ts";
 
+/** sft deploy の本体。接続先の組織へ強制リリースする（共有環境・本番は確認より前に拒否）。終了コードを返す */
 export async function runDeploy(args: readonly string[], box: Toolbox, deps: ReleaseDeps, ask: Ask): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     const die = (text: string): number => {

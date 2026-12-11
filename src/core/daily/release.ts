@@ -32,6 +32,7 @@ import { checkTargets } from "./check-targets.ts";
 import { buildManifest, parseTargetList } from "./manifest-build.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
 
+/** リリースが使う部品（可否の表の読み込みなど） */
 export type ReleaseDeps = {
     /** 可否の表（なければ null = 可否の確認をしない） */
     loadCapability: () => ReadonlyMap<string, CapabilityRow> | null;
@@ -57,6 +58,7 @@ async function listOrgNames(box: Toolbox, org: string, type: string): Promise<st
     }
 }
 
+/** sft release・sft ci release の本体。ターゲットファイルから、組織へ検証またはリリースする。終了コードを返す */
 export async function runRelease(args: readonly string[], box: Toolbox, deps: ReleaseDeps): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     const die = (text: string): number => {

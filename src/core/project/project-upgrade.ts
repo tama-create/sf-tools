@@ -22,6 +22,7 @@ const PKG = "sf-tools/package.json";
 const LOCK = "sf-tools/package-lock.json";
 const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
+/** sft project upgrade が使う部品（今いるフォルダの名前） */
 export type ProjectUpgradeDeps = { folderName: string };
 
 class Stop extends Error {
@@ -149,6 +150,7 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     return 0;
 }
 
+/** sft project upgrade の本体。force-* に固定した sf-tools の版を上げる。終了コードを返す */
 export async function runProjectUpgrade(
     args: readonly string[],
     box: Toolbox,

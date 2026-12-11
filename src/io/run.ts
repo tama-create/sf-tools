@@ -22,6 +22,7 @@ const KILL_AFTER_MS = 2_000;
 /** 本体が終わったあと、出力の残りを待つ時間 */
 const DRAIN_MS = 2_000;
 
+/** 今の環境変数に、追加の指定を重ねる（undefined は、その変数を消す） */
 export function mergeEnv(
     base: NodeJS.ProcessEnv,
     extra: RunOptions["env"],
@@ -120,6 +121,7 @@ function stopTree(child: ChildProcess, env: NodeJS.ProcessEnv): void {
     });
 }
 
+/** 外のコマンドを動かす本物（Runner）。非同期だけで、シェルは通さない。時間切れは 124・中断は 130 */
 export const run: Runner = async (command, args, options = {}): Promise<RunResult> => {
     const platform = process.platform;
     const env = mergeEnv(process.env, options.env, platform);

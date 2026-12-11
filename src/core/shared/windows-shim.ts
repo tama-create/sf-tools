@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+/** .cmd から読み取った、Node への旗と、中の JavaScript の場所 */
 export type NodeShim = {
     /** .cmd に書いてある、Node への旗（sf.cmd は --no-deprecation） */
     nodeFlags: string[];

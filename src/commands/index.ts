@@ -30,6 +30,7 @@ import { versionCommand } from "./version.ts";
 
 const logged = (command: Command) => commandLogged(command, (box) => toolVersions(box.run));
 
+/** サブコマンドの表（--help・ランチャー・文書は、ここから作られる） */
 export const commands: readonly Command[] = [
     adminCommand,
     logged(checkCommand),

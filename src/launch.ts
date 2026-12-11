@@ -30,10 +30,12 @@ import { findPinnedProject } from "./io/pinned-project.ts";
 import { realToolbox } from "./io/toolbox.ts";
 import { askYesNo } from "./ui/confirm.ts";
 
+/** 中の版へ渡したことを、渡した先に知らせる環境変数の名前 */
 export const DELEGATED = "SFT_DELEGATED";
 const CONTRACT = 1;
 const INSTALL_LIMIT_MS = 10 * 60_000;
 
+/** 起動の手順が使う事実と部品（引数・入口の場所・作業フォルダ・環境変数・道具の箱・中の版の読み込み・--events の入出力） */
 export type LaunchContext = {
     argv: readonly string[];
     /** 今動いている入口の、実際の場所 */
@@ -192,6 +194,7 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
     return (context.load ?? loadEntry)(plan.entry);
 }
 
+/** 起動の最初の手順。固定した版があれば中の版へ渡し、なければ自分で動く。終了コードを返す */
 export async function launch(context: LaunchContext): Promise<number> {
     const events = context.argv.includes(EVENTS);
     const io = events ? (context.events ?? stdioEventsIo()) : null;

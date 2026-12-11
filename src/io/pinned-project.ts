@@ -110,6 +110,7 @@ function isSameOrAbove(folder: string, place: string): boolean {
     return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 }
 
+/** 今いる場所から作業ツリーの一番上までで、sf-tools の版を固定したプロジェクトを探し、事実を集める。なければ null */
 export async function findPinnedProject(start: string, runGit: Runner = run): Promise<PinFacts | null> {
     // ジャンクションやシンボリックリンクを通った場所は、実際の場所にしてから比べる
     const real = realpathSync.native(start);

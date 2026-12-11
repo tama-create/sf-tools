@@ -8,6 +8,7 @@ import { runSwitchOrg } from "../core/daily/switch-org.ts";
 import type { Command } from "../core/shared/command.ts";
 import { realSwitchOrgDeps } from "../io/switch-org-deps.ts";
 
+/** sft switch-org のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const switchOrgCommand: Command = {
     name: "switch-org",
     summary: "接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗したら元に戻す）",

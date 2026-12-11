@@ -6,6 +6,7 @@
  */
 import type { Input, Output } from "../core/shared/toolbox.ts";
 
+/** 文字の入力の結果（入力・q で中断・Ctrl+C） */
 export type Text = { kind: "text"; value: string } | { kind: "quit" } | { kind: "interrupted" };
 
 const ctrlC = String.fromCharCode(3);
@@ -22,6 +23,7 @@ export async function readOrQuit(input: Input, prompt: string): Promise<Text> {
     }
 }
 
+/** 表示しない入力の結果（入力・q で中断・Ctrl+C・端末でなく受け付けない） */
 export type Secret =
     { kind: "secret"; value: string } | { kind: "quit" } | { kind: "interrupted" } | { kind: "no-tty" };
 
@@ -37,6 +39,7 @@ export async function readSecretValue(input: Input, prompt: string): Promise<Sec
     }
 }
 
+/** 番号の選択の結果（選んだ番号・q で中断・Ctrl+C） */
 export type Choice = { kind: "chosen"; index: number } | { kind: "quit" } | { kind: "interrupted" };
 
 /**

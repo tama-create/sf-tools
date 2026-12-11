@@ -31,6 +31,7 @@ import { type EcaDeps, EcaStop, registerJwtSecretEca } from "./eca.ts";
 import { tierSwitchWfProblems } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 
+/** 段階の増減が使う部品（ECA の部品に、フォルダ名・ホーム・雛形の場所を足したもの） */
 export type TierDeps = EcaDeps & { folderName: string; home: string; templateDir: string };
 
 const BRANCHES_REL = "sf-tools/config/branches.txt";
@@ -51,6 +52,7 @@ class Stop extends Error {
 /** シェルの $(...) と同じく、末尾の改行を除き、CR も除く */
 const shellText = (s: string): string => s.replace(/\r/g, "").replace(/\n+$/, "");
 const trimmedLines = (text: string): string[] => text.split("\n").map((l) => l.trim());
+/** text に、name の行（前後の空白を除いて一致）があるか */
 export const tierTextHasLine = (text: string, name: string): boolean => trimmedLines(shellText(text)).includes(name);
 /** text から name の行（前後の空白を除いて一致）だけを除く。ほかの行はそのまま（CR は除く）。各行に改行を付ける */
 export const tierTextWithoutLine = (text: string, name: string): string =>
@@ -517,8 +519,10 @@ async function guard(f: () => Promise<number>, box: Toolbox): Promise<number> {
     }
 }
 
+/** sft project add-tier の本体。段階を増やす。終了コードを返す */
 export const runProjectAddTier = (args: readonly string[], box: Toolbox, deps: TierDeps, ask: Ask): Promise<number> =>
     guard(() => addTier(args, box, deps, ask), box);
+/** sft project remove-tier の本体。段階を外す。終了コードを返す */
 export const runProjectRemoveTier = (
     args: readonly string[],
     box: Toolbox,

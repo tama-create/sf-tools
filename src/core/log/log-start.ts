@@ -28,6 +28,7 @@ import { fmtZ, type LogPullDeps, note, otherHandler, parseTime, RUNTIME_SELF, re
 import { ID_RE, indexMark, kvGet, parseIndex } from "./log-select.ts";
 import { parseTraceFlags, readOrgUser } from "./log-status.ts";
 
+/** start・stop が使う部品（取得のロックだけ） */
 export type LogStartDeps = Pick<LogPullDeps, "lock">;
 
 const APEX = "logs/apex";
@@ -38,6 +39,7 @@ const OWNERS_F = `${APEX}/.owners`;
 const CLAIM_F = `${APEX}/.claim`;
 const ORG_LOG_WARN_BYTES = 700 * 1024 * 1024;
 
+/** AI へのログの送信についての注意（start の最初に表示して確認を取る） */
 export const NOTICE_TEXT =
     "ログには、レコードの値・SOQL の条件・コールアウトの内容が載ります。ログは AI に読ませる前提で、読ませると AI の提供元に送られます。ダミーデータの組織で使ってください。本番のデータを写した Sandbox（Full・Partial）では、使わないでください。";
 
@@ -58,6 +60,7 @@ export class Stop extends Error {
 
 type SfJson = { status?: unknown; name?: unknown; result?: Record<string, unknown> };
 
+/** sf を動かして、終了コードが 0 かと、JSON の応答（読めなければ空）を返す */
 export async function sf(box: Toolbox, args: string[]): Promise<{ ok: boolean; json: SfJson }> {
     const r = await box.run("sf", args).catch(() => null);
     let json: SfJson = {};
@@ -69,6 +72,7 @@ export async function sf(box: Toolbox, args: string[]): Promise<{ ok: boolean; j
     return { ok: r !== null && r.code === 0, json };
 }
 
+/** sf の失敗の応答から、エラーの名前を取り出す（なければ「不明」） */
 export const errName = (j: SfJson): string => (typeof j.name === "string" && j.name !== "" ? j.name : "不明");
 /** 消そうとしたものが、すでにない（sf-log.sh の sf_err_is_gone と同じ） */
 export const isGone = (name: string): boolean => /NOT_FOUND|ENTITY_IS_DELETED|INVALID_CROSS_REFERENCE_KEY/.test(name);
@@ -131,6 +135,7 @@ export async function ensureDebugLevel(box: Toolbox, org: string, level: keyof t
 }
 
 type Flag = { id: string; expires: string; tookOver?: boolean };
+/** ログの詳しさの種類（LEVELS のキー） */
 export type Level = keyof typeof LEVELS;
 
 /**
@@ -271,6 +276,7 @@ export async function ensureTraceFlag(
     return { id, expires, tookOver: other !== undefined && o.auto !== undefined };
 }
 
+/** ISO 形式の日時を、手元の時刻の HH:MM にする */
 export function localHm(iso: string): string {
     const d = new Date(parseTime(iso) ?? 0);
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -492,7 +498,9 @@ async function guard(f: () => Promise<number>, box: Toolbox): Promise<number> {
     }
 }
 
+/** sft log start の本体。例外は guard が、終了コードと画面の出力にする */
 export const runLogStart = (args: readonly string[], box: Toolbox, deps: LogStartDeps, ask: Ask) =>
     guard(() => start(args, box, deps, ask), box);
+/** sft log stop の本体。例外は guard が、終了コードと画面の出力にする */
 export const runLogStop = (args: readonly string[], box: Toolbox, deps: LogStartDeps) =>
     guard(() => stop(args, box, deps), box);

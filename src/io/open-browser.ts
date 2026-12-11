@@ -6,6 +6,7 @@
  */
 import { spawn } from "node:child_process";
 
+/** ブラウザで URL を開く。失敗は黙って返す（呼び出し側が URL を表示する） */
 export async function openBrowser(url: string): Promise<void> {
     // 子プロセスは shell を通さず、引数の配列で起動する（Windows の rundll32 も）ので、& を含む URL（PAT の作成画面など）も渡せる。空白・制御文字・引用符は断る
     if (!/^https:\/\/[^\s"<>]+$/.test(url) || [...url].some((c) => c.charCodeAt(0) < 32)) return;

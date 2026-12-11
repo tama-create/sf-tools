@@ -21,7 +21,7 @@
 | ID | 重さ | 内容 | 状態 |
 |---|---|---|---|
 | R1 | 高 | **巨大な関数。** `runMetasync` 788 行（`daily/metasync.ts`）、`runPromoteCheck` 493 行（`ci/promote-check.ts`）、`verify` 344 行（`project/project-verify.ts`）、`runPr` 242 行、`registerJwtSecretEca` 229 行、`runRelease` 227 行。`runMetasync` は、1 つの `try` の中で、変更される変数（`applied`・`committed`・`stashUsed` など 10 個以上）を共有している。読み・直し・テストが難しい | **一部対応:** `runPromoteCheck` を、引数の解析（`parseArgs`）・`--pr`（`runPrMode`）・`--plan`（`runPlanMode`）に分けた（493 → 約 300 行。共有の入れ物 `PromoteCtx`。本体は書き換えず切り出しただけで、63 件のテストが通る）。残りの `hasMark`・R2 の確認は、閉包のまま。`verify`・`runMetasync` は未着手。方針: 段階ごとの関数に分け、状態を 1 つの入れ物にまとめる。**metasync と promote は e2e の対象なので、分けたあとに e2e で確かめる**（今は、公開前のため Actions の e2e で新しい版を試せない） |
-| R2 | 中 | **説明のない export が 218 件**（全 478 件のうち）。TypeDoc の API リファレンスに説明が出ない | 増えないようにテストで固定済み（`tsdoc.test.ts`）。ファイルを触るときに足して、上限の数を下げる |
+| R2 | 中 | **説明のない export が 218 件**（全 478 件のうち）。TypeDoc の API リファレンスに説明が出ない | **全部に説明を付けた（218 → 0。2026-12-11）。** `tsdoc.test.ts` が、1 件でもあれば落とす。付けた説明は、コードを読んで書いた（実際の動きと食い違わないように） |
 | R3 | 中 | **`lib/*.js` が型検査・lint の外**（`metasync.js` 2,104 行・`typecheck.js` 1,081 行・`apexlog.js` 1,023 行。計約 4,200 行）。素の JavaScript で、子プロセスとして動く | 整形だけ Prettier で揃えた。TypeScript への移行は、別の作業として検討（Node 24 は `.ts` を直接動かせる。`erasableSyntaxOnly` を守れば子プロセスも同じ書き方にできる） |
 | R4 | 中 | **`SF_TOOLS_BRANCH` の残骸**（`create-connect.ts`・`create-setup.ts`・`project-status.ts`、e2e の入力の台本、`e2e.yml`）。TypeScript 版では意味のない質問「sf-tools の版（配布版/開発版）」が残っている | 未対応（`doc/stage6-plan.md` に記録済み）。e2e が動かせるときに、一括で外す |
 | R5 | 低 | `createLogger`（`log/logger.ts`）は、どのコマンドも使っていなかった | **削除した**（TAMAさんの「お勧めで進めて」。`commandLogged` が実際の記録を担う。必要になれば git の履歴から戻せる） |
@@ -31,7 +31,7 @@
 ## 3. 続き（推奨の順）
 
 1. （済み）R5 を消した。
-2. R2 を、ファイルを触るたびに減らす（大きいファイルの分割と同時に行う）。
+2. R2 は完了（全 export に説明あり）。
 3. R1 の分割。`runPromoteCheck` の第 1 段（済み）、次に `verify`、最後に `runMetasync`（e2e が必要）。
 4. R4 は、e2e の再実行のときに、一括で外す。
 5. 独立したレビュー（R7）は、R1 のあとに、まとめて依頼する（分割前のコードを見せても、手戻りになるため）。

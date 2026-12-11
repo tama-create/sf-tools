@@ -14,6 +14,7 @@ import { createLineWriter } from "../shared/lines.ts";
 import { orgKind, readOrgInfo } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** test-types が使う部品（lib/typecheck.js の場所など） */
 export type TestTypesDeps = {
     /** lib/typecheck.js の場所 */
     typecheckJs: string;
@@ -225,6 +226,7 @@ async function testTypes(args: readonly string[], box: Toolbox, deps: TestTypesD
     return 0;
 }
 
+/** sft admin test-types の本体。安全の確認のあと、種類ごとのリリース・削除の可否を実際の組織で確かめる。終了コードを返す */
 export async function runTestTypes(
     args: readonly string[],
     box: Toolbox,

@@ -32,6 +32,7 @@ export async function launchInClone(
     return launch({ argv: [], selfEntry, cwd: process.cwd(), env: process.env, box, load });
 }
 
+/** sft job の外の部品の本物を作る */
 export function realJobDeps(box: Toolbox): JobDeps {
     return {
         prompts: {

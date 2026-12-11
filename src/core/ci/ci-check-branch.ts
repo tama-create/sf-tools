@@ -16,6 +16,7 @@ import type { Toolbox } from "../shared/toolbox.ts";
 /** GitHub の「PR のファイルの一覧」の上限（これ以上の PR は、一覧が切れているかもしれない） */
 const GITHUB_FILES_LIMIT = 3000;
 
+/** PR が版・ワークフローのファイルを変えるか（yes・no・判断できない）と、その最初のパス */
 export type ToolingChange = { state: "yes" | "no" | "unknown"; path: string };
 
 /**
@@ -46,6 +47,7 @@ export async function toolingChange(box: Toolbox): Promise<ToolingChange> {
     return path === undefined ? { state: "no", path: "" } : { state: "yes", path };
 }
 
+/** 有効な段階の読み取り結果（分かったか・段階の一覧・警告） */
 export type TierSwitch = { known: boolean; tiers: string[]; warnings: string[] };
 
 /**
@@ -98,6 +100,7 @@ export function hasContent(box: Toolbox, path: string): boolean {
         .some((line) => !/^\s*(#|$|\[files\]|\[members\])/.test(line));
 }
 
+/** sft ci check-branch の本体。対象ファイルの確認の要否を GITHUB_OUTPUT に書く。終了コードを返す */
 export async function runCheckBranch(box: Toolbox): Promise<number> {
     const head = box.env("HEAD_REF") ?? "";
     const base = box.env("BASE_REF") ?? "";

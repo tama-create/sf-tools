@@ -16,6 +16,7 @@ import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { type PromoteDeps, runPromoteCheck } from "./promote-check.ts";
 
+/** sft pr が使う部品（一方通行の確認の部品・ブラウザを開く部品など） */
 export type PrDeps = {
     promote: PromoteDeps;
     /** ブラウザで URL を開く（開けなくても、呼び出し側が URL を表示する） */
@@ -66,6 +67,7 @@ function readPlan(json: string): Plan | null {
     }
 }
 
+/** sft pr の本体。次の段階への PR の出し先を確かめ、確認のうえ PR を出す。終了コードを返す */
 export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps, ask: Ask): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     const die = (text: string): number => {

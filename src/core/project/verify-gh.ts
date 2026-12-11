@@ -11,7 +11,9 @@
  */
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** 検証に使う Hello World の Apex クラスの名前 */
 export const VERIFY_APEX_HELLO = "SfToolsE2eHello";
+/** 検証に使う Hello World のテストクラスの名前 */
 export const VERIFY_APEX_HELLO_TEST = "SfToolsE2eHelloTest";
 
 /** 検証に使うもの（Hello World・パターン別のサンプル）。段階: stage1 / stage2 / all */
@@ -34,6 +36,7 @@ export function base64(text: string): string {
 const lines = (...l: string[]) => `${l.join("\n")}\n`;
 const CLASSES = "force-app/main/default/classes";
 
+/** Apex クラスのメタデータ（.cls-meta.xml）の本文 */
 export const APEX_META = lines(
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<ApexClass xmlns="http://soap.sforce.com/2006/04/metadata">',
@@ -41,6 +44,7 @@ export const APEX_META = lines(
     "    <status>Active</status>",
     "</ApexClass>",
 );
+/** 何も指定しないデプロイ対象ファイル（[files]・[members] だけ）の本文 */
 export const EMPTY_TARGET = lines("[files]", "", "[members]");
 
 /** Hello World（SfToolsE2eHello と、そのテストクラス） */
@@ -97,6 +101,7 @@ export type VerifyTiming = {
     dispatchTries: number;
 };
 
+/** 待ちの上限・間隔・やり直しの回数を、環境変数から読む（なければ既定値） */
 export function verifyTiming(box: Toolbox): VerifyTiming {
     const num = (names: string[], def: number, min = 0) => {
         for (const n of names) {
@@ -119,6 +124,7 @@ export function verifyTiming(box: Toolbox): VerifyTiming {
 /** gh を、時間の上限つきで動かす。動かせない・時間切れは null */
 export type Gh = (args: string[], input?: string) => Promise<{ code: number; stdout: string } | null>;
 
+/** 検証のための gh の操作（PR・ワークフローの実行の待ちと読み取り・API でのブランチとファイルの操作）。失敗は戻り値で返す */
 export class VerifyGh {
     readonly box: Toolbox;
     readonly repo: string;

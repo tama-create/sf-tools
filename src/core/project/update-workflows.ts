@@ -13,6 +13,7 @@ import type { Ask } from "../shared/ai-answers.ts";
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** update-workflows が使う部品（雛形の場所など） */
 export type UpdateWorkflowsDeps = {
     /** 雛形の .github/workflows/ の場所 */
     templateDir: string;
@@ -150,6 +151,7 @@ async function updateWorkflows(
     return 0;
 }
 
+/** sft project update-workflows の本体。.github/workflows/ を雛形に合わせる（--check は違いの確認だけ）。終了コードを返す */
 export async function runUpdateWorkflows(
     args: readonly string[],
     box: Toolbox,

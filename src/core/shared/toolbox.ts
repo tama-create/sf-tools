@@ -12,6 +12,7 @@ export type Output = {
     err: (line: string) => void;
 };
 
+/** 外のコマンドを動かすときの指定（作業フォルダ・環境変数・標準入力・時間の上限・中断の合図など） */
 export type RunOptions = {
     cwd?: string;
     /** 今の環境変数に重ねる。undefined は、その変数を消す */
@@ -31,6 +32,7 @@ export type RunOptions = {
     allowCmdShell?: boolean;
 };
 
+/** 外のコマンドを動かした結果（終了コード・標準出力・標準エラー・時間切れか・中断か） */
 export type RunResult = {
     /** 終了コード。時間切れは 124、中断は 130 */
     code: number;
@@ -45,6 +47,7 @@ export type RunResult = {
 /** 外のコマンドを動かす。終了コードが 0 でなくても、例外にしない。起動できないとき（見つからないなど）は例外 */
 export type Runner = (command: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>;
 
+/** ファイルの読み書きの部品（テストでは偽物にする） */
 export type Files = {
     readText: (path: string) => string;
     writeText: (path: string, text: string) => void;
@@ -61,12 +64,14 @@ export type Files = {
     listDir: (path: string) => string[];
 };
 
+/** 時刻と待ちの部品（テストでは偽物にする） */
 export type Clock = {
     now: () => Date;
     /** 指定のミリ秒、待つ（一時的な失敗のやり直しなど） */
     sleep: (ms: number) => Promise<void>;
 };
 
+/** 人の入力の部品（キー 1 つ・1 行・表示しない入力）。端末でなければ 1 行ずつ読む */
 export type Input = {
     /**
      * 問いを出して、次の 1 回分の入力を返す（端末はキー 1 つ・端末でなければ 1 行）。入力が終わっていれば null。
@@ -82,6 +87,7 @@ export type Input = {
     readSecret: (prompt: string) => Promise<string | null | "no-tty">;
 };
 
+/** 外との出入りの道具の箱（環境変数・コマンドの実行・ファイル・時刻・画面・入力）。本物は src/io/toolbox.ts、テストでは偽物 */
 export type Toolbox = {
     /** 環境変数の値（なければ undefined）。Actions の入力（HEAD_REF など）の受け取りに使う */
     env: (name: string) => string | undefined;

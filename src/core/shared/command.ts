@@ -10,17 +10,20 @@ import type { Toolbox } from "./toolbox.ts";
 /** 使い手（3.2） */
 export type User = "human" | "ai" | "actions";
 
+/** コマンドのオプション 1 つの定義（名前の形・説明など）。--help と文書が、ここから作られる */
 export type Option = {
     /** 例: "--check" */
     flag: string;
     summary: string;
 };
 
+/** コマンド固有の終了コードの説明（コードと要約） */
 export type ExitCodeNote = {
     code: number;
     summary: string;
 };
 
+/** サブコマンド 1 つの定義（名前・説明・オプション・終了コード・ランチャーの項目など）。サブコマンドの表の 1 行 */
 export type Command = {
     /** sft のあとに打つ名前 */
     name: string;

@@ -7,6 +7,7 @@ import type { Command } from "../core/shared/command.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";
 import { readVersion } from "../io/package-version.ts";
 
+/** sft version のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const versionCommand: Command = {
     name: "version",
     summary: "版を表示する",

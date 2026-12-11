@@ -30,6 +30,7 @@ import { ID_RE, kvGet, kvSet } from "./log-select.ts";
 import { ensureDebugLevel, ensureTraceFlag, errName, isGone, NOTICE_TEXT, recordStart, Stop, sf } from "./log-start.ts";
 import { parseTraceFlags, readOrgUser } from "./log-status.ts";
 
+/** 自動のデバッグログが使う部品（取得役の部品に、端末かの確認を足したもの） */
 export type SessionDeps = CollectorDeps & {
     /** 入力が端末か（答えを聞けるか） */
     interactive: boolean;
@@ -37,6 +38,7 @@ export type SessionDeps = CollectorDeps & {
     wait: (ms: number, signal: AbortSignal) => Promise<void>;
 };
 
+/** 自動のデバッグログの 1 回分。leave を呼ぶと、後始末をする */
 export type LogSession = { leave: () => Promise<void> };
 
 const APEX = "logs/apex";

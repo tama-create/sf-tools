@@ -22,6 +22,7 @@ import { openLauncher, startEarlyCheck } from "./launcher.ts";
 /** 知らせを待つ上限（これを超えたら、先に進む） */
 const NOTICE_WAIT_MS = 2_000;
 
+/** sft（引数なし）の起動。新しい版の知らせを出し、組織に接続して、手元の準備をし、ランチャーを開く。終了コードを返す */
 export async function openStart(box: Toolbox, commands: readonly Command[]): Promise<number> {
     const doctor = commands.find((c) => c.name === "doctor");
     // 新しい版の知らせ（24 時間に 1 回まで npm に問い合わせる。失敗しても、黙って進む）

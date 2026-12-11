@@ -15,6 +15,7 @@ import { otherRuntime, readOrgUser, runtimeLabel } from "./log-status.ts";
 export const CONSENT_VERSION = "1";
 const CONSENT_F = "logs/apex/.consent";
 
+/** sft log auto on|off の本体。このプロジェクトの、自動の取り始めの答えを書く。終了コードを返す */
 export async function runLogAuto(
     args: readonly string[],
     box: Toolbox,

@@ -85,6 +85,7 @@ export function removeTree(path: string, remove: Remover = defaultRemover): void
     }
 }
 
+/** 一時フォルダの作成と削除の本物を作る */
 export function realTempDeps(prefix: string): { makeTempDir: () => string; removeDir: (path: string) => void } {
     return {
         makeTempDir: () => mkdtempSync(join(process.env.TMPDIR || tmpdir(), prefix)),

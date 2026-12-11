@@ -54,6 +54,7 @@ const STEPS = [
     "sequence-comment",
 ] as const;
 
+/** sft ci のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const ciCommand: Command = {
     name: "ci",
     summary: "GitHub Actions から呼ぶ手順（promote-check など）",

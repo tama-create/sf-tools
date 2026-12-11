@@ -55,6 +55,7 @@ export function upgradeRunning(box: Toolbox): boolean {
     return holderAlive(upgradeLockPath(box)) !== null;
 }
 
+/** sft update-cli の外の部品の本物を作る（sf の更新のロックなど） */
 export function realUpdateCliDeps(box: Toolbox): UpdateCliDeps {
     const lock = upgradeLockPath(box);
     return {

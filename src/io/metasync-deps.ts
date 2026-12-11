@@ -12,6 +12,7 @@ import type { Toolbox } from "../core/shared/toolbox.ts";
 import { askYesNo } from "../ui/confirm.ts";
 import { removeTree } from "./temp-dir.ts";
 
+/** sft metasync の外の部品の本物を作る */
 export function realMetasyncDeps(box: Toolbox): MetasyncDeps {
     const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
     return {

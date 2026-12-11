@@ -25,6 +25,7 @@ import type { OrgKind } from "../shared/org.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** sft project status が使う部品（今いるフォルダの名前など） */
 export type ProjectStatusDeps = {
     /** 今いるフォルダの名前（force-* でなければ止める） */
     folderName: string;
@@ -89,6 +90,7 @@ async function ghText(box: Toolbox, args: readonly string[]): Promise<string> {
     }
 }
 
+/** sft project status の本体。セットアップの診断と、段階ごとの接続先の一覧を出す（読み取りのみ）。終了コードを返す */
 export async function runProjectStatus(
     args: readonly string[],
     box: Toolbox,

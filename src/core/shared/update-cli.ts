@@ -11,6 +11,7 @@
  */
 import type { Toolbox } from "./toolbox.ts";
 
+/** update-cli が使う部品（ロックの取得など） */
 export type UpdateCliDeps = {
     /** ロックを取る。ok = 取れた・busy = ほかが動いている（PID）・unwritable = 書けない（ロックなしで続ける） */
     acquireLock: () => { kind: "ok" } | { kind: "busy"; pid: string } | { kind: "unwritable" };
@@ -40,6 +41,7 @@ export function sfInterruptedTraces(box: Toolbox, root: string): string[] {
     return traces;
 }
 
+/** sft update-cli の本体。npm・Salesforce CLI・Git を更新する。失敗しても続け、最後に一覧する。終了コードは 0 */
 export async function runUpdateCli(args: readonly string[], box: Toolbox, deps: UpdateCliDeps): Promise<number> {
     const rest = args.filter((a) => a !== "-v" && a !== "--verbose");
     if (rest.length > 0) {

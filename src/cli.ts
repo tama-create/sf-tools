@@ -15,6 +15,7 @@ import { realToolbox } from "./io/toolbox.ts";
 
 const isHelp = (arg: string | undefined) => arg === "--help" || arg === "-h";
 
+/** sft の本体の入口。引数を見て、サブコマンドの表から振り分ける。終了コードを返す */
 export async function main(argv: readonly string[], box: Toolbox = realToolbox()): Promise<number> {
     const { output } = box;
     const [sub, ...rest] = argv;

@@ -8,6 +8,7 @@
  */
 import type { Toolbox } from "./toolbox.ts";
 
+/** 組織の情報（ID・名前・Sandbox か・エディション・試用期限） */
 export type OrgInfo = { id: string; name: string; isSandbox: string; edition: string; trialExpires: string };
 
 /** 組織の種類。unknown = 確認できない */

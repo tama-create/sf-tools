@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+/** ログのレベル */
 export type LogLevel = "HEADER" | "INFO" | "SUCCESS" | "WARNING" | "ERROR" | "FATAL" | "CMD";
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -49,6 +50,7 @@ export function screenLines(level: LogLevel, message: string, color: boolean): s
 const escapeSequence = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[a-zA-Z]`, "g");
 const pictographs = /[\u{2000}-\u{2FFF}]|\u{FE0F}|[\u{10000}-\u{3FFFF}]/gu;
 
+/** 端末の制御文字と絵文字を取り除く */
 export function stripTermCodes(text: string): string {
     return text.replace(escapeSequence, "").replace(pictographs, "");
 }

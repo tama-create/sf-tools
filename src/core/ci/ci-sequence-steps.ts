@@ -148,6 +148,7 @@ export async function runSlackSequence(box: Toolbox): Promise<number> {
     return EXIT.ok;
 }
 
+/** PR の会話欄の投稿に入れる、sf-tools のものと分かる印（同じ印の投稿を探して、重ねて投稿しない） */
 export const SEQUENCE_MARK = "<!-- sf-tools:sequence -->";
 
 /** PR の会話欄に投稿する本文。何も投稿しない（既存もなく、問題もない）ときは null */

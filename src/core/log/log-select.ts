@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 export const ID_RE = /^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$/;
+/** 目録の開始時刻の形（YYYY-MM-DDTHH:MM:SSZ） */
 export const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 /** 目録の写し。改行で終わる行だけを使う（最後が改行で終わらなければ、書きかけの行として除く） */
@@ -64,6 +65,7 @@ function byStartThenId(a: string, b: string): number {
     return 0;
 }
 
+/** 選び方の入力（目録の行・しおり・--since の分・今の時刻・--max） */
 export type SelectInput = {
     lines: readonly string[];
     /** .state の LAST_READ_LINE・LAST_READ_ID（なければ空） */
@@ -77,6 +79,7 @@ export type SelectInput = {
     max: number;
 };
 
+/** 選んだ結果（要約に入れる行・選び方（行 / 時刻）・注意書き・警告・しおりを進めてよいか） */
 export type Selection = {
     /** 要約に入れる行（開始時刻の順） */
     entries: string[];

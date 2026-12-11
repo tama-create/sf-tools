@@ -17,6 +17,7 @@ export function joinPath(dir: string, p: string): string {
     return `${dir.replace(/[\\/]+$/, "")}/${p.replace(/^\.\//, "")}`;
 }
 
+/** 道具の箱を、dir の中で動く形にする（相対のパスは dir の下・コマンドは dir で動かす。プロセスの場所は変えない） */
 export function scopeBox(box: Toolbox, dir: string): Toolbox {
     const at = (p: string) => joinPath(dir, p);
     const f = box.files;

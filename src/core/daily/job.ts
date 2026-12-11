@@ -22,6 +22,7 @@ export type JobPrompts = {
     choose: (title: string, items: readonly string[]) => Promise<number | "quit">;
 };
 
+/** sft job が使う部品（質問・今いるフォルダ・クローン先でのランチャーの起動） */
 export type JobDeps = {
     prompts: JobPrompts;
     /** 今いるフォルダの名前（admin・force-* なら止める） */
@@ -290,6 +291,7 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
     return 0;
 }
 
+/** sft job の本体。作業用のブランチを作り、ジョブフォルダにクローンして、ランチャーを開く。終了コードを返す */
 export async function runJob(args: readonly string[], box: Toolbox, deps: JobDeps, ask: Ask): Promise<number> {
     try {
         return await job(args, box, deps, ask);

@@ -14,6 +14,7 @@ import { realPromoteDeps } from "../io/promote-deps.ts";
 import { realTempDeps } from "../io/temp-dir.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
+/** sft push のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const pushCommand: Command = {
     name: "push",
     summary: "カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる）",

@@ -6,6 +6,7 @@
 import type { Runner } from "../core/shared/toolbox.ts";
 import { readVersion } from "./package-version.ts";
 
+/** 失敗の記録に書く、git・node・sf・sft の版を 1 行にまとめる */
 export async function toolVersions(run: Runner): Promise<string> {
     const first = async (command: string) => {
         try {

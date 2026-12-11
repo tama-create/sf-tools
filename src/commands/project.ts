@@ -23,6 +23,7 @@ import { realCreateDeps } from "../io/create-deps.ts";
 import { realUpdateSecretDeps } from "../io/update-secret-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
+/** sft project のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const projectCommand: Command = {
     name: "project",
     summary:

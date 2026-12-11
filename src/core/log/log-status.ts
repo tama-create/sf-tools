@@ -155,6 +155,7 @@ export function collectorLine(
     return "  取得役: 動いていません";
 }
 
+/** sft log status の本体。デバッグログの状態を表示する（読み取りのみ）。終了コードを返す */
 export async function runLogStatus(
     args: readonly string[],
     box: Toolbox,

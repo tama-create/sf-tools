@@ -9,6 +9,7 @@ import { runMetasync } from "../core/daily/metasync.ts";
 import type { Command } from "../core/shared/command.ts";
 import { realMetasyncDeps } from "../io/metasync-deps.ts";
 
+/** sft metasync のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const metasyncCommand: Command = {
     name: "metasync",
     summary: "組織のメタデータを、main ブランチへ同期する（管理者向け）",

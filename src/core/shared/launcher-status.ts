@@ -20,6 +20,7 @@ export type Paint = Record<
     (s: string) => string
 >;
 
+/** 色をつける関数の組を作る（color が false なら、何もつけない） */
 export function makePaint(color: boolean): Paint {
     const wrap = (code: string) => (s: string) => (color ? `\u001b[${code}m${s}\u001b[0m` : s);
     return {
@@ -53,6 +54,7 @@ export function cleanText(value: string): string {
     return out;
 }
 
+/** git の状態（ブランチ・先端のコミット・変更の数） */
 export type GitState = { branch: string; head: string; changes: number };
 
 /** git status --porcelain=v2 --branch の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行） */
@@ -145,6 +147,7 @@ export function apexlogSummary(text: string | null, paint: Paint): { text: strin
     }
 }
 
+/** 次の段階の状況（次の段階・開いている PR・スキップか・段階の一覧） */
 export type NextStatus = { next: string; pr: string; skipped: boolean; tiers: string[] };
 
 const NAME_RE = /^[A-Za-z0-9._/-]{1,40}$/;
@@ -188,6 +191,7 @@ export function parseNextStatus(text: string | null, head: string): NextStatus |
     return { next, pr: /^[0-9]{1,9}$/.test(pr) ? pr : "", skipped: skipped === "true", tiers };
 }
 
+/** ランチャーの見出しを作る入力（git・組織・ログの状態・次の段階の状況・対象ファイルの状態など） */
 export type StatusInput = {
     git: GitState;
     org: string;

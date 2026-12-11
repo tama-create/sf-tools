@@ -9,10 +9,13 @@
  */
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** 本番・Developer Edition のログイン先 */
 export const LOGIN_URL = "https://login.salesforce.com";
+/** Sandbox のログイン先 */
 export const TEST_URL = "https://test.salesforce.com";
 const URL_RE = /^https:\/\/[A-Za-z0-9.-]+\.(salesforce\.com|force\.com)(\/\S*)?$/;
 
+/** ログイン先を聞く部品（空でない 1 行・1 行） */
 export type LoginUrlPrompts = {
     /** 空でない 1 行（q で中断は "quit"） */
     text: (prompt: string) => Promise<string | "quit">;
@@ -20,8 +23,10 @@ export type LoginUrlPrompts = {
     line: (prompt: string) => Promise<string | null>;
 };
 
+/** ログイン先の選択の結果（選んだ URL・中断・誤り） */
 export type LoginUrlResult = { url: string } | { quit: true } | { error: string };
 
+/** ログイン先の URL を選ぶ（環境変数があればそれ。なければ 3 択で聞く） */
 export async function chooseLoginUrl(
     box: Toolbox,
     prompts: LoginUrlPrompts,

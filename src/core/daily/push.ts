@@ -14,6 +14,7 @@ import type { Toolbox } from "../shared/toolbox.ts";
 import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
 
+/** sft push が使う部品（一時フォルダ・可否の表・push のあとの PR の案内） */
 export type PushDeps = {
     /** 一時フォルダを作って、その場所を返す（コミットメッセージの入力ファイル用） */
     makeTempDir: () => string;
@@ -52,6 +53,7 @@ const TEMPLATE = [
     "",
 ].join("\n");
 
+/** sft push の本体。カレント配下をコミットしてプッシュする。終了コードを返す */
 export async function runPush(args: readonly string[], box: Toolbox, deps: PushDeps): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     const die = (text: string): number => {

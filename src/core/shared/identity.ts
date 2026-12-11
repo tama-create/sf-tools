@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+/** GitHub のリポジトリ（オーナーとリポジトリ名） */
 export type GithubRepo = { owner: string; repo: string };
 
 /**

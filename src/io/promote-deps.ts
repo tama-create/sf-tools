@@ -12,6 +12,7 @@ import type { PromoteDeps } from "../core/daily/promote-check.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { removeTree } from "./temp-dir.ts";
 
+/** promote-check の外の部品の本物を作る（一時フォルダ・マニフェストの作成） */
 export function realPromoteDeps(box: Toolbox): PromoteDeps {
     let count = 0;
     let base: string | null = null;

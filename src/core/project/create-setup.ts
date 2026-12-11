@@ -25,11 +25,13 @@ import { type CreateCtx, CreateStop, confirmYes, exec, kvLine, must, state } fro
 import { checkJava, setupHooks, setupReleaseDir } from "./doctor.ts";
 
 const OWNER_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+/** リポジトリの中の、段階（ブランチ）の一覧の場所 */
 export const BRANCHES_REL = "sf-tools/config/branches.txt";
 
 /** クローン（REPO_DIR）の中で動く道具の箱 */
 export const repoBox = (ctx: CreateCtx, repoDir: string): Toolbox => scopeBox(ctx.admin, repoDir);
 
+/** Phase 1: 準備の確認（git・gh・node・npm・sf・code の有無と版、Java・VS Code の拡張、gh の認証）。足りなければ案内を出して止める */
 export async function phaseCheckEnv(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const err = (l: string) => box.output.err(l);
@@ -88,6 +90,7 @@ async function vscodeExtension(box: Toolbox): Promise<boolean> {
     return false;
 }
 
+/** Phase 2: リポジトリ・クローン先の確認と、状態ファイルの作り直し */
 export async function phaseProjectInfo(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const err = (l: string) => box.output.err(l);
@@ -162,6 +165,7 @@ export async function phaseProjectInfo(ctx: CreateCtx): Promise<void> {
     err("[SUCCESS] 完了: プロジェクト情報の確認 OK。");
 }
 
+/** Phase 3: リポジトリの作成とクローン、雛形のコピー */
 export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const err = (l: string) => box.output.err(l);
@@ -308,6 +312,7 @@ async function pinSftVersion(ctx: CreateCtx, repo: Toolbox): Promise<void> {
     );
 }
 
+/** Phase 4: 設定ファイル（sf-tools/package.json・config・フック・release/ など）の作成 */
 export async function phaseGenFiles(ctx: CreateCtx): Promise<void> {
     const s = state(ctx, "REPO_DIR");
     const repo = repoBox(ctx, s.REPO_DIR as string);
@@ -341,6 +346,7 @@ export async function phaseGenFiles(ctx: CreateCtx): Promise<void> {
     err("[SUCCESS] 完了: 設定ファイルの生成 OK。");
 }
 
+/** 選べる段階の構成（main・staging・develop の 3 段階・main と staging の 2 段階・main だけ） */
 export const BRANCH_CHOICES: readonly (readonly string[])[] = [
     ["main", "staging", "develop"],
     ["main", "staging"],
@@ -357,6 +363,7 @@ export function rewriteBranches(current: string | null, branches: readonly strin
     return [...comments, "", ...branches].map((l) => `${l}\n`).join("");
 }
 
+/** Phase 5: 段階（ブランチ）の構成を選び、branches.txt に書く */
 export async function phaseSetupBranches(ctx: CreateCtx): Promise<void> {
     const s = state(ctx, "REPO_DIR");
     const repo = repoBox(ctx, s.REPO_DIR as string);

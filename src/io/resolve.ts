@@ -14,6 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { parseNodeShim } from "../core/shared/windows-shim.ts";
 
+/** 起動するもの（実行するファイル・引数の前に置く引数・cmd.exe を通すか） */
 export type Resolved = {
     file: string;
     /** 利用者の引数の前に置く引数 */
@@ -22,6 +23,7 @@ export type Resolved = {
     viaCmd: boolean;
 };
 
+/** 探すための事実（OS・環境変数など） */
 export type ResolveContext = {
     platform: NodeJS.Platform;
     env: NodeJS.ProcessEnv;
@@ -70,6 +72,7 @@ async function npmCli(folder: string, context: ResolveContext): Promise<string |
     return isFile(fallback) ? fallback : null;
 }
 
+/** コマンド名から、実際に起動するものを決める（Windows では、PATH の絶対パスのフォルダだけを探す） */
 export async function resolveCommand(command: string, context: ResolveContext): Promise<Resolved> {
     if (context.platform !== "win32") return { file: command, prefixArgs: [], viaCmd: false };
 

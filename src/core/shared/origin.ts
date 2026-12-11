@@ -9,6 +9,7 @@ import { parseGithubRemote } from "./identity.ts";
 import { compareBytes } from "./package-xml.ts";
 import type { Toolbox } from "./toolbox.ts";
 
+/** origin の読み取り結果（オーナーとリポジトリ・origin がない・読めない など） */
 export type OriginResult =
     | { kind: "ok"; owner: string; repo: string }
     /** origin がない（URL を読めない） */

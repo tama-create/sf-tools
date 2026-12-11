@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type CapabilityRow, parseCapabilityTable } from "../core/daily/metadata-types.ts";
 
+/** 可否の表を読む。ファイルがなければ null（可否の確認をしない） */
 export function loadCapabilityTable(
     env: (name: string) => string | undefined,
 ): ReadonlyMap<string, CapabilityRow> | null {

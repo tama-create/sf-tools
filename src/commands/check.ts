@@ -8,6 +8,7 @@ import { runCheck } from "../core/daily/check.ts";
 import type { Command } from "../core/shared/command.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 
+/** sft check のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const checkCommand: Command = {
     name: "check",
     summary: "ターゲットファイルの構文を確かめる",

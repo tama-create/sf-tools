@@ -11,6 +11,7 @@ import type { DoctorDeps } from "../core/project/doctor.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { realHookInstallDeps } from "./hook-install-deps.ts";
 
+/** sft doctor の外の部品の本物を作る */
 export function realDoctorDeps(box: Toolbox): DoctorDeps {
     return {
         ...realHookInstallDeps(),

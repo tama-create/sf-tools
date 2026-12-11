@@ -12,6 +12,7 @@ import type { DoctorDeps } from "./doctor.ts";
 import type { EcaDeps } from "./eca.ts";
 import type { HookInstallDeps } from "./hook-install.ts";
 
+/** プロジェクトの作成を、決めた終了コードで止めるための例外（code は sft の終了コード。message は画面に出す） */
 export class CreateStop extends Error {
     readonly code: number;
     constructor(code: number, message: string) {
@@ -36,6 +37,7 @@ export type CreatePrompts = {
     choose: (title: string, items: readonly string[]) => Promise<number | "quit">;
 };
 
+/** プロジェクトの作成が使う、外との出入りの一式（ECA の部品に、画面での質問・場所・版・プロセスの確認などを足したもの） */
 export type CreateDeps = EcaDeps & {
     prompts: CreatePrompts;
     home: string;
@@ -72,8 +74,11 @@ export type CreateCtx = {
     tierResume: boolean;
 };
 
+/** 状態ファイル（KEY="値" の行）の名前。プロジェクトごとに 1 つ */
 export const envFileName = (project: string) => `.sf-init-${project}.env`;
+/** 進捗ファイル（どの Phase まで済んだか）の名前。プロジェクトごとに 1 つ */
 export const progressFileName = (project: string) => `.sf-init-${project}.progress`;
+/** 二重起動を防ぐロックのフォルダの名前。プロジェクトごとに 1 つ */
 export const lockDirName = (project: string) => `.sf-init-${project}.lock`;
 
 /** KEY="値" の行を読む（最後の行が勝つ。前後の " と CR は除く） */
@@ -87,8 +92,10 @@ export function parseKv(text: string): Record<string, string> {
     return out;
 }
 
+/** 状態ファイルの 1 行（KEY="値" と改行）を作る */
 export const kvLine = (key: string, value: string) => `${key}="${value}"\n`;
 
+/** 状態ファイルを読んで、キーと値の対応にする（ファイルがなければ空） */
 export function readKv(box: Toolbox, file: string): Record<string, string> {
     try {
         return box.files.exists(file) ? parseKv(box.files.readText(file)) : {};
@@ -106,6 +113,7 @@ export function state(ctx: CreateCtx, ...required: string[]): Record<string, str
     return s;
 }
 
+/** 状態ファイルへ、KEY="値" の行を足す。書けなければ止める */
 export function appendState(ctx: CreateCtx, key: string, value: string): void {
     try {
         ctx.admin.files.appendText(ctx.envFile, kvLine(key, value));
@@ -125,6 +133,7 @@ export function dropStateLines(box: Toolbox, file: string, match: RegExp): void 
     if (kept !== text) box.files.writeText(file, kept);
 }
 
+/** はい・いいえを聞く。はい なら true。確認待ち（AI 操作）は終了コード 20、中断は 1 で止める */
 export async function confirmYes(ask: Ask, question: string, stopMessage = "中断しました。"): Promise<boolean> {
     const a = await ask("", question);
     if (a === "need") throw new CreateStop(20, "");

@@ -6,6 +6,7 @@
 import { chmodSync } from "node:fs";
 import type { HookInstallDeps } from "../core/project/hook-install.ts";
 
+/** フックを入れるための外の部品の本物を作る（今の node の場所など） */
 export function realHookInstallDeps(): HookInstallDeps {
     return {
         nodePath: process.execPath,

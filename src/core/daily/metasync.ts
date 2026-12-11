@@ -14,8 +14,10 @@ import { isRealGithubActions } from "../shared/org.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** metasync 固有の終了コード（予約名の組織・秘密の検出・公開リポジトリ） */
 export const METASYNC_EXIT = { reserved: 3, secret: 4, publicRepo: 5 } as const;
 
+/** metasync が使う部品（一時フォルダの作成と削除・確認・lib/metasync.js と config/ の場所など） */
 export type MetasyncDeps = {
     /** 一時フォルダを作って、その場所を返す */
     makeTempDir: () => string;
@@ -71,6 +73,7 @@ function slackSafe(text: string): string {
         .replace(/>/g, "&gt;");
 }
 
+/** sft metasync の本体。組織のメタデータを main へ同期する。終了コードを返す */
 export async function runMetasync(args: readonly string[], box: Toolbox, deps: MetasyncDeps): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     // 本物の Actions だけ、管理者向けの警告・確認を省く（GITHUB_ACTIONS=true だけでは外れない。org.ts の isRealGithubActions）

@@ -9,6 +9,7 @@
 /** 可否。ok = 確認できた / ng = 必ずできない / limited = 条件によってできない / unknown = 確認していない */
 export type Capability = "ok" | "ng" | "limited" | "unknown";
 
+/** メタデータの種類 1 つの可否（リリース・削除）の表の 1 行 */
 export type CapabilityRow = {
     /** release・delete は、表に書いてある文字のまま（上の 4 つ以外が来ても、そのまま持つ） */
     release: string;
@@ -41,6 +42,7 @@ export function typeOfPath(path: string): string | null {
     return null;
 }
 
+/** 可否の確認の結果（問題なし・エラー・警告と、種類・リリースか削除か・注意） */
 export type CapabilityCheck =
     { level: "ok" } | { level: "error" | "warning"; type: string; what: "リリース" | "削除"; note: string };
 

@@ -9,6 +9,7 @@ import type { SwitchOrgDeps } from "../core/daily/switch-org.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { loginPrompts } from "../ui/prompt.ts";
 
+/** sft switch-org の外の部品の本物を作る */
 export function realSwitchOrgDeps(box: Toolbox): SwitchOrgDeps {
     return {
         folderName: basename(process.cwd()),

@@ -18,6 +18,7 @@
 import { mergePackageXml } from "../shared/package-xml.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
+/** ターゲットファイルの 1 行を、sf の引数にしたもの（--source-dir か --metadata と、その値） */
 export type TargetArg = { kind: "source-dir" | "metadata"; value: string };
 
 /** リストを読み、sf の引数にする（[files] は --source-dir・[members] は --metadata） */
@@ -34,6 +35,7 @@ export function parseTargetList(text: string): TargetArg[] {
     return args;
 }
 
+/** マニフェストを作った結果（package.xml と削除用・変更なし・失敗） */
 export type ManifestBuild =
     | { kind: "ok"; packageXml: string; destructiveXml: string | null }
     /** 両方のリストに対象がない（何も作らない） */

@@ -21,6 +21,7 @@ type Source = NodeJS.ReadableStream & {
 };
 type Sink = { write: (text: string) => unknown; isTTY?: boolean };
 
+/** Ctrl+C のキーの文字（文字コード 3） */
 export const CTRL_C = String.fromCharCode(3);
 
 /**

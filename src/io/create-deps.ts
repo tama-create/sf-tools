@@ -15,6 +15,7 @@ import { openBrowser } from "./open-browser.ts";
 import { readVersion } from "./package-version.ts";
 import { realUpdateSecretDeps } from "./update-secret-deps.ts";
 
+/** sft project create の外の部品の本物を作る */
 export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): ProjectCreateDeps {
     const base = realUpdateSecretDeps(box);
     return {

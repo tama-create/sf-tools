@@ -16,6 +16,7 @@ import type { Command } from "../core/shared/command.ts";
 import { folderLock, pidAlive, realLogPullDeps, realLogSummarizeDeps } from "../io/log-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
+/** sft log のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const logCommand: Command = {
     name: "log",
     summary: "デバッグログを組織から取り、AI 向けの要約を作る（log pull。組織には書き込まない）",

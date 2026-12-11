@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { KeyFileDeps } from "../core/ci/ci-login-steps.ts";
 
+/** 秘密鍵のファイルの部品の本物を作る（本人だけが読める場所と権限で書く） */
 export function realKeyFileDeps(): KeyFileDeps {
     return {
         write: (text) => {

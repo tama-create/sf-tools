@@ -6,6 +6,7 @@
  */
 import { createInterface } from "node:readline";
 
+/** pre-push フックの標準入力（push する参照の一覧）を読む。端末なら読まずに空を返す */
 export async function readPushRefs(): Promise<string> {
     if (process.stdin.isTTY) return "";
     const rl = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });

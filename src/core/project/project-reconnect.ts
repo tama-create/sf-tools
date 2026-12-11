@@ -26,6 +26,7 @@ import { type EcaDeps, EcaStop, type EcaTarget, ecaName, registerJwtSecretEca } 
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 
+/** reconnect が使う部品（ECA の部品に、フォルダ名とホームを足したもの） */
 export type ReconnectDeps = EcaDeps & { folderName: string; home: string };
 
 const TIERS: Record<string, Pick<EcaTarget, "tier" | "suffix" | "label" | "alias">> = {
@@ -138,6 +139,7 @@ async function reconnect(args: readonly string[], box: Toolbox, deps: ReconnectD
     return 0;
 }
 
+/** sft project reconnect の本体。1 つの段階の接続先を付け替える。終了コードを返す */
 export async function runProjectReconnect(
     args: readonly string[],
     box: Toolbox,

@@ -12,6 +12,7 @@ import { askYesNo } from "../ui/confirm.ts";
 
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
 
+/** sft admin のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const adminCommand: Command = {
     name: "admin",
     summary: "管理者（開発者）向けの道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ",

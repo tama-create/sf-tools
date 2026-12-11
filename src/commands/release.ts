@@ -10,6 +10,7 @@ import type { Command } from "../core/shared/command.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
+/** sft release のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const releaseCommand: Command = {
     name: "release",
     summary: "ターゲットファイルから、組織へ検証（既定）またはリリースする",

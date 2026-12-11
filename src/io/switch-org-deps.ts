@@ -6,8 +6,8 @@ import type { Toolbox } from "../core/toolbox.ts";
 import { loginPrompts } from "../ui/prompt.ts";
 
 export function realSwitchOrgDeps(box: Toolbox): SwitchOrgDeps {
-  return {
-    folderName: basename(process.cwd()),
-    relogin: async () => ((await loginOrg(box, { prompts: loginPrompts(box.input) })) === null ? 1 : 0),
-  };
+    return {
+        folderName: basename(process.cwd()),
+        relogin: async () => ((await loginOrg(box, { prompts: loginPrompts(box.input) })) === null ? 1 : 0),
+    };
 }

@@ -9,21 +9,21 @@ import type { Toolbox } from "../core/toolbox.ts";
 import { removeTree } from "./temp-dir.ts";
 
 export function realPromoteDeps(box: Toolbox): PromoteDeps {
-  let count = 0;
-  let base: string | null = null;
-  return {
-    makeTempDir: () => mkdtempSync(join(tmpdir(), "sf-promote-check-")),
-    removeDir: (path) => {
-      removeTree(path);
-      if (base) removeTree(base);
-    },
-    buildPairs: async (dir, branch) => {
-      base ??= mkdtempSync(join(tmpdir(), "sf-promote-manifest-"));
-      const out = join(base, `m-${count++}`);
-      const built = await buildManifest(box, dir, `sf-tools/release/${branch}`, out);
-      if (built.kind !== "ok") return null;
-      const pairs = pairsAll(built.packageXml + (built.destructiveXml ?? ""));
-      return pairs.length > 0 ? pairs : null;
-    },
-  };
+    let count = 0;
+    let base: string | null = null;
+    return {
+        makeTempDir: () => mkdtempSync(join(tmpdir(), "sf-promote-check-")),
+        removeDir: (path) => {
+            removeTree(path);
+            if (base) removeTree(base);
+        },
+        buildPairs: async (dir, branch) => {
+            base ??= mkdtempSync(join(tmpdir(), "sf-promote-manifest-"));
+            const out = join(base, `m-${count++}`);
+            const built = await buildManifest(box, dir, `sf-tools/release/${branch}`, out);
+            if (built.kind !== "ok") return null;
+            const pairs = pairsAll(built.packageXml + (built.destructiveXml ?? ""));
+            return pairs.length > 0 ? pairs : null;
+        },
+    };
 }

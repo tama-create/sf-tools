@@ -7,16 +7,16 @@
 // （この形の await が読めない 14.8 より前の Node では、構文の誤りになる。await は受け渡しの約束に必要）
 const major = Number(process.versions.node.split(".")[0]);
 if (major < 24) {
-  console.error(`[ERROR] Node ${process.versions.node} では動きません（24 以上が要ります）`);
-  process.exitCode = 1;
+    console.error(`[ERROR] Node ${process.versions.node} では動きません（24 以上が要ります）`);
+    process.exitCode = 1;
 } else {
-  const { realpathSync } = await import("node:fs");
-  const { fileURLToPath } = await import("node:url");
-  const { launch } = await import(new URL("../dist/launch.js", import.meta.url).href);
-  process.exitCode = await launch({
-    argv: process.argv.slice(2),
-    selfEntry: realpathSync(fileURLToPath(import.meta.url)),
-    cwd: process.cwd(),
-    env: process.env,
-  });
+    const { realpathSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const { launch } = await import(new URL("../dist/launch.js", import.meta.url).href);
+    process.exitCode = await launch({
+        argv: process.argv.slice(2),
+        selfEntry: realpathSync(fileURLToPath(import.meta.url)),
+        cwd: process.cwd(),
+        env: process.env,
+    });
 }

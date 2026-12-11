@@ -5,15 +5,15 @@ import { join } from "node:path";
 import type { KeyFileDeps } from "../core/ci-login-steps.ts";
 
 export function realKeyFileDeps(): KeyFileDeps {
-  return {
-    write: (text) => {
-      const dir = mkdtempSync(join(tmpdir(), "sf-key-"));
-      const path = join(dir, "server.key");
-      writeFileSync(path, text, { mode: 0o600 });
-      return path;
-    },
-    remove: (path) => {
-      rmSync(join(path, ".."), { recursive: true, force: true });
-    },
-  };
+    return {
+        write: (text) => {
+            const dir = mkdtempSync(join(tmpdir(), "sf-key-"));
+            const path = join(dir, "server.key");
+            writeFileSync(path, text, { mode: 0o600 });
+            return path;
+        },
+        remove: (path) => {
+            rmSync(join(path, ".."), { recursive: true, force: true });
+        },
+    };
 }

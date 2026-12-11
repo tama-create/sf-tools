@@ -7,59 +7,63 @@ import type { Toolbox } from "./toolbox.ts";
 export type User = "human" | "ai" | "actions";
 
 export type Option = {
-  /** 例: "--check" */
-  flag: string;
-  summary: string;
+    /** 例: "--check" */
+    flag: string;
+    summary: string;
 };
 
 export type ExitCodeNote = {
-  code: number;
-  summary: string;
+    code: number;
+    summary: string;
 };
 
 export type Command = {
-  /** sft のあとに打つ名前 */
-  name: string;
-  /** --help に出す 1 行の説明 */
-  summary: string;
-  options: readonly Option[];
-  users: readonly User[];
-  /** 共通の 0・1・20・130 のほかに、意味のあるコード */
-  exitCodes: readonly ExitCodeNote[];
-  /** AI 操作で答える、確認の質問の名前 */
-  questions: readonly string[];
-  /**
-   * 画面（ランチャー・VS Code の拡張機能）に出すときの名前・順番・短い説明。出さないコマンドは省く（11.2）。
-   * group は、線を引いて分ける組（0 = 確かめる・リリースする・1 = 保存して PR を出す・2 = 組織の切り替えなど。VS Code のターミナルでは 2 以上を出さない）
-   */
-  menu?: { label: string; order: number; description: string; group: number };
-  /** 外との出入りは、渡された道具の箱だけを使う（7.2） */
-  run: (args: readonly string[], box: Toolbox) => Promise<number>;
+    /** sft のあとに打つ名前 */
+    name: string;
+    /** --help に出す 1 行の説明 */
+    summary: string;
+    options: readonly Option[];
+    users: readonly User[];
+    /** 共通の 0・1・20・130 のほかに、意味のあるコード */
+    exitCodes: readonly ExitCodeNote[];
+    /** AI 操作で答える、確認の質問の名前 */
+    questions: readonly string[];
+    /**
+     * 画面（ランチャー・VS Code の拡張機能）に出すときの名前・順番・短い説明。出さないコマンドは省く（11.2）。
+     * group は、線を引いて分ける組（0 = 確かめる・リリースする・1 = 保存して PR を出す・2 = 組織の切り替えなど。VS Code のターミナルでは 2 以上を出さない）
+     */
+    menu?: { label: string; order: number; description: string; group: number };
+    /** 外との出入りは、渡された道具の箱だけを使う（7.2） */
+    run: (args: readonly string[], box: Toolbox) => Promise<number>;
 };
 
 /** 全体の --help */
 export function helpText(version: string, commands: readonly Command[]): string {
-  const width = Math.max(...commands.map((c) => c.name.length));
-  return [
-    `sft ${version}`,
-    "",
-    "使い方: sft <サブコマンド> [引数]",
-    "",
-    ...commands.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`),
-    "",
-    "  -h, --help     使い方を表示する",
-    "  -v, --version  版を表示する",
-  ].join("\n");
+    const width = Math.max(...commands.map((c) => c.name.length));
+    return [
+        `sft ${version}`,
+        "",
+        "使い方: sft <サブコマンド> [引数]",
+        "",
+        ...commands.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`),
+        "",
+        "  -h, --help     使い方を表示する",
+        "  -v, --version  版を表示する",
+    ].join("\n");
 }
 
 /** サブコマンドの --help */
 export function commandHelpText(command: Command): string {
-  const lines = [`使い方: sft ${command.name}`, "", command.summary];
-  if (command.options.length > 0) {
-    lines.push("", "オプション:", ...command.options.map((o) => `  ${o.flag}  ${o.summary}`));
-  }
-  if (command.exitCodes.length > 0) {
-    lines.push("", "終了コード（0 成功・1 失敗のほか）:", ...command.exitCodes.map((e) => `  ${e.code}  ${e.summary}`));
-  }
-  return lines.join("\n");
+    const lines = [`使い方: sft ${command.name}`, "", command.summary];
+    if (command.options.length > 0) {
+        lines.push("", "オプション:", ...command.options.map((o) => `  ${o.flag}  ${o.summary}`));
+    }
+    if (command.exitCodes.length > 0) {
+        lines.push(
+            "",
+            "終了コード（0 成功・1 失敗のほか）:",
+            ...command.exitCodes.map((e) => `  ${e.code}  ${e.summary}`),
+        );
+    }
+    return lines.join("\n");
 }

@@ -18,19 +18,24 @@ export type InputSecrets = { pat: string; slack: string; channel: string };
  * sft project create に流す入力の行。layout は 1（main のみ）・2（+ staging）・3（+ develop）。それ以外は null。
  * localBranch: 手元の sf-tools の現在のブランチ（ブランチでなければ null）。配布版のときだけ、main 以外なら、確認の Y を足す
  */
-export function makeInput(layout: number, tools: ToolsBranch, secrets: InputSecrets, localBranch: string | null): string[] | null {
-  const choice = layout === 1 ? "3" : layout === 2 ? "2" : layout === 3 ? "1" : null;
-  if (choice === null) return null;
-  const lines: string[] = [];
-  if (tools === "main") {
-    lines.push("Y", "Y", "1");
-    if (localBranch !== null && localBranch !== "main") lines.push("Y");
-  } else {
-    lines.push("Y", "Y", "2", "Y");
-  }
-  lines.push(choice, secrets.pat, "", secrets.slack, secrets.channel, "");
-  for (let i = 0; i < layout; i++) lines.push("1");
-  return lines;
+export function makeInput(
+    layout: number,
+    tools: ToolsBranch,
+    secrets: InputSecrets,
+    localBranch: string | null,
+): string[] | null {
+    const choice = layout === 1 ? "3" : layout === 2 ? "2" : layout === 3 ? "1" : null;
+    if (choice === null) return null;
+    const lines: string[] = [];
+    if (tools === "main") {
+        lines.push("Y", "Y", "1");
+        if (localBranch !== null && localBranch !== "main") lines.push("Y");
+    } else {
+        lines.push("Y", "Y", "2", "Y");
+    }
+    lines.push(choice, secrets.pat, "", secrets.slack, secrets.channel, "");
+    for (let i = 0; i < layout; i++) lines.push("1");
+    return lines;
 }
 
 /**
@@ -39,19 +44,19 @@ export function makeInput(layout: number, tools: ToolsBranch, secrets: InputSecr
  * 候補にオーナーがない（選べない）→ null
  */
 export function makeIdentityInput(owner: string, project: string, candidates: readonly string[]): string[] | null {
-  const cands = candidates.filter((c) => c !== "");
-  const lines: string[] = [];
-  if (cands.length > 1) {
-    const idx = cands.indexOf(owner);
-    if (idx < 0) return null;
-    lines.push(String(idx + 1));
-  } else if (cands.length === 1) {
-    if (cands[0] !== owner) return null;
-  } else {
-    lines.push(owner);
-  }
-  lines.push(project, "Y");
-  return lines;
+    const cands = candidates.filter((c) => c !== "");
+    const lines: string[] = [];
+    if (cands.length > 1) {
+        const idx = cands.indexOf(owner);
+        if (idx < 0) return null;
+        lines.push(String(idx + 1));
+    } else if (cands.length === 1) {
+        if (cands[0] !== owner) return null;
+    } else {
+        lines.push(owner);
+    }
+    lines.push(project, "Y");
+    return lines;
 }
 
 /** 入力の行を、標準入力に渡す 1 つの文字列にする（各行の末尾に改行） */
@@ -61,7 +66,7 @@ export const toStdin = (lines: readonly string[]): string => lines.map((l) => `$
  * 中断→再開（--interrupt）の、再開の入力: [オーナーの選択・XXXX・確認] → 管理者向けの警告の確認 Y → 「続きをやる」1 → Phase 10 のログイン先（段階の数だけ 1）
  */
 export function makeResumeInput(identity: readonly string[], layout: number): string[] {
-  const lines = [...identity, "Y", "1"];
-  for (let i = 0; i < layout; i++) lines.push("1");
-  return lines;
+    const lines = [...identity, "Y", "1"];
+    for (let i = 0; i < layout; i++) lines.push("1");
+    return lines;
 }

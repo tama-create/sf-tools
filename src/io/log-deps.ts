@@ -15,96 +15,96 @@ import { upgradeRunning } from "./update-cli-deps.ts";
 const FOREIGN_LOCK_AGE = 600;
 
 export function realLogSummarizeDeps(box: Toolbox): LogSummarizeDeps {
-  return { apexlogJs: box.env("SF_APEXLOG_JS") || fileURLToPath(new URL("../../lib/apexlog.js", import.meta.url)) };
+    return { apexlogJs: box.env("SF_APEXLOG_JS") || fileURLToPath(new URL("../../lib/apexlog.js", import.meta.url)) };
 }
 
 export function pidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
-  }
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (e) {
+        return (e as NodeJS.ErrnoException).code === "EPERM";
+    }
 }
 
 /** ロックの印（「PID 環境 時刻」）から、古いロックか。同じ環境（と環境のない古い形）は持ち主の生死、別の環境は時刻で決める */
 export function lockIsStale(line: string, nowSec: number, alive: (pid: number) => boolean = pidAlive): boolean {
-  const [pid = "", rt = "", at = ""] = line.trim().split(/\s+/);
-  if (!/^[0-9]+$/.test(pid)) return false;
-  if (rt === "" || rt === RUNTIME_SELF) return !alive(Number(pid));
-  if (!/^[0-9]+$/.test(at)) return false;
-  return Number(at) <= nowSec && nowSec - Number(at) > FOREIGN_LOCK_AGE;
+    const [pid = "", rt = "", at = ""] = line.trim().split(/\s+/);
+    if (!/^[0-9]+$/.test(pid)) return false;
+    if (rt === "" || rt === RUNTIME_SELF) return !alive(Number(pid));
+    if (!/^[0-9]+$/.test(at)) return false;
+    return Number(at) <= nowSec && nowSec - Number(at) > FOREIGN_LOCK_AGE;
 }
 
 /** 印のフォルダのロック（シェル版の lock_take・lock_drop と同じ形） */
 export function folderLock(): LogPullDeps["lock"] {
-  return {
-    take: async (dir, tries) => {
-      for (let i = 0; ; ) {
-        try {
-          mkdirSync(dirname(dir), { recursive: true }); // 新しいプロジェクトでは、logs/apex がまだない
-          mkdirSync(dir); // 作れたら自分のもの（すでにあれば失敗する）
-          try {
-            const tmp = join(dir, `pid.tmp.${process.pid}`);
-            writeFileSync(tmp, `${process.pid} ${RUNTIME_SELF} ${Math.floor(Date.now() / 1000)}\n`);
-            renameSync(tmp, join(dir, "pid"));
-          } catch {
-            rmSync(dir, { recursive: true, force: true }); // pid のないロックを残さない（残ると、以後ずっと取れない）
-            return false;
-          }
-          return true;
-        } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== "EEXIST") return false;
-        }
-        let line = "";
-        try {
-          line = readFileSync(join(dir, "pid"), "utf8");
-        } catch {
-          line = "";
-        }
-        if (lockIsStale(line, Math.floor(Date.now() / 1000))) {
-          rmSync(dir, { recursive: true, force: true });
-          continue;
-        }
-        i++;
-        if (i >= tries) return false;
-        await new Promise((resolve) => setTimeout(resolve, 200));
-      }
-    },
-    drop: (dir) => rmSync(dir, { recursive: true, force: true }),
-  };
+    return {
+        take: async (dir, tries) => {
+            for (let i = 0; ; ) {
+                try {
+                    mkdirSync(dirname(dir), { recursive: true }); // 新しいプロジェクトでは、logs/apex がまだない
+                    mkdirSync(dir); // 作れたら自分のもの（すでにあれば失敗する）
+                    try {
+                        const tmp = join(dir, `pid.tmp.${process.pid}`);
+                        writeFileSync(tmp, `${process.pid} ${RUNTIME_SELF} ${Math.floor(Date.now() / 1000)}\n`);
+                        renameSync(tmp, join(dir, "pid"));
+                    } catch {
+                        rmSync(dir, { recursive: true, force: true }); // pid のないロックを残さない（残ると、以後ずっと取れない）
+                        return false;
+                    }
+                    return true;
+                } catch (e) {
+                    if ((e as NodeJS.ErrnoException).code !== "EEXIST") return false;
+                }
+                let line = "";
+                try {
+                    line = readFileSync(join(dir, "pid"), "utf8");
+                } catch {
+                    line = "";
+                }
+                if (lockIsStale(line, Math.floor(Date.now() / 1000))) {
+                    rmSync(dir, { recursive: true, force: true });
+                    continue;
+                }
+                i++;
+                if (i >= tries) return false;
+                await new Promise((resolve) => setTimeout(resolve, 200));
+            }
+        },
+        drop: (dir) => rmSync(dir, { recursive: true, force: true }),
+    };
 }
 
 export function realLogPullDeps(box: Toolbox): LogPullDeps {
-  return {
-    ...realLogSummarizeDeps(box),
-    lock: folderLock(),
-    makeTempDir: () => mkdtempSync(join(tmpdir(), "sft-log-")),
-    removeDir: removeTree,
-    pidAlive,
-  };
+    return {
+        ...realLogSummarizeDeps(box),
+        lock: folderLock(),
+        makeTempDir: () => mkdtempSync(join(tmpdir(), "sft-log-")),
+        removeDir: removeTree,
+        pidAlive,
+    };
 }
 
 /** 取得役（同じプロセスの中で動く）の部品 */
 export function realCollectorDeps(box: Toolbox): CollectorDeps {
-  return { ...realLogPullDeps(box), pid: process.pid, pidAlive, upgradeRunning: () => upgradeRunning(box) };
+    return { ...realLogPullDeps(box), pid: process.pid, pidAlive, upgradeRunning: () => upgradeRunning(box) };
 }
 
 /** 自動の取り始め（sft の起動）の部品。待つあいだに中断されたら、すぐ戻る */
 export function realSessionDeps(box: Toolbox): SessionDeps {
-  return {
-    ...realCollectorDeps(box),
-    interactive: process.stdin.isTTY === true,
-    wait: (ms, signal) =>
-      new Promise<void>((resolve) => {
-        if (signal.aborted) return resolve();
-        const t = setTimeout(done, ms);
-        function done() {
-          clearTimeout(t);
-          signal.removeEventListener("abort", done);
-          resolve();
-        }
-        signal.addEventListener("abort", done);
-      }),
-  };
+    return {
+        ...realCollectorDeps(box),
+        interactive: process.stdin.isTTY === true,
+        wait: (ms, signal) =>
+            new Promise<void>((resolve) => {
+                if (signal.aborted) return resolve();
+                const t = setTimeout(done, ms);
+                function done() {
+                    clearTimeout(t);
+                    signal.removeEventListener("abort", done);
+                    resolve();
+                }
+                signal.addEventListener("abort", done);
+            }),
+    };
 }

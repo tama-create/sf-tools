@@ -10,64 +10,66 @@ import type { UpdateCliDeps } from "../core/update-cli.ts";
 const STALE_MS = 2 * 60 * 60 * 1000;
 
 function holderAlive(path: string): string | null {
-  let pid: string | undefined;
-  try {
-    pid = /^PID=([0-9]+)$/m.exec(readFileSync(path, "utf8"))?.[1];
-    if (pid === undefined || pid === String(process.pid)) return null;
-    if (Date.now() - statSync(path).mtimeMs >= STALE_MS) return null;
-    process.kill(Number(pid), 0);
-    return pid;
-  } catch (e) {
-    // EPERM は、別のユーザーの生きたプロセス（ロックを奪わない）
-    return (e as NodeJS.ErrnoException).code === "EPERM" && pid !== undefined ? pid : null;
-  }
+    let pid: string | undefined;
+    try {
+        pid = /^PID=([0-9]+)$/m.exec(readFileSync(path, "utf8"))?.[1];
+        if (pid === undefined || pid === String(process.pid)) return null;
+        if (Date.now() - statSync(path).mtimeMs >= STALE_MS) return null;
+        process.kill(Number(pid), 0);
+        return pid;
+    } catch (e) {
+        // EPERM は、別のユーザーの生きたプロセス（ロックを奪わない）
+        return (e as NodeJS.ErrnoException).code === "EPERM" && pid !== undefined ? pid : null;
+    }
 }
 
 function tryCreate(path: string): boolean {
-  try {
-    const fd = openSync(path, "wx");
-    writeSync(fd, `PID=${process.pid}\n`);
-    closeSync(fd);
-    return true;
-  } catch {
-    return false;
-  }
+    try {
+        const fd = openSync(path, "wx");
+        writeSync(fd, `PID=${process.pid}\n`);
+        closeSync(fd);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /** sf の更新のロックの場所（sf-update-cli.sh と同じ） */
-export const upgradeLockPath = (box: Toolbox): string => box.env("SF_TOOLS_UPGRADE_LOCK") || join(homedir(), ".sf-tools-upgrade.lock");
+export const upgradeLockPath = (box: Toolbox): string =>
+    box.env("SF_TOOLS_UPGRADE_LOCK") || join(homedir(), ".sf-tools-upgrade.lock");
 
 /** ほかのプロセスが、sf を更新しているか（ロックの PID が生きていて、古くない） */
 export function upgradeRunning(box: Toolbox): boolean {
-  return holderAlive(upgradeLockPath(box)) !== null;
+    return holderAlive(upgradeLockPath(box)) !== null;
 }
 
 export function realUpdateCliDeps(box: Toolbox): UpdateCliDeps {
-  const lock = upgradeLockPath(box);
-  return {
-    acquireLock: () => {
-      if (tryCreate(lock)) return { kind: "ok" };
-      const pid = holderAlive(lock);
-      if (pid !== null) return { kind: "busy", pid };
-      rmSync(lock, { force: true });
-      if (tryCreate(lock)) return { kind: "ok" };
-      const again = holderAlive(lock);
-      return again !== null ? { kind: "busy", pid: again } : { kind: "unwritable" };
-    },
-    releaseLock: () => {
-      try {
-        if (/^PID=([0-9]+)$/m.exec(readFileSync(lock, "utf8"))?.[1] === String(process.pid)) rmSync(lock, { force: true });
-      } catch {
-        // 自分のロックでなければ・読めなければ、触らない
-      }
-    },
-    dirWritable: (path) => {
-      const t = join(path, `.sf-tools-write-test-${process.pid}`);
-      if (!tryCreate(t)) return false;
-      rmSync(t, { force: true });
-      return true;
-    },
-    sfBrokenMark: box.env("SF_TOOLS_SF_BROKEN_MARK") || join(homedir(), ".sf-tools-sf-broken"),
-    platform: process.platform,
-  };
+    const lock = upgradeLockPath(box);
+    return {
+        acquireLock: () => {
+            if (tryCreate(lock)) return { kind: "ok" };
+            const pid = holderAlive(lock);
+            if (pid !== null) return { kind: "busy", pid };
+            rmSync(lock, { force: true });
+            if (tryCreate(lock)) return { kind: "ok" };
+            const again = holderAlive(lock);
+            return again !== null ? { kind: "busy", pid: again } : { kind: "unwritable" };
+        },
+        releaseLock: () => {
+            try {
+                if (/^PID=([0-9]+)$/m.exec(readFileSync(lock, "utf8"))?.[1] === String(process.pid))
+                    rmSync(lock, { force: true });
+            } catch {
+                // 自分のロックでなければ・読めなければ、触らない
+            }
+        },
+        dirWritable: (path) => {
+            const t = join(path, `.sf-tools-write-test-${process.pid}`);
+            if (!tryCreate(t)) return false;
+            rmSync(t, { force: true });
+            return true;
+        },
+        sfBrokenMark: box.env("SF_TOOLS_SF_BROKEN_MARK") || join(homedir(), ".sf-tools-sf-broken"),
+        platform: process.platform,
+    };
 }

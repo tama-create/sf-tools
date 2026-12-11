@@ -4,11 +4,11 @@ import { runUpdateCli } from "../core/update-cli.ts";
 import { realUpdateCliDeps } from "../io/update-cli-deps.ts";
 
 export const updateCliCommand: Command = {
-  name: "update-cli",
-  summary: "npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する）",
-  options: [{ flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" }],
-  users: ["human"],
-  exitCodes: [],
-  questions: [],
-  run: (args, box) => runUpdateCli(args, box, realUpdateCliDeps(box)),
+    name: "update-cli",
+    summary: "npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する）",
+    options: [{ flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" }],
+    users: ["human"],
+    exitCodes: [],
+    questions: [],
+    run: (args, box) => runUpdateCli(args, box, realUpdateCliDeps(box)),
 };

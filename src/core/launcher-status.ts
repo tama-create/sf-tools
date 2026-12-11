@@ -12,124 +12,133 @@
 
 /** 色を付ける関数の組（色なしなら、そのまま返す） */
 export type Paint = Record<
-  "bold" | "green" | "cyan" | "yellow" | "red" | "dim" | "boldGreen" | "boldCyan" | "boldRed",
-  (s: string) => string
+    "bold" | "green" | "cyan" | "yellow" | "red" | "dim" | "boldGreen" | "boldCyan" | "boldRed",
+    (s: string) => string
 >;
 
 export function makePaint(color: boolean): Paint {
-  const wrap = (code: string) => (s: string) => (color ? `\u001b[${code}m${s}\u001b[0m` : s);
-  return {
-    bold: wrap("1"),
-    green: wrap("0;32"),
-    cyan: wrap("0;36"),
-    yellow: wrap("0;33"),
-    red: wrap("0;31"),
-    dim: wrap("2"),
-    boldGreen: wrap("1;32"),
-    boldCyan: wrap("1;36"),
-    boldRed: wrap("1;31"),
-  };
+    const wrap = (code: string) => (s: string) => (color ? `\u001b[${code}m${s}\u001b[0m` : s);
+    return {
+        bold: wrap("1"),
+        green: wrap("0;32"),
+        cyan: wrap("0;36"),
+        yellow: wrap("0;33"),
+        red: wrap("0;31"),
+        dim: wrap("2"),
+        boldGreen: wrap("1;32"),
+        boldCyan: wrap("1;36"),
+        boldRed: wrap("1;31"),
+    };
 }
 
 /** 画面を崩す文字を除く: 制御文字（C0・DEL・C1）・幅のない文字 U+200B〜200F・向きを変える文字 U+202A〜202E・U+2066〜2069・BOM */
 export function cleanText(value: string): string {
-  let out = "";
-  for (const ch of value) {
-    const c = ch.codePointAt(0) ?? 0;
-    if (c <= 0x1f || (c >= 0x7f && c <= 0x9f)) continue;
-    if ((c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfeff) continue;
-    out += ch;
-  }
-  return out;
+    let out = "";
+    for (const ch of value) {
+        const c = ch.codePointAt(0) ?? 0;
+        if (c <= 0x1f || (c >= 0x7f && c <= 0x9f)) continue;
+        if (
+            (c >= 0x200b && c <= 0x200f) ||
+            (c >= 0x202a && c <= 0x202e) ||
+            (c >= 0x2066 && c <= 0x2069) ||
+            c === 0xfeff
+        )
+            continue;
+        out += ch;
+    }
+    return out;
 }
 
 export type GitState = { branch: string; head: string; changes: number };
 
 /** git status --porcelain=v2 --branch の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行） */
 export function parseGitStatus(text: string): GitState {
-  let branch = "";
-  let head = "";
-  let changes = 0;
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/\r$/, "");
-    if (line.startsWith("# branch.oid ")) head = line.slice("# branch.oid ".length);
-    else if (line.startsWith("# branch.head ")) branch = line.slice("# branch.head ".length);
-    else if (line === "" || line.startsWith("#")) continue;
-    else changes++;
-  }
-  return { branch: branch === "(detached)" ? "" : branch, head: head === "(initial)" ? "" : head, changes };
+    let branch = "";
+    let head = "";
+    let changes = 0;
+    for (const raw of text.split("\n")) {
+        const line = raw.replace(/\r$/, "");
+        if (line.startsWith("# branch.oid ")) head = line.slice("# branch.oid ".length);
+        else if (line.startsWith("# branch.head ")) branch = line.slice("# branch.head ".length);
+        else if (line === "" || line.startsWith("#")) continue;
+        else changes++;
+    }
+    return { branch: branch === "(detached)" ? "" : branch, head: head === "(initial)" ? "" : head, changes };
 }
 
 /** git status --porcelain=v2 の出力で、このブランチの対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるか */
 export function uncommittedTargets(statusText: string, branch: string): boolean {
-  if (branch === "") return false;
-  const targets = ["deploy-target.txt", "remove-target.txt"].map((f) => `sf-tools/release/${branch}/${f}`);
-  // パスより前の欄の数（1: 変更・2: 名前の変更・u: 衝突・?: 追跡していない）
-  const skip: Record<string, number> = { "1": 8, "2": 9, u: 10, "?": 1 };
-  return statusText.split("\n").some((raw) => {
-    const fields = raw.replace(/\r$/, "").split(" ");
-    const n = skip[fields[0] ?? ""];
-    if (n === undefined) return false;
-    const path = fields.slice(n).join(" ").split("\t")[0] ?? "";
-    // 追跡していないフォルダは「sf-tools/release/」のように、まとめて出る
-    return targets.some((t) => t === path || (path.endsWith("/") && t.startsWith(path)));
-  });
+    if (branch === "") return false;
+    const targets = ["deploy-target.txt", "remove-target.txt"].map((f) => `sf-tools/release/${branch}/${f}`);
+    // パスより前の欄の数（1: 変更・2: 名前の変更・u: 衝突・?: 追跡していない）
+    const skip: Record<string, number> = { "1": 8, "2": 9, u: 10, "?": 1 };
+    return statusText.split("\n").some((raw) => {
+        const fields = raw.replace(/\r$/, "").split(" ");
+        const n = skip[fields[0] ?? ""];
+        if (n === undefined) return false;
+        const path = fields.slice(n).join(" ").split("\t")[0] ?? "";
+        // 追跡していないフォルダは「sf-tools/release/」のように、まとめて出る
+        return targets.some((t) => t === path || (path.endsWith("/") && t.startsWith(path)));
+    });
 }
 
 /** .sf/config.json の target-org（読めなければ空。掃除して、60 文字を超えたら切って … を付ける） */
 export function targetOrg(json: string | null): string {
-  if (json === null) return "";
-  try {
-    const v = (JSON.parse(json) as Record<string, unknown>)["target-org"];
-    if (typeof v !== "string") return "";
-    const t = cleanText(v);
-    return t.length > 60 ? `${t.slice(0, 60)}…` : t;
-  } catch {
-    return "";
-  }
+    if (json === null) return "";
+    try {
+        const v = (JSON.parse(json) as Record<string, unknown>)["target-org"];
+        if (typeof v !== "string") return "";
+        const t = cleanText(v);
+        return t.length > 60 ? `${t.slice(0, 60)}…` : t;
+    } catch {
+        return "";
+    }
 }
 
 function keyValues(text: string): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/\r$/, "");
-    const i = line.indexOf("=");
-    if (i > 0) m.set(line.slice(0, i), line.slice(i + 1));
-  }
-  return m;
+    const m = new Map<string, string>();
+    for (const raw of text.split("\n")) {
+        const line = raw.replace(/\r$/, "");
+        const i = line.indexOf("=");
+        if (i > 0) m.set(line.slice(0, i), line.slice(i + 1));
+    }
+    return m;
 }
 
 /** デバッグログの状態（logs/apex/.status の STATE）。なければ空 */
 export function apexlogState(text: string | null): string {
-  return text === null ? "" : (keyValues(text).get("STATE") ?? "");
+    return text === null ? "" : (keyValues(text).get("STATE") ?? "");
 }
 
 /** デバッグログの状態の短い表示（doc/sf-log-design.md 5.4）。知らない STATE・ファイルがないときは、何も出さない */
 export function apexlogSummary(text: string | null, paint: Paint): { text: string; warn: string } {
-  if (text === null) return { text: "", warn: "" };
-  const kv = keyValues(text);
-  const at = cleanText(kv.get("EXPIRES_AT") ?? "");
-  const cnt = cleanText(kv.get("COUNT_TODAY") ?? "");
-  const reason = cleanText(kv.get("REASON") ?? "");
-  const warn = cleanText(kv.get("WARNING") ?? "");
-  const lf = cleanText(kv.get("LAST_FETCH") ?? "");
-  const last = /^\d{2}:\d{2}$/.test(lf) ? `・最後の取得 ${lf}` : "";
-  const took = kv.get("TAKEOVER") === "1" ? "・別の sft から引き継ぎ" : "";
-  const r = reason !== "" ? `（${reason}）` : "";
-  switch (kv.get("STATE")) {
-    case "collecting":
-      return { text: paint.boldGreen(`取得中 (${at !== "" ? `${at}/` : ""}${cnt || "0"}本${last})${took}`), warn };
-    case "starting":
-      return { text: paint.boldCyan("準備中"), warn };
-    case "skipped":
-      return { text: paint.yellow(`取っていません${r}`), warn };
-    case "error":
-      return { text: paint.boldRed(`取れていません${r}`), warn };
-    case "stopped":
-      return { text: paint.yellow(`止まっています${r}。sft で取り始めます`), warn };
-    default:
-      return { text: "", warn: "" };
-  }
+    if (text === null) return { text: "", warn: "" };
+    const kv = keyValues(text);
+    const at = cleanText(kv.get("EXPIRES_AT") ?? "");
+    const cnt = cleanText(kv.get("COUNT_TODAY") ?? "");
+    const reason = cleanText(kv.get("REASON") ?? "");
+    const warn = cleanText(kv.get("WARNING") ?? "");
+    const lf = cleanText(kv.get("LAST_FETCH") ?? "");
+    const last = /^\d{2}:\d{2}$/.test(lf) ? `・最後の取得 ${lf}` : "";
+    const took = kv.get("TAKEOVER") === "1" ? "・別の sft から引き継ぎ" : "";
+    const r = reason !== "" ? `（${reason}）` : "";
+    switch (kv.get("STATE")) {
+        case "collecting":
+            return {
+                text: paint.boldGreen(`取得中 (${at !== "" ? `${at}/` : ""}${cnt || "0"}本${last})${took}`),
+                warn,
+            };
+        case "starting":
+            return { text: paint.boldCyan("準備中"), warn };
+        case "skipped":
+            return { text: paint.yellow(`取っていません${r}`), warn };
+        case "error":
+            return { text: paint.boldRed(`取れていません${r}`), warn };
+        case "stopped":
+            return { text: paint.yellow(`止まっています${r}。sft で取り始めます`), warn };
+        default:
+            return { text: "", warn: "" };
+    }
 }
 
 export type NextStatus = { next: string; pr: string; skipped: boolean; tiers: string[] };
@@ -138,11 +147,11 @@ const NAME_RE = /^[A-Za-z0-9._/-]{1,40}$/;
 
 /** next-status.txt の ERROR=（判断できなかった理由）。先端のコミットが今と同じときだけ。掃除して 100 文字で切る。なければ空 */
 export function parseNextError(text: string | null, head: string): string {
-  if (text === null || head === "") return "";
-  const kv = keyValues(text);
-  if (kv.get("HEAD") !== head) return "";
-  const t = cleanText(kv.get("ERROR") ?? "");
-  return t.length > 100 ? `${t.slice(0, 100)}…` : t;
+    if (text === null || head === "") return "";
+    const kv = keyValues(text);
+    if (kv.get("HEAD") !== head) return "";
+    const t = cleanText(kv.get("ERROR") ?? "");
+    return t.length > 100 ? `${t.slice(0, 100)}…` : t;
 }
 
 const PREV_MAX_MS = 24 * 60 * 60 * 1000;
@@ -152,120 +161,124 @@ const PREV_MAX_MS = 24 * 60 * 60 * 1000;
  * 起動の直後に、前回の結果を出して、判定が終われば差し替えるために使う（形・段階の検査は parseNextStatus と同じ）
  */
 export function parsePrevStatus(text: string | null, branch: string, nowMs: number): NextStatus | null {
-  if (text === null || branch === "") return null;
-  const kv = keyValues(text);
-  const at = Number(kv.get("AT") ?? "");
-  if (kv.get("BRANCH") !== branch || !Number.isFinite(at) || nowMs - at < 0 || nowMs - at > PREV_MAX_MS) return null;
-  const head = kv.get("HEAD") ?? "";
-  return /^[0-9a-f]{7,64}$/.test(head) ? parseNextStatus(text, head) : null;
+    if (text === null || branch === "") return null;
+    const kv = keyValues(text);
+    const at = Number(kv.get("AT") ?? "");
+    if (kv.get("BRANCH") !== branch || !Number.isFinite(at) || nowMs - at < 0 || nowMs - at > PREV_MAX_MS) return null;
+    const head = kv.get("HEAD") ?? "";
+    return /^[0-9a-f]{7,64}$/.test(head) ? parseNextStatus(text, head) : null;
 }
 
 /** sf-tools/logs/next-status.txt を読む。先端のコミットと違う・形が違う（段階は 10 個まで・PR は 9 桁まで）ときは null */
 export function parseNextStatus(text: string | null, head: string): NextStatus | null {
-  if (text === null || head === "") return null;
-  const kv = keyValues(text);
-  const next = kv.get("NEXT") ?? "";
-  const tiersText = kv.get("TIERS") ?? "";
-  const skipped = kv.get("SKIPPED") ?? "";
-  if (kv.get("HEAD") !== head || !NAME_RE.test(next)) return null;
-  const tiers = tiersText.split(" ");
-  if (tiers.length > 10 || !tiers.every((t) => NAME_RE.test(t))) return null;
-  if (skipped !== "true" && skipped !== "false") return null;
-  const pr = kv.get("PR") ?? "";
-  return { next, pr: /^[0-9]{1,9}$/.test(pr) ? pr : "", skipped: skipped === "true", tiers };
+    if (text === null || head === "") return null;
+    const kv = keyValues(text);
+    const next = kv.get("NEXT") ?? "";
+    const tiersText = kv.get("TIERS") ?? "";
+    const skipped = kv.get("SKIPPED") ?? "";
+    if (kv.get("HEAD") !== head || !NAME_RE.test(next)) return null;
+    const tiers = tiersText.split(" ");
+    if (tiers.length > 10 || !tiers.every((t) => NAME_RE.test(t))) return null;
+    if (skipped !== "true" && skipped !== "false") return null;
+    const pr = kv.get("PR") ?? "";
+    return { next, pr: /^[0-9]{1,9}$/.test(pr) ? pr : "", skipped: skipped === "true", tiers };
 }
 
 export type StatusInput = {
-  git: GitState;
-  org: string;
-  apexlog: string | null;
-  nextStatus: string | null;
-  /** 今の対象のファイル（作業ツリー）が両方とも空か。ファイルがなく比べられないときは null・省略 */
-  targetsEmpty?: boolean | null;
-  /** 対象のファイルに、コミット前の変更があるか（uncommittedTargets） */
-  uncommitted?: boolean;
-  /** 環境ブランチ（branches.txt の行。main は常に含める） */
-  envBranches: readonly string[];
-  /** 裏の判定が動いているか */
-  checking: boolean;
-  /** 前回の結果（先端のコミットは違う）。今の結果が出るまで、「前回の結果」として出す。なければ省略 */
-  prev?: NextStatus | null;
-  /** 裏の判定が終わらなかった・失敗したときの理由（なければ空・省略）。「確かめています」のまま残さず、理由を出す */
-  error?: string;
-  /** 使える前回の結果があっても、判定をやり直すか（Enter の再表示）。前回の結果は、待つあいだ出し続ける */
-  refresh?: boolean;
+    git: GitState;
+    org: string;
+    apexlog: string | null;
+    nextStatus: string | null;
+    /** 今の対象のファイル（作業ツリー）が両方とも空か。ファイルがなく比べられないときは null・省略 */
+    targetsEmpty?: boolean | null;
+    /** 対象のファイルに、コミット前の変更があるか（uncommittedTargets） */
+    uncommitted?: boolean;
+    /** 環境ブランチ（branches.txt の行。main は常に含める） */
+    envBranches: readonly string[];
+    /** 裏の判定が動いているか */
+    checking: boolean;
+    /** 前回の結果（先端のコミットは違う）。今の結果が出るまで、「前回の結果」として出す。なければ省略 */
+    prev?: NextStatus | null;
+    /** 裏の判定が終わらなかった・失敗したときの理由（なければ空・省略）。「確かめています」のまま残さず、理由を出す */
+    error?: string;
+    /** 使える前回の結果があっても、判定をやり直すか（Enter の再表示）。前回の結果は、待つあいだ出し続ける */
+    refresh?: boolean;
 };
 
 const PAD = " ".repeat(19); // 「  >> LAUNCHER <<   」と同じ幅
 
 /** 見出しの行と、裏の判定を頼むか（使える next-status.txt がなく、ブランチの上にいるとき） */
 export function statusLines(input: StatusInput, paint: Paint): { lines: string[]; wantCheck: boolean } {
-  const lines: string[] = [];
-  const branch = cleanText(input.git.branch);
-  const { org } = input;
-  const log = apexlogSummary(input.apexlog, paint);
-  const sep = ` ${paint.dim("／")} `;
-  let parts =
-    branch !== ""
-      ? `${paint.bold(branch)}${org !== "" ? ` @ ${org}` : ""}${sep}変更 ${input.git.changes} 件`
-      : `${paint.yellow("（ブランチの上にいません）")}${org !== "" ? `${sep}${org}` : ""}`;
-  if (log.text !== "") parts += `${sep}Log: ${log.text}`;
-  lines.push(`  ${paint.bold(">> LAUNCHER <<")}   ${parts}`);
-  if (log.warn !== "") lines.push(`${PAD}${paint.yellow(`⚠ Log: ${log.warn}`)}`);
-  if (branch === "") return { lines, wantCheck: false };
-  if (branch === "main" || input.envBranches.includes(branch)) {
-    lines.push(`${PAD}${paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います")}`);
-    return { lines, wantCheck: false };
-  }
-  // 対象を書いてもコミット前は、PR に入らないので、次の PR 先を出さない
-  if (input.uncommitted && input.targetsEmpty === false) {
-    lines.push(`${PAD}Branch: ${paint.yellow("コミット前の変更があります（Push のあとで確かめます）")}`);
-    return { lines, wantCheck: false };
-  }
-  const ask = paint.dim("（Enter で確かめる）");
-  let st = parseNextStatus(input.nextStatus, input.git.head);
-  // 判定は対象のファイルの中身にもよる。先端のコミットが同じでも、空・空でないが変わっていたら、古い結果は使わない
-  if (st && input.targetsEmpty != null && st.skipped !== input.targetsEmpty) st = null;
-  // 今の先端の結果がなければ、前回の結果（同じブランチ・1 日以内）を出す。今の先端の判定が失敗しているときは、その理由を優先する
-  let usedPrev = false;
-  if (!st && input.prev && !((input.error ?? "") !== "" && !input.checking)) {
-    st = input.prev;
-    usedPrev = true;
-  }
-  let rel: string;
-  let wantCheck = usedPrev;
-  if (st && input.refresh) wantCheck = true; // 前回の結果を出しながら、裏で判定し直す
-  if (st?.skipped) {
-    rel = `出すものなし（ターゲットファイル sf-tools/release/${branch}/ が空）`;
-  } else if (st) {
-    const dup = new Set(st.tiers).size !== st.tiers.length;
-    const nidx = st.tiers.indexOf(st.next);
-    if (dup || (st.next !== "none" && nidx < 0)) {
-      rel = ask; // 段階の重複・次の段階が一覧にない（形の崩れ）
-    } else {
-      rel = st.tiers
-        .map((t, i) => {
-          if (st.next === "none" || i < nidx) return paint.green(`✓ ${t}`);
-          if (i === nidx)
-            return paint.boldCyan(
-              st.pr !== "" ? `▸ ${t} (PR #${st.pr} 発行中)` : nidx === 0 ? `▸ ${t} (次のPR・このコミットは未リリース)` : `▸ ${t} (次のPR)`,
-            );
-          return paint.dim(`× ${t}`);
-        })
-        .join(` ${paint.dim("⇒")} `);
-      if (st.next === "none") rel += `  ${paint.green("(全段階にリリース済み)")}`;
+    const lines: string[] = [];
+    const branch = cleanText(input.git.branch);
+    const { org } = input;
+    const log = apexlogSummary(input.apexlog, paint);
+    const sep = ` ${paint.dim("／")} `;
+    let parts =
+        branch !== ""
+            ? `${paint.bold(branch)}${org !== "" ? ` @ ${org}` : ""}${sep}変更 ${input.git.changes} 件`
+            : `${paint.yellow("（ブランチの上にいません）")}${org !== "" ? `${sep}${org}` : ""}`;
+    if (log.text !== "") parts += `${sep}Log: ${log.text}`;
+    lines.push(`  ${paint.bold(">> LAUNCHER <<")}   ${parts}`);
+    if (log.warn !== "") lines.push(`${PAD}${paint.yellow(`⚠ Log: ${log.warn}`)}`);
+    if (branch === "") return { lines, wantCheck: false };
+    if (branch === "main" || input.envBranches.includes(branch)) {
+        lines.push(`${PAD}${paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います")}`);
+        return { lines, wantCheck: false };
     }
-  } else {
-    wantCheck = true;
-    const why = input.error ?? "";
-    rel = input.checking
-      ? paint.dim("（確かめています…）")
-      : why !== ""
-        ? paint.yellow(`（確認できません: ${why}）`) + paint.dim(" Enter で確かめ直す")
-        : ask;
-  }
-  if (st && input.checking) rel += `  ${paint.dim(usedPrev ? "（前回の結果。更新中…）" : "（更新中…）")}`;
-  else if (usedPrev) rel += `  ${paint.dim("（前回の結果）")}`;
-  lines.push(`${PAD}Branch: ${rel}`);
-  return { lines, wantCheck };
+    // 対象を書いてもコミット前は、PR に入らないので、次の PR 先を出さない
+    if (input.uncommitted && input.targetsEmpty === false) {
+        lines.push(`${PAD}Branch: ${paint.yellow("コミット前の変更があります（Push のあとで確かめます）")}`);
+        return { lines, wantCheck: false };
+    }
+    const ask = paint.dim("（Enter で確かめる）");
+    let st = parseNextStatus(input.nextStatus, input.git.head);
+    // 判定は対象のファイルの中身にもよる。先端のコミットが同じでも、空・空でないが変わっていたら、古い結果は使わない
+    if (st && input.targetsEmpty != null && st.skipped !== input.targetsEmpty) st = null;
+    // 今の先端の結果がなければ、前回の結果（同じブランチ・1 日以内）を出す。今の先端の判定が失敗しているときは、その理由を優先する
+    let usedPrev = false;
+    if (!st && input.prev && !((input.error ?? "") !== "" && !input.checking)) {
+        st = input.prev;
+        usedPrev = true;
+    }
+    let rel: string;
+    let wantCheck = usedPrev;
+    if (st && input.refresh) wantCheck = true; // 前回の結果を出しながら、裏で判定し直す
+    if (st?.skipped) {
+        rel = `出すものなし（ターゲットファイル sf-tools/release/${branch}/ が空）`;
+    } else if (st) {
+        const dup = new Set(st.tiers).size !== st.tiers.length;
+        const nidx = st.tiers.indexOf(st.next);
+        if (dup || (st.next !== "none" && nidx < 0)) {
+            rel = ask; // 段階の重複・次の段階が一覧にない（形の崩れ）
+        } else {
+            rel = st.tiers
+                .map((t, i) => {
+                    if (st.next === "none" || i < nidx) return paint.green(`✓ ${t}`);
+                    if (i === nidx)
+                        return paint.boldCyan(
+                            st.pr !== ""
+                                ? `▸ ${t} (PR #${st.pr} 発行中)`
+                                : nidx === 0
+                                  ? `▸ ${t} (次のPR・このコミットは未リリース)`
+                                  : `▸ ${t} (次のPR)`,
+                        );
+                    return paint.dim(`× ${t}`);
+                })
+                .join(` ${paint.dim("⇒")} `);
+            if (st.next === "none") rel += `  ${paint.green("(全段階にリリース済み)")}`;
+        }
+    } else {
+        wantCheck = true;
+        const why = input.error ?? "";
+        rel = input.checking
+            ? paint.dim("（確かめています…）")
+            : why !== ""
+              ? paint.yellow(`（確認できません: ${why}）`) + paint.dim(" Enter で確かめ直す")
+              : ask;
+    }
+    if (st && input.checking) rel += `  ${paint.dim(usedPrev ? "（前回の結果。更新中…）" : "（更新中…）")}`;
+    else if (usedPrev) rel += `  ${paint.dim("（前回の結果）")}`;
+    lines.push(`${PAD}Branch: ${rel}`);
+    return { lines, wantCheck };
 }

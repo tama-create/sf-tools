@@ -10,63 +10,63 @@ export type OrgInfo = { id: string; name: string; isSandbox: string; edition: st
 export type OrgKind = "production" | "sandbox" | "developer" | "trial" | "unknown";
 
 function text(value: unknown): string {
-  return value === undefined || value === null ? "" : String(value);
+    return value === undefined || value === null ? "" : String(value);
 }
 
 /** sf data query の JSON から、組織の情報を取り出す。status が 0 以外・JSON でない・Id と IsSandbox がないときは null */
 export function parseOrgInfo(json: string): OrgInfo | null {
-  let data: { status?: unknown; result?: { records?: Record<string, unknown>[] } };
-  try {
-    data = JSON.parse(json);
-  } catch {
-    return null;
-  }
-  if (data.status !== undefined && data.status !== null && String(data.status) !== "0") return null;
-  const rec = data.result?.records?.[0];
-  if (!rec) return null;
-  const info: OrgInfo = {
-    id: text(rec.Id),
-    name: text(rec.Name),
-    isSandbox: text(rec.IsSandbox),
-    edition: text(rec.OrganizationType),
-    trialExpires: text(rec.TrialExpirationDate),
-  };
-  return info.id !== "" && info.isSandbox !== "" ? info : null;
+    let data: { status?: unknown; result?: { records?: Record<string, unknown>[] } };
+    try {
+        data = JSON.parse(json);
+    } catch {
+        return null;
+    }
+    if (data.status !== undefined && data.status !== null && String(data.status) !== "0") return null;
+    const rec = data.result?.records?.[0];
+    if (!rec) return null;
+    const info: OrgInfo = {
+        id: text(rec.Id),
+        name: text(rec.Name),
+        isSandbox: text(rec.IsSandbox),
+        edition: text(rec.OrganizationType),
+        trialExpires: text(rec.TrialExpirationDate),
+    };
+    return info.id !== "" && info.isSandbox !== "" ? info : null;
 }
 
 /** 種類を決める（lib/org.sh の org_kind と同じ順）。情報がなければ unknown */
 export function orgKind(info: OrgInfo | null): OrgKind {
-  if (!info || info.id === "" || info.isSandbox === "") return "unknown";
-  if (info.isSandbox === "true") return "sandbox";
-  if (info.edition.includes("Developer")) return "developer";
-  if (info.trialExpires !== "") return "trial";
-  if (info.edition === "") return "unknown";
-  return "production";
+    if (!info || info.id === "" || info.isSandbox === "") return "unknown";
+    if (info.isSandbox === "true") return "sandbox";
+    if (info.edition.includes("Developer")) return "developer";
+    if (info.trialExpires !== "") return "trial";
+    if (info.edition === "") return "unknown";
+    return "production";
 }
 
 /** 組織（エイリアス）の情報を、sf data query で読む。読めなければ null */
 export async function readOrgInfo(box: Toolbox, alias: string): Promise<OrgInfo | null> {
-  const r = await box
-    .run("sf", [
-      "data",
-      "query",
-      "--query",
-      "SELECT Id, Name, IsSandbox, OrganizationType, TrialExpirationDate FROM Organization LIMIT 1",
-      "--target-org",
-      alias,
-      "--json",
-    ])
-    .catch(() => null);
-  if (r === null || r.code !== 0) return null;
-  return parseOrgInfo(r.stdout);
+    const r = await box
+        .run("sf", [
+            "data",
+            "query",
+            "--query",
+            "SELECT Id, Name, IsSandbox, OrganizationType, TrialExpirationDate FROM Organization LIMIT 1",
+            "--target-org",
+            alias,
+            "--json",
+        ])
+        .catch(() => null);
+    if (r === null || r.code !== 0) return null;
+    return parseOrgInfo(r.stdout);
 }
 
 /** ローカルからのリリースの保護: 0 = してよい（sandbox・developer・trial）/ 1 = 本番 / 2 = 種類を確認できない */
 export async function orgLocalReleaseCheck(box: Toolbox, alias: string): Promise<0 | 1 | 2> {
-  const kind = orgKind(await readOrgInfo(box, alias));
-  if (kind === "production") return 1;
-  if (kind === "unknown") return 2;
-  return 0;
+    const kind = orgKind(await readOrgInfo(box, alias));
+    if (kind === "production") return 1;
+    if (kind === "unknown") return 2;
+    return 0;
 }
 
 /**
@@ -77,10 +77,10 @@ export async function orgLocalReleaseCheck(box: Toolbox, alias: string): Promise
  * GitHub Secrets にだけあること）
  */
 export function isRealGithubActions(box: Toolbox): boolean {
-  if (box.env("GITHUB_ACTIONS") !== "true") return false;
-  if (!/^[0-9]+$/.test(box.env("GITHUB_RUN_ID") ?? "")) return false;
-  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(box.env("GITHUB_REPOSITORY") ?? "")) return false;
-  return (box.env("GITHUB_WORKFLOW") ?? "") !== "" && (box.env("RUNNER_OS") ?? "") !== "";
+    if (box.env("GITHUB_ACTIONS") !== "true") return false;
+    if (!/^[0-9]+$/.test(box.env("GITHUB_RUN_ID") ?? "")) return false;
+    if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(box.env("GITHUB_REPOSITORY") ?? "")) return false;
+    return (box.env("GITHUB_WORKFLOW") ?? "") !== "" && (box.env("RUNNER_OS") ?? "") !== "";
 }
 
 /**
@@ -89,27 +89,27 @@ export function isRealGithubActions(box: Toolbox): boolean {
  * （SF_TOOLS_ORG_DISPLAY_TRIES・SF_TOOLS_ORG_DISPLAY_WAIT。既定 3 回・2 秒）。特定できなければ null（応答の要点は、WARNING で残す）
  */
 export async function getTargetOrg(box: Toolbox, explicit: string): Promise<string | null> {
-  if (explicit !== "") return explicit;
-  const fromEnv = box.env("SF_TARGET_ORG") ?? "";
-  if (fromEnv !== "") return fromEnv;
-  const tries = Math.max(1, Number.parseInt(box.env("SF_TOOLS_ORG_DISPLAY_TRIES") ?? "3", 10) || 3);
-  const waitSec = Number.parseInt(box.env("SF_TOOLS_ORG_DISPLAY_WAIT") ?? "2", 10);
-  let cause = "";
-  for (let i = 1; i <= tries; i++) {
-    const r = await box.run("sf", ["org", "display", "--json"]).catch(() => null);
-    const out = r?.stdout ?? "";
-    try {
-      const data = JSON.parse(out) as { result?: { alias?: unknown }; message?: unknown };
-      const alias = text(data.result?.alias);
-      if (alias !== "" && alias !== "null") return alias;
-      cause = text(data.message).split("\n")[0]?.slice(0, 200) ?? "";
-    } catch {
-      cause = "";
+    if (explicit !== "") return explicit;
+    const fromEnv = box.env("SF_TARGET_ORG") ?? "";
+    if (fromEnv !== "") return fromEnv;
+    const tries = Math.max(1, Number.parseInt(box.env("SF_TOOLS_ORG_DISPLAY_TRIES") ?? "3", 10) || 3);
+    const waitSec = Number.parseInt(box.env("SF_TOOLS_ORG_DISPLAY_WAIT") ?? "2", 10);
+    let cause = "";
+    for (let i = 1; i <= tries; i++) {
+        const r = await box.run("sf", ["org", "display", "--json"]).catch(() => null);
+        const out = r?.stdout ?? "";
+        try {
+            const data = JSON.parse(out) as { result?: { alias?: unknown }; message?: unknown };
+            const alias = text(data.result?.alias);
+            if (alias !== "" && alias !== "null") return alias;
+            cause = text(data.message).split("\n")[0]?.slice(0, 200) ?? "";
+        } catch {
+            cause = "";
+        }
+        if (i < tries) await box.clock.sleep((Number.isNaN(waitSec) ? 2 : waitSec) * 1000);
     }
-    if (i < tries) await box.clock.sleep((Number.isNaN(waitSec) ? 2 : waitSec) * 1000);
-  }
-  box.output.err(
-    `[WARNING] sf org display で、接続先を取得できませんでした（${tries} 回試行）。sf の応答: ${cause === "" ? "（応答なし）" : cause}`,
-  );
-  return null;
+    box.output.err(
+        `[WARNING] sf org display で、接続先を取得できませんでした（${tries} 回試行）。sf の応答: ${cause === "" ? "（応答なし）" : cause}`,
+    );
+    return null;
 }

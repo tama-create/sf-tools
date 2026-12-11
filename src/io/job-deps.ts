@@ -10,34 +10,38 @@ import type { LaunchContext } from "../launch.ts";
 import { chooseNumber, readOrQuit } from "../ui/prompt.ts";
 
 /** クローン先に移って、引数なしの sft を起動する。戻り値は終了コード。移れなければ null */
-export async function launchInClone(box: Toolbox, repoDir: string, load?: LaunchContext["load"]): Promise<number | null> {
-  try {
-    process.chdir(resolve(repoDir));
-  } catch {
-    box.output.err(`[ERROR] クローン先に移れません: ${repoDir}`);
-    return null;
-  }
-  const { launch } = await import("../launch.ts");
-  // 中の版は、process.argv の引数で動く（受け渡しの約束: src/launch.ts）。job の引数を残すと、中の版で job がもう一度動く
-  process.argv.splice(2);
-  const selfEntry = realpathSync(fileURLToPath(new URL("../../bin/sft.js", import.meta.url)));
-  return launch({ argv: [], selfEntry, cwd: process.cwd(), env: process.env, box, load });
+export async function launchInClone(
+    box: Toolbox,
+    repoDir: string,
+    load?: LaunchContext["load"],
+): Promise<number | null> {
+    try {
+        process.chdir(resolve(repoDir));
+    } catch {
+        box.output.err(`[ERROR] クローン先に移れません: ${repoDir}`);
+        return null;
+    }
+    const { launch } = await import("../launch.ts");
+    // 中の版は、process.argv の引数で動く（受け渡しの約束: src/launch.ts）。job の引数を残すと、中の版で job がもう一度動く
+    process.argv.splice(2);
+    const selfEntry = realpathSync(fileURLToPath(new URL("../../bin/sft.js", import.meta.url)));
+    return launch({ argv: [], selfEntry, cwd: process.cwd(), env: process.env, box, load });
 }
 
 export function realJobDeps(box: Toolbox): JobDeps {
-  return {
-    prompts: {
-      text: async (prompt) => {
-        const r = await readOrQuit(box.input, prompt);
-        return r.kind === "text" ? r.value : "quit";
-      },
-      choose: async (title, items) => {
-        const r = await chooseNumber(box.input, box.output, title, items);
-        return r.kind === "chosen" ? r.index : "quit";
-      },
-    },
-    folderName: basename(process.cwd()),
-    cwd: process.cwd(),
-    startLauncher: (repoDir) => launchInClone(box, repoDir),
-  };
+    return {
+        prompts: {
+            text: async (prompt) => {
+                const r = await readOrQuit(box.input, prompt);
+                return r.kind === "text" ? r.value : "quit";
+            },
+            choose: async (title, items) => {
+                const r = await chooseNumber(box.input, box.output, title, items);
+                return r.kind === "chosen" ? r.index : "quit";
+            },
+        },
+        folderName: basename(process.cwd()),
+        cwd: process.cwd(),
+        startLauncher: (repoDir) => launchInClone(box, repoDir),
+    };
 }

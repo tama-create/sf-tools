@@ -12,26 +12,26 @@ import { realToolbox } from "./io/toolbox.ts";
 const isHelp = (arg: string | undefined) => arg === "--help" || arg === "-h";
 
 export async function main(argv: readonly string[], box: Toolbox = realToolbox()): Promise<number> {
-  const { output } = box;
-  const [sub, ...rest] = argv;
-  // 引数なし: force-* の中なら、組織に接続し、手元の準備をして、ランチャーを開く（6.1）。ほかの場所では使い方を出す
-  if (sub === undefined && basename(process.cwd()).startsWith("force-")) return openStart(box, commands);
-  if (sub === undefined || isHelp(sub)) {
-    output.out(helpText(readVersion(), commands));
-    return EXIT.ok;
-  }
-  if (sub === "--version" || sub === "-v") {
-    output.out(readVersion());
-    return EXIT.ok;
-  }
-  const command = commands.find((c) => c.name === sub);
-  if (!command) {
-    output.err(`[ERROR] 知らないサブコマンド: ${sub}`);
-    return EXIT.failure;
-  }
-  if (isHelp(rest[0])) {
-    output.out(commandHelpText(command));
-    return EXIT.ok;
-  }
-  return command.run(rest, box);
+    const { output } = box;
+    const [sub, ...rest] = argv;
+    // 引数なし: force-* の中なら、組織に接続し、手元の準備をして、ランチャーを開く（6.1）。ほかの場所では使い方を出す
+    if (sub === undefined && basename(process.cwd()).startsWith("force-")) return openStart(box, commands);
+    if (sub === undefined || isHelp(sub)) {
+        output.out(helpText(readVersion(), commands));
+        return EXIT.ok;
+    }
+    if (sub === "--version" || sub === "-v") {
+        output.out(readVersion());
+        return EXIT.ok;
+    }
+    const command = commands.find((c) => c.name === sub);
+    if (!command) {
+        output.err(`[ERROR] 知らないサブコマンド: ${sub}`);
+        return EXIT.failure;
+    }
+    if (isHelp(rest[0])) {
+        output.out(commandHelpText(command));
+        return EXIT.ok;
+    }
+    return command.run(rest, box);
 }

@@ -3,27 +3,27 @@
 import { createLineMasker } from "./mask.ts";
 
 export type LineWriter = {
-  push: (chunk: string) => void;
-  /** 残り（改行のない最後の行）を出す */
-  flush: () => void;
+    push: (chunk: string) => void;
+    /** 残り（改行のない最後の行）を出す */
+    flush: () => void;
 };
 
 export function createLineWriter(emit: (line: string) => void): LineWriter {
-  let pending = "";
-  const mask = createLineMasker();
-  const send = (line: string) => {
-    const safe = mask(line.replace(/\r$/, ""));
-    if (safe !== null) emit(safe);
-  };
-  return {
-    push: (chunk) => {
-      const lines = (pending + chunk).split("\n");
-      pending = lines.pop() ?? "";
-      for (const line of lines) send(line);
-    },
-    flush: () => {
-      if (pending !== "") send(pending);
-      pending = "";
-    },
-  };
+    let pending = "";
+    const mask = createLineMasker();
+    const send = (line: string) => {
+        const safe = mask(line.replace(/\r$/, ""));
+        if (safe !== null) emit(safe);
+    };
+    return {
+        push: (chunk) => {
+            const lines = (pending + chunk).split("\n");
+            pending = lines.pop() ?? "";
+            for (const line of lines) send(line);
+        },
+        flush: () => {
+            if (pending !== "") send(pending);
+            pending = "";
+        },
+    };
 }

@@ -6,14 +6,14 @@ export type Answer = "yes" | "no" | "quit" | "interrupted";
 const ctrlC = String.fromCharCode(3);
 
 export async function askYesNo(input: Input, question: string): Promise<Answer> {
-  for (;;) {
-    const key = await input.readKey(`  ${question} [Y/N/q]: `);
-    // 入力が終わった（答える人がいない）ときは、中断にする
-    if (key === null) return "quit";
-    if (key === ctrlC) return "interrupted";
-    const lower = key.toLowerCase();
-    if (lower === "y") return "yes";
-    if (lower === "n") return "no";
-    if (lower === "q") return "quit";
-  }
+    for (;;) {
+        const key = await input.readKey(`  ${question} [Y/N/q]: `);
+        // 入力が終わった（答える人がいない）ときは、中断にする
+        if (key === null) return "quit";
+        if (key === ctrlC) return "interrupted";
+        const lower = key.toLowerCase();
+        if (lower === "y") return "yes";
+        if (lower === "n") return "no";
+        if (lower === "q") return "quit";
+    }
 }

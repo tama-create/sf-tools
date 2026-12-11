@@ -4,8 +4,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type CapabilityRow, parseCapabilityTable } from "../core/metadata-types.ts";
 
-export function loadCapabilityTable(env: (name: string) => string | undefined): ReadonlyMap<string, CapabilityRow> | null {
-  const path = env("SF_CHECK_CAPABILITY_FILE") || fileURLToPath(new URL("../../config/metadata-capability.txt", import.meta.url));
-  if (!existsSync(path)) return null;
-  return parseCapabilityTable(readFileSync(path, "utf8"));
+export function loadCapabilityTable(
+    env: (name: string) => string | undefined,
+): ReadonlyMap<string, CapabilityRow> | null {
+    const path =
+        env("SF_CHECK_CAPABILITY_FILE") ||
+        fileURLToPath(new URL("../../config/metadata-capability.txt", import.meta.url));
+    if (!existsSync(path)) return null;
+    return parseCapabilityTable(readFileSync(path, "utf8"));
 }

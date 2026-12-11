@@ -3,10 +3,10 @@ import { chmodSync } from "node:fs";
 import type { HookInstallDeps } from "../core/hook-install.ts";
 
 export function realHookInstallDeps(): HookInstallDeps {
-  return {
-    nodePath: process.execPath,
-    makeExecutable: (path) => {
-      if (process.platform !== "win32") chmodSync(path, 0o755);
-    },
-  };
+    return {
+        nodePath: process.execPath,
+        makeExecutable: (path) => {
+            if (process.platform !== "win32") chmodSync(path, 0o755);
+        },
+    };
 }

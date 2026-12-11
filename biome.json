@@ -1,11 +1,11 @@
 {
-  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["src/**", "tests/ts/**", "tools/**", "tests/e2e/**/*.ts", "bin/sft.js"] },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },
-  "linter": {
-    "rules": {
-      "preset": "recommended",
-      "suspicious": { "noExplicitAny": "error", "noDoubleEquals": "error", "noDebugger": "error" }
+    "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+    "files": { "includes": ["src/**", "tests/ts/**", "tools/**", "tests/e2e/**/*.ts", "bin/sft.js"] },
+    "formatter": { "indentStyle": "space", "indentWidth": 4, "lineWidth": 120 },
+    "linter": {
+        "rules": {
+            "preset": "recommended",
+            "suspicious": { "noExplicitAny": "error", "noDoubleEquals": "error", "noDebugger": "error" }
+        }
     }
-  }
 }

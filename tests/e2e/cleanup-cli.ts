@@ -33,103 +33,103 @@ import { tierAlias } from "./guards.ts";
 const USAGE = "使い方: node tests/e2e/cleanup-cli.ts [--yes [--no-confirm]]   （既定は、一覧の表示のみ）";
 
 export async function main(argv: readonly string[]): Promise<number> {
-  const err = (s: string): void => console.error(s);
-  let doDelete = false;
-  let noConfirm = false;
-  for (const a of argv) {
-    if (a === "-h" || a === "--help") {
-      console.log(USAGE);
-      return 0;
+    const err = (s: string): void => console.error(s);
+    let doDelete = false;
+    let noConfirm = false;
+    for (const a of argv) {
+        if (a === "-h" || a === "--help") {
+            console.log(USAGE);
+            return 0;
+        }
+        if (a === "--yes") doDelete = true;
+        else if (a === "--no-confirm") noConfirm = true;
+        else {
+            err(`[ERROR] 不明なオプションです: ${a}`);
+            return 1;
+        }
     }
-    if (a === "--yes") doDelete = true;
-    else if (a === "--no-confirm") noConfirm = true;
-    else {
-      err(`[ERROR] 不明なオプションです: ${a}`);
-      return 1;
-    }
-  }
 
-  const box = realToolbox();
-  const file = fixturePath(process.env);
-  let mode: string | null = null;
-  if (process.platform !== "win32") {
+    const box = realToolbox();
+    const file = fixturePath(process.env);
+    let mode: string | null = null;
+    if (process.platform !== "win32") {
+        try {
+            mode = (statSync(file).mode & 0o777).toString(8);
+        } catch {
+            mode = null;
+        }
+    }
+    const loaded = loadFixtureEnv(box, process.env, file, mode);
+    if (loaded.error !== null) {
+        err(`[ERROR] ${loaded.error}`);
+        return 1;
+    }
+    const guard = await passGuard(box, loaded.env);
+    if (!guard.ok) {
+        err(`[ERROR] ${guard.reason}`);
+        return 1;
+    }
+    // 子のコマンド（sf・gh）にも、GITHUB_ACTIONS・CI を渡さない
+    delete process.env.GITHUB_ACTIONS;
+    delete process.env.CI;
+    const sf = await box.run("sf", ["--version"], { timeoutMs: 60_000 }).catch(() => null);
+    if (sf === null || sf.code !== 0) {
+        err("[ERROR] sf の終了コードが 0 ではないため、処理を中断しました（npm 版の Salesforce CLI が前提です）。");
+        return 1;
+    }
+    const ctx = realCleanupCtx(box, guard.env, true);
+    let code = 0;
     try {
-      mode = (statSync(file).mode & 0o777).toString(8);
-    } catch {
-      mode = null;
+        err("[HEADER] e2e のテスト用リソースの削除 (cleanup-cli.ts)");
+        if (!doDelete) {
+            if (!(await cleanupAll(ctx, "list"))) {
+                err("[ERROR] 一覧を取得できなかったものがあります。");
+                return 1;
+            }
+            err("[INFO] 一覧の表示のみです。削除するには --yes を付けて実行してください。");
+            return 0;
+        }
+        if (!noConfirm) {
+            for (const l of [
+                "!!  e2e のテスト用リソースを削除します",
+                "    GitHub のリポジトリ・Salesforce のアプリ・ローカルのフォルダが対象です（名前が一致する e2e 用のものだけ）。元に戻せません。",
+            ])
+                err(l);
+            if (!(await cleanupAll(ctx, "list"))) {
+                err("[ERROR] 一覧を取得できなかったものがあります。");
+                return 1;
+            }
+            const yes = await box.input.readKey("上の一覧を削除しますか？ [y/N] ");
+            if (yes === null || !/^[yY]$/.test(yes.trim())) {
+                err("[ERROR] 中断しました。");
+                return 1;
+            }
+            const answer = await box.input.readLine("  確認のため delete と入力してください: ");
+            if (answer !== "delete") {
+                err("[ERROR] 中断しました。");
+                return 1;
+            }
+        }
+        if (!(await cleanupAll(ctx, "delete"))) {
+            err("[ERROR] 削除に失敗したものがあります。");
+            code = 1;
+        } else err("[SUCCESS] 削除が完了しました。");
+        return code;
+    } finally {
+        // 管理用ログインで付けた一時エイリアスは、終了時に外す（認証そのものは残る）
+        for (const t of ["main", "staging", "develop"]) {
+            const alias = tierAlias(t);
+            if (alias !== null) await box.run("sf", ["alias", "unset", alias], { timeoutMs: 60_000 }).catch(() => null); // 後始末のため、エラーは無視
+        }
     }
-  }
-  const loaded = loadFixtureEnv(box, process.env, file, mode);
-  if (loaded.error !== null) {
-    err(`[ERROR] ${loaded.error}`);
-    return 1;
-  }
-  const guard = await passGuard(box, loaded.env);
-  if (!guard.ok) {
-    err(`[ERROR] ${guard.reason}`);
-    return 1;
-  }
-  // 子のコマンド（sf・gh）にも、GITHUB_ACTIONS・CI を渡さない
-  delete process.env.GITHUB_ACTIONS;
-  delete process.env.CI;
-  const sf = await box.run("sf", ["--version"], { timeoutMs: 60_000 }).catch(() => null);
-  if (sf === null || sf.code !== 0) {
-    err("[ERROR] sf の終了コードが 0 ではないため、処理を中断しました（npm 版の Salesforce CLI が前提です）。");
-    return 1;
-  }
-  const ctx = realCleanupCtx(box, guard.env, true);
-  let code = 0;
-  try {
-    err("[HEADER] e2e のテスト用リソースの削除 (cleanup-cli.ts)");
-    if (!doDelete) {
-      if (!(await cleanupAll(ctx, "list"))) {
-        err("[ERROR] 一覧を取得できなかったものがあります。");
-        return 1;
-      }
-      err("[INFO] 一覧の表示のみです。削除するには --yes を付けて実行してください。");
-      return 0;
-    }
-    if (!noConfirm) {
-      for (const l of [
-        "!!  e2e のテスト用リソースを削除します",
-        "    GitHub のリポジトリ・Salesforce のアプリ・ローカルのフォルダが対象です（名前が一致する e2e 用のものだけ）。元に戻せません。",
-      ])
-        err(l);
-      if (!(await cleanupAll(ctx, "list"))) {
-        err("[ERROR] 一覧を取得できなかったものがあります。");
-        return 1;
-      }
-      const yes = await box.input.readKey("上の一覧を削除しますか？ [y/N] ");
-      if (yes === null || !/^[yY]$/.test(yes.trim())) {
-        err("[ERROR] 中断しました。");
-        return 1;
-      }
-      const answer = await box.input.readLine("  確認のため delete と入力してください: ");
-      if (answer !== "delete") {
-        err("[ERROR] 中断しました。");
-        return 1;
-      }
-    }
-    if (!(await cleanupAll(ctx, "delete"))) {
-      err("[ERROR] 削除に失敗したものがあります。");
-      code = 1;
-    } else err("[SUCCESS] 削除が完了しました。");
-    return code;
-  } finally {
-    // 管理用ログインで付けた一時エイリアスは、終了時に外す（認証そのものは残る）
-    for (const t of ["main", "staging", "develop"]) {
-      const alias = tierAlias(t);
-      if (alias !== null) await box.run("sf", ["alias", "unset", alias], { timeoutMs: 60_000 }).catch(() => null); // 後始末のため、エラーは無視
-    }
-  }
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2)).then(
-    (c) => process.exit(c),
-    (e) => {
-      console.error(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
-      process.exit(2);
-    },
-  );
+    main(process.argv.slice(2)).then(
+        (c) => process.exit(c),
+        (e) => {
+            console.error(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
+            process.exit(2);
+        },
+    );
 }

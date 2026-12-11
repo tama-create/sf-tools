@@ -13,101 +13,112 @@ import { run } from "./run.ts";
 
 type Json = Record<string, unknown>;
 
-const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is Json =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** ファイルがなければ null。あるのに JSON のオブジェクトでないときは例外（黙って自分の版で動かさない） */
 function readJson(path: string): Json | null {
-  if (!existsSync(path)) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    throw new Error(`JSON として読めません: ${path}`);
-  }
-  if (!isObject(value)) throw new Error(`JSON の形が違います: ${path}`);
-  return value;
+    if (!existsSync(path)) return null;
+    let value: unknown;
+    try {
+        value = JSON.parse(readFileSync(path, "utf8"));
+    } catch {
+        throw new Error(`JSON として読めません: ${path}`);
+    }
+    if (!isObject(value)) throw new Error(`JSON の形が違います: ${path}`);
+    return value;
 }
 
 const sections = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 
 function declaredIn(manifest: Json | null): Declared[] {
-  return sections.flatMap((section) => {
-    const list = manifest?.[section];
-    return isObject(list) && Object.hasOwn(list, PACKAGE_NAME) ? [{ section, value: list[PACKAGE_NAME] }] : [];
-  });
+    return sections.flatMap((section) => {
+        const list = manifest?.[section];
+        return isObject(list) && Object.hasOwn(list, PACKAGE_NAME) ? [{ section, value: list[PACKAGE_NAME] }] : [];
+    });
 }
 
 function lockEntry(lock: Json | null): Json | null {
-  const packages = lock?.packages;
-  const found = isObject(packages) ? packages[`node_modules/${PACKAGE_NAME}`] : undefined;
-  return isObject(found) ? found : null;
+    const packages = lock?.packages;
+    const found = isObject(packages) ? packages[`node_modules/${PACKAGE_NAME}`] : undefined;
+    return isObject(found) ? found : null;
 }
 
 function factsIn(folder: string, declared: Declared[]): PinFacts {
-  const locked = lockEntry(readJson(join(folder, "package-lock.json")));
-  const installedFolder = join(folder, "node_modules", ...PACKAGE_NAME.split("/"));
-  const installed = readJson(join(installedFolder, "package.json"));
-  const completed = lockEntry(readJson(join(folder, "node_modules", ".package-lock.json")))?.version;
-  const entry = join(installedFolder, "bin", "sft.js");
-  return {
-    folder,
-    declared,
-    lock: locked && { version: locked.version, resolved: locked.resolved, integrity: locked.integrity },
-    installed: installed && { name: installed.name, version: installed.version },
-    completed: typeof completed === "string" ? completed : null,
-    entry: existsSync(entry) ? realpathSync.native(entry) : null,
-  };
+    const locked = lockEntry(readJson(join(folder, "package-lock.json")));
+    const installedFolder = join(folder, "node_modules", ...PACKAGE_NAME.split("/"));
+    const installed = readJson(join(installedFolder, "package.json"));
+    const completed = lockEntry(readJson(join(folder, "node_modules", ".package-lock.json")))?.version;
+    const entry = join(installedFolder, "bin", "sft.js");
+    return {
+        folder,
+        declared,
+        lock: locked && { version: locked.version, resolved: locked.resolved, integrity: locked.integrity },
+        installed: installed && { name: installed.name, version: installed.version },
+        completed: typeof completed === "string" ? completed : null,
+        entry: existsSync(entry) ? realpathSync.native(entry) : null,
+    };
 }
 
 /** 上のどこかに、固定の指定がありそうな sf-tools/package.json があるか（読めないものも、あるとみなす） */
 function mayBePinnedAbove(start: string): boolean {
-  for (let current = start; ; current = dirname(current)) {
-    try {
-      if (declaredIn(readJson(join(current, "sf-tools", "package.json"))).length > 0) return true;
-    } catch {
-      return true;
+    for (let current = start; ; current = dirname(current)) {
+        try {
+            if (declaredIn(readJson(join(current, "sf-tools", "package.json"))).length > 0) return true;
+        } catch {
+            return true;
+        }
+        if (dirname(current) === current) return false;
     }
-    if (dirname(current) === current) return false;
-  }
 }
 
 /** git が考える、作業ツリーの一番上。git の作業ツリーの中でなければ null */
 async function workTreeTop(start: string, runGit: Runner): Promise<string | null> {
-  const result = await runGit("git", ["rev-parse", "--show-toplevel"], {
-    cwd: start,
-    timeoutMs: 30_000,
-    // 呼び出し元（git のフックなど）の指定に引きずられないように消す。失敗の理由を読めるように、英語の文にする
-    // （GIT_CEILING_DIRECTORIES が残ると、固定のあるプロジェクトが「Git の外」に見えて、固定が黙って無視される）
-    env: { GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, GIT_CEILING_DIRECTORIES: undefined, LC_ALL: "C" },
-  });
-  if (result.code === 0) {
-    const top = result.stdout.replace(/\r?\n$/, "");
-    return top === "" ? null : realpathSync.native(top);
-  }
-  if (/not a git repository \(or any/i.test(result.stderr)) return null;
-  throw new Error(`git で作業ツリーの一番上を確かめられません: ${result.stderr.trim() || `終了コード ${result.code}`}`);
+    const result = await runGit("git", ["rev-parse", "--show-toplevel"], {
+        cwd: start,
+        timeoutMs: 30_000,
+        // 呼び出し元（git のフックなど）の指定に引きずられないように消す。失敗の理由を読めるように、英語の文にする
+        // （GIT_CEILING_DIRECTORIES が残ると、固定のあるプロジェクトが「Git の外」に見えて、固定が黙って無視される）
+        env: {
+            GIT_DIR: undefined,
+            GIT_WORK_TREE: undefined,
+            GIT_COMMON_DIR: undefined,
+            GIT_CEILING_DIRECTORIES: undefined,
+            LC_ALL: "C",
+        },
+    });
+    if (result.code === 0) {
+        const top = result.stdout.replace(/\r?\n$/, "");
+        return top === "" ? null : realpathSync.native(top);
+    }
+    if (/not a git repository \(or any/i.test(result.stderr)) return null;
+    throw new Error(
+        `git で作業ツリーの一番上を確かめられません: ${result.stderr.trim() || `終了コード ${result.code}`}`,
+    );
 }
 
-const sameFolder = (a: string, b: string) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+const sameFolder = (a: string, b: string) =>
+    process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 
 /** folder が、place と同じか、その上のフォルダか */
 function isSameOrAbove(folder: string, place: string): boolean {
-  const way = relative(folder, place);
-  return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+    const way = relative(folder, place);
+    return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 }
 
 export async function findPinnedProject(start: string, runGit: Runner = run): Promise<PinFacts | null> {
-  // ジャンクションやシンボリックリンクを通った場所は、実際の場所にしてから比べる
-  const real = realpathSync.native(start);
-  if (!mayBePinnedAbove(real)) return null;
-  const top = await workTreeTop(real, runGit);
-  if (top === null) return null;
-  // core.worktree が別の場所を指すと、一番上に行き当たらず、ドライブの一番上まで探してしまう
-  if (!isSameOrAbove(top, real)) throw new Error(`git が教える作業ツリーの一番上が、今の場所の上にありません: ${top}`);
-  for (let current = real; ; current = dirname(current)) {
-    const folder = join(current, "sf-tools");
-    const declared = declaredIn(readJson(join(folder, "package.json")));
-    if (declared.length > 0) return factsIn(folder, declared);
-    if (sameFolder(current, top) || dirname(current) === current) return null;
-  }
+    // ジャンクションやシンボリックリンクを通った場所は、実際の場所にしてから比べる
+    const real = realpathSync.native(start);
+    if (!mayBePinnedAbove(real)) return null;
+    const top = await workTreeTop(real, runGit);
+    if (top === null) return null;
+    // core.worktree が別の場所を指すと、一番上に行き当たらず、ドライブの一番上まで探してしまう
+    if (!isSameOrAbove(top, real))
+        throw new Error(`git が教える作業ツリーの一番上が、今の場所の上にありません: ${top}`);
+    for (let current = real; ; current = dirname(current)) {
+        const folder = join(current, "sf-tools");
+        const declared = declaredIn(readJson(join(folder, "package.json")));
+        if (declared.length > 0) return factsIn(folder, declared);
+        if (sameFolder(current, top) || dirname(current) === current) return null;
+    }
 }

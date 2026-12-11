@@ -13,48 +13,52 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(`${root}${path}`, "utf8");
 
 const pages = (readdirSync(`${root}site`, { recursive: true }) as string[])
-  .map((p) => p.replaceAll("\\", "/"))
-  .filter((p) => p.endsWith(".html"))
-  .sort();
+    .map((p) => p.replaceAll("\\", "/"))
+    .filter((p) => p.endsWith(".html"))
+    .sort();
 
 test("目次（NAV）と、ページが一致する", () => {
-  const listed = [...read("site/assets/site.js").matchAll(/\bh:\s*"([^"]+\.html)"/g)].map((m) => m[1] as string).sort();
-  assert.deepEqual(listed, pages);
+    const listed = [...read("site/assets/site.js").matchAll(/\bh:\s*"([^"]+\.html)"/g)]
+        .map((m) => m[1] as string)
+        .sort();
+    assert.deepEqual(listed, pages);
 });
 
 test("ページの間のリンクと # が、実在する", () => {
-  const ids = new Map(pages.map((p) => [p, new Set([...read(`site/${p}`).matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]))]));
-  const broken: string[] = [];
-  for (const page of pages) {
-    for (const m of read(`site/${page}`).matchAll(/\bhref="([^"]*)"/g)) {
-      const href = m[1] as string;
-      if (/^(?:https?:|mailto:)/.test(href)) continue;
-      const [path = "", hash] = href.split("#");
-      const target = path === "" ? page : new URL(path, `file:///${page}`).pathname.slice(1);
-      if (!target.endsWith(".html")) continue;
-      const found = ids.get(target);
-      if (!found || (hash !== undefined && !found.has(hash))) broken.push(`${page}: ${href}`);
+    const ids = new Map(
+        pages.map((p) => [p, new Set([...read(`site/${p}`).matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]))]),
+    );
+    const broken: string[] = [];
+    for (const page of pages) {
+        for (const m of read(`site/${page}`).matchAll(/\bhref="([^"]*)"/g)) {
+            const href = m[1] as string;
+            if (/^(?:https?:|mailto:)/.test(href)) continue;
+            const [path = "", hash] = href.split("#");
+            const target = path === "" ? page : new URL(path, `file:///${page}`).pathname.slice(1);
+            if (!target.endsWith(".html")) continue;
+            const found = ids.get(target);
+            if (!found || (hash !== undefined && !found.has(hash))) broken.push(`${page}: ${href}`);
+        }
     }
-  }
-  assert.deepEqual(broken, []);
+    assert.deepEqual(broken, []);
 });
 
 test("削除したシェル版の呼び方が、残っていない", () => {
-  const found: string[] = [];
-  for (const file of [...pages.map((p) => `site/${p}`), "site/assets/site.js", "README.md"]) {
-    for (const m of read(file).matchAll(/sf-[a-z-]+\.sh|~\/sf-tools/g)) found.push(`${file}: ${m[0]}`);
-  }
-  assert.deepEqual(found, []);
+    const found: string[] = [];
+    for (const file of [...pages.map((p) => `site/${p}`), "site/assets/site.js", "README.md"]) {
+        for (const m of read(file).matchAll(/sf-[a-z-]+\.sh|~\/sf-tools/g)) found.push(`${file}: ${m[0]}`);
+    }
+    assert.deepEqual(found, []);
 });
 
 test("「sft <名前>」のサブコマンドが、実在する", () => {
-  const names = new Set(commands.map((c) => c.name));
-  const unknown: string[] = [];
-  for (const file of [...pages.map((p) => `site/${p}`), "README.md"]) {
-    // コードの中の書き方だけを拾う（<code>sft x</code>・`sft x`・行頭の sft x）
-    for (const m of read(file).matchAll(/(?:<code>|`|^)sft ([a-z][a-z-]*)/gm)) {
-      if (!names.has(m[1] as string)) unknown.push(`${file}: sft ${m[1]}`);
+    const names = new Set(commands.map((c) => c.name));
+    const unknown: string[] = [];
+    for (const file of [...pages.map((p) => `site/${p}`), "README.md"]) {
+        // コードの中の書き方だけを拾う（<code>sft x</code>・`sft x`・行頭の sft x）
+        for (const m of read(file).matchAll(/(?:<code>|`|^)sft ([a-z][a-z-]*)/gm)) {
+            if (!names.has(m[1] as string)) unknown.push(`${file}: sft ${m[1]}`);
+        }
     }
-  }
-  assert.deepEqual(unknown, []);
+    assert.deepEqual(unknown, []);
 });

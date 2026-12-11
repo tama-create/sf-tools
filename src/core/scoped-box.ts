@@ -8,27 +8,27 @@ export const isAbsolutePath = (p: string): boolean => /^([A-Za-z]:)?[\\/]/.test(
 
 /** dir と p をつなぐ（p が絶対ならそのまま。. は dir） */
 export function joinPath(dir: string, p: string): string {
-  if (isAbsolutePath(p)) return p;
-  if (p === "" || p === ".") return dir;
-  return `${dir.replace(/[\\/]+$/, "")}/${p.replace(/^\.\//, "")}`;
+    if (isAbsolutePath(p)) return p;
+    if (p === "" || p === ".") return dir;
+    return `${dir.replace(/[\\/]+$/, "")}/${p.replace(/^\.\//, "")}`;
 }
 
 export function scopeBox(box: Toolbox, dir: string): Toolbox {
-  const at = (p: string) => joinPath(dir, p);
-  const f = box.files;
-  return {
-    ...box,
-    run: (command, args, options) => box.run(command, args, { ...options, cwd: at(options?.cwd ?? ".") }),
-    files: {
-      readText: (p) => f.readText(at(p)),
-      writeText: (p, t) => f.writeText(at(p), t),
-      appendText: (p, t) => f.appendText(at(p), t),
-      exists: (p) => f.exists(at(p)),
-      makeDir: (p) => f.makeDir(at(p)),
-      removeFile: (p) => f.removeFile(at(p)),
-      isDir: (p) => f.isDir(at(p)),
-      walkFiles: (p) => f.walkFiles(at(p)),
-      listDir: (p) => f.listDir(at(p)),
-    },
-  };
+    const at = (p: string) => joinPath(dir, p);
+    const f = box.files;
+    return {
+        ...box,
+        run: (command, args, options) => box.run(command, args, { ...options, cwd: at(options?.cwd ?? ".") }),
+        files: {
+            readText: (p) => f.readText(at(p)),
+            writeText: (p, t) => f.writeText(at(p), t),
+            appendText: (p, t) => f.appendText(at(p), t),
+            exists: (p) => f.exists(at(p)),
+            makeDir: (p) => f.makeDir(at(p)),
+            removeFile: (p) => f.removeFile(at(p)),
+            isDir: (p) => f.isDir(at(p)),
+            walkFiles: (p) => f.walkFiles(at(p)),
+            listDir: (p) => f.listDir(at(p)),
+        },
+    };
 }

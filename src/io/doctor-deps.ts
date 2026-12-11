@@ -8,26 +8,28 @@ import type { Toolbox } from "../core/toolbox.ts";
 import { realHookInstallDeps } from "./hook-install-deps.ts";
 
 export function realDoctorDeps(box: Toolbox): DoctorDeps {
-  return {
-    ...realHookInstallDeps(),
-    releaseTemplateDir: box.env("SF_TOOLS_RELEASE_TEMPLATE_DIR") || fileURLToPath(new URL("../../config/install/release", import.meta.url)),
-    mtime: (path) => {
-      try {
-        return statSync(path).mtimeMs;
-      } catch {
-        return 0;
-      }
-    },
-    platform: process.platform,
-    sfBrokenMark: box.env("SF_TOOLS_SF_BROKEN_MARK") || join(homedir(), ".sf-tools-sf-broken"),
-    javaCheckStamp: box.env("SF_TOOLS_JAVA_CHECK_STAMP") || join(homedir(), ".sf-tools-java-check"),
-    isExecutable: (path) => {
-      try {
-        accessSync(path, constants.X_OK);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-  };
+    return {
+        ...realHookInstallDeps(),
+        releaseTemplateDir:
+            box.env("SF_TOOLS_RELEASE_TEMPLATE_DIR") ||
+            fileURLToPath(new URL("../../config/install/release", import.meta.url)),
+        mtime: (path) => {
+            try {
+                return statSync(path).mtimeMs;
+            } catch {
+                return 0;
+            }
+        },
+        platform: process.platform,
+        sfBrokenMark: box.env("SF_TOOLS_SF_BROKEN_MARK") || join(homedir(), ".sf-tools-sf-broken"),
+        javaCheckStamp: box.env("SF_TOOLS_JAVA_CHECK_STAMP") || join(homedir(), ".sf-tools-java-check"),
+        isExecutable: (path) => {
+            try {
+                accessSync(path, constants.X_OK);
+                return true;
+            } catch {
+                return false;
+            }
+        },
+    };
 }

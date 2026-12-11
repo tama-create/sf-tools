@@ -11,80 +11,80 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from
 import { parseNodeShim } from "../core/windows-shim.ts";
 
 export type Resolved = {
-  file: string;
-  /** 利用者の引数の前に置く引数 */
-  prefixArgs: string[];
-  /** true: cmd.exe を通して起動する */
-  viaCmd: boolean;
+    file: string;
+    /** 利用者の引数の前に置く引数 */
+    prefixArgs: string[];
+    /** true: cmd.exe を通して起動する */
+    viaCmd: boolean;
 };
 
 export type ResolveContext = {
-  platform: NodeJS.Platform;
-  env: NodeJS.ProcessEnv;
-  cwd: string;
-  allowCmdShell: boolean;
-  /** 今の Node で JavaScript を動かして、標準出力を返す（npm の全体の場所を聞くため） */
-  nodeOutput: (script: string) => Promise<string>;
+    platform: NodeJS.Platform;
+    env: NodeJS.ProcessEnv;
+    cwd: string;
+    allowCmdShell: boolean;
+    /** 今の Node で JavaScript を動かして、標準出力を返す（npm の全体の場所を聞くため） */
+    nodeOutput: (script: string) => Promise<string>;
 };
 
 /** Windows の環境変数は、名前の大文字・小文字を区別しない */
 export function envValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
-  const key = Object.keys(env).find((k) => k.toLowerCase() === name.toLowerCase());
-  return key === undefined ? undefined : env[key];
+    const key = Object.keys(env).find((k) => k.toLowerCase() === name.toLowerCase());
+    return key === undefined ? undefined : env[key];
 }
 
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 
 function findOnWindows(command: string, context: ResolveContext): string | null {
-  const known = [".exe", ".com", ".cmd", ".bat"];
-  const extensions = known.includes(extname(command).toLowerCase()) ? [""] : known;
-  const hasFolder = /[\\/]/.test(command);
-  const folders = hasFolder
-    ? [""]
-    : (envValue(context.env, "PATH") ?? "")
-        .split(delimiter)
-        .map((f) => f.replace(/^"(.*)"$/, "$1"))
-        .filter((f) => isAbsolute(f));
-  for (const folder of folders) {
-    for (const extension of extensions) {
-      const base = hasFolder ? resolve(context.cwd, command) : join(folder, command);
-      if (isFile(base + extension)) return base + extension;
+    const known = [".exe", ".com", ".cmd", ".bat"];
+    const extensions = known.includes(extname(command).toLowerCase()) ? [""] : known;
+    const hasFolder = /[\\/]/.test(command);
+    const folders = hasFolder
+        ? [""]
+        : (envValue(context.env, "PATH") ?? "")
+              .split(delimiter)
+              .map((f) => f.replace(/^"(.*)"$/, "$1"))
+              .filter((f) => isAbsolute(f));
+    for (const folder of folders) {
+        for (const extension of extensions) {
+            const base = hasFolder ? resolve(context.cwd, command) : join(folder, command);
+            if (isFile(base + extension)) return base + extension;
+        }
     }
-  }
-  return null;
+    return null;
 }
 
 async function npmCli(folder: string, context: ResolveContext): Promise<string | null> {
-  const own = join(folder, "node_modules", "npm", "bin");
-  const prefixScript = join(own, "npm-prefix.js");
-  if (isFile(prefixScript)) {
-    const prefix = (await context.nodeOutput(prefixScript)).trim();
-    const preferred = join(prefix, "node_modules", "npm", "bin", "npm-cli.js");
-    if (prefix !== "" && isFile(preferred)) return preferred;
-  }
-  const fallback = join(own, "npm-cli.js");
-  return isFile(fallback) ? fallback : null;
+    const own = join(folder, "node_modules", "npm", "bin");
+    const prefixScript = join(own, "npm-prefix.js");
+    if (isFile(prefixScript)) {
+        const prefix = (await context.nodeOutput(prefixScript)).trim();
+        const preferred = join(prefix, "node_modules", "npm", "bin", "npm-cli.js");
+        if (prefix !== "" && isFile(preferred)) return preferred;
+    }
+    const fallback = join(own, "npm-cli.js");
+    return isFile(fallback) ? fallback : null;
 }
 
 export async function resolveCommand(command: string, context: ResolveContext): Promise<Resolved> {
-  if (context.platform !== "win32") return { file: command, prefixArgs: [], viaCmd: false };
+    if (context.platform !== "win32") return { file: command, prefixArgs: [], viaCmd: false };
 
-  const found = findOnWindows(command, context);
-  if (!found) throw new Error(`コマンドが見つかりません: ${command}`);
-  const extension = extname(found).toLowerCase();
-  if (extension === ".exe" || extension === ".com") return { file: found, prefixArgs: [], viaCmd: false };
+    const found = findOnWindows(command, context);
+    if (!found) throw new Error(`コマンドが見つかりません: ${command}`);
+    const extension = extname(found).toLowerCase();
+    if (extension === ".exe" || extension === ".com") return { file: found, prefixArgs: [], viaCmd: false };
 
-  const folder = dirname(found);
-  if (basename(found).toLowerCase() === "npm.cmd") {
-    const cli = await npmCli(folder, context);
-    if (cli) return { file: process.execPath, prefixArgs: [cli], viaCmd: false };
-  }
-  const shim = parseNodeShim(readFileSync(found, "utf8"));
-  if (shim) {
-    const script = join(folder, ...shim.script.split("\\"));
-    if (!isFile(script)) throw new Error(`起動ファイルの中の JavaScript が見つかりません: ${script}`);
-    return { file: process.execPath, prefixArgs: [...shim.nodeFlags, script], viaCmd: false };
-  }
-  if (!context.allowCmdShell) throw new Error(`cmd.exe を通さないと起動できないファイルです: ${found}`);
-  return { file: found, prefixArgs: [], viaCmd: true };
+    const folder = dirname(found);
+    if (basename(found).toLowerCase() === "npm.cmd") {
+        const cli = await npmCli(folder, context);
+        if (cli) return { file: process.execPath, prefixArgs: [cli], viaCmd: false };
+    }
+    const shim = parseNodeShim(readFileSync(found, "utf8"));
+    if (shim) {
+        const script = join(folder, ...shim.script.split("\\"));
+        if (!isFile(script)) throw new Error(`起動ファイルの中の JavaScript が見つかりません: ${script}`);
+        return { file: process.execPath, prefixArgs: [...shim.nodeFlags, script], viaCmd: false };
+    }
+    if (!context.allowCmdShell) throw new Error(`cmd.exe を通さないと起動できないファイルです: ${found}`);
+    return { file: found, prefixArgs: [], viaCmd: true };
 }

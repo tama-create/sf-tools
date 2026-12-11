@@ -9,17 +9,17 @@ import { askYesNo } from "../ui/confirm.ts";
 import { removeTree } from "./temp-dir.ts";
 
 export function realMetasyncDeps(box: Toolbox): MetasyncDeps {
-  const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
-  return {
-    makeTempDir: () => mkdtempSync(join(process.env.TMPDIR || tmpdir(), "sf-metasync-")),
-    removeDir: removeTree,
-    confirm: (q) => askYesNo(box.input, q),
-    metasyncJs: box.env("SF_METASYNC_JS") || here("../../lib/metasync.js"),
-    configDir: box.env("SF_METASYNC_CONFIG_DIR") || here("../../config"),
-    today: () => {
-      const d = box.clock.now();
-      const p = (n: number): string => String(n).padStart(2, "0");
-      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-    },
-  };
+    const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
+    return {
+        makeTempDir: () => mkdtempSync(join(process.env.TMPDIR || tmpdir(), "sf-metasync-")),
+        removeDir: removeTree,
+        confirm: (q) => askYesNo(box.input, q),
+        metasyncJs: box.env("SF_METASYNC_JS") || here("../../lib/metasync.js"),
+        configDir: box.env("SF_METASYNC_CONFIG_DIR") || here("../../config"),
+        today: () => {
+            const d = box.clock.now();
+            const p = (n: number): string => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        },
+    };
 }

@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 
 export function readVersion(): string {
-  const url = new URL("../../package.json", import.meta.url);
-  const pkg = JSON.parse(readFileSync(url, "utf8")) as { version?: unknown };
-  if (typeof pkg.version !== "string") throw new Error("package.json に版がありません");
-  return pkg.version;
+    const url = new URL("../../package.json", import.meta.url);
+    const pkg = JSON.parse(readFileSync(url, "utf8")) as { version?: unknown };
+    if (typeof pkg.version !== "string") throw new Error("package.json に版がありません");
+    return pkg.version;
 }

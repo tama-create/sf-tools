@@ -1,10 +1,10 @@
 // Windows の .cmd の扱いの判定（doc/rebuild-design.md 7.1）。文字を読むだけで、起動は src/io/ がする
 
 export type NodeShim = {
-  /** .cmd に書いてある、Node への旗（sf.cmd は --no-deprecation） */
-  nodeFlags: string[];
-  /** 中の JavaScript の場所。.cmd のあるフォルダからの相対（区切りは \） */
-  script: string;
+    /** .cmd に書いてある、Node への旗（sf.cmd は --no-deprecation） */
+    nodeFlags: string[];
+    /** 中の JavaScript の場所。.cmd のあるフォルダからの相対（区切りは \） */
+    script: string;
 };
 
 /**
@@ -12,11 +12,11 @@ export type NodeShim = {
  * npm は sh などの起動ファイルも同じ形で作るので、_prog が node であることを確かめる
  */
 export function parseNodeShim(content: string): NodeShim | null {
-  if (!/SET "_prog=node"/i.test(content)) return null;
-  const match = /"%_prog%"([^"\r\n]*)"%~?dp0%?\\([^"\r\n]+)"\s+%\*/.exec(content);
-  if (!match) return null;
-  const [, flags = "", script = ""] = match;
-  return { nodeFlags: flags.split(/\s+/).filter(Boolean), script };
+    if (!/SET "_prog=node"/i.test(content)) return null;
+    const match = /"%_prog%"([^"\r\n]*)"%~?dp0%?\\([^"\r\n]+)"\s+%\*/.exec(content);
+    if (!match) return null;
+    const [, flags = "", script = ""] = match;
+    return { nodeFlags: flags.split(/\s+/).filter(Boolean), script };
 }
 
 /**
@@ -24,5 +24,5 @@ export function parseNodeShim(content: string): NodeShim | null {
  * （引用符の前の \ は引用符を打ち消し、次の引数とつながる）
  */
 export function isUnsafeForCmd(value: string): boolean {
-  return /[&|<>^%!"\r\n]/.test(value) || value.endsWith("\\");
+    return /[&|<>^%!"\r\n]/.test(value) || value.endsWith("\\");
 }

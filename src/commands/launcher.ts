@@ -7,22 +7,22 @@ import type { Toolbox } from "../core/toolbox.ts";
 import { runLauncher } from "../ui/launcher.ts";
 
 export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwitched?: () => Promise<void>) {
-  const vscode = box.env("TERM_PROGRAM") === "vscode";
-  return commands
-    .flatMap((c) => (c.menu && !(vscode && c.menu.group >= 2) ? [{ c, m: c.menu }] : []))
-    .sort((a, b) => a.m.order - b.m.order)
-    .map(({ c, m }) => ({
-      name: c.name,
-      label: m.label,
-      description: m.description,
-      group: m.group,
-      // 組織の切り替えが成功したら、知らせる（デバッグログの取得を、新しい組織に移すため: src/core/start.ts）
-      run: async () => {
-        const code = await c.run([], box);
-        if (c.name === "switch-org" && code === 0) await orgSwitched?.();
-        return code;
-      },
-    }));
+    const vscode = box.env("TERM_PROGRAM") === "vscode";
+    return commands
+        .flatMap((c) => (c.menu && !(vscode && c.menu.group >= 2) ? [{ c, m: c.menu }] : []))
+        .sort((a, b) => a.m.order - b.m.order)
+        .map(({ c, m }) => ({
+            name: c.name,
+            label: m.label,
+            description: m.description,
+            group: m.group,
+            // 組織の切り替えが成功したら、知らせる（デバッグログの取得を、新しい組織に移すため: src/core/start.ts）
+            run: async () => {
+                const code = await c.run([], box);
+                if (c.name === "switch-org" && code === 0) await orgSwitched?.();
+                return code;
+            },
+        }));
 }
 
 /**
@@ -30,24 +30,24 @@ export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwi
  * VS Code のターミナルでは、切り替えの組（group 2）と同じく出さない
  */
 export function withStartItem<T extends { name: string; group: number }>(
-  items: T[],
-  box: Toolbox,
-  startAgain: (() => Promise<number>) | undefined,
-  make: (run: () => Promise<number>) => T,
+    items: T[],
+    box: Toolbox,
+    startAgain: (() => Promise<number>) | undefined,
+    make: (run: () => Promise<number>) => T,
 ): T[] {
-  if (!startAgain || box.env("TERM_PROGRAM") === "vscode") return items;
-  const at = items.findIndex((i) => i.group >= 2);
-  const start = make(startAgain);
-  return at < 0 ? [...items, start] : [...items.slice(0, at), start, ...items.slice(at)];
+    if (!startAgain || box.env("TERM_PROGRAM") === "vscode") return items;
+    const at = items.findIndex((i) => i.group >= 2);
+    const start = make(startAgain);
+    return at < 0 ? [...items, start] : [...items.slice(0, at), start, ...items.slice(at)];
 }
 
 /** 画面に出さず、入力も受けない箱（裏の判定用） */
 function quietBox(box: Toolbox): Toolbox {
-  return {
-    ...box,
-    output: { out: () => {}, err: () => {} },
-    input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
-  };
+    return {
+        ...box,
+        output: { out: () => {}, err: () => {} },
+        input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
+    };
 }
 
 export type EarlyCheck = { promise: Promise<unknown>; done: () => boolean };
@@ -57,40 +57,40 @@ export type EarlyCheck = { promise: Promise<unknown>; done: () => boolean };
  * メニューが出るときには、判定が終わっているか、終わりかけにするため（Windows は 1 回に十数秒かかる）。sft pr がなければ null
  */
 export function startEarlyCheck(commands: readonly Command[], box: Toolbox): EarlyCheck | null {
-  const pr = commands.find((c) => c.name === "pr");
-  if (!pr) return null;
-  let finished = false;
-  const promise = pr
-    .run(["--status"], quietBox(box))
-    .catch(() => undefined)
-    .finally(() => {
-      finished = true;
-    });
-  return { promise, done: () => finished };
+    const pr = commands.find((c) => c.name === "pr");
+    if (!pr) return null;
+    let finished = false;
+    const promise = pr
+        .run(["--status"], quietBox(box))
+        .catch(() => undefined)
+        .finally(() => {
+            finished = true;
+        });
+    return { promise, done: () => finished };
 }
 
 export async function openLauncher(
-  commands: readonly Command[],
-  box: Toolbox,
-  orgSwitched?: () => Promise<void>,
-  startAgain?: () => Promise<number>,
-  early?: EarlyCheck | null,
+    commands: readonly Command[],
+    box: Toolbox,
+    orgSwitched?: () => Promise<void>,
+    startAgain?: () => Promise<number>,
+    early?: EarlyCheck | null,
 ): Promise<number> {
-  const pr = commands.find((c) => c.name === "pr");
-  const quiet = quietBox(box);
-  return runLauncher([], box, {
-    items: withStartItem(launcherItems(commands, box, orgSwitched), box, startAgain, (run) => ({
-      name: "start",
-      label: "Start",
-      description: "組織の接続・VS Code・手元の準備をやり直す",
-      group: 2,
-      run,
-    })),
-    folderName: basename(process.cwd()),
-    color: process.stderr.isTTY === true && box.env("NO_COLOR") === undefined,
-    checkTimeout: () => new Promise((resolve) => setTimeout(resolve, 90000).unref()),
-    tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),
-    startPrStatus: pr ? () => pr.run(["--status"], quiet) : null,
-    earlyCheck: early ?? undefined,
-  });
+    const pr = commands.find((c) => c.name === "pr");
+    const quiet = quietBox(box);
+    return runLauncher([], box, {
+        items: withStartItem(launcherItems(commands, box, orgSwitched), box, startAgain, (run) => ({
+            name: "start",
+            label: "Start",
+            description: "組織の接続・VS Code・手元の準備をやり直す",
+            group: 2,
+            run,
+        })),
+        folderName: basename(process.cwd()),
+        color: process.stderr.isTTY === true && box.env("NO_COLOR") === undefined,
+        checkTimeout: () => new Promise((resolve) => setTimeout(resolve, 90000).unref()),
+        tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),
+        startPrStatus: pr ? () => pr.run(["--status"], quiet) : null,
+        earlyCheck: early ?? undefined,
+    });
 }

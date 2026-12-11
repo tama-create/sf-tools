@@ -11,27 +11,30 @@ import { realTempDeps } from "../io/temp-dir.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 export const pushCommand: Command = {
-  name: "push",
-  summary: "カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる）",
-  options: [
-    { flag: "-m, --message FILE", summary: "VS Code を開かず、FILE の内容をコミットのメッセージにする（AI 操作で使う）" },
-    { flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" },
-  ],
-  users: ["human", "ai"],
-  exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、-m がない）" }],
-  questions: ["push.message"],
-  menu: { label: "Push & PR", order: 4, description: "変更をコミット・プッシュして、PR を出す", group: 1 },
-  run: (args, box) =>
-    runPush(args, box, {
-      ...realTempDeps("sf-push-"),
-      capability: () => loadCapabilityTable(box.env),
-      // push のあと、次の段階への PR を聞いて、gh で作る（出し先は sft pr と同じ判定）
-      offerPr: () =>
-        runPr(
-          ["--auto"],
-          box,
-          { promote: realPromoteDeps(box), openBrowser },
-          createAsk(box, "pr", (q) => askYesNo(box.input, q)),
-        ),
-    }),
+    name: "push",
+    summary: "カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる）",
+    options: [
+        {
+            flag: "-m, --message FILE",
+            summary: "VS Code を開かず、FILE の内容をコミットのメッセージにする（AI 操作で使う）",
+        },
+        { flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" },
+    ],
+    users: ["human", "ai"],
+    exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、-m がない）" }],
+    questions: ["push.message"],
+    menu: { label: "Push & PR", order: 4, description: "変更をコミット・プッシュして、PR を出す", group: 1 },
+    run: (args, box) =>
+        runPush(args, box, {
+            ...realTempDeps("sf-push-"),
+            capability: () => loadCapabilityTable(box.env),
+            // push のあと、次の段階への PR を聞いて、gh で作る（出し先は sft pr と同じ判定）
+            offerPr: () =>
+                runPr(
+                    ["--auto"],
+                    box,
+                    { promote: realPromoteDeps(box), openBrowser },
+                    createAsk(box, "pr", (q) => askYesNo(box.input, q)),
+                ),
+        }),
 };

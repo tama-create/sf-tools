@@ -4,12 +4,12 @@ import { runSwitchOrg } from "../core/switch-org.ts";
 import { realSwitchOrgDeps } from "../io/switch-org-deps.ts";
 
 export const switchOrgCommand: Command = {
-  name: "switch-org",
-  summary: "接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗したら元に戻す）",
-  options: [{ flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" }],
-  users: ["human"],
-  exitCodes: [],
-  questions: [],
-  menu: { label: "SwitchOrg", order: 7, description: "接続組織を切り替える", group: 2 },
-  run: (args, box) => runSwitchOrg(args, box, realSwitchOrgDeps(box)),
+    name: "switch-org",
+    summary: "接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗したら元に戻す）",
+    options: [{ flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" }],
+    users: ["human"],
+    exitCodes: [],
+    questions: [],
+    menu: { label: "SwitchOrg", order: 7, description: "接続組織を切り替える", group: 2 },
+    run: (args, box) => runSwitchOrg(args, box, realSwitchOrgDeps(box)),
 };

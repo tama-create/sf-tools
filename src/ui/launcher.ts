@@ -9,40 +9,40 @@
 // なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
 // 組織への接続・doctor・デバッグログの取得は、開く前に src/core/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
 import {
-  apexlogState,
-  makePaint,
-  parseGitStatus,
-  parseNextError,
-  parsePrevStatus,
-  statusLines,
-  targetOrg,
-  uncommittedTargets,
+    apexlogState,
+    makePaint,
+    parseGitStatus,
+    parseNextError,
+    parsePrevStatus,
+    statusLines,
+    targetOrg,
+    uncommittedTargets,
 } from "../core/launcher-status.ts";
 import { countTargets } from "../core/promote-check.ts";
 import type { Toolbox } from "../core/toolbox.ts";
 
 export type LauncherItem = {
-  /** サブコマンドの名前（▶ の行に出す） */
-  name: string;
-  label: string;
-  description: string;
-  /** 線を引いて分ける組（日々の作業 = 0・切り替え = 1） */
-  group: number;
-  run: () => Promise<number>;
+    /** サブコマンドの名前（▶ の行に出す） */
+    name: string;
+    label: string;
+    description: string;
+    /** 線を引いて分ける組（日々の作業 = 0・切り替え = 1） */
+    group: number;
+    run: () => Promise<number>;
 };
 
 export type LauncherDeps = {
-  items: readonly LauncherItem[];
-  folderName: string;
-  color: boolean;
-  /** 次の見直しまで待つ（5 秒。プロセスの終わりを止めない） */
-  tick: () => Promise<void>;
-  /** 裏の判定（sft pr --status）を始める。終われば解決する。頼めなければ null */
-  startPrStatus: (() => Promise<unknown>) | null;
-  /** 裏の判定の時間切れ（90 秒。省略なら待ち続ける）。先に解決したら、判定は終わらなかったものとして理由つきで出す */
-  checkTimeout?: () => Promise<void>;
-  /** ランチャーを開く前に始めた判定（あれば、最初の描画で、これを待つ。同じ判定を、もう一度始めない） */
-  earlyCheck?: { promise: Promise<unknown>; done: () => boolean };
+    items: readonly LauncherItem[];
+    folderName: string;
+    color: boolean;
+    /** 次の見直しまで待つ（5 秒。プロセスの終わりを止めない） */
+    tick: () => Promise<void>;
+    /** 裏の判定（sft pr --status）を始める。終われば解決する。頼めなければ null */
+    startPrStatus: (() => Promise<unknown>) | null;
+    /** 裏の判定の時間切れ（90 秒。省略なら待ち続ける）。先に解決したら、判定は終わらなかったものとして理由つきで出す */
+    checkTimeout?: () => Promise<void>;
+    /** ランチャーを開く前に始めた判定（あれば、最初の描画で、これを待つ。同じ判定を、もう一度始めない） */
+    earlyCheck?: { promise: Promise<unknown>; done: () => boolean };
 };
 
 /** 裏の判定を、この時間ごとにやり直す（60 秒） */
@@ -51,10 +51,10 @@ const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 /** 描いた内容の比べ用: 色を除き、「更新中」の点灯・消灯の違いを除く（結果が変わらないなら、描き直さない） */
 export function comparable(text: string): string {
-  return text
-    .replace(ANSI, "")
-    .replace(/（前回の結果。更新中…）/g, "（前回の結果）")
-    .replace(/ {2}（更新中…）/g, "");
+    return text
+        .replace(ANSI, "")
+        .replace(/（前回の結果。更新中…）/g, "（前回の結果）")
+        .replace(/ {2}（更新中…）/g, "");
 }
 
 /** 「更新中」の表示（Branch の行） */
@@ -62,210 +62,218 @@ const UPDATING = /更新中…/;
 
 const LINE = "──────────────────────────────────────────────────";
 const readOrNull = (box: Toolbox, path: string): string | null => {
-  try {
-    return box.files.exists(path) ? box.files.readText(path) : null;
-  } catch {
-    return null;
-  }
+    try {
+        return box.files.exists(path) ? box.files.readText(path) : null;
+    } catch {
+        return null;
+    }
 };
 
 export async function runLauncher(args: readonly string[], box: Toolbox, deps: LauncherDeps): Promise<number> {
-  const paint = makePaint(deps.color);
-  const err = (l: string) => box.output.err(l);
-  if (args.length > 0) {
-    err(paint.yellow("  ⚠ 引数は付けません"));
-    return 1;
-  }
-  if (!deps.folderName.startsWith("force-")) {
-    err(paint.yellow("  ⚠ force-* ディレクトリ内で実行してください。"));
-    return 1;
-  }
-  const { items } = deps;
-  const prompt = `  番号を入力 (1-${items.length} / Enter で再表示 / q で終了): `;
-  /** 裏の判定を最後に頼んだときの、先端のコミットと対象のファイルの空・空でない */
-  let checkedKey = "";
-  let checking = false;
-  let checkDone = false;
-  /** Enter で頼まれた判定のやり直し（次に描くとき、保存した結果を使わずに判定する） */
-  let recheck = false;
-  /** 裏の判定が時間切れで終わったか（次に判定を始めるまで） */
-  let timedOut = false;
-  let earlyUsed = false;
-  /** 裏の判定を最後に始めた時刻（ミリ秒）。GitHub 側の変化（PR のマージなど）に追いつくため、一定時間ごとに判定し直す */
-  let lastCheckAt = box.clock.now().getTime();
-
-  const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
-  const targetsEmpty = (branch: string): boolean | null => {
-    try {
-      const counts = ["deploy-target.txt", "remove-target.txt"].map((f) => countTargets(box, `sf-tools/release/${branch}/${f}`));
-      return counts.every((n) => n === null) ? null : counts.every((n) => !n);
-    } catch {
-      return null;
+    const paint = makePaint(deps.color);
+    const err = (l: string) => box.output.err(l);
+    if (args.length > 0) {
+        err(paint.yellow("  ⚠ 引数は付けません"));
+        return 1;
     }
-  };
-  const envBranches = (): string[] => {
-    const text = readOrNull(box, "sf-tools/config/branches.txt") ?? "";
-    return text
-      .split("\n")
-      .map((l) => l.replace(/\r$/, "").trim())
-      .filter((l) => l !== "" && !l.startsWith("#"));
-  };
-
-  /** 最後に描いた内容（comparable）。変わらないときは、タイマーによる描き直しを省く */
-  let lastDrawn = "";
-  /** 最後に描いた内容（色つき）。「更新中」が画面に残っているかを見る */
-  let lastRaw = "";
-
-  /** onlyIfChanged: 描く内容が前回と同じなら、何も出さない（判定は動かす）。描いたかどうかを返す */
-  const draw = async (onlyIfChanged = false): Promise<boolean> => {
-    const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
-    const statusText = st !== null && st.code === 0 ? st.stdout : "";
-    const git = parseGitStatus(statusText);
-    const empty = targetsEmpty(git.branch);
-    const key = `${git.head} ${empty}`;
-    const nextStatusText = readOrNull(box, "sf-tools/logs/next-status.txt");
-    // 開く前に始めた判定は、最初の描画で引き継ぐ（終わっていれば、結果のファイルをそのまま使う。動いていれば、終わりを待つ）
-    if (deps.earlyCheck && !earlyUsed) {
-      earlyUsed = true;
-      checkedKey = key;
-      if (!deps.earlyCheck.done()) {
-        checking = true;
-        const limit = deps.checkTimeout;
-        Promise.race([
-          deps.earlyCheck.promise,
-          ...(limit
-            ? [
-                limit().then(() => {
-                  timedOut = true;
-                }),
-              ]
-            : []),
-        ]).finally(() => {
-          checking = false;
-          checkDone = true;
-        });
-      }
+    if (!deps.folderName.startsWith("force-")) {
+        err(paint.yellow("  ⚠ force-* ディレクトリ内で実行してください。"));
+        return 1;
     }
-    const fresh = recheck && !checking && deps.startPrStatus !== null;
-    if (fresh) checkedKey = "";
-    recheck = false;
-    const { lines, wantCheck } = statusLines(
-      {
-        git,
-        org: targetOrg(readOrNull(box, ".sf/config.json")),
-        apexlog: readOrNull(box, "logs/apex/.status"),
-        nextStatus: nextStatusText, // 判定し直すあいだも、前回の結果を出す（「更新中」を添える）
-        prev: parsePrevStatus(nextStatusText, git.branch, box.clock.now().getTime()),
-        error: parseNextError(nextStatusText, git.head) || (timedOut ? "時間切れ（判定が終わりませんでした）" : ""),
-        targetsEmpty: empty,
-        uncommitted: uncommittedTargets(statusText, git.branch),
-        envBranches: envBranches(),
-        checking: checking || (wantCheckFor(git.head, key) && deps.startPrStatus !== null), // これから始める分も「確かめています」
-        refresh: fresh,
-      },
-      paint,
-    );
-    // 使える結果がない → 裏で判定する（先端のコミットと対象の空・空でないの組ごとに 1 回。失敗しても繰り返さない）
-    if (wantCheck && wantCheckFor(git.head, key) && deps.startPrStatus !== null) {
-      checkedKey = key;
-      checking = true;
-      timedOut = false;
-      lastCheckAt = box.clock.now().getTime();
-      const limit = deps.checkTimeout;
-      Promise.race([
-        deps.startPrStatus(),
-        ...(limit
-          ? [
-              limit().then(() => {
-                timedOut = true;
-              }),
-            ]
-          : []),
-      ])
-        .catch(() => undefined)
-        .finally(() => {
-          checking = false;
-          checkDone = true;
-        });
-    }
-    const block: string[] = ["", paint.dim(`  ${LINE}`), ...lines, paint.dim(`  ${LINE}`)];
-    items.forEach((item, i) => {
-      if (i > 0 && item.group !== items[i - 1]?.group) block.push(paint.dim("  ──────────"));
-      block.push(`  ${paint.cyan(`[${i + 1}]`)} ${paint.bold(item.label.padEnd(11))} ${paint.dim(item.description)}`);
-    });
-    block.push(paint.dim(`  ${LINE}`));
-    const raw = block.join("\n");
-    const same = comparable(raw);
-    // 画面が変わらないのに、メニューを流さない。ただし、画面に「更新中」が残っているときは、消すために描き直す（残すと、終わったあとも更新中に見える）
-    if (onlyIfChanged && same === lastDrawn && (raw === lastRaw || UPDATING.test(raw) || !UPDATING.test(lastRaw))) return false;
-    lastDrawn = same;
-    lastRaw = raw;
-    for (const l of block) err(l);
-    return true;
-  };
-  for (;;) {
-    await draw();
-    let shown = apexlogState(readOrNull(box, "logs/apex/.status"));
-    let pending = box.input.readKey(prompt);
-    let chosen: LauncherItem | null = null;
-    while (chosen === null && !recheck) {
-      const got = await Promise.race([pending.then((key) => ({ key })), deps.tick().then(() => null)]);
-      if (got === null) {
-        // 待ち切れ: 準備中・取得中の状態が変わった・裏の判定が終わったら、描き直す（本数・期限の更新では描き直さない）
-        const now = apexlogState(readOrNull(box, "logs/apex/.status"));
-        const logChanged = (shown === "starting" || shown === "collecting") && now !== shown;
-        // 一定時間たったら、判定をやり直す（ブラウザで PR をマージして戻ったときなど。Enter を待たずに、前回の結果を出したまま更新する）
-        const stale = !checking && deps.startPrStatus !== null && box.clock.now().getTime() - lastCheckAt >= RECHECK_MS;
-        if (stale) {
-          recheck = true;
-          lastCheckAt = box.clock.now().getTime(); // 判定が始まらない場合（環境ブランチなど）に、毎回描き直さない
+    const { items } = deps;
+    const prompt = `  番号を入力 (1-${items.length} / Enter で再表示 / q で終了): `;
+    /** 裏の判定を最後に頼んだときの、先端のコミットと対象のファイルの空・空でない */
+    let checkedKey = "";
+    let checking = false;
+    let checkDone = false;
+    /** Enter で頼まれた判定のやり直し（次に描くとき、保存した結果を使わずに判定する） */
+    let recheck = false;
+    /** 裏の判定が時間切れで終わったか（次に判定を始めるまで） */
+    let timedOut = false;
+    let earlyUsed = false;
+    /** 裏の判定を最後に始めた時刻（ミリ秒）。GitHub 側の変化（PR のマージなど）に追いつくため、一定時間ごとに判定し直す */
+    let lastCheckAt = box.clock.now().getTime();
+
+    const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
+    const targetsEmpty = (branch: string): boolean | null => {
+        try {
+            const counts = ["deploy-target.txt", "remove-target.txt"].map((f) =>
+                countTargets(box, `sf-tools/release/${branch}/${f}`),
+            );
+            return counts.every((n) => n === null) ? null : counts.every((n) => !n);
+        } catch {
+            return null;
         }
-        if (logChanged || checkDone || stale) {
-          checkDone = false;
-          const printed = await draw(true); // 表示が変わらなければ、何も出さない（判定の更新中の点灯・消灯だけでは、描き直さない）
-          shown = now;
-          if (printed) err(prompt);
+    };
+    const envBranches = (): string[] => {
+        const text = readOrNull(box, "sf-tools/config/branches.txt") ?? "";
+        return text
+            .split("\n")
+            .map((l) => l.replace(/\r$/, "").trim())
+            .filter((l) => l !== "" && !l.startsWith("#"));
+    };
+
+    /** 最後に描いた内容（comparable）。変わらないときは、タイマーによる描き直しを省く */
+    let lastDrawn = "";
+    /** 最後に描いた内容（色つき）。「更新中」が画面に残っているかを見る */
+    let lastRaw = "";
+
+    /** onlyIfChanged: 描く内容が前回と同じなら、何も出さない（判定は動かす）。描いたかどうかを返す */
+    const draw = async (onlyIfChanged = false): Promise<boolean> => {
+        const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
+        const statusText = st !== null && st.code === 0 ? st.stdout : "";
+        const git = parseGitStatus(statusText);
+        const empty = targetsEmpty(git.branch);
+        const key = `${git.head} ${empty}`;
+        const nextStatusText = readOrNull(box, "sf-tools/logs/next-status.txt");
+        // 開く前に始めた判定は、最初の描画で引き継ぐ（終わっていれば、結果のファイルをそのまま使う。動いていれば、終わりを待つ）
+        if (deps.earlyCheck && !earlyUsed) {
+            earlyUsed = true;
+            checkedKey = key;
+            if (!deps.earlyCheck.done()) {
+                checking = true;
+                const limit = deps.checkTimeout;
+                Promise.race([
+                    deps.earlyCheck.promise,
+                    ...(limit
+                        ? [
+                              limit().then(() => {
+                                  timedOut = true;
+                              }),
+                          ]
+                        : []),
+                ]).finally(() => {
+                    checking = false;
+                    checkDone = true;
+                });
+            }
         }
-        continue;
-      }
-      const { key } = got;
-      if (key === null) {
+        const fresh = recheck && !checking && deps.startPrStatus !== null;
+        if (fresh) checkedKey = "";
+        recheck = false;
+        const { lines, wantCheck } = statusLines(
+            {
+                git,
+                org: targetOrg(readOrNull(box, ".sf/config.json")),
+                apexlog: readOrNull(box, "logs/apex/.status"),
+                nextStatus: nextStatusText, // 判定し直すあいだも、前回の結果を出す（「更新中」を添える）
+                prev: parsePrevStatus(nextStatusText, git.branch, box.clock.now().getTime()),
+                error:
+                    parseNextError(nextStatusText, git.head) ||
+                    (timedOut ? "時間切れ（判定が終わりませんでした）" : ""),
+                targetsEmpty: empty,
+                uncommitted: uncommittedTargets(statusText, git.branch),
+                envBranches: envBranches(),
+                checking: checking || (wantCheckFor(git.head, key) && deps.startPrStatus !== null), // これから始める分も「確かめています」
+                refresh: fresh,
+            },
+            paint,
+        );
+        // 使える結果がない → 裏で判定する（先端のコミットと対象の空・空でないの組ごとに 1 回。失敗しても繰り返さない）
+        if (wantCheck && wantCheckFor(git.head, key) && deps.startPrStatus !== null) {
+            checkedKey = key;
+            checking = true;
+            timedOut = false;
+            lastCheckAt = box.clock.now().getTime();
+            const limit = deps.checkTimeout;
+            Promise.race([
+                deps.startPrStatus(),
+                ...(limit
+                    ? [
+                          limit().then(() => {
+                              timedOut = true;
+                          }),
+                      ]
+                    : []),
+            ])
+                .catch(() => undefined)
+                .finally(() => {
+                    checking = false;
+                    checkDone = true;
+                });
+        }
+        const block: string[] = ["", paint.dim(`  ${LINE}`), ...lines, paint.dim(`  ${LINE}`)];
+        items.forEach((item, i) => {
+            if (i > 0 && item.group !== items[i - 1]?.group) block.push(paint.dim("  ──────────"));
+            block.push(
+                `  ${paint.cyan(`[${i + 1}]`)} ${paint.bold(item.label.padEnd(11))} ${paint.dim(item.description)}`,
+            );
+        });
+        block.push(paint.dim(`  ${LINE}`));
+        const raw = block.join("\n");
+        const same = comparable(raw);
+        // 画面が変わらないのに、メニューを流さない。ただし、画面に「更新中」が残っているときは、消すために描き直す（残すと、終わったあとも更新中に見える）
+        if (onlyIfChanged && same === lastDrawn && (raw === lastRaw || UPDATING.test(raw) || !UPDATING.test(lastRaw)))
+            return false;
+        lastDrawn = same;
+        lastRaw = raw;
+        for (const l of block) err(l);
+        return true;
+    };
+    for (;;) {
+        await draw();
+        let shown = apexlogState(readOrNull(box, "logs/apex/.status"));
+        let pending = box.input.readKey(prompt);
+        let chosen: LauncherItem | null = null;
+        while (chosen === null && !recheck) {
+            const got = await Promise.race([pending.then((key) => ({ key })), deps.tick().then(() => null)]);
+            if (got === null) {
+                // 待ち切れ: 準備中・取得中の状態が変わった・裏の判定が終わったら、描き直す（本数・期限の更新では描き直さない）
+                const now = apexlogState(readOrNull(box, "logs/apex/.status"));
+                const logChanged = (shown === "starting" || shown === "collecting") && now !== shown;
+                // 一定時間たったら、判定をやり直す（ブラウザで PR をマージして戻ったときなど。Enter を待たずに、前回の結果を出したまま更新する）
+                const stale =
+                    !checking && deps.startPrStatus !== null && box.clock.now().getTime() - lastCheckAt >= RECHECK_MS;
+                if (stale) {
+                    recheck = true;
+                    lastCheckAt = box.clock.now().getTime(); // 判定が始まらない場合（環境ブランチなど）に、毎回描き直さない
+                }
+                if (logChanged || checkDone || stale) {
+                    checkDone = false;
+                    const printed = await draw(true); // 表示が変わらなければ、何も出さない（判定の更新中の点灯・消灯だけでは、描き直さない）
+                    shown = now;
+                    if (printed) err(prompt);
+                }
+                continue;
+            }
+            const { key } = got;
+            if (key === null) {
+                err("");
+                return 0;
+            }
+            if (key === "q" || key === "Q") {
+                err(paint.dim("  終了しました"));
+                err("");
+                return 0;
+            }
+            if (key === "" || key === "\r" || key === "\n") {
+                recheck = true;
+                continue;
+            }
+            const n = /^[1-9]$/.test(key) ? Number(key) : 0;
+            const item = n >= 1 && n <= items.length ? items[n - 1] : undefined;
+            if (item) chosen = item;
+            else if (/^[ -~]$/.test(key))
+                pending = box.input.readKey(prompt); // 範囲外の文字は、打った文字を出して、聞き直す
+            else pending = box.input.readKey(""); // 矢印・端末からの通知・Ctrl+C など、文字でないものは、黙って読み捨てる（プロンプトを重ねない）
+        }
+        if (chosen === null) continue; // Enter: 描き直す
         err("");
-        return 0;
-      }
-      if (key === "q" || key === "Q") {
-        err(paint.dim("  終了しました"));
+        err(paint.green(`  ▶ sft ${chosen.name}`));
         err("");
-        return 0;
-      }
-      if (key === "" || key === "\r" || key === "\n") {
-        recheck = true;
-        continue;
-      }
-      const n = /^[1-9]$/.test(key) ? Number(key) : 0;
-      const item = n >= 1 && n <= items.length ? items[n - 1] : undefined;
-      if (item) chosen = item;
-      else if (/^[ -~]$/.test(key))
-        pending = box.input.readKey(prompt); // 範囲外の文字は、打った文字を出して、聞き直す
-      else pending = box.input.readKey(""); // 矢印・端末からの通知・Ctrl+C など、文字でないものは、黙って読み捨てる（プロンプトを重ねない）
+        let rc: number;
+        try {
+            rc = await chosen.run();
+        } catch (e) {
+            err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
+            rc = 1;
+        }
+        recheck = true; // 項目を動かすと、状況が変わることがある（push・PR の作成など）。次に描くとき、前回の結果を出したまま判定し直す
+        err("");
+        err(
+            rc === 0
+                ? paint.boldGreen(`  ✓ ${chosen.label}: 終わりました（成功）`)
+                : paint.boldRed(`  ✗ ${chosen.label}: 失敗、または中断しました（終了コード ${rc}）`),
+        );
     }
-    if (chosen === null) continue; // Enter: 描き直す
-    err("");
-    err(paint.green(`  ▶ sft ${chosen.name}`));
-    err("");
-    let rc: number;
-    try {
-      rc = await chosen.run();
-    } catch (e) {
-      err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
-      rc = 1;
-    }
-    recheck = true; // 項目を動かすと、状況が変わることがある（push・PR の作成など）。次に描くとき、前回の結果を出したまま判定し直す
-    err("");
-    err(
-      rc === 0
-        ? paint.boldGreen(`  ✓ ${chosen.label}: 終わりました（成功）`)
-        : paint.boldRed(`  ✗ ${chosen.label}: 失敗、または中断しました（終了コード ${rc}）`),
-    );
-  }
 }

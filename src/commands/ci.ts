@@ -4,8 +4,18 @@
 import { runCheckBranch } from "../core/ci-check-branch.ts";
 import { runLogin, runSelectOrg } from "../core/ci-login-steps.ts";
 import { runReleaseInfo, runReleaseMark, runReleaseRun, runSlackRelease } from "../core/ci-release-steps.ts";
-import { runSequenceBranch, runSequenceCheck, runSequenceComment, runSlackSequence } from "../core/ci-sequence-steps.ts";
-import { runValidateComment, runValidateGate, runValidateRelease, runValidateStack } from "../core/ci-validate-steps.ts";
+import {
+    runSequenceBranch,
+    runSequenceCheck,
+    runSequenceComment,
+    runSlackSequence,
+} from "../core/ci-sequence-steps.ts";
+import {
+    runValidateComment,
+    runValidateGate,
+    runValidateRelease,
+    runValidateStack,
+} from "../core/ci-validate-steps.ts";
 import type { Command } from "../core/command.ts";
 import { EXIT } from "../core/exit-codes.ts";
 import { runPromoteCheck } from "../core/promote-check.ts";
@@ -17,102 +27,114 @@ import { realPromoteDeps } from "../io/promote-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 const releaseDeps = (box: Toolbox): ReleaseDeps => ({
-  loadCapability: () => loadCapabilityTable(box.env),
-  confirm: (q) => askYesNo(box.input, q),
+    loadCapability: () => loadCapabilityTable(box.env),
+    confirm: (q) => askYesNo(box.input, q),
 });
 
 const STEPS = [
-  "promote-check",
-  "validate-stack",
-  "validate-release",
-  "validate-comment",
-  "validate-gate",
-  "select-org",
-  "login",
-  "check-branch",
-  "release-info",
-  "release-run",
-  "release-mark",
-  "slack-release",
-  "sequence-branch",
-  "sequence-check",
-  "slack-sequence",
-  "sequence-comment",
+    "promote-check",
+    "validate-stack",
+    "validate-release",
+    "validate-comment",
+    "validate-gate",
+    "select-org",
+    "login",
+    "check-branch",
+    "release-info",
+    "release-run",
+    "release-mark",
+    "slack-release",
+    "sequence-branch",
+    "sequence-check",
+    "slack-sequence",
+    "sequence-comment",
 ] as const;
 
 export const ciCommand: Command = {
-  name: "ci",
-  summary: "GitHub Actions から呼ぶ手順（promote-check など）",
-  options: [
-    { flag: "release-info", summary: "wf-release のリリース先の確認（BASE_REF・PR_TITLE_RAW・PR_NUMBER_RAW）" },
-    { flag: "release-run", summary: "wf-release のリリース実行（SOURCE_BRANCH・BASE_REF）" },
-    {
-      flag: "release-mark",
-      summary:
-        "リリースの印（commit status）を付ける（REPOSITORY・HEAD_SHA・BASE_REF・PR_NUMBER・RUN_ID。MARK_ONLY=true は印だけ付ける: 呼ぶ前に R0〜R3 を確かめること）",
+    name: "ci",
+    summary: "GitHub Actions から呼ぶ手順（promote-check など）",
+    options: [
+        { flag: "release-info", summary: "wf-release のリリース先の確認（BASE_REF・PR_TITLE_RAW・PR_NUMBER_RAW）" },
+        { flag: "release-run", summary: "wf-release のリリース実行（SOURCE_BRANCH・BASE_REF）" },
+        {
+            flag: "release-mark",
+            summary:
+                "リリースの印（commit status）を付ける（REPOSITORY・HEAD_SHA・BASE_REF・PR_NUMBER・RUN_ID。MARK_ONLY=true は印だけ付ける: 呼ぶ前に R0〜R3 を確かめること）",
+        },
+        { flag: "slack-release", summary: "Slack にリリースの結果を通知する（失敗しても、ステップは失敗にしない）" },
+        {
+            flag: "sequence-branch",
+            summary:
+                "wf-sequence の対象ファイル確認（HEAD_REF・GITHUB_OUTPUT。環境ブランチと、版・ワークフローを変える PR（REPOSITORY・PR_NUMBER）は必ず確かめる）",
+        },
+        {
+            flag: "sequence-check",
+            summary:
+                "wf-sequence のマージ順序の検証（PR_NUMBER・FEATURE_REF。出力 feature・detail・env_branch・out_of_order）",
+        },
+        { flag: "slack-sequence", summary: "Slack に順序未確認を通知する（失敗しても、ステップは失敗にしない）" },
+        { flag: "sequence-comment", summary: "順序の結果を PR の会話欄に投稿・更新する（REPOSITORY・PR_NUMBER ほか）" },
+        {
+            flag: "validate-stack",
+            summary: "wf-validate の積み重ねの確認（PR_NUMBER。force-promote-check の中で。出力 stack_exit）",
+        },
+        {
+            flag: "validate-release",
+            summary: "wf-validate のデプロイ検証（STACK_EXIT が 0 のときだけ。出力 exit_code）",
+        },
+        {
+            flag: "validate-comment",
+            summary: "検証結果を PR にコメントする（EXIT_CODE・HEAD_REF・BASE_REF・HEAD_SHA・REPOSITORY・PR_NUMBER）",
+        },
+        { flag: "validate-gate", summary: "検証の終了コード（EXIT_CODE。空は 1）で、ジョブを終える" },
+        {
+            flag: "select-org",
+            summary:
+                "接続先の組織を選ぶ（BASE_REF と、段階ごとの SF_CONSUMER_KEY_*・SF_USERNAME_*・SF_INSTANCE_URL_*。GITHUB_ENV に書く）",
+        },
+        {
+            flag: "login",
+            summary:
+                "JWT で組織にログインする（SF_PRIVATE_KEY・SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL・ORG_ALIAS）。秘密鍵は、必ず消す",
+        },
+        {
+            flag: "check-branch",
+            summary:
+                "wf-validate・wf-release の対象ファイル確認（HEAD_REF・BASE_REF・GITHUB_OUTPUT。REPOSITORY・PR_NUMBER があれば、対象が空で版・ワークフローだけを変える PR に mark_only=true も出す）",
+        },
+        {
+            flag: "promote-check --pr <番号> [--only sequence|stack] [--tooling] [--json]",
+            summary:
+                "一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用）",
+        },
+        { flag: "promote-check --plan [--json]", summary: "手元のブランチの、次に出してよい段階を計算する" },
+    ],
+    users: ["actions", "human", "ai"],
+    exitCodes: [
+        { code: 1, summary: "promote-check: 一方通行の決まりを破っている" },
+        { code: 1, summary: "check-branch: main を取得できない（段階を判定できない）" },
+        { code: 2, summary: "promote-check: 判断できない（前提を満たさない）" },
+    ],
+    questions: [],
+    run: async (args, box) => {
+        const [step, ...rest] = args;
+        if (step === "check-branch") return runCheckBranch(box);
+        if (step === "release-info") return runReleaseInfo(box);
+        if (step === "release-mark") return runReleaseMark(box);
+        if (step === "slack-release") return runSlackRelease(box);
+        if (step === "release-run") return runReleaseRun(box, releaseDeps(box));
+        if (step === "sequence-branch") return runSequenceBranch(box);
+        if (step === "sequence-check") return runSequenceCheck(box, realPromoteDeps(box));
+        if (step === "slack-sequence") return runSlackSequence(box);
+        if (step === "sequence-comment") return runSequenceComment(box);
+        if (step === "validate-stack") return runValidateStack(box, realPromoteDeps(box));
+        if (step === "validate-release") return runValidateRelease(box, releaseDeps(box));
+        if (step === "validate-comment") return runValidateComment(box);
+        if (step === "validate-gate") return runValidateGate(box);
+        if (step === "select-org") return runSelectOrg(box);
+        if (step === "login") return runLogin(box, realKeyFileDeps());
+        if (step === "promote-check") return runPromoteCheck(rest, box, realPromoteDeps(box));
+        box.output.err(`[ERROR] 知らない手順: ${step ?? "（なし）"}（${STEPS.join("・")}）`);
+        return EXIT.failure;
     },
-    { flag: "slack-release", summary: "Slack にリリースの結果を通知する（失敗しても、ステップは失敗にしない）" },
-    {
-      flag: "sequence-branch",
-      summary:
-        "wf-sequence の対象ファイル確認（HEAD_REF・GITHUB_OUTPUT。環境ブランチと、版・ワークフローを変える PR（REPOSITORY・PR_NUMBER）は必ず確かめる）",
-    },
-    {
-      flag: "sequence-check",
-      summary: "wf-sequence のマージ順序の検証（PR_NUMBER・FEATURE_REF。出力 feature・detail・env_branch・out_of_order）",
-    },
-    { flag: "slack-sequence", summary: "Slack に順序未確認を通知する（失敗しても、ステップは失敗にしない）" },
-    { flag: "sequence-comment", summary: "順序の結果を PR の会話欄に投稿・更新する（REPOSITORY・PR_NUMBER ほか）" },
-    { flag: "validate-stack", summary: "wf-validate の積み重ねの確認（PR_NUMBER。force-promote-check の中で。出力 stack_exit）" },
-    { flag: "validate-release", summary: "wf-validate のデプロイ検証（STACK_EXIT が 0 のときだけ。出力 exit_code）" },
-    { flag: "validate-comment", summary: "検証結果を PR にコメントする（EXIT_CODE・HEAD_REF・BASE_REF・HEAD_SHA・REPOSITORY・PR_NUMBER）" },
-    { flag: "validate-gate", summary: "検証の終了コード（EXIT_CODE。空は 1）で、ジョブを終える" },
-    {
-      flag: "select-org",
-      summary: "接続先の組織を選ぶ（BASE_REF と、段階ごとの SF_CONSUMER_KEY_*・SF_USERNAME_*・SF_INSTANCE_URL_*。GITHUB_ENV に書く）",
-    },
-    {
-      flag: "login",
-      summary: "JWT で組織にログインする（SF_PRIVATE_KEY・SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL・ORG_ALIAS）。秘密鍵は、必ず消す",
-    },
-    {
-      flag: "check-branch",
-      summary:
-        "wf-validate・wf-release の対象ファイル確認（HEAD_REF・BASE_REF・GITHUB_OUTPUT。REPOSITORY・PR_NUMBER があれば、対象が空で版・ワークフローだけを変える PR に mark_only=true も出す）",
-    },
-    {
-      flag: "promote-check --pr <番号> [--only sequence|stack] [--tooling] [--json]",
-      summary:
-        "一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用）",
-    },
-    { flag: "promote-check --plan [--json]", summary: "手元のブランチの、次に出してよい段階を計算する" },
-  ],
-  users: ["actions", "human", "ai"],
-  exitCodes: [
-    { code: 1, summary: "promote-check: 一方通行の決まりを破っている" },
-    { code: 1, summary: "check-branch: main を取得できない（段階を判定できない）" },
-    { code: 2, summary: "promote-check: 判断できない（前提を満たさない）" },
-  ],
-  questions: [],
-  run: async (args, box) => {
-    const [step, ...rest] = args;
-    if (step === "check-branch") return runCheckBranch(box);
-    if (step === "release-info") return runReleaseInfo(box);
-    if (step === "release-mark") return runReleaseMark(box);
-    if (step === "slack-release") return runSlackRelease(box);
-    if (step === "release-run") return runReleaseRun(box, releaseDeps(box));
-    if (step === "sequence-branch") return runSequenceBranch(box);
-    if (step === "sequence-check") return runSequenceCheck(box, realPromoteDeps(box));
-    if (step === "slack-sequence") return runSlackSequence(box);
-    if (step === "sequence-comment") return runSequenceComment(box);
-    if (step === "validate-stack") return runValidateStack(box, realPromoteDeps(box));
-    if (step === "validate-release") return runValidateRelease(box, releaseDeps(box));
-    if (step === "validate-comment") return runValidateComment(box);
-    if (step === "validate-gate") return runValidateGate(box);
-    if (step === "select-org") return runSelectOrg(box);
-    if (step === "login") return runLogin(box, realKeyFileDeps());
-    if (step === "promote-check") return runPromoteCheck(rest, box, realPromoteDeps(box));
-    box.output.err(`[ERROR] 知らない手順: ${step ?? "（なし）"}（${STEPS.join("・")}）`);
-    return EXIT.failure;
-  },
 };

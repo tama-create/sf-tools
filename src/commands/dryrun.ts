@@ -5,16 +5,23 @@ import { loadCapabilityTable } from "../io/capability-file.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 export const dryrunCommand: Command = {
-  name: "dryrun",
-  summary: "組織への検証（dry-run。反映はしない）を動かす",
-  options: [
-    { flag: "-n, --no-open", summary: "ブラウザを開かない" },
-    { flag: "-t, --target ALIAS", summary: "接続先組織のエイリアス" },
-    { flag: "release のオプション", summary: "そのまま release に渡す（-j・-f・-r など）。不明なものは release が中断する" },
-  ],
-  users: ["human", "ai"],
-  exitCodes: [{ code: 20, summary: "確認待ち（-r を付けたとき、AI 操作で）" }],
-  questions: [],
-  menu: { label: "Dryrun", order: 2, description: "現在接続中の組織へリリース検証", group: 0 },
-  run: (args, box) => runRelease(args, box, { loadCapability: () => loadCapabilityTable(box.env), confirm: (q) => askYesNo(box.input, q) }),
+    name: "dryrun",
+    summary: "組織への検証（dry-run。反映はしない）を動かす",
+    options: [
+        { flag: "-n, --no-open", summary: "ブラウザを開かない" },
+        { flag: "-t, --target ALIAS", summary: "接続先組織のエイリアス" },
+        {
+            flag: "release のオプション",
+            summary: "そのまま release に渡す（-j・-f・-r など）。不明なものは release が中断する",
+        },
+    ],
+    users: ["human", "ai"],
+    exitCodes: [{ code: 20, summary: "確認待ち（-r を付けたとき、AI 操作で）" }],
+    questions: [],
+    menu: { label: "Dryrun", order: 2, description: "現在接続中の組織へリリース検証", group: 0 },
+    run: (args, box) =>
+        runRelease(args, box, {
+            loadCapability: () => loadCapabilityTable(box.env),
+            confirm: (q) => askYesNo(box.input, q),
+        }),
 };

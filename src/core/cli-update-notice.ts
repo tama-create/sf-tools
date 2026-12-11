@@ -9,35 +9,45 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** sf --version の出力から、版を取り出す（読めなければ null） */
 export function sfVersionOf(output: string): string | null {
-  return /@salesforce\/cli\/(\d+\.\d+\.\d+)/.exec(output)?.[1] ?? null;
+    return /@salesforce\/cli\/(\d+\.\d+\.\d+)/.exec(output)?.[1] ?? null;
 }
 
 /** 新しい版があれば、知らせの 1 行。なければ（確かめられないときも）null */
 export async function cliUpdateNotice(box: Toolbox, stampFile: string, signal?: AbortSignal): Promise<string | null> {
-  if (box.env("GITHUB_ACTIONS") === "true" || box.env("SFT_NO_UPDATE_CHECK") === "1") return null;
-  const now = box.clock.now().getTime();
-  let latest: string | null = null;
-  try {
-    const rec = JSON.parse(box.files.readText(stampFile)) as { at?: unknown; version?: unknown; failedAt?: unknown };
-    if (typeof rec.failedAt === "number" && now - rec.failedAt >= 0 && now - rec.failedAt < RETRY_MS) return null;
-    if (typeof rec.at === "number" && typeof rec.version === "string" && now - rec.at >= 0 && now - rec.at < DAY_MS) latest = rec.version;
-  } catch {
-    // 記録がない・壊れている: 確かめ直す
-  }
-  if (latest === null) {
-    const r = await box.run("npm", ["view", "@salesforce/cli", "version"], { timeoutMs: LOOKUP_TIMEOUT_MS, signal }).catch(() => null);
-    if (r?.aborted) return null; // 中断は失敗ではない（記録しない）
-    const v = r !== null && r.code === 0 ? r.stdout.trim() : "";
-    latest = /^\d+\.\d+\.\d+$/.test(v) ? v : null;
+    if (box.env("GITHUB_ACTIONS") === "true" || box.env("SFT_NO_UPDATE_CHECK") === "1") return null;
+    const now = box.clock.now().getTime();
+    let latest: string | null = null;
     try {
-      box.files.writeText(stampFile, JSON.stringify(latest === null ? { failedAt: now } : { at: now, version: latest }));
+        const rec = JSON.parse(box.files.readText(stampFile)) as {
+            at?: unknown;
+            version?: unknown;
+            failedAt?: unknown;
+        };
+        if (typeof rec.failedAt === "number" && now - rec.failedAt >= 0 && now - rec.failedAt < RETRY_MS) return null;
+        if (typeof rec.at === "number" && typeof rec.version === "string" && now - rec.at >= 0 && now - rec.at < DAY_MS)
+            latest = rec.version;
     } catch {
-      // 記録を書けなくても、知らせはする
+        // 記録がない・壊れている: 確かめ直す
     }
-    if (latest === null) return null;
-  }
-  const s = await box.run("sf", ["--version"], { timeoutMs: 20_000 }).catch(() => null);
-  const current = s !== null && s.code === 0 ? sfVersionOf(s.stdout) : null;
-  if (current === null || !isNewer(latest, current)) return null;
-  return `Salesforce CLI の新しい版があります（今 ${current} → ${latest}）。自動では更新しません。sft update-cli を、単独で動かしてください。`;
+    if (latest === null) {
+        const r = await box
+            .run("npm", ["view", "@salesforce/cli", "version"], { timeoutMs: LOOKUP_TIMEOUT_MS, signal })
+            .catch(() => null);
+        if (r?.aborted) return null; // 中断は失敗ではない（記録しない）
+        const v = r !== null && r.code === 0 ? r.stdout.trim() : "";
+        latest = /^\d+\.\d+\.\d+$/.test(v) ? v : null;
+        try {
+            box.files.writeText(
+                stampFile,
+                JSON.stringify(latest === null ? { failedAt: now } : { at: now, version: latest }),
+            );
+        } catch {
+            // 記録を書けなくても、知らせはする
+        }
+        if (latest === null) return null;
+    }
+    const s = await box.run("sf", ["--version"], { timeoutMs: 20_000 }).catch(() => null);
+    const current = s !== null && s.code === 0 ? sfVersionOf(s.stdout) : null;
+    if (current === null || !isNewer(latest, current)) return null;
+    return `Salesforce CLI の新しい版があります（今 ${current} → ${latest}）。自動では更新しません。sft update-cli を、単独で動かしてください。`;
 }

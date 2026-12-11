@@ -5,18 +5,18 @@ import type { Command } from "../core/command.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 
 export const checkCommand: Command = {
-  name: "check",
-  summary: "ターゲットファイルの構文を確かめる",
-  options: [
-    {
-      flag: "[deploy-target.txt のパス] [remove-target.txt のパス]",
-      summary: "確かめるファイル。省くと、branch_name.txt のブランチのものを確かめる",
-    },
-    { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
-  ],
-  users: ["human", "ai", "actions"],
-  exitCodes: [{ code: 1, summary: "エラーがある（書式・パス・可否の ng）" }],
-  questions: [],
-  menu: { label: "Check", order: 1, description: "ターゲットファイルの構文チェック", group: 0 },
-  run: async (args, box) => runCheck(args, box, loadCapabilityTable(box.env)),
+    name: "check",
+    summary: "ターゲットファイルの構文を確かめる",
+    options: [
+        {
+            flag: "[deploy-target.txt のパス] [remove-target.txt のパス]",
+            summary: "確かめるファイル。省くと、branch_name.txt のブランチのものを確かめる",
+        },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
+    ],
+    users: ["human", "ai", "actions"],
+    exitCodes: [{ code: 1, summary: "エラーがある（書式・パス・可否の ng）" }],
+    questions: [],
+    menu: { label: "Check", order: 1, description: "ターゲットファイルの構文チェック", group: 0 },
+    run: async (args, box) => runCheck(args, box, loadCapabilityTable(box.env)),
 };

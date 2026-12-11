@@ -6,38 +6,40 @@
 export type Capability = "ok" | "ng" | "limited" | "unknown";
 
 export type CapabilityRow = {
-  /** release・delete は、表に書いてある文字のまま（上の 4 つ以外が来ても、そのまま持つ） */
-  release: string;
-  delete: string;
-  note: string;
+    /** release・delete は、表に書いてある文字のまま（上の 4 つ以外が来ても、そのまま持つ） */
+    release: string;
+    delete: string;
+    note: string;
 };
 
 /** 可否の表（タブ区切り: 種類 / release / delete / 備考）を読む。同じ種類が複数あれば、最初の行を使う */
 export function parseCapabilityTable(text: string): Map<string, CapabilityRow> {
-  const table = new Map<string, CapabilityRow>();
-  for (const raw of text.split("\n")) {
-    if (raw.startsWith("#")) continue;
-    const cols = raw.split("\t").map((c) => c.replace(/\r/g, ""));
-    const type = cols[0] ?? "";
-    if (type === "" || table.has(type)) continue;
-    table.set(type, { release: cols[1] ?? "", delete: cols[2] ?? "", note: cols[3] ?? "" });
-  }
-  return table;
+    const table = new Map<string, CapabilityRow>();
+    for (const raw of text.split("\n")) {
+        if (raw.startsWith("#")) continue;
+        const cols = raw.split("\t").map((c) => c.replace(/\r/g, ""));
+        const type = cols[0] ?? "";
+        if (type === "" || table.has(type)) continue;
+        table.set(type, { release: cols[1] ?? "", delete: cols[2] ?? "", note: cols[3] ?? "" });
+    }
+    return table;
 }
 
 /** [files] のパスから、種類を推定する（確認済みの NG がありうる主な種類だけ）。分からなければ null */
 export function typeOfPath(path: string): string | null {
-  if (/\/flows\/.*\.flow-meta\.xml$/.test(path)) return "Flow";
-  if (/\/classes\/.*\.cls$/.test(path)) return "ApexClass";
-  if (/\/triggers\/.*\.trigger$/.test(path)) return "ApexTrigger";
-  if (/\/lwc\//.test(path)) return "LightningComponentBundle";
-  if (/\/aura\//.test(path)) return "AuraDefinitionBundle";
-  if (/\/servicePresenceStatuses\//.test(path)) return "ServicePresenceStatus";
-  if (/\/standardValueSets\//.test(path)) return "StandardValueSet";
-  return null;
+    if (/\/flows\/.*\.flow-meta\.xml$/.test(path)) return "Flow";
+    if (/\/classes\/.*\.cls$/.test(path)) return "ApexClass";
+    if (/\/triggers\/.*\.trigger$/.test(path)) return "ApexTrigger";
+    if (/\/lwc\//.test(path)) return "LightningComponentBundle";
+    if (/\/aura\//.test(path)) return "AuraDefinitionBundle";
+    if (/\/servicePresenceStatuses\//.test(path)) return "ServicePresenceStatus";
+    if (/\/standardValueSets\//.test(path)) return "StandardValueSet";
+    return null;
 }
 
-export type CapabilityCheck = { level: "ok" } | { level: "error" | "warning"; type: string; what: "リリース" | "削除"; note: string };
+export type CapabilityCheck =
+    | { level: "ok" }
+    | { level: "error" | "warning"; type: string; what: "リリース" | "削除"; note: string };
 
 /**
  * 種類の可否の確認。deploy-target.txt（label が remove で始まらない）は release を、remove-target.txt は delete を見る。
@@ -45,41 +47,41 @@ export type CapabilityCheck = { level: "ok" } | { level: "error" | "warning"; ty
  * ignore（SF_CHECK_IGNORE_CAPABILITY=1）なら、確認しない
  */
 export function checkCapability(
-  table: ReadonlyMap<string, CapabilityRow>,
-  label: string,
-  type: string | null,
-  ignore = false,
+    table: ReadonlyMap<string, CapabilityRow>,
+    label: string,
+    type: string | null,
+    ignore = false,
 ): CapabilityCheck {
-  if (type === null || type === "" || ignore) return { level: "ok" };
-  const row = table.get(type);
-  if (!row) return { level: "ok" };
-  const removing = label.startsWith("remove");
-  const status = removing ? row.delete : row.release;
-  const what = removing ? "削除" : "リリース";
-  if (status === "ng") return { level: "error", type, what, note: row.note };
-  if (status === "limited") return { level: "warning", type, what, note: row.note };
-  return { level: "ok" };
+    if (type === null || type === "" || ignore) return { level: "ok" };
+    const row = table.get(type);
+    if (!row) return { level: "ok" };
+    const removing = label.startsWith("remove");
+    const status = removing ? row.delete : row.release;
+    const what = removing ? "削除" : "リリース";
+    if (status === "ng") return { level: "error", type, what, note: row.note };
+    if (status === "limited") return { level: "warning", type, what, note: row.note };
+    return { level: "ok" };
 }
 
 /** 種類 → force-app/main/default の下のフォルダ名の表（config/metadata-dirs.txt。1 行に「種類名 フォルダ名」。空白区切り） */
 export function parseMetadataDirs(text: string): Map<string, string> {
-  const dirs = new Map<string, string>();
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/\r$/, "").trim();
-    if (line === "" || line.startsWith("#")) continue;
-    const [type, dir] = line.split(/\s+/);
-    if (type && dir && !dirs.has(type)) dirs.set(type, dir);
-  }
-  return dirs;
+    const dirs = new Map<string, string>();
+    for (const raw of text.split("\n")) {
+        const line = raw.replace(/\r$/, "").trim();
+        if (line === "" || line.startsWith("#")) continue;
+        const [type, dir] = line.split(/\s+/);
+        if (type && dir && !dirs.has(type)) dirs.set(type, dir);
+    }
+    return dirs;
 }
 
 /** 1 行 1 種類の一覧（config/changeset-types.txt）。# で始まる行と空行は無視 */
 export function parseTypeList(text: string): string[] {
-  const types: string[] = [];
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/\r$/, "").trim();
-    if (line === "" || line.startsWith("#")) continue;
-    types.push(line);
-  }
-  return types;
+    const types: string[] = [];
+    for (const raw of text.split("\n")) {
+        const line = raw.replace(/\r$/, "").trim();
+        if (line === "" || line.startsWith("#")) continue;
+        types.push(line);
+    }
+    return types;
 }

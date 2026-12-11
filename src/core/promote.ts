@@ -17,75 +17,87 @@ const MARK_CREATOR = "github-actions[bot]";
 export const PROMOTE_EXIT = { ok: 0, violated: 1, cannotJudge: 2 } as const;
 
 export type CommitStatus = {
-  context: string;
-  /** ISO 8601 */
-  createdAt: string;
-  state: string;
-  creator: string;
-  targetUrl: string;
+    context: string;
+    /** ISO 8601 */
+    createdAt: string;
+    state: string;
+    creator: string;
+    targetUrl: string;
 };
 
 export type RunInfo = {
-  /** 実行のリポジトリの full_name */
-  repository: string;
-  path: string;
-  event: string;
-  conclusion: string;
-  headSha: string;
+    /** 実行のリポジトリの full_name */
+    repository: string;
+    path: string;
+    event: string;
+    conclusion: string;
+    headSha: string;
 };
 
 /** 印を探した結果。unknown = 判断できない（呼ぶ側が R0 として止める） */
-export type MarkSelection = { kind: "none"; warning?: string } | { kind: "unknown"; reason: string } | { kind: "check"; runId: string };
+export type MarkSelection =
+    | { kind: "none"; warning?: string }
+    | { kind: "unknown"; reason: string }
+    | { kind: "check"; runId: string };
 
 /**
  * あるコミットの statuses から、段階 tier の印を選ぶ。一番新しい状態（作成日時。ISO 8601 の並べ替え）だけを見る
  * （API の返す順番には頼らない）。success で、付けたのが github-actions[bot] で、target_url の実行が、このリポジトリのものなら、
  * その実行の確認（checkMarkRun）へ進む。人や、ほかのワークフローが付けた印・ほかのリポジトリを指す印は、無視する（none + 警告）
  */
-export function selectMarkStatus(statuses: readonly CommitStatus[], repo: string, sha: string, tier: string): MarkSelection {
-  const context = `${MARK_PREFIX}${tier}`;
-  const rows = statuses
-    .filter((s) => s.context === context)
-    .map((s) => ({ ...s, key: `${s.createdAt}\t${s.state}\t${s.creator}\t${s.targetUrl}` }))
-    .sort((a, b) => compareBytes(a.key, b.key));
-  const latest = rows[rows.length - 1];
-  if (!latest) return { kind: "none" };
-  if (latest.state !== "success") return { kind: "none" };
-  const short = sha.slice(0, 7);
-  if (latest.creator !== MARK_CREATOR) {
-    return { kind: "none", warning: `${short} の ${context} は、${MARK_CREATOR} 以外（${latest.creator}）が付けたため、無視します。` };
-  }
-  const found = /\/actions\/runs\/([0-9]+)/.exec(latest.targetUrl);
-  if (!found) return { kind: "unknown", reason: `${short} の ${context} の実行の ID を取り出せません（壊れています）。` };
-  const runId = found[1] as string;
-  if (!latest.targetUrl.toLowerCase().includes(`github.com/${repo.toLowerCase()}/actions/runs/${runId}`)) {
-    return {
-      kind: "none",
-      warning: `${short} の ${context} は、ほかのリポジトリの実行を指しているため、無視します（${latest.targetUrl}）。`,
-    };
-  }
-  return { kind: "check", runId };
+export function selectMarkStatus(
+    statuses: readonly CommitStatus[],
+    repo: string,
+    sha: string,
+    tier: string,
+): MarkSelection {
+    const context = `${MARK_PREFIX}${tier}`;
+    const rows = statuses
+        .filter((s) => s.context === context)
+        .map((s) => ({ ...s, key: `${s.createdAt}\t${s.state}\t${s.creator}\t${s.targetUrl}` }))
+        .sort((a, b) => compareBytes(a.key, b.key));
+    const latest = rows[rows.length - 1];
+    if (!latest) return { kind: "none" };
+    if (latest.state !== "success") return { kind: "none" };
+    const short = sha.slice(0, 7);
+    if (latest.creator !== MARK_CREATOR) {
+        return {
+            kind: "none",
+            warning: `${short} の ${context} は、${MARK_CREATOR} 以外（${latest.creator}）が付けたため、無視します。`,
+        };
+    }
+    const found = /\/actions\/runs\/([0-9]+)/.exec(latest.targetUrl);
+    if (!found)
+        return { kind: "unknown", reason: `${short} の ${context} の実行の ID を取り出せません（壊れています）。` };
+    const runId = found[1] as string;
+    if (!latest.targetUrl.toLowerCase().includes(`github.com/${repo.toLowerCase()}/actions/runs/${runId}`)) {
+        return {
+            kind: "none",
+            warning: `${short} の ${context} は、ほかのリポジトリの実行を指しているため、無視します（${latest.targetUrl}）。`,
+        };
+    }
+    return { kind: "check", runId };
 }
 
 /** 印の実行が、このリポジトリの wf-release の pull_request の成功した実行で、head_sha がそのコミットのときだけ、信じる */
 export function checkMarkRun(
-  info: RunInfo,
-  repo: string,
-  sha: string,
-  tier: string,
+    info: RunInfo,
+    repo: string,
+    sha: string,
+    tier: string,
 ): { trusted: true } | { trusted: false; warning: string } {
-  const ok =
-    info.repository.toLowerCase() === repo.toLowerCase() &&
-    info.path === RELEASE_WORKFLOW_PATH &&
-    info.event === "pull_request" &&
-    info.conclusion === "success" &&
-    info.headSha === sha;
-  if (ok) return { trusted: true };
-  const shown = [info.repository, info.path, info.event, info.conclusion, info.headSha].join(" / ");
-  return {
-    trusted: false,
-    warning: `${sha.slice(0, 7)} の ${MARK_PREFIX}${tier} は、このリポジトリの wf-release の成功した実行（このコミット）のものでないため、無視します（${shown}）。`,
-  };
+    const ok =
+        info.repository.toLowerCase() === repo.toLowerCase() &&
+        info.path === RELEASE_WORKFLOW_PATH &&
+        info.event === "pull_request" &&
+        info.conclusion === "success" &&
+        info.headSha === sha;
+    if (ok) return { trusted: true };
+    const shown = [info.repository, info.path, info.event, info.conclusion, info.headSha].join(" / ");
+    return {
+        trusted: false,
+        warning: `${sha.slice(0, 7)} の ${MARK_PREFIX}${tier} は、このリポジトリの wf-release の成功した実行（このコミット）のものでないため、無視します（${shown}）。`,
+    };
 }
 
 /**
@@ -94,38 +106,38 @@ export function checkMarkRun(
  * 最初の <name> と、すべての <members> を取り出す（package-xml.ts の行ごとの読み方とは、わざと違う。シェル版と同じ）
  */
 export function pairsAll(xml: string): string[] {
-  const out = new Set<string>();
-  const text = xml.split("\n").join(" ");
-  for (const block of text.matchAll(/<types>([\s\S]*?)<\/types>/g)) {
-    const body = block[1] as string;
-    const name = (/<name>([^<]*)<\/name>/.exec(body)?.[1] ?? "").trim();
-    if (name === "") continue;
-    for (const m of body.matchAll(/<members>([^<]*)<\/members>/g)) {
-      const member = (m[1] as string).trim();
-      if (member !== "") out.add(`${name}:${member}`);
+    const out = new Set<string>();
+    const text = xml.split("\n").join(" ");
+    for (const block of text.matchAll(/<types>([\s\S]*?)<\/types>/g)) {
+        const body = block[1] as string;
+        const name = (/<name>([^<]*)<\/name>/.exec(body)?.[1] ?? "").trim();
+        if (name === "") continue;
+        for (const m of body.matchAll(/<members>([^<]*)<\/members>/g)) {
+            const member = (m[1] as string).trim();
+            if (member !== "") out.add(`${name}:${member}`);
+        }
     }
-  }
-  return [...out].sort(compareBytes);
+    return [...out].sort(compareBytes);
 }
 
 /** 前のリリースの部品のうち、今回の部品にないもの。今回に同じ種類の * があれば、含まれているとみなす */
 export function missingParts(previous: readonly string[], current: readonly string[]): string[] {
-  const have = new Set(current);
-  return previous.filter((p) => !have.has(p) && !have.has(`${p.slice(0, p.indexOf(":"))}:*`));
+    const have = new Set(current);
+    return previous.filter((p) => !have.has(p) && !have.has(`${p.slice(0, p.indexOf(":"))}:*`));
 }
 
 /** 段階の 1 つ前（下の段階）。tiersUp は下の段階から（develop → staging → main）。なければ null */
 export function prevTier(tiersUp: readonly string[], tier: string): string | null {
-  const i = tiersUp.indexOf(tier);
-  return i > 0 ? (tiersUp[i - 1] as string) : null;
+    const i = tiersUp.indexOf(tier);
+    return i > 0 ? (tiersUp[i - 1] as string) : null;
 }
 
 /** branches.txt の全行（環境ブランチ）。前後の空白と CR を除き、コメント・空行を除く */
 export function envBranches(branchesTxt: string): string[] {
-  return branchesTxt
-    .split("\n")
-    .map((l) => l.replace(/\r/g, "").trim())
-    .filter((l) => l !== "" && !l.startsWith("#"));
+    return branchesTxt
+        .split("\n")
+        .map((l) => l.replace(/\r/g, "").trim())
+        .filter((l) => l !== "" && !l.startsWith("#"));
 }
 
 /**
@@ -133,54 +145,57 @@ export function envBranches(branchesTxt: string): string[] {
  * ときは、判断できない。全部にあれば none。marks は、tiersUp と同じ並びで、その段階の印があるか
  */
 export function nextTier(
-  tiersUp: readonly string[],
-  marks: readonly boolean[],
-  shortSha: string,
+    tiersUp: readonly string[],
+    marks: readonly boolean[],
+    shortSha: string,
 ): { ok: true; next: string } | { ok: false; error: string } {
-  let missing = "";
-  for (let i = 0; i < tiersUp.length; i++) {
-    const tier = tiersUp[i] as string;
-    if (marks[i]) {
-      if (missing !== "")
-        return { ok: false, error: `${shortSha} は ${tier} に出ているのに、下の段階 ${missing} に出ていません（原則に反する状態）。` };
-    } else if (missing === "") {
-      missing = tier;
+    let missing = "";
+    for (let i = 0; i < tiersUp.length; i++) {
+        const tier = tiersUp[i] as string;
+        if (marks[i]) {
+            if (missing !== "")
+                return {
+                    ok: false,
+                    error: `${shortSha} は ${tier} に出ているのに、下の段階 ${missing} に出ていません（原則に反する状態）。`,
+                };
+        } else if (missing === "") {
+            missing = tier;
+        }
     }
-  }
-  return { ok: true, next: missing === "" ? "none" : missing };
+    return { ok: true, next: missing === "" ? "none" : missing };
 }
 
 export type Violation = { rule: "R1" | "R2" | "R3"; detail: string };
 
 export type PromoteResult = {
-  mode: "pr" | "plan";
-  ok: boolean;
-  skipped: boolean;
-  branch: string;
-  head: string;
-  target: string;
-  nextTier: string;
-  prOpen: string;
-  tiers: string[];
-  violations: Violation[];
-  error: string;
+    mode: "pr" | "plan";
+    ok: boolean;
+    skipped: boolean;
+    branch: string;
+    head: string;
+    target: string;
+    nextTier: string;
+    prOpen: string;
+    tiers: string[];
+    violations: Violation[];
+    error: string;
 };
 
 /** --json の 1 行（キーの名前と並びは、シェル版と同じ。凍結: doc/rebuild-design.md 4.7 の「yml から呼ぶ引数と終了コード」） */
 export function promoteJson(r: PromoteResult): string {
-  return JSON.stringify({
-    mode: r.mode,
-    ok: r.ok,
-    skipped: r.skipped,
-    branch: r.branch,
-    head: r.head,
-    target: r.target,
-    next_tier: r.nextTier,
-    pr_open: r.prOpen,
-    tiers: r.tiers,
-    violations: r.violations.map((v) => ({ rule: v.rule, detail: v.detail })),
-    error: r.error,
-  });
+    return JSON.stringify({
+        mode: r.mode,
+        ok: r.ok,
+        skipped: r.skipped,
+        branch: r.branch,
+        head: r.head,
+        target: r.target,
+        next_tier: r.nextTier,
+        pr_open: r.prOpen,
+        tiers: r.tiers,
+        violations: r.violations.map((v) => ({ rule: v.rule, detail: v.detail })),
+        error: r.error,
+    });
 }
 
 /**
@@ -189,5 +204,9 @@ export function promoteJson(r: PromoteResult): string {
  * doc/rebuild-design.md 4.3）。sf-tools/config/ は含めない（branches.txt は main のものが唯一のスイッチで、段階を足す・外す PR が成り立たなくなるため）
  */
 export function isToolingPath(path: string): boolean {
-  return path === "sf-tools/package.json" || path === "sf-tools/package-lock.json" || path.startsWith(".github/workflows/");
+    return (
+        path === "sf-tools/package.json" ||
+        path === "sf-tools/package-lock.json" ||
+        path.startsWith(".github/workflows/")
+    );
 }

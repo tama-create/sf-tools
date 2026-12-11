@@ -30,66 +30,78 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** 対象のパス（正本） */
-export const E2E_TARGET_PATHS: readonly string[] = ["bin", "lib", "templates", "config", "src", "tests/e2e", ".github/workflows/e2e.yml"];
+export const E2E_TARGET_PATHS: readonly string[] = [
+    "bin",
+    "lib",
+    "templates",
+    "config",
+    "src",
+    "tests/e2e",
+    ".github/workflows/e2e.yml",
+];
 
 /** 除外（リリース・削除の流れに関係しないもの） */
 export const E2E_EXCLUDE_PATHS: readonly string[] = [
-  "lib/metasync.js",
-  "config/metasync-detect.txt",
-  "config/metasync-fingerprint.txt",
-  "config/metasync-extra.txt",
-  "src/commands/metasync.ts",
-  "src/core/metasync.ts",
-  "src/io/metasync-deps.ts",
-  "src/commands/update-cli.ts",
-  "src/core/update-cli.ts",
-  "src/io/update-cli-deps.ts",
+    "lib/metasync.js",
+    "config/metasync-detect.txt",
+    "config/metasync-fingerprint.txt",
+    "config/metasync-extra.txt",
+    "src/commands/metasync.ts",
+    "src/core/metasync.ts",
+    "src/io/metasync-deps.ts",
+    "src/commands/update-cli.ts",
+    "src/core/update-cli.ts",
+    "src/io/update-cli-deps.ts",
 ];
 
 /** git の絞り込み指定（pathspec）: 対象のパス + 除外（:!パス） */
 export function pathspec(): string[] {
-  return [...E2E_TARGET_PATHS, ...E2E_EXCLUDE_PATHS.map((p) => `:!${p}`)];
+    return [...E2E_TARGET_PATHS, ...E2E_EXCLUDE_PATHS.map((p) => `:!${p}`)];
 }
 
 export type Git = (args: string[]) => string;
 
 /** 引数を読んで、判定する。戻り値は、終了コードと、標準出力に出す行 */
 export function needsE2e(args: readonly string[], git: Git): { code: number; out: string[]; err: string } {
-  const spec = pathspec();
-  if (args[0] === "--last-change") {
-    if (args.length > 2) return { code: 2, out: [], err: "引数が多すぎます（--last-change [HEAD]）" };
-    const headRef = args[1] ?? "origin/development";
-    let sha: string;
-    try {
-      sha = git(["log", "-1", "--format=%H", headRef, "--", ...spec]).trim();
-    } catch {
-      return { code: 2, out: [], err: `git log に失敗しました（${headRef}）` };
+    const spec = pathspec();
+    if (args[0] === "--last-change") {
+        if (args.length > 2) return { code: 2, out: [], err: "引数が多すぎます（--last-change [HEAD]）" };
+        const headRef = args[1] ?? "origin/development";
+        let sha: string;
+        try {
+            sha = git(["log", "-1", "--format=%H", headRef, "--", ...spec]).trim();
+        } catch {
+            return { code: 2, out: [], err: `git log に失敗しました（${headRef}）` };
+        }
+        return sha === "" ? { code: 1, out: [], err: "" } : { code: 0, out: [sha], err: "" };
     }
-    return sha === "" ? { code: 1, out: [], err: "" } : { code: 0, out: [sha], err: "" };
-  }
-  if ((args[0] ?? "").startsWith("-")) return { code: 2, out: [], err: `不明なオプションです: ${args[0]}（-h で使い方を表示します）` };
-  if (args.length > 2) return { code: 2, out: [], err: "引数が多すぎます（[BASE [HEAD]]）" };
-  const base = args[0] ?? "origin/main";
-  const head = args[1] ?? "origin/development";
-  let files: string;
-  try {
-    files = git(["diff", "--name-only", `${base}...${head}`, "--", ...spec]).trim();
-  } catch {
-    return { code: 2, out: [], err: `git diff に失敗しました（${base}...${head}）` };
-  }
-  return files === "" ? { code: 1, out: [], err: "" } : { code: 0, out: files.split("\n"), err: "" };
+    if ((args[0] ?? "").startsWith("-"))
+        return { code: 2, out: [], err: `不明なオプションです: ${args[0]}（-h で使い方を表示します）` };
+    if (args.length > 2) return { code: 2, out: [], err: "引数が多すぎます（[BASE [HEAD]]）" };
+    const base = args[0] ?? "origin/main";
+    const head = args[1] ?? "origin/development";
+    let files: string;
+    try {
+        files = git(["diff", "--name-only", `${base}...${head}`, "--", ...spec]).trim();
+    } catch {
+        return { code: 2, out: [], err: `git diff に失敗しました（${base}...${head}）` };
+    }
+    return files === "" ? { code: 1, out: [], err: "" } : { code: 0, out: files.split("\n"), err: "" };
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
-  if (args[0] === "--help" || args[0] === "-h") {
-    console.log("使い方: node tools/needs-e2e.ts [BASE [HEAD]] ／ --last-change [HEAD]（戻り値 0 = 必要・1 = 不要・2 = エラー）");
-    process.exit(0);
-  }
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  const git: Git = (a) => execFileSync("git", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  const r = needsE2e(args, git);
-  for (const l of r.out) console.log(l);
-  if (r.err !== "") console.error(r.err);
-  process.exit(r.code);
+    const args = process.argv.slice(2);
+    if (args[0] === "--help" || args[0] === "-h") {
+        console.log(
+            "使い方: node tools/needs-e2e.ts [BASE [HEAD]] ／ --last-change [HEAD]（戻り値 0 = 必要・1 = 不要・2 = エラー）",
+        );
+        process.exit(0);
+    }
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+    const git: Git = (a) =>
+        execFileSync("git", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const r = needsE2e(args, git);
+    for (const l of r.out) console.log(l);
+    if (r.err !== "") console.error(r.err);
+    process.exit(r.code);
 }

@@ -178,6 +178,9 @@ function runWithEvents(
  * 読むだけ（ファイルを書き換えない）。人が「画面で実行」を押したときだけ、同じコマンドを `--events` で動かす（自動では動かさない）。
  * 同じ依頼は、1 回だけ通知する（処理済みの記録は、VS Code の workspaceState）
  */
+/** この窓の中で、すでに通知を出した依頼（時刻）。重ねて出さない */
+const shownPending = new Set<string>();
+
 async function checkPending(context: vscode.ExtensionContext, channel: vscode.OutputChannel): Promise<void> {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const sft = pinnedSft();
@@ -191,9 +194,13 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
     const parsed = parsePending(text, Date.now());
     if ("ignore" in parsed) return;
     const request = parsed.pending;
-    if (context.workspaceState.get<string>("sftools.handledPending") === request.at) return;
-    await context.workspaceState.update("sftools.handledPending", request.at);
+    // 処理済み（人が「画面で実行」か「無視」を選んだもの）は、再読み込みのあとも出さない。選ばずに通知が消えただけなら、
+    // この窓の中では 1 回だけ（ファイルの変化が重なっても、重ねて出さない）。窓を開き直せば、期限（15 分）まで、もう一度出す
+    if (context.workspaceState.get<string>("sftools.handledPending") === request.at || shownPending.has(request.at))
+        return;
+    shownPending.add(request.at);
     const choice = await vscode.window.showWarningMessage(pendingText(request), "画面で実行", "無視");
+    if (choice !== undefined) await context.workspaceState.update("sftools.handledPending", request.at);
     if (choice !== "画面で実行") return;
     if (request.sub === "push") {
         // メッセージは、通知に全文を出したものだけを、一時のファイルに書いて渡す

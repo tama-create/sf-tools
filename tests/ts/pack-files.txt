@@ -23,6 +23,7 @@ dist/commands/index.js
 dist/commands/job.js
 dist/commands/launcher.js
 dist/commands/log.js
+dist/commands/menu.js
 dist/commands/metasync.js
 dist/commands/pr.js
 dist/commands/project.js

@@ -14,6 +14,7 @@ export const versionCommand: Command = {
     users: ["human", "ai", "actions"],
     exitCodes: [],
     questions: [],
+    readOnly: true,
     run: async (args, { output }) => {
         if (args.length > 0) {
             output.err(`[ERROR] 知らない引数: ${args.join(" ")}`);

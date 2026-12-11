@@ -30,6 +30,11 @@ export type Command = {
     users: readonly User[];
     /** 共通の 0・1・20・130 のほかに、意味のあるコード */
     exitCodes: readonly ExitCodeNote[];
+    /**
+     * 読み取りだけ（組織・Git・ファイルを何も変えず、確認も取らない）か。
+     * true のものだけが、VS Code の拡張機能が「開いたとき・表示の更新」で呼んでよい（設計: doc/design/rebuild-design.md 6.5）
+     */
+    readOnly?: boolean;
     /** AI 操作で答える、確認の質問の名前 */
     questions: readonly string[];
     /**

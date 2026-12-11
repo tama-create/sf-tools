@@ -38,8 +38,7 @@ export function typeOfPath(path: string): string | null {
 }
 
 export type CapabilityCheck =
-    | { level: "ok" }
-    | { level: "error" | "warning"; type: string; what: "リリース" | "削除"; note: string };
+    { level: "ok" } | { level: "error" | "warning"; type: string; what: "リリース" | "削除"; note: string };
 
 /**
  * 種類の可否の確認。deploy-target.txt（label が remove で始まらない）は release を、remove-target.txt は delete を見る。

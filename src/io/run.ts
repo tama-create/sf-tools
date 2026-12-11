@@ -67,7 +67,7 @@ function descendants(root: number): Promise<number[]> {
                 .split("\n")
                 .map((row) => row.trim().split(/\s+/).map(Number));
             const found: number[] = [];
-            for (let parents = [root]; parents.length > 0; ) {
+            for (let parents = [root]; parents.length > 0;) {
                 parents = rows
                     .filter(([, parent]) => parent !== undefined && parents.includes(parent))
                     .map(([pid]) => pid as number);

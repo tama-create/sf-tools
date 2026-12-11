@@ -40,7 +40,7 @@ export function lockIsStale(line: string, nowSec: number, alive: (pid: number) =
 export function folderLock(): LogPullDeps["lock"] {
     return {
         take: async (dir, tries) => {
-            for (let i = 0; ; ) {
+            for (let i = 0; ;) {
                 try {
                     mkdirSync(dirname(dir), { recursive: true }); // 新しいプロジェクトでは、logs/apex がまだない
                     mkdirSync(dir); // 作れたら自分のもの（すでにあれば失敗する）

@@ -4,5 +4,16 @@
     ".gitignore": true
   },
   "files.autoSave": "onFocusChange",
-  "OpenInHidemaruEditor.Path": "[\"/j${line}\", \"${file}\"]"
+  "OpenInHidemaruEditor.Path": "[\"/j${line}\", \"${file}\"]",
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[javascript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "prettier.requireConfig": true
 }

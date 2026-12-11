@@ -30,14 +30,16 @@
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check --error-on-warnings",
-    "format": "biome check --write",
+    "format": "prettier --write \"{src,tests,tools,bin,lib}/**/*.{ts,js}\" && biome check --write",
+    "format:check": "prettier --check \"{src,tests,tools,bin,lib}/**/*.{ts,js}\"",
     "test": "node --test --test-timeout=120000 \"tests/ts/**/*.test.ts\"",
-    "check": "npm run typecheck && npm run lint && npm run build && npm run test",
+    "check": "npm run typecheck && npm run format:check && npm run lint && npm run build && npm run test",
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
     "@types/node": "24.19.2",
+    "prettier": "3.10.2",
     "typescript": "7.0.2"
   },
   "publishConfig": {

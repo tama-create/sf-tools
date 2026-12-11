@@ -119,6 +119,8 @@ git checkout development && git pull origin main
 
 ### 2.2 基本
 
+- **整形は Prettier が正本**（4 スペース・行幅 120・ダブルクォート。`.prettierrc.json`）。`npm run format:check` が `npm run check` に入る。Biome は lint だけ（整形は止めてある）。VS Code は `.vscode/settings.json` で、保存時に Prettier が動く（拡張 `esbenp.prettier-vscode`）。Prettier が変える書き方（独自の整列・折り返し）は書かない
+
 - すべてのテキストは UTF-8 / LF（Windows で新規ファイルを作ったら改行を確認する）
 - **クロスプラットフォーム**: Windows（`.cmd` の起動・パスの区切り・長いパス・EPERM）と macOS / Linux で同じように動くこと。CI の 3 OS が確認する
 - 終了コードは `src/core/shared/exit-codes.ts`（例: 20 = AI 操作の確認待ち）。致命的なエラーのメッセージには、復旧の案内を含めない（2 次災害を防ぐ）
@@ -145,6 +147,7 @@ git checkout development && git pull origin main
 npm test                          # 全テスト（tests/ts。外は偽物）
 node --test tests/ts/<名前>.test.ts
 npm run lint                      # biome（CI は --error-on-warnings）
+npm run format                    # 整形（Prettier。.prettierrc.json が正本）。手で直したあとは VS Code の保存時の整形（Prettier 拡張）でよい
 npx tsc -p tsconfig.json
 node tests/e2e/run.ts             # 実環境の通し検証（通常のテストには含まれない。rr の中は Actions の e2e.yml）
 node tests/e2e/scenario.ts --list # 残したリポジトリに、シナリオを名前で選んで実行

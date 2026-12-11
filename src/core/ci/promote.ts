@@ -36,9 +36,7 @@ export type RunInfo = {
 
 /** 印を探した結果。unknown = 判断できない（呼ぶ側が R0 として止める） */
 export type MarkSelection =
-    | { kind: "none"; warning?: string }
-    | { kind: "unknown"; reason: string }
-    | { kind: "check"; runId: string };
+    { kind: "none"; warning?: string } | { kind: "unknown"; reason: string } | { kind: "check"; runId: string };
 
 /**
  * あるコミットの statuses から、段階 tier の印を選ぶ。一番新しい状態（作成日時。ISO 8601 の並べ替え）だけを見る

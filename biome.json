@@ -1,7 +1,7 @@
 {
     "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
     "files": { "includes": ["src/**", "tests/ts/**", "tools/**", "tests/e2e/**/*.ts", "bin/sft.js"] },
-    "formatter": { "indentStyle": "space", "indentWidth": 4, "lineWidth": 120 },
+    "formatter": { "enabled": false },
     "linter": {
         "rules": {
             "preset": "recommended",

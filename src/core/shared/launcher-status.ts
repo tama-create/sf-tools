@@ -110,7 +110,7 @@ export function apexlogState(text: string | null): string {
     return text === null ? "" : (keyValues(text).get("STATE") ?? "");
 }
 
-/** デバッグログの状態の短い表示（doc/sf-log-design.md 5.4）。知らない STATE・ファイルがないときは、何も出さない */
+/** デバッグログの状態の短い表示（doc/design/sf-log-design.md 5.4）。知らない STATE・ファイルがないときは、何も出さない */
 export function apexlogSummary(text: string | null, paint: Paint): { text: string; warn: string } {
     if (text === null) return { text: "", warn: "" };
     const kv = keyValues(text);

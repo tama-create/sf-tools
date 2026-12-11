@@ -1,4 +1,4 @@
-// テスト用の偽物の道具の箱（doc/rebuild-design.md 7.2）: コマンドの応答を決めて、画面・ファイル・呼び出しを集める
+// テスト用の偽物の道具の箱（doc/design/rebuild-design.md 7.2）: コマンドの応答を決めて、画面・ファイル・呼び出しを集める
 import type { RunOptions, RunResult, Toolbox } from "../../src/core/shared/toolbox.ts";
 
 export type Call = { command: string; args: readonly string[]; options: RunOptions | undefined };

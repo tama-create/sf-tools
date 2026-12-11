@@ -27,7 +27,7 @@ name: e2e（実環境の通し検証）
 #     手元の sf-tools が development のまま main を選んだときは、sf-project の「ブランチ違い」の確認に Y と答える。
 #   ・動かす版は、--ref で指定したブランチの e2e.yml（手動の実行は、既定のブランチ（main）に e2e.yml があれば、どのブランチでも起動できる）。
 #
-# 【必要な設定】（リポジトリの Settings → Environments → e2e。doc/integration-test-plan.md 12.5）
+# 【必要な設定】（リポジトリの Settings → Environments → e2e。doc/design/integration-test-plan.md 12.5）
 #   ・Environment `e2e`（Deployment branches は、development と main だけ）
 #   ・Secrets（e2e の Environment に登録。値は、ログで伏せられる。sf-tools は公開リポジトリのため、すべて Secrets にする）
 #       E2E_GH_TOKEN         テスト用の組織の管理者の Classic PAT（スコープ: repo / workflow / admin:org / delete_repo）。gh が使う

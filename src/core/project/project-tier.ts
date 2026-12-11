@@ -1,5 +1,5 @@
 // sft project add-tier <staging|develop>・remove-tier <staging|develop> [--purge-secrets]: 段階を増やす・外す（管理者向け。
-// phases/init/add_tier.sh・remove_tier.sh の移し先。設計は doc/tier-scaling-design.md）。
+// phases/init/add_tier.sh・remove_tier.sh の移し先。設計は doc/design/tier-scaling-design.md）。
 // 共通: 確かめは、書き換える版（origin/main の sf-tools/config/branches.txt）で行う（作業ツリー（admin など）の版は食い違うことがある）。
 // main へは直接 push しない（作業用ブランチ system-<add|remove>-tier-<段階>-<YYYYMMDDHHMMSS> を origin/main から作り、PR にする）。
 // 終わったら、実行前のブランチ（管理者用のクローンでは admin）に戻る。途中の失敗で残ったもの（ブランチ・組織のアプリ・Secrets）は、自動では戻さない。

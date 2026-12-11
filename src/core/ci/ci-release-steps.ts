@@ -70,7 +70,7 @@ export async function runReleaseRun(box: Toolbox, deps: ReleaseDeps): Promise<nu
 
 /**
  * 「リリースの印を付ける」: PR の先端のコミットに、commit status（context sf-tools/released-<段階>）を付ける。
- * 次の段階の一方通行の確認（R1）が、この印を見る（doc/one-way-promotion-design.md 3.1）。付けられなければ 3 回まで試し、だめなら失敗にする。
+ * 次の段階の一方通行の確認（R1）が、この印を見る（doc/design/one-way-promotion-design.md 3.1）。付けられなければ 3 回まで試し、だめなら失敗にする。
  *   - 通常: リリースが成功したあとに呼ぶ。失敗は、組織には出ているが印がない状態（次の段階が R1 で止まる側に倒れる）。やり直しは「Re-run jobs」
  *   - MARK_ONLY=true: デプロイ対象がなく、版・ワークフローだけを変える PR。組織へは何も出していない。呼ぶ前に、wf-release が R0〜R3 を確かめる
  *     （確かめずに付けると、前の段階を通っていない PR に、印を与えてしまう）

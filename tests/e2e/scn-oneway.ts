@@ -1,5 +1,5 @@
 // tests/e2e/scn-oneway.ts - e2e のシナリオ: one-way（一方通行のリリースの決まり）
-// tests/e2e/scenario.sh の scn_one_way の移し先（段階 6 の C。doc/stage6-plan.md。設計は doc/one-way-promotion-design.md 7 章）。
+// tests/e2e/scenario.sh の scn_one_way の移し先（段階 6 の C。doc/stage6-plan.md。設計は doc/design/one-way-promotion-design.md 7 章）。
 // 2 段階以上のリポジトリで動かす。P = いちばん下の有効な段階（2 段階なら staging・3 段階なら develop）、N = その次の段階（2 段階なら main・3 段階なら staging）。
 //   1. 開発のブランチ（e2e-ow-時刻。main から作る）に Hello World を置き、P へ PR → wf-validate が成功 → マージ → wf-release が成功し、
 //      PR の先端のコミットに、リリースの印（sf-tools/released-P。github-actions[bot]）が付く。P の組織にだけ、クラスができる

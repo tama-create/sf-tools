@@ -90,7 +90,7 @@ export class E2eRepo {
 
     /**
      * コミットに、リリースの印（commit status の context sf-tools/released-<段階>。wf-release が、組織へのリリースの成功後に付ける）があるか。
-     * 同じ context の一番新しい状態が success で、付けたのが github-actions[bot] のときだけ、あるとみなす（doc/one-way-promotion-design.md 3.1）。
+     * 同じ context の一番新しい状態が success で、付けたのが github-actions[bot] のときだけ、あるとみなす（doc/design/one-way-promotion-design.md 3.1）。
      * 取得に失敗したときも false
      */
     async releaseMarkOk(sha: string, tier: string): Promise<boolean> {

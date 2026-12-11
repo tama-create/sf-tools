@@ -47,7 +47,7 @@ export async function addTierCheck(h: HelloEnv): Promise<void> {
         "add-tier: main へ、直接 push していない（PR を作るだけ）",
         async () => (await state.branchSha("main")) === mainBefore && mainBefore !== "",
     );
-    // 管理者と同じく、PR をマージする（段階は、main の branches.txt に入って、はじめて有効になる。doc/tier-scaling-design.md 3.2）。
+    // 管理者と同じく、PR をマージする（段階は、main の branches.txt に入って、はじめて有効になる。doc/design/tier-scaling-design.md 3.2）。
     //   マージしないと、staging は無効のまま（検証・リリースが止まる）。--no-actions のときは、ワークフローの完了を待てないため、マージしない
     if (opts.noActions) {
         rc.log("INFO", "  add-tier: PR のマージを省略しました（--no-actions）。");

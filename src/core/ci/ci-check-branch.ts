@@ -1,5 +1,5 @@
 // sft ci check-branch: wf-validate の「対象ファイル確認」ジョブの中身。templates/.github/workflows/wf-validate.yml の
-// 該当ステップ（tier-switch v1 と、デプロイ対象ファイルの確認）の移し先（doc/rebuild-design.md 4.6・11.2 の段階 2）。
+// 該当ステップ（tier-switch v1 と、デプロイ対象ファイルの確認）の移し先（doc/design/rebuild-design.md 4.6・11.2 の段階 2）。
 // 入力は環境変数 HEAD_REF（PR の元のブランチ）・BASE_REF（マージ先）。結果は GITHUB_OUTPUT に skip=true|false で書く。
 // wf-release の「リリース対象確認」も、同じ手順を使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
 // （と GH_TOKEN）があれば、対象が空で skip=true のとき、PR が変えるファイルに版・ワークフロー（sf-tools/package.json・
@@ -108,7 +108,7 @@ export async function runCheckBranch(box: Toolbox): Promise<number> {
         box.output.err("[ERROR] HEAD_REF（PR の元のブランチ）が空です。");
         return 1;
     }
-    // 段階の判定（doc/tier-scaling-design.md 3.4）: マージ先から、検証に使う段階を決める。
+    // 段階の判定（doc/design/tier-scaling-design.md 3.4）: マージ先から、検証に使う段階を決める。
     //   main → 判定しない（main を取得する通信の失敗で、main への PR の必須チェックを止めないため）
     //   staging → staging の段階 / それ以外 → develop の段階。段階として無効なら skip=true
     if (base !== "main") {

@@ -89,6 +89,7 @@ git checkout development && git pull origin main
 | `site/` | 人間向けの詳細（使い方・管理者・リファレンス） |
 | `doc/doc-style.md` | 文書の 3 階層の決まり（コードの冒頭コメント → 技術者向け → 一般向け。情報は上から下へ） |
 | `doc/ai-dev-loop.md` | force-* で開発を手伝う AI 向けの手順書 |
+| `doc/design/` | 設計書（作った時点の考え方と理由。実際の仕様の正本は `src/` の冒頭コメント。一方通行・段階の増減・AI 操作・再構築の設計など） |
 | `doc/stage6-plan.md` | TS 版への切り替えの記録と残り |
 
 ### 1.7 Mac と Windows を切り替えて開発する

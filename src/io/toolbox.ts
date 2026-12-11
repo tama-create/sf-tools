@@ -1,4 +1,4 @@
-// 本物の道具の箱（doc/rebuild-design.md 7.2）
+// 本物の道具の箱（doc/design/rebuild-design.md 7.2）
 import {
     appendFileSync,
     existsSync,

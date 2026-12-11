@@ -3,7 +3,7 @@
 //      gh の認証（gh auth status が失敗したら止める。シェル版は gh auth login を動かしていたが、対話が要るため、ここでは案内して止める）
 //   2. プロジェクトの確認: リポジトリ・クローン先の確認 → sf-tools の版（配布版 main / 開発版 development。GitHub Actions が使う
 //      sf-tools のブランチ）→ 状態ファイルを作り直す（GITHUB_OWNER・PROJECT_NAME・REPO_NAME・REPO_FULL_NAME・REPO_DIR・ENV_TYPE・
-//      SF_TOOLS_BRANCH）。シェル版の ~/sf-tools の最新化（git pull）は、しない（版の固定: doc/rebuild-design.md 2.4.2）
+//      SF_TOOLS_BRANCH）。シェル版の ~/sf-tools の最新化（git pull）は、しない（版の固定: doc/design/rebuild-design.md 2.4.2）
 //   3. リポジトリの作成: gh repo view → なければ gh repo create --private。クローン（あれば origin を確かめ、main にして pull --ff-only）。
 //      雛形（templates/）を全部コピー（同名は上書き）→ gitignore.template → .gitignore・sfdx-project.json の __REPO_NAME__ を置き換える
 //   4. 設定ファイルの作成（シェル版は sf-refresh.sh の初期化モード）: sf-tools/package.json（自分の版の固定）と package-lock.json（npm install --package-lock-only。

@@ -1,5 +1,5 @@
 // sft ci release / sft release: ターゲットファイルから、組織へ検証（既定）またはリリースする。シェル版の bin/sf-release.sh の移し先
-// （doc/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。
+// （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。
 //
 // 【使い方】 release [--validate|--dry-run] [-r|--release] [-n|--no-open] [-f|--force] [-t|--target ALIAS] [-j|--json] [-v]
 //   既定は検証モード（sf project deploy start --dry-run）。-r で、実際に組織へ反映する。

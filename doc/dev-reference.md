@@ -39,7 +39,7 @@
 | `update-cli` | `update-cli.ts` |
 | `ci <手順>`（ワークフロー専用） | `ci-*.ts`・`promote-check.ts`・`promote.ts` |
 
-`ci` の引数と終了コードは、版をまたいで変えません（古い雛形のワークフローが呼ぶため。`doc/rebuild-design.md` 4.7）。
+`ci` の引数と終了コードは、版をまたいで変えません（古い雛形のワークフローが呼ぶため。`doc/design/rebuild-design.md` 4.7）。
 
 ## 3. 共通の仕組み
 
@@ -50,7 +50,7 @@
 | 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
 | 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`ui/keys.ts` |
-| AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。正本は `doc/ai-operation-design.md`） |
+| AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。正本は `doc/design/ai-operation-design.md`） |
 | 版の固定と引き継ぎ | `delegate.ts`・`io/pinned-project.ts`（`SFT_DELEGATED`） |
 | 版の知らせ | `new-version.ts`・`cli-update-notice.ts`（`SFT_NO_UPDATE_CHECK=1` で省く） |
 
@@ -59,7 +59,7 @@
 - 本物の GitHub Actions（`org.ts` の `isRealGithubActions`。`GITHUB_ACTIONS=true` だけでは認めない）の外では、予約名（`prod`・`staging`・`develop`・`main`。`branches.ts` の `RESERVED_ORG_ALIASES`）への検証・リリースを中断する。
 - 名前を変えた本番も止めるため、組織の種類も確かめる。本番と、種類を確認できない組織は中断する。
 - `deploy`・`log` も同じ拒否をする。確認の質問より**前**に拒否する。
-- 一方通行のリリースの規則の正本は `doc/one-way-promotion-design.md`（判定は `promote.ts`）。
+- 一方通行のリリースの規則の正本は `doc/design/one-way-promotion-design.md`（判定は `promote.ts`）。
 - 管理者向けのコマンドは、警告と確認（Y/N/q）を出してから進む（`CLAUDE.md` 2.4）。
 
 ## 5. テスト

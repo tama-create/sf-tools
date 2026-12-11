@@ -1,5 +1,5 @@
 // 一方通行のリリース（develop → staging → main）の確認の、判定の部分。シェル版の bin/sf-promote-check.sh の移し先
-// （doc/rebuild-design.md 11.2 の段階 2。規則の正本は doc/one-way-promotion-design.md 3.2）。
+// （doc/design/rebuild-design.md 11.2 の段階 2。規則の正本は doc/design/one-way-promotion-design.md 3.2）。
 // この部品は、GitHub・git から集めた事実を受け取って判定するだけ（読み取りのみ・外と話さない）。
 // 集める側（gh・git worktree・manifest_build）は、`sft ci promote-check` の側で、道具の箱を通して行う。
 // 規則: R0 前提（満たさなければ 2 = 判断できない）/ R1 順序 / R2 積み重ね / R3 環境ブランチ
@@ -181,7 +181,7 @@ export type PromoteResult = {
     error: string;
 };
 
-/** --json の 1 行（キーの名前と並びは、シェル版と同じ。凍結: doc/rebuild-design.md 4.7 の「yml から呼ぶ引数と終了コード」） */
+/** --json の 1 行（キーの名前と並びは、シェル版と同じ。凍結: doc/design/rebuild-design.md 4.7 の「yml から呼ぶ引数と終了コード」） */
 export function promoteJson(r: PromoteResult): string {
     return JSON.stringify({
         mode: r.mode,
@@ -201,7 +201,7 @@ export function promoteJson(r: PromoteResult): string {
 /**
  * sf-tools の版（sf-tools/package.json・package-lock.json）と、ワークフロー（.github/workflows/）のパスか。
  * これらを変える PR は、リリースの対象が空でも、前の段階を通った印を求める（版の更新の PR が、develop を飛ばして main に入らないように。
- * doc/rebuild-design.md 4.3）。sf-tools/config/ は含めない（branches.txt は main のものが唯一のスイッチで、段階を足す・外す PR が成り立たなくなるため）
+ * doc/design/rebuild-design.md 4.3）。sf-tools/config/ は含めない（branches.txt は main のものが唯一のスイッチで、段階を足す・外す PR が成り立たなくなるため）
  */
 export function isToolingPath(path: string): boolean {
     return (

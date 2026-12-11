@@ -1,5 +1,5 @@
 // ターゲットファイル（deploy-target.txt / remove-target.txt）の構文チェック。シェル版の bin/sf-check.sh の移し先
-// （doc/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。release・push・フック・ランチャーが呼ぶ。
+// （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。release・push・フック・ランチャーが呼ぶ。
 // 外との出入りは、渡された道具の箱だけ（7.2）。作業ディレクトリは、プロジェクトのルート
 //
 // 【処理】

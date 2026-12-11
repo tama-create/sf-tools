@@ -1,9 +1,9 @@
 # ==============================================================================
-# wf-metasync.yml - Salesforce メタデータ自動同期（sft 版。doc/rebuild-design.md 4.6）
+# wf-metasync.yml - Salesforce メタデータ自動同期（sft 版。doc/design/rebuild-design.md 4.6）
 # ==============================================================================
 # main の Salesforce 組織（エイリアス prod）の最新のメタデータを取得し、変更があれば、Git の main ブランチにコミットして push する
 # （Salesforce 組織の内容を正とする）。main の変更は、staging・develop のブランチへは伝播しない（一方通行の原則。
-# doc/one-way-promotion-design.md 3.7）。Actions の画面での名前は「[metasync] メタ同期」（最上位の name:）。
+# doc/design/one-way-promotion-design.md 3.7）。Actions の画面での名前は「[metasync] メタ同期」（最上位の name:）。
 # sf-tools は、force-* の sf-tools/package.json の版を npm で入れる。ログインは `sft ci select-org`・`sft ci login`、
 # 同期は `sft metasync`。
 #

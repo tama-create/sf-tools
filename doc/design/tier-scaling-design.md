@@ -4,8 +4,8 @@
 
 > **ステータス: 実装済み（2026-11-22。development へ未反映・rr 待ち）。** 設計の正本は本書、処理の流れの正本は各スクリプトの冒頭コメント（`phases/init/remove_tier.sh`・`add_tier.sh`・`status.sh`・`lib/project.sh` の `get_tier_list`・3 つの workflow）。
 > 目的: `sf-tools/config/branches.txt` を、段階（main / staging / develop）の**唯一のスイッチ**にする。行を足せば段階が動き、消せば止まる。減らすための `sf-project.sh --remove-tier` を作る（足すための `--add-tier` は既存）。
-> きっかけ: TAMAさんが、検証環境（force-test-win・force-test-mac）を 3 段階から 2 段階にして、develop の組織を開発用（AI の開発サイクル。`doc/sf-log-design.md`）に回したい。セットアップのやり直しなしに、増やしたり減らしたりできる設計にしたい。
-> **2026-11-26 追記（一方通行のリリース）:** 下りの伝播（`wf-propagate.yml` と、`sf-metasync.sh` の手順 12。main の変更を staging・develop のブランチへ流す）は**廃止した**。本書の伝播の記述は、当時の設計の記録として残す。今の決まりは `doc/one-way-promotion-design.md`（develop → staging → main に同じコミットのまま上げる・リリースの印・R0〜R3）。
+> きっかけ: TAMAさんが、検証環境（force-test-win・force-test-mac）を 3 段階から 2 段階にして、develop の組織を開発用（AI の開発サイクル。`doc/design/sf-log-design.md`）に回したい。セットアップのやり直しなしに、増やしたり減らしたりできる設計にしたい。
+> **2026-11-26 追記（一方通行のリリース）:** 下りの伝播（`wf-propagate.yml` と、`sf-metasync.sh` の手順 12。main の変更を staging・develop のブランチへ流す）は**廃止した**。本書の伝播の記述は、当時の設計の記録として残す。今の決まりは `doc/design/one-way-promotion-design.md`（develop → staging → main に同じコミットのまま上げる・リリースの印・R0〜R3）。
 
 ## 1. 現状の問題
 
@@ -288,7 +288,7 @@ cd {作業フォルダ}/admin/force-XXXX
 
 2 つのリポジトリは、**同じ 3 つの組織を共有している**（GitHub の Variables で確認。develop の組織 ID は、どちらも `00Dfj00000LLyi2EAD`（TAMA_DEVELOP））。
 
-**2026-11-22 の決定（TAMAさん。案 1）**: TAMA_DEVELOP は、CI と e2e に残す。force-test-win・force-test-mac は 3 段階のまま。開発用（`doc/sf-log-design.md`）には、新しい Developer Edition を用意する（TAMAさんが申し込む）。エイリアスは `develop` 以外（例: `tama-dev`）。
+**2026-11-22 の決定（TAMAさん。案 1）**: TAMA_DEVELOP は、CI と e2e に残す。force-test-win・force-test-mac は 3 段階のまま。開発用（`doc/design/sf-log-design.md`）には、新しい Developer Edition を用意する（TAMAさんが申し込む）。エイリアスは `develop` 以外（例: `tama-dev`）。
 
 本書の機能は、それとは別に作る（段階を増やしたり減らしたりできるようにする）。force-test-win・force-test-mac には、workflow の更新（`sf-update-workflows.sh`）だけを入れる（3 段階のままで、動きは変わらない）。段階を外す動作の確かめは、9 章のテストと e2e で行う。
 

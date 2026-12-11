@@ -1,4 +1,4 @@
-// 実機の端末で、キー入力を確かめる手動の確認（doc/rebuild-design.md 6.2・15 章の 2）。自動のテストには入れない。
+// 実機の端末で、キー入力を確かめる手動の確認（doc/design/rebuild-design.md 6.2・15 章の 2）。自動のテストには入れない。
 // 使い方（sf-tools のフォルダで）: node tests/ts/manual/key-check.ts
 //   案内の順にキーを押す。本物の src/io/keys.ts を使う。最後に「結果:」の行が出る
 import { CTRL_C, terminalInput } from "../../../src/io/keys.ts";

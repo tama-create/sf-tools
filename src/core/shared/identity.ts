@@ -1,5 +1,5 @@
 // プロジェクトの特定のうち、判定だけの部分（GitHub の URL の読み取り・プロジェクト名の正規化）。
-// シェル版の lib/identity.sh の parse_github_remote・normalize_project_name の移し先（doc/rebuild-design.md 11.2 の段階 1）。
+// シェル版の lib/identity.sh の parse_github_remote・normalize_project_name の移し先（doc/design/rebuild-design.md 11.2 の段階 1）。
 // git・gh を呼ぶ部分は、道具の箱を使うので、あとで別のモジュールに足す
 
 export type GithubRepo = { owner: string; repo: string };

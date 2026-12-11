@@ -1,4 +1,4 @@
-// 受け渡しのテスト（src/core/shared/delegate.ts・src/io/pinned-project.ts・src/launch.ts。doc/rebuild-design.md 4.2）。
+// 受け渡しのテスト（src/core/shared/delegate.ts・src/io/pinned-project.ts・src/launch.ts。doc/design/rebuild-design.md 4.2）。
 // 後ろの「本物の起動」は、組み立てた結果を偽の「中の版」としてプロジェクトに置き、本物の Node で動かす（先に npm run build が要る）
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";

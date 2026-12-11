@@ -374,7 +374,7 @@
 - 保存は `org_save`（`lib/org.sh`）。組織の情報を読み取れたとき（組織 ID があるとき）だけ保存する。共通の関数は、`lib/org.sh`（ログイン先の選択・種類の読み取り・ガード・保存）にまとめた。`sf-project.sh`・`--reconnect`・`--add-tier` は、`phases/init/init-common.sh` の `register_jwt_secret_eca` を通して使う。`sf-update-secret.sh` は、`lib/org.sh` を直接使う（ログイン先の選択・`org_jwt_test`・`org_guard`・`org_save`）。`sf-start.sh` は、ログイン先の選択だけを使う。`--status` は、Variables を読むだけ。
 
 - **用語**: 「ログイン入口」（`login.salesforce.com` など。組織そのものの URL ではない）と、「組織固有の URL」（My Domain）を、区別して書く。
-- **種類の読み取り**: ログイン後に、`sf data query` で、`Organization`（`Id`・`Name`・`IsSandbox`・`OrganizationType`・`TrialExpirationDate`）を取得する。**取得できない・矛盾する場合は、「判定不能」と表示し、推測しない。main 以外には、接続しない**（main は、続行する）。項目名・値は、実機の応答を記録してから、仕様にする（Q10）。（実装済み: `org_read_info` → `org_kind`。判定の順は `lib/org.sh` の冒頭コメント・`doc/jwt-auth-spec.md`）
+- **種類の読み取り**: ログイン後に、`sf data query` で、`Organization`（`Id`・`Name`・`IsSandbox`・`OrganizationType`・`TrialExpirationDate`）を取得する。**取得できない・矛盾する場合は、「判定不能」と表示し、推測しない。main 以外には、接続しない**（main は、続行する）。項目名・値は、実機の応答を記録してから、仕様にする（Q10）。（実装済み: `org_read_info` → `org_kind`。判定の順は `lib/org.sh` の冒頭コメント・`doc/design/jwt-auth-spec.md`）
 - **取り違えの防止**: 段階ごとに、**組織 ID を必須の状態**として保存する。`--status` と `--reconnect` は、組織 ID・組織名・ユーザー・ログイン入口・最終確認日時を表示する。（**一部実装**: 組織 ID は、読み取れたときだけ保存し、必須にはしていない（main は、判定不能でも接続する）。`--status` は、上の項目をすべて表示する。`--reconnect` の「いまの接続」は、最終確認日時を出さない）
 - **同じ組織を、複数の段階に使う**: 禁止はしない。**強い警告**を出す（デプロイが、同じ組織の中で、循環するため）。`--status` で、重複を明示する。（**一部実装**: `--status` の警告だけ。接続するときの警告は、未実装）
 - **スクラッチ組織**: 対象外（寿命のある、別の仕組みのため）。Trial は、期限が近い・切れたとき、`--status` で警告する。（Trial の期限の警告は、**未実装**。期限を保存していない）

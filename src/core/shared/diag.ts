@@ -1,4 +1,4 @@
-// セットアップの状態の診断（sft project status・verify が使う）。シェル版の lib/diag.sh の移し先（doc/rebuild-design.md 11.2）。
+// セットアップの状態の診断（sft project status・verify が使う）。シェル版の lib/diag.sh の移し先（doc/design/rebuild-design.md 11.2）。
 // リポジトリのセットアップが、どこまで正しくできているかを、GitHub から読み取って、項目ごとに表示する。何も変更しない（読み取りのみ）。
 // 記号: ✓ できている / ✗ 不足（直し方を、すぐ下に出す。不足の数に数える）/ ！ 注意（数えない）/ ？ 確認できなかった（数えない）。
 // 確認する項目（「段階」は、渡したブランチ名。PROD / STG / DEV の接尾辞は main / staging / develop だけ）:

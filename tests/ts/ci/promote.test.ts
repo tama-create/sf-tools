@@ -1,4 +1,4 @@
-// src/core/ci/promote.ts のテスト（doc/one-way-promotion-design.md 3.2 の規則と、シェル版の sf-promote-check.sh の判定）
+// src/core/ci/promote.ts のテスト（doc/design/one-way-promotion-design.md 3.2 の規則と、シェル版の sf-promote-check.sh の判定）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

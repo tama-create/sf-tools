@@ -1,6 +1,6 @@
 # Salesforce Git 運用・CI/CD 基本戦略＆設計思想
 
-> **注記（2026-12-07・TypeScript 版への切り替え）:** 本書はシェル版の時代に書いた設計です。本文のコマンド名・ファイル名・テスト名は、シェル版のままで、シェルのファイルは削除しました。**実装の正本は `src/`（各ファイルの冒頭コメントに、移し元と今の仕様がある）**で、食い違うときはコードが正です。決まりと判断の理由は、引き続き参照します。ワークフローが sf-tools を clone して使う記述は古く、今はプロジェクトに固定した版を npm から入れます（`doc/rebuild-design.md` 4 章）。
+> **注記（2026-12-07・TypeScript 版への切り替え）:** 本書はシェル版の時代に書いた設計です。本文のコマンド名・ファイル名・テスト名は、シェル版のままで、シェルのファイルは削除しました。**実装の正本は `src/`（各ファイルの冒頭コメントに、移し元と今の仕様がある）**で、食い違うときはコードが正です。決まりと判断の理由は、引き続き参照します。ワークフローが sf-tools を clone して使う記述は古く、今はプロジェクトに固定した版を npm から入れます（`doc/design/rebuild-design.md` 4 章）。
 
 > **本ドキュメントの範囲:** 設計思想・判断理由・ワークフロー全体像。実装の詳細（ファイルパス・コマンド引数等）はコードを正とします。
 > 利用者向けの読み物（要点のみ）は、文書サイトの `site/design/cicd.html`。設計を変えたときは、両方を直すこと。
@@ -70,7 +70,7 @@ JOB-xxx ──→ main      （本番組織へリリース）
 
 ### 3.2 マージ順序チェック（一方通行。2026-11-26 から強制）
 
-開発物は、`branches.txt` の逆順（下位 → 上位）に、**同じコミットのまま**上げる（3 階層なら `develop → staging → main`）。staging で問題が出たら、staging では直さず、開発環境で直して develop から出し直す。**推奨ではなく、仕組みで強制する決まり**（設計: `doc/one-way-promotion-design.md`。判定の本体は `bin/sf-promote-check.sh` の 1 か所）。
+開発物は、`branches.txt` の逆順（下位 → 上位）に、**同じコミットのまま**上げる（3 階層なら `develop → staging → main`）。staging で問題が出たら、staging では直さず、開発環境で直して develop から出し直す。**推奨ではなく、仕組みで強制する決まり**（設計: `doc/design/one-way-promotion-design.md`。判定の本体は `bin/sf-promote-check.sh` の 1 か所）。
 
 - **リリースの印**: wf-release は、組織へのリリースが成功したとき、PR の先端のコミットに commit status `sf-tools/released-<段階>` を付ける（信じるのは、wf-release の成功した実行が付けたものだけ）
 - **R1 順序**: main / staging への PR で、wf-sequence が、PR の先端のコミットに 1 つ前の段階の印があるかを確かめる。なければ、ジョブ「順序チェック」を**失敗にする**（PR の会話欄に「⛔ 一方通行の決まりにより、この PR はマージできません」・Slack 通知）。警告だけにする扱い・Hotfix の例外は、なくした
@@ -166,13 +166,13 @@ templates/.github/workflows/  ─sf-project→   .github/workflows/
 └── wf-metasync.yml                        └── wf-metasync.yml
 ```
 
-**設計理由:** reusable workflow を通じた sf-tools リポジトリへの依存をなくし、各プロジェクトのワークフローが独立して動作する。WF を変更する場合は `sf-tools/templates/` を更新し、`sf-update-workflows.sh` で各プロジェクトへ反映する（管理者が手動で実行し、作業用ブランチ → PR で入れる。詳細は `doc/wf-distribution-strategy.md`）。
+**設計理由:** reusable workflow を通じた sf-tools リポジトリへの依存をなくし、各プロジェクトのワークフローが独立して動作する。WF を変更する場合は `sf-tools/templates/` を更新し、`sf-update-workflows.sh` で各プロジェクトへ反映する（管理者が手動で実行し、作業用ブランチ → PR で入れる。詳細は `doc/design/wf-distribution-strategy.md`）。
 
 ただし、wf-validate・wf-release・wf-metasync は、実行のたびに、公開リポジトリの sf-tools を Token なしで clone し（Variable `SF_TOOLS_BRANCH` のブランチ。未設定なら `main`）、`sf-release.sh`・`sf-metasync.sh` を使う。そのため、スクリプトの修正は、sf-tools の `main` へのマージで、全プロジェクトにすぐ届く。配布済みの `force-*` に自動で届かないのは、WF 自体の変更だけ。
 
 ### 4.2 ワークフロー一覧
 
-ファイル名・トリガーの正本は、各ワークフロー（`templates/.github/workflows/*.yml`）本体の冒頭コメント。ジョブ名・concurrency の一覧は `doc/wf-distribution-strategy.md` の 2.1。読み物としての一覧は、文書サイトの `site/admin/workflows.html`（本書より後に書かれた、利用者向けの説明）。
+ファイル名・トリガーの正本は、各ワークフロー（`templates/.github/workflows/*.yml`）本体の冒頭コメント。ジョブ名・concurrency の一覧は `doc/design/wf-distribution-strategy.md` の 2.1。読み物としての一覧は、文書サイトの `site/admin/workflows.html`（本書より後に書かれた、利用者向けの説明）。
 
 | ワークフロー（Actions の画面での名前） | 目的 | ブロック |
 | :--- | :--- | :--- |
@@ -232,7 +232,7 @@ main / staging への PR 時（opened / synchronize / reopened）にプロモー
 - 順序 OK → 正常終了（以前の ⛔ のコメントがあれば「✅ 問題ありません」に更新）
 - 判定は `sf-promote-check.sh --pr <番号> --only sequence --json`（PR の先端のコミットを `force-promote-check/` に取得して、その中で実行）
 
-**設計判断（2026-11-26 に変更）:** 順序は、開発者がランチャー（`sf-pr.sh`）を使う限り守られる。以前は、ランチャーを使わずに GitHub 上で直接 PR を作った場合に、**レビュアーが気づける**ことを目的に、警告だけにしていた（Hotfix を妨げないため）。前の段階を飛ばしたリリースで本番だけが失敗した事故（force-test-win・PR #18）から、仕組みで止める形に変えた（`doc/one-way-promotion-design.md`）。以下は、以前の判断の記録（判定は、PR を作った時点で行う。push だけでは、どの段階へ出すか分からないため）。警告のみにして、設定ファイルやチェックの失敗は、設けない（Free プランの Private リポジトリでは、GitHub がマージを止められず、失敗にしても、却下するのは、レビュアーであるため。緊急の Hotfix も、妨げない）。
+**設計判断（2026-11-26 に変更）:** 順序は、開発者がランチャー（`sf-pr.sh`）を使う限り守られる。以前は、ランチャーを使わずに GitHub 上で直接 PR を作った場合に、**レビュアーが気づける**ことを目的に、警告だけにしていた（Hotfix を妨げないため）。前の段階を飛ばしたリリースで本番だけが失敗した事故（force-test-win・PR #18）から、仕組みで止める形に変えた（`doc/design/one-way-promotion-design.md`）。以下は、以前の判断の記録（判定は、PR を作った時点で行う。push だけでは、どの段階へ出すか分からないため）。警告のみにして、設定ファイルやチェックの失敗は、設けない（Free プランの Private リポジトリでは、GitHub がマージを止められず、失敗にしても、却下するのは、レビュアーであるため。緊急の Hotfix も、妨げない）。
 
 **テスト:** `tests/test_wf-sequence.sh`（YAML の判定スクリプトを取り出して、実際の git リポジトリで、全パターンを実行する）。
 
@@ -250,11 +250,11 @@ PR が main / staging / develop にマージされたあとに、マージ先ブ
 7. 成功したら、PR の先端のコミットに、リリースの印（commit status `sf-tools/released-<段階>`）を付ける（3 回まで試し、だめならジョブを失敗にする。権限 `statuses: write`）
 8. 成否に関わらず **Slack へ結果を通知**（止めたときは「リリースを止めました」）
 
-同時実行の制御: マージ先のブランチごとに、1 つずつ動く（待機中のものも、すべて残す）。ジョブ名「リリース対象確認」は、必須チェックの「対象ファイル確認」と、わざと別の名前にしてある（同じコミットが次の段階の PR にも使われるため。`doc/wf-distribution-strategy.md` の 2.1）。
+同時実行の制御: マージ先のブランチごとに、1 つずつ動く（待機中のものも、すべて残す）。ジョブ名「リリース対象確認」は、必須チェックの「対象ファイル確認」と、わざと別の名前にしてある（同じコミットが次の段階の PR にも使われるため。`doc/design/wf-distribution-strategy.md` の 2.1）。
 
 ### 5.4 wf-propagate（下流ブランチ伝播。2026-11-26 に廃止）
 
-**廃止した**（雛形から消した。既存の force-* は `sf-update-workflows.sh --remove wf-propagate.yml` で消す）。サーバーで全員のブランチへ一斉にマージすると、作業中の手元と食い違い、コンフリクトを解けないため。main の最新は、開発者の PC で `sf-push.sh` が取り込む。環境のブランチは、PR で上がってくる開発のブランチだけで更新され、main とずれてよい（組織と中身の一致は、上りの PR の一方通行の決まりで守る。`doc/one-way-promotion-design.md` 3.7）。以下は、以前の動きの記録。
+**廃止した**（雛形から消した。既存の force-* は `sf-update-workflows.sh --remove wf-propagate.yml` で消す）。サーバーで全員のブランチへ一斉にマージすると、作業中の手元と食い違い、コンフリクトを解けないため。main の最新は、開発者の PC で `sf-push.sh` が取り込む。環境のブランチは、PR で上がってくる開発のブランチだけで更新され、main とずれてよい（組織と中身の一致は、上りの PR の一方通行の決まりで守る。`doc/design/one-way-promotion-design.md` 3.7）。以下は、以前の動きの記録。
 
 以前の動き: main への PR マージ後に、下位ブランチへ変更を自動伝播していた（手動の workflow_dispatch もあった。main で実行したときだけ伝播した）。
 
@@ -284,7 +284,7 @@ develop / staging で並行開発中の変更と main の変更が同じ箇所�
 3. 本番組織（エイリアス `prod`）に JWT Bearer Flow で認証（`SF_PRIVATE_KEY` / `SF_CONSUMER_KEY_PROD` / `SF_USERNAME_PROD` / `SF_INSTANCE_URL_PROD`）
 4. sf-tools をクローンして sf-metasync.sh を実行
 5. `git pull origin main --rebase` のあと、組織から一時プロジェクトへ取得する準備（`sfdx-project.json` の確認など）
-6. `sf-tools/config/metadata.txt` に定義されたメタデータタイプを、一時プロジェクトへ一括 retrieve（一時的なエラーは 1 回だけやり直す）→ `lib/metasync.js` で、main の「同期の対象のフォルダ」を、取得結果と同じにする（追加・変更・**削除**。削除には安全の守り S2〜S5 があり、当たったものは保留）。設計: `doc/sf-metasync-redesign.md`
+6. `sf-tools/config/metadata.txt` に定義されたメタデータタイプを、一時プロジェクトへ一括 retrieve（一時的なエラーは 1 回だけやり直す）→ `lib/metasync.js` で、main の「同期の対象のフォルダ」を、取得結果と同じにする（追加・変更・**削除**。削除には安全の守り S2〜S5 があり、当たったものは保留）。設計: `doc/design/sf-metasync-redesign.md`
 7. 変更がある場合: git commit → push（main へ直接 push。`--no-verify`）。staging・develop のブランチへは伝播しない（2026-11-26 にやめた）。削除の保留（S2〜S4）があるときは、これらを行ったあと終了コード 3（ジョブは失敗として表示される）
 8. 変更がない場合: 何もせず正常終了
 

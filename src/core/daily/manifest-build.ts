@@ -1,5 +1,5 @@
 // ターゲットファイル（deploy-target.txt / remove-target.txt）から、マニフェストを作る。シェル版の lib/manifest.sh
-// （manifest_parse_list・manifest_generate・manifest_build）の移し先（doc/rebuild-design.md 11.2 の段階 2）。
+// （manifest_parse_list・manifest_generate・manifest_build）の移し先（doc/design/rebuild-design.md 11.2 の段階 2）。
 // release（組織へ出す）と promote-check（一方通行の確認の R2）が共有する。sf は、渡された道具の箱だけで呼ぶ（7.2）。
 //
 // 【決まり】（シェル版から移したもの。動きは変えない）

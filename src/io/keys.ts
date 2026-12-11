@@ -1,4 +1,4 @@
-// キー入力（doc/rebuild-design.md 6.2）。
+// キー入力（doc/design/rebuild-design.md 6.2）。
 //   - 端末のとき: キー 1 つ（Enter は要らない）。↑ などは、まとまった 1 回分の文字になる
 //   - 端末でないとき（Node から端末に見えない端末・パイプ）: 打って Enter の 1 行を、1 回分にする
 //   - 1 行の入力（readLine）: 端末でも、Enter までの 1 行

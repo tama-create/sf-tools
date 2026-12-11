@@ -1,4 +1,4 @@
-// 全体で共通の終了コード（doc/rebuild-design.md 5.1）。
+// 全体で共通の終了コード（doc/design/rebuild-design.md 5.1）。
 // ほかの意味のあるコードは、コマンドごとに、サブコマンドの定義（command.ts の exitCodes）に書く
 export const EXIT = {
     /** 成功 */

@@ -301,7 +301,7 @@ export async function fetchRound(ctx: Ctx): Promise<"done" | "more" | "fail"> {
 }
 
 /**
- * 遅れて現れたログの拾い直し（doc/sf-log-design.md 8.3）。通常の取得が追いついた回に 1 回。しおりは動かさない。
+ * 遅れて現れたログの拾い直し（doc/design/sf-log-design.md 8.3）。通常の取得が追いついた回に 1 回。しおりは動かさない。
  * 戻り値: 知らせること（空なら、なし）。失敗しても、その回の取得は成功として扱う
  */
 export async function lateRecheck(ctx: Ctx): Promise<string> {

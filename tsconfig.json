@@ -1,5 +1,5 @@
 // 型の確認の設定（npm run typecheck）。src とテストの両方を確かめる。ファイルは出力しない。
-// 開発中は .ts をそのまま Node で動かし、公開は tsconfig.build.json で JavaScript にする（doc/rebuild-design.md 4.4・9 章）
+// 開発中は .ts をそのまま Node で動かし、公開は tsconfig.build.json で JavaScript にする（doc/design/rebuild-design.md 4.4・9 章）
 {
   "compilerOptions": {
     "target": "es2024",

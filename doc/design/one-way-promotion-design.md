@@ -160,7 +160,7 @@ sf-promote-check.sh --plan [--json]                                            #
 | `lib/project.sh` | `get_tier_list --strict` を足す（3.2 の表。`--strict` なしは今のまま） |
 | `phases/init/*`（add_tier・remove_tier・status・verify）・`lib/diag.sh` | 伝播への言及・確認を削除 |
 | `tests/`・`tests/e2e/`（run.sh・scenario.sh） | 7 章 |
-| 文書 | `doc/sf-cicd-strategy.md`・`doc/tier-scaling-design.md`・`doc/wf-distribution-strategy.md`・`doc/dev-reference.md`・`doc/sf-metasync-redesign.md`・文書サイト（`admin/workflows`・`design/cicd`・`reference/commands-auto`・`reference/structure`・`admin/setup`・`admin/maintenance`・`admin/troubleshooting`・`admin/verify`・`index`）。印を付け直す |
+| 文書 | `doc/design/sf-cicd-strategy.md`・`doc/design/tier-scaling-design.md`・`doc/design/wf-distribution-strategy.md`・`doc/dev-reference.md`・`doc/design/sf-metasync-redesign.md`・文書サイト（`admin/workflows`・`design/cicd`・`reference/commands-auto`・`reference/structure`・`admin/setup`・`admin/maintenance`・`admin/troubleshooting`・`admin/verify`・`index`）。印を付け直す |
 
 ## 5. 移行
 

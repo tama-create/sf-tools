@@ -70,7 +70,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         if (!box.files.exists(messageFile) || box.files.isDir(messageFile))
             return die(`-m のファイルを読めません: ${messageFile}`);
     } else if (box.env("SF_TOOLS_AI") === "1") {
-        // AI 操作: VS Code での入力はできない。取り込み・ステージの前に、確認待ちで止める（doc/ai-operation-design.md 4.5）
+        // AI 操作: VS Code での入力はできない。取り込み・ステージの前に、確認待ちで止める（doc/design/ai-operation-design.md 4.5）
         log(
             "ERROR",
             "[確認待ち] push.message: コミットのメッセージがありません（AI 操作では、-m <ファイル> で渡します）",

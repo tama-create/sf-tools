@@ -1,4 +1,4 @@
-// 公開物の検査（doc/rebuild-design.md 4.1・8 章・15 章の 11）:
+// 公開物の検査（doc/design/rebuild-design.md 4.1・8 章・15 章の 11）:
 //   1. npm pack に入るファイルが、決めた一覧（pack-files.txt）と完全に一致する。許したフォルダの中に紛れ込んだファイルも見つける。
 //      公開するファイルを足す・消すときは、pack-files.txt も直す。
 //   2. package.json の files に書いたフォルダの中で、Git が追跡しているファイルが、すべて npm pack に入る。

@@ -1,4 +1,4 @@
-// 静的な検査（doc/rebuild-design.md 3.3・3.4・8 章）
+// 静的な検査（doc/design/rebuild-design.md 3.3・3.4・8 章）
 //   - src/core/ は、Node 専用の機能や外のパッケージを読み込まない（Cloudflare でも動かせるようにする）
 //   - 外のコマンドの起動（node:child_process）は、src/io/ の中だけ
 //   - 同期の起動を使わない

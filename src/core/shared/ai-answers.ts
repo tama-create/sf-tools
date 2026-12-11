@@ -1,5 +1,5 @@
 // AI 操作（SF_TOOLS_AI=1）の、確認の答えの受け取りと、確認待ちの停止（lib/input.sh の _ai_answers_init・_ai_take_answer・need_answer の移し先。
-// 仕様の正本は doc/ai-operation-design.md の 4 章）。
+// 仕様の正本は doc/design/ai-operation-design.md の 4 章）。
 // SF_TOOLS_ANSWERS は「名前=y|n」の空白区切り。名前は <コマンド>.<質問>。形の誤り・同じ名前が 2 つ → 中断（推測で読まない）。
 // 自分のコマンドの先頭の名前（と update.）の答えだけを使い、1 回の実行で 1 回だけ使う。答えがない質問は、確認待ち（終了コード 20）で止まる
 import type { Toolbox } from "./toolbox.ts";

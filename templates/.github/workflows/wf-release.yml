@@ -1,5 +1,5 @@
 # ==============================================================================
-# wf-release.yml - Salesforce リリース（sft 版。doc/rebuild-design.md 4.6）
+# wf-release.yml - Salesforce リリース（sft 版。doc/design/rebuild-design.md 4.6）
 # ==============================================================================
 # PR が main / staging / develop にマージされたら、マージ先のブランチに対応する Salesforce 組織へ、sft release --release で
 # リリースし（組織に反映する）、リリースの印（commit status）を付け、結果を Slack に通知する。
@@ -11,7 +11,7 @@
 # 【起動の条件】
 #   - pull_request の closed で、マージ先が main / staging / develop のとき（マージせずに閉じた PR でも起動するが、
 #     リリースのジョブは、マージされたときだけ動く）
-#   - 手動の実行（workflow_dispatch）は、ない（PR を通らずに組織へ出せるため。doc/one-way-promotion-design.md 3.5）。
+#   - 手動の実行（workflow_dispatch）は、ない（PR を通らずに組織へ出せるため。doc/design/one-way-promotion-design.md 3.5）。
 #     失敗したリリースのやり直しは、その実行の「Re-run jobs」で行う（同じイベント・同じコミットのため、確認も同じく通る）
 #
 # 【ジョブ】

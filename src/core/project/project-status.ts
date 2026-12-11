@@ -7,7 +7,7 @@
 //   3. 段階ごとの接続先: Variables（SF_INSTANCE_URL_* / SF_USERNAME_* / SF_ORG_KIND_* / SF_ORG_ID_* / SF_ORG_NAME_* / SF_ORG_CHECKED_*）。
 //      URL もユーザーもない段階は「（未接続）」。同じ組織 ID が前の段階にあれば WARNING（循環）。
 //      保存された種類が本番で、main 以外なら ERROR（本番は main のみ: F8。終了コード 1）。どの段階にも接続がなければ WARNING
-//   4. 段階の切り替え（origin/main の branches.txt。doc/tier-scaling-design.md 7 章）: git fetch origin main（失敗は WARNING で省く）のあと、
+//   4. 段階の切り替え（origin/main の branches.txt。doc/design/tier-scaling-design.md 7 章）: git fetch origin main（失敗は WARNING で省く）のあと、
 //      有効な段階の表示・名前でない行の WARNING・staging のない develop は ERROR（終了コード 1）。
 //      無効の段階に、ブランチ・接続情報・その段階を対象にする Ruleset が残っていれば INFO。
 //      origin/main の workflow が段階の切り替えに対応していなければ WARNING（tierSwitchWfProblems）。

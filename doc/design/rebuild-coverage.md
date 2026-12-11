@@ -1,6 +1,6 @@
 # 引き継ぎの確認表（TypeScript 版への作り直し）
 
-> **本書の位置づけ:** `doc/rebuild-design.md` の 11.4 で決めた、機能ごとの「今のテストが確かめていること」「今の設計書の決まり」「新しいテスト」の対応表。段階を終える前に、漏れがないことを、ここで確かめる。
+> **本書の位置づけ:** `doc/design/rebuild-design.md` の 11.4 で決めた、機能ごとの「今のテストが確かめていること」「今の設計書の決まり」「新しいテスト」の対応表。段階を終える前に、漏れがないことを、ここで確かめる。
 > 新しい形で要らなくなる決まり（シェル特有のもの）は、その理由を書いて外す。
 
 ---
@@ -10,7 +10,7 @@
 | 項目 | 設計書の章 | 状態 | 担当の段階 |
 |---|---|---|---|
 | 終了コード | 5.1 | 共通の 0・1・20・130 は、`src/core/shared/exit-codes.ts` にある。コマンドごとの意味のあるコードは、コマンドを移すときに表にする | 段階 2 以降（コマンドごと） |
-| 確認の質問の名前 | 5.4 | 一覧は 3.5（`doc/ai-operation-design.md` 4.1 の名前と、移した先）。名前のない確認は、AI 操作では答えで進めない（確認待ち 20） | 済み（新しい確認を足すときに、3.5 に足す） |
+| 確認の質問の名前 | 5.4 | 一覧は 3.5（`doc/design/ai-operation-design.md` 4.1 の名前と、移した先）。名前のない確認は、AI 操作では答えで進めない（確認待ち 20） | 済み（新しい確認を足すときに、3.5 に足す） |
 | 環境変数と Actions の Variables | 2.2 | 一覧は 3.6（シェル版の `SF_*` の、引き継ぎ・新設・不要の分け）。段階 1 の部品は、環境変数を読まない（`SF_CHECK_IGNORE_CAPABILITY` は、呼ぶ側が `ignore` で渡す） | 済み（足すときに、3.6 に足す） |
 | ログの形 | 5.3 | 段階 0 で、`src/core/log/log-format.ts` に移し、テスト済み | 済み |
 | `sf-refresh` と `sf-project` の手順 | 2.4 | `sf-refresh` は `sft doctor` に移した（下の表）。`sf-project` は create・status・verify・reconnect・add-tier・remove-tier・upgrade を移した（upgrade の `--finish` の受け渡しは見送り: 5 章） | 段階 4・5 |
@@ -66,7 +66,7 @@
 | `config/metadata-dirs.txt` | `tests/test_metasync-js.sh`（`lib/metasync.js` が読む） | `parseMetadataDirs` | 同上 |
 | `config/changeset-types.txt` | `tests/test_sf-test-types.sh`（`--coverage`） | `parseTypeList` | 同上（337 種類） |
 
-- 表の中身（`config/*.txt`）は、そのまま使う（`doc/rebuild-design.md` 2.2）。`sf-test-types.sh --coverage` の突き合わせは、`admin test-types` を移す段階 5 で移す
+- 表の中身（`config/*.txt`）は、そのまま使う（`doc/design/rebuild-design.md` 2.2）。`sf-test-types.sh --coverage` の突き合わせは、`admin test-types` を移す段階 5 で移す
 - `SF_CHECK_IGNORE_CAPABILITY` の環境変数は、`checkCapability` の `ignore` で受ける。環境変数を読むのは、コマンドの側（段階 2 以降）
 
 ## 3. 段階 2（GitHub Actions で動くもの）の対応表

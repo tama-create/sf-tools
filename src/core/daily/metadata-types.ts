@@ -1,6 +1,6 @@
 // メタデータの種類の表。シェル版の config/metadata-capability.txt（bin/sf-check.sh の lookup_capability・type_of_path・
 // check_capability）・config/metadata-dirs.txt・config/changeset-types.txt の読み取りと検索の移し先
-// （doc/rebuild-design.md 11.2 の段階 1）。core は Node 専用の機能を使わないので、ファイルは読まず、中身の文字列を受け取る
+// （doc/design/rebuild-design.md 11.2 の段階 1）。core は Node 専用の機能を使わないので、ファイルは読まず、中身の文字列を受け取る
 
 /** 可否。ok = 確認できた / ng = 必ずできない / limited = 条件によってできない / unknown = 確認していない */
 export type Capability = "ok" | "ng" | "limited" | "unknown";

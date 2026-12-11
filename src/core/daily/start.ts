@@ -1,4 +1,4 @@
-// sft（引数なし・force-* の中）の起動の準備。bin/sf-start.sh の移し先（doc/rebuild-design.md 2 章: 「組織に接続し、手元の準備をして、ランチャーを開く」）。
+// sft（引数なし・force-* の中）の起動の準備。bin/sf-start.sh の移し先（doc/design/rebuild-design.md 2 章: 「組織に接続し、手元の準備をして、ランチャーを開く」）。
 //   1. 接続の確認: .sf/config.json があり、やり直しの指定（forceRelogin）がなければ、sf org display --json。エイリアスが取れ、組織 ID が
 //      00D で始まれば接続済み（ログインを省く）。connectedStatus が認証の期限切れ・取り消しなら、WARNING でログインし直す。
 //      sf の失敗・JSON でないときは、未接続として扱う。通信の失敗など、ほかの connectedStatus は接続済みとして進む

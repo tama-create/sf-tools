@@ -1,5 +1,5 @@
 // sft metasync: 組織のメタデータを、main ブランチへ同期する（シェル版の bin/sf-metasync.sh と phases/metasync/ の移し先。
-// doc/rebuild-design.md 11.2 の段階 2。仕様の正本は doc/sf-metasync-redesign.md）。
+// doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は doc/design/sf-metasync-redesign.md）。
 // 計画・反映・検知・指紋・秘密の検査の本体は、すでに Node の lib/metasync.js（そのまま引き継ぐ）。ここは、順序・Git・確認・終了コードを受け持つ。
 // 外との出入りは、道具の箱（git・sf・gh・curl・node・ファイル）と、渡された部品（一時フォルダ・確認・設定の場所）だけを通す。
 // 終了コード: 0 = 同期した・変更がなかった／ 1 = 中断／ 3 = 同期したが、削除の保留（S2・S3・S4）がある／

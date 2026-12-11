@@ -1,6 +1,6 @@
 # sf-tools の作り直しの仕様書（TypeScript・npm）
 
-> **ステータス: レビュー承認済み・決定済み（2026-11-29）。段階 0〜2 は完了（2026-12-05。進み具合・残りは `doc/rebuild-coverage.md`）。段階 3 以降は、コードは移し済みで、実機の確認と案内文の直しが残る。** 独立したエージェントのレビュー 4 回で承認された（16 章）。12 章の決めることは、2026-11-29 に TAMAさんが推奨どおりに決めた。15 章の未確認の事項は、段階 0 で解く条件とする。**2026-11-30 の追記（まだレビューしていない）:** VS Code の拡張機能と AI エージェントとの連携（6.5・6.6・段階 7・D18〜D20）と、ほかの道具から取り入れる候補（13 章）。sfdx-hardis（VS Code の画面と段階の上げ方を持つ無料の道具）と比べ、考え方（一方通行・削除を人が明示・版の固定）が違うため、自分で作る計画のままにした（比べた表は sf-private にある）。**2026-12-01:** sfdx-hardis を実際に試し、プラグインのソースの一部も読んで、この判断を変えないことを確かめた。1.4（強みと向く相手）と、6.5 の拡張機能の決まり 4 つを足した（まだレビューしていない）。段階 0 を始め、4 回目まで作った。5 回目（npm への公開と検証用のプロジェクト）の進め方を決めた（4.5 の「当面の進め方」。D21〜D23）。2026-12-01 の独立レビュー（TypeScript 版の段階 0 の 1〜4 回目と、承認後の追記）は、指摘を直して、5 回の確認で承認された（16 章の 5〜9 回目）。段階 0（11.2）の前に、TAMAさんが npm のアカウント（2 段階の認証つき）を作り、`@tama-create` の名前の範囲を取る（D1）
+> **ステータス: レビュー承認済み・決定済み（2026-11-29）。段階 0〜2 は完了（2026-12-05。進み具合・残りは `doc/design/rebuild-coverage.md`）。段階 3 以降は、コードは移し済みで、実機の確認と案内文の直しが残る。** 独立したエージェントのレビュー 4 回で承認された（16 章）。12 章の決めることは、2026-11-29 に TAMAさんが推奨どおりに決めた。15 章の未確認の事項は、段階 0 で解く条件とする。**2026-11-30 の追記（まだレビューしていない）:** VS Code の拡張機能と AI エージェントとの連携（6.5・6.6・段階 7・D18〜D20）と、ほかの道具から取り入れる候補（13 章）。sfdx-hardis（VS Code の画面と段階の上げ方を持つ無料の道具）と比べ、考え方（一方通行・削除を人が明示・版の固定）が違うため、自分で作る計画のままにした（比べた表は sf-private にある）。**2026-12-01:** sfdx-hardis を実際に試し、プラグインのソースの一部も読んで、この判断を変えないことを確かめた。1.4（強みと向く相手）と、6.5 の拡張機能の決まり 4 つを足した（まだレビューしていない）。段階 0 を始め、4 回目まで作った。5 回目（npm への公開と検証用のプロジェクト）の進め方を決めた（4.5 の「当面の進め方」。D21〜D23）。2026-12-01 の独立レビュー（TypeScript 版の段階 0 の 1〜4 回目と、承認後の追記）は、指摘を直して、5 回の確認で承認された（16 章の 5〜9 回目）。段階 0（11.2）の前に、TAMAさんが npm のアカウント（2 段階の認証つき）を作り、`@tama-create` の名前の範囲を取る（D1）
 > 経緯: 2026-11-28 の会話で決めた。Bash は遅く（特に Windows の Git Bash）、長いシェルスクリプトは人が読めず、引き継げない。公開前の今が、作り直すのにいちばん良い時期。今のものを残すことにはこだわらず、時間をかけても、いちばん良い形にする。TypeScript は、今後の Cloudflare での開発とも、方向が合う。
 > この文書は、同じ日に書いた「少しずつ TypeScript に移す」案（`doc/ts-migration-design.md`。コミットせずに破棄）を置き換える。
 
@@ -26,7 +26,7 @@
 
 ### 1.3 変えないこと（大原則）
 
-- **開発物は一方通行**（開発環境 → develop → staging → main に、同じものを順に上げる）。`doc/one-way-promotion-design.md` の規則（R0〜R3）を、そのまま引き継ぐ。**sf-tools の版の更新も、同じ道を通す**（4.3）
+- **開発物は一方通行**（開発環境 → develop → staging → main に、同じものを順に上げる）。`doc/design/one-way-promotion-design.md` の規則（R0〜R3）を、そのまま引き継ぐ。**sf-tools の版の更新も、同じ道を通す**（4.3）
 - **安全の守り**: 管理者向けの警告と確認・本番への操作の確認・削除の安全ガード（名前の形式・オーナーの一致）・秘密情報の検査。緩めない
 - **自動の失敗の通知・送信は作らない**（ログをもらい、同じ版で再現する運用）
 - **force-* は Windows と macOS が対象**（WSL は対象外）。Linux は GitHub Actions の上で動く
@@ -39,7 +39,7 @@
 |---|---|---|
 | 一方通行を仕組みで強制 | 同じコミットを、順に上げる。緊急の直しも例外にしない。前の段階を通っていないものは、組織への反映で止まる（GitHub の Ruleset が使えない組織では、PR のマージそのものは止められない） | 今のシェル版にある |
 | 危ない操作を止める | 手元から本番・共有の組織へ反映しない（通常の実行で。今のシェル版の拒否は、GitHub Actions で動いているという目印があると省かれる作りで、手元で目印を偽ると働かない）。削除は人が対象を指定する | 今のシェル版にある |
-| 確認で止まる | AI 操作（`SF_TOOLS_AI=1`）では、確認が要るところで止まる。**ただし、これは仕組みで破れない守りではない**: 答えが人のものかは、コマンドには確かめられない（AI も答えを渡せる）し、確認を省く指定も一部にある（呼び出し元で確認済みの印・`-y`・GitHub Actions の目印）。人に聞くこと・省く指定を勝手に使わないことは、AI の振る舞いの決まりで守る（`doc/ai-operation-design.md` 11.2） | 今のシェル版にある |
+| 確認で止まる | AI 操作（`SF_TOOLS_AI=1`）では、確認が要るところで止まる。**ただし、これは仕組みで破れない守りではない**: 答えが人のものかは、コマンドには確かめられない（AI も答えを渡せる）し、確認を省く指定も一部にある（呼び出し元で確認済みの印・`-y`・GitHub Actions の目印）。人に聞くこと・省く指定を勝手に使わないことは、AI の振る舞いの決まりで守る（`doc/design/ai-operation-design.md` 11.2） | 今のシェル版にある |
 | AI がログを読んで直せる | デバッグログを裏で自動で取り、AI に読ませる（**いちばん特徴になる点**） | 今のシェル版にある |
 | 最初の準備が自動 | GitHub・ブランチ・鍵・JWT の認証まで、`sf-project` が進める | 今のシェル版にある |
 | 版の固定・VS Code の画面・MCP・組織を変える「はい」は人だけ | 4.2・6.5・6.6・D20 | **まだない**（できるまで、強みに数えない） |
@@ -87,13 +87,13 @@
 
 | 約束 | 正本（今） | 新しい形 |
 |---|---|---|
-| 一方通行のリリース | `doc/one-way-promotion-design.md` | そのまま。版の更新の PR の規則を足す（4.3） |
-| AI 操作（確認待ちで止まる・答えの渡し方・質問の名前） | `doc/ai-operation-design.md` | 5.4。質問の名前の一覧は、11.4 の表の必須の項目 |
+| 一方通行のリリース | `doc/design/one-way-promotion-design.md` | そのまま。版の更新の PR の規則を足す（4.3） |
+| AI 操作（確認待ちで止まる・答えの渡し方・質問の名前） | `doc/design/ai-operation-design.md` | 5.4。質問の名前の一覧は、11.4 の表の必須の項目 |
 | AI 向けの手順書 | `doc/ai-dev-loop.md`（force-* の `CLAUDE.md`・`AGENTS.md` が `@~/sf-tools/doc/ai-dev-loop.md` で読む） | 公開物に入れる（4.1）。読み込む場所を、force-* に入れた版の中のパスに変える（版に合った手順書になる） |
-| デバッグログ | `doc/sf-log-design.md` | 中身はそのまま。取得役の動かし方は 6.3 |
-| sf-metasync の検知・指紋・削除の守り・秘密情報の検査 | `doc/sf-metasync-redesign.md`・`lib/metasync.js` | そのまま（`lib/metasync.js` はすでに Node） |
-| 段階の増減（`branches.txt`） | `doc/tier-scaling-design.md` | そのまま |
-| セットアップの画面の流れ・途中からの再開 | `doc/wizard-ux-design.md`・`phases/project/` | そのまま（画面の部品は 6 章。再開は 2.4） |
+| デバッグログ | `doc/design/sf-log-design.md` | 中身はそのまま。取得役の動かし方は 6.3 |
+| sf-metasync の検知・指紋・削除の守り・秘密情報の検査 | `doc/design/sf-metasync-redesign.md`・`lib/metasync.js` | そのまま（`lib/metasync.js` はすでに Node） |
+| 段階の増減（`branches.txt`） | `doc/design/tier-scaling-design.md` | そのまま |
+| セットアップの画面の流れ・途中からの再開 | `doc/design/wizard-ux-design.md`・`phases/project/` | そのまま（画面の部品は 6 章。再開は 2.4） |
 | メタデータの種類の表 | `config/*.txt` | そのまま（読み方だけ TypeScript に） |
 | force-* の雛形 | `templates/` | 中身はそのまま。`sf-start.sh`・`sf-restart.sh` の入口はなくし、`sf-tools/package.json` を足す（4.2） |
 | 環境変数と、force-* の Actions の Variables | 各コマンドの冒頭コメント・雛形の yml（`SF_METASYNC_*`・`SF_RESERVED_ORG_ALIASES`・`SF_TOOLS_BRANCH` など） | 一覧を 11.4 の表で作り、引き継ぐか・名前を変えるか・なくすか（`SF_TOOLS_BRANCH` は 4.6）を 1 つずつ決める |
@@ -159,7 +159,7 @@ sft --help / sft deploy --help
 | GitHub Actions | `sft ci ...`（`GITHUB_ACTIONS=true` でも同じ扱い） | 聞かない（例外は 5.6） | 文と、`--json` |
 
 - VS Code の拡張機能は、「人」の別の画面。中身は持たず、ランチャーと同じく `sft` を呼ぶ（6.5）
-- AI は、コマンド（`--ai`）のほかに、MCP からも呼べる（6.6）。どちらも、確認と拒否の決まり（5.4・`doc/ai-operation-design.md`）は同じ
+- AI は、コマンド（`--ai`）のほかに、MCP からも呼べる（6.6）。どちらも、確認と拒否の決まり（5.4・`doc/design/ai-operation-design.md`）は同じ
 
 ### 3.3 フォルダの形
 
@@ -183,7 +183,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 - `src/core/` は、Node 専用の機能を使わずに書く。そうすれば、同じ関数を、将来 Cloudflare Workers でも動かせる（ウェブの画面・外から sf-metasync を起こす仕組みなど）
 - **Salesforce の組織の認証情報（JWT の鍵・アクセストークン）は、Cloudflare に置かない。** 今までどおり、手元と GitHub の secrets だけ
-- ただし、Cloudflare から GitHub のワークフローを起こすには、**GitHub のトークン（Actions の書き込みの権限）が要る**。この権限は、過去の wf-release の「Re-run jobs」もできる（今の決まりでは、Re-run がリリースのやり直しの正規の手段: `doc/one-way-promotion-design.md`）。Cloudflare に置くトークンは、対象のリポジトリの Actions の書き込みだけに絞り、Re-run で何ができてしまうかを、その別の設計書で扱う
+- ただし、Cloudflare から GitHub のワークフローを起こすには、**GitHub のトークン（Actions の書き込みの権限）が要る**。この権限は、過去の wf-release の「Re-run jobs」もできる（今の決まりでは、Re-run がリリースのやり直しの正規の手段: `doc/design/one-way-promotion-design.md`）。Cloudflare に置くトークンは、対象のリポジトリの Actions の書き込みだけに絞り、Re-run で何ができてしまうかを、その別の設計書で扱う
 - 今回の作り直しの中では、Cloudflare 向けのものは作らない。境界の決まり（`core` に Node 専用の機能を入れない）だけを守る
 
 ## 4. 配り方と版
@@ -235,8 +235,8 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
   2. 古い版は、入れた**新しい版**の `sft project upgrade --finish`（仮の名前）に、処理を渡す
   3. 新しい版が、自分の雛形でワークフロー・`sf-tools/config` の追加分を更新し、形を変える移し方の手順（4.7）を行い、コミットする
   - 古い版は、新しい版の雛形も移し方も知らないので、1 で手を引く。1 と 2 の約束（書き換えるファイル・`--finish` の名前と引数）は、凍結する
-- **一方通行の規則の追加（`doc/one-way-promotion-design.md` に足す）**: 今は、リリースの対象（deploy-target）が空の PR には、R0〜R3 を確かめない。これでは、版の更新の PR が、develop を飛ばして main に入れられる。**sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**（印の形は、段階 2 で、R1 の印の仕組みに合わせて決める）
-  - 対象に `sf-tools/config/` は含めない。`branches.txt` は「main のものが唯一のスイッチ」で、`--add-tier`・`--remove-tier` は main を変える PR を作る（`doc/tier-scaling-design.md`）。段階を外す・足す PR に、前の段階の印を求めると、手順が成り立たない。`branches.txt` は、tier-scaling の決まりのまま。`metadata.txt` の手での変更を対象にするかは、段階 2 で別に決める
+- **一方通行の規則の追加（`doc/design/one-way-promotion-design.md` に足す）**: 今は、リリースの対象（deploy-target）が空の PR には、R0〜R3 を確かめない。これでは、版の更新の PR が、develop を飛ばして main に入れられる。**sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**（印の形は、段階 2 で、R1 の印の仕組みに合わせて決める）
+  - 対象に `sf-tools/config/` は含めない。`branches.txt` は「main のものが唯一のスイッチ」で、`--add-tier`・`--remove-tier` は main を変える PR を作る（`doc/design/tier-scaling-design.md`）。段階を外す・足す PR に、前の段階の印を求めると、手順が成り立たない。`branches.txt` は、tier-scaling の決まりのまま。`metadata.txt` の手での変更を対象にするかは、段階 2 で別に決める
 - 人が新しい版に気づく場所: ランチャーが「sf-tools の新しい版があります（今 1.3.0 → 1.4.0）」と表示する（自動では入れ替えない）。npm に問い合わせるのは 1 日 1 回まで
 - Dependabot は使わない（2.3）
 
@@ -385,7 +385,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 - 今は、sf-start が裏で取得役（シェル）を起こしている。新しい形では、`sft` が、同じ Node の中で、取得の繰り返しを動かす（別のプロセスを起こさない）。ランチャーを閉じたら止めて、TraceFlag を消す
 - **取得が止まらないための決まり**: `io/run` は非同期だけにする（`spawnSync` などの、同期の起動を使わない。9 章でテストして確かめる）。ほかのコマンドの実行中も、取得の繰り返しが動き続ける（遅れて一覧に現れるログを取りこぼさない: 2026-11-24 の実証）
-- **持ち主の一覧は残す**: 複数の `sft`（複数のジョブ・同じ組織）は、今後もありえる。後から起動したものを優先する決まり・終了の結果の表示は、今の `doc/sf-log-design.md` のとおり
+- **持ち主の一覧は残す**: 複数の `sft`（複数のジョブ・同じ組織）は、今後もありえる。後から起動したものを優先する決まり・終了の結果の表示は、今の `doc/design/sf-log-design.md` のとおり
 - **異常に終わったとき**（強制終了・PC の停止）: TraceFlag は、期限で自然に切れる長さにしておく（今と同じ）。次の `sft` の起動で、持ち主のいない TraceFlag を片付ける
 - **Ctrl+C**: ランチャーの中では、今と同じく無効にする（誤って閉じない）。サブコマンドの実行中は、後始末（7.3）をして、終了コード 130 で終わる
 - Git Bash と WSL の混在の安全策は、同じ Node の中で動かすことで要らなくなるものがある。11.4 で、1 つずつ判断する
@@ -400,7 +400,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | `ask_yn` | Y/N/q（質問の名前つき。5.4） |
 | `need_answer` | AI の確認待ち（終了コード 20） |
 | `read_secret` | 秘密の入力（`*` で表示。端末でなければ受け付けない: 5.5） |
-| `lib/wizard.sh` | セットアップの画面（`doc/wizard-ux-design.md`） |
+| `lib/wizard.sh` | セットアップの画面（`doc/design/wizard-ux-design.md`） |
 
 - 端末の画面の部品は、まず追加のパッケージなしで作る。日本語の文字幅（全角は 2 マス）を、正しく数える関数を 1 つ持つ
 
@@ -424,9 +424,9 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 ### 6.6 AI エージェントとの連携（MCP）
 
 - `sft mcp` で、`sft` を MCP のサーバーとして動かす（標準入出力。D19）。特定のエージェントに縛らない。使ってよいエージェントは、会社ごとに違うため
-- 出す道具は、AI 操作（`doc/ai-operation-design.md` 3 章）で AI に許したものだけ。共有の組織（予約名）・本番・管理者向けの操作の拒否は、コマンド側の守りのまま（MCP の印があっても変わらない）
+- 出す道具は、AI 操作（`doc/design/ai-operation-design.md` 3 章）で AI に許したものだけ。共有の組織（予約名）・本番・管理者向けの操作の拒否は、コマンド側の守りのまま（MCP の印があっても変わらない）
 - 拡張機能があるときは、拡張機能が、この MCP のサーバーを VS Code に登録する（VS Code の `registerMcpServerDefinitionProvider`）。ないときは、エージェントの設定に、利用者が書く
-- **組織を変える操作の「はい」**（D20）: 今は、AI の振る舞いの決まりで守っている（`doc/ai-operation-design.md` 11 章。コマンドは、答えが人のものかを確かめられない）。拡張機能があるときは、AI からの組織を変える操作の確認を、拡張機能の画面で人に出し、AI は答えられないようにする。**仕組みで守れるのは、MCP の経路だけ**。端末を使える AI は、コマンドに答えを渡せるし、sf CLI を直接使えるので、そこは今までどおり決まりで守る（どう結びつけるか・範囲を広げるかは、段階 7 の設計で決める）
+- **組織を変える操作の「はい」**（D20）: 今は、AI の振る舞いの決まりで守っている（`doc/design/ai-operation-design.md` 11 章。コマンドは、答えが人のものかを確かめられない）。拡張機能があるときは、AI からの組織を変える操作の確認を、拡張機能の画面で人に出し、AI は答えられないようにする。**仕組みで守れるのは、MCP の経路だけ**。端末を使える AI は、コマンドに答えを渡せるし、sf CLI を直接使えるので、そこは今までどおり決まりで守る（どう結びつけるか・範囲を広げるかは、段階 7 の設計で決める）
 - **AI に渡すデータ**: デバッグログや組織のデータには、個人の情報が入りうる。AI に渡してよいかは、会社の規則による。管理者が、sf-tools の設定で「AI に渡さない」を選べるようにする。渡すときに何を伏せるかは、段階 7 で決める
 - **Salesforce DX MCP Server（`@salesforce/mcp`）との関係**: Agentforce Vibes（Salesforce の VS Code 向けのエージェント）には、DX MCP Server が初めから入っている。DX MCP Server は、メタデータの同期など、組織を直接変えられるので、**sf-tools の守り（一方通行・共有の組織の拒否）を通らずに、組織を変えられてしまう。** DX MCP Server が触れられる組織（許可の一覧）を、開発者の自分の組織だけにするよう、文書サイトで案内する。sf-tools の MCP は、sf-tools にしかない流れ（ターゲットファイル・check → dryrun → deploy・ログの取得・PR）を出し、一般的な作業は DX MCP Server に任せる
 - 出典（2026-11-30 に確認）: Salesforce DX MCP Server and Tools（developer.salesforce.com/docs/platform/sfdx-dev/guide/sfdx-dev-mcp.html）・Agentforce Vibes の MCP Servers（developer.salesforce.com/docs/platform/agentforcevibes/guide/afv-mcp-servers.html）
@@ -504,7 +504,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 段階 | 中身 | 終わりの印 |
 |---|---|---|
 | 0. 土台 | `package.json`・`tsconfig.json`・Biome・CI（3 OS・型・書き方・静的な検査・公開物の検査）・`sft` の入口と、サブコマンドの表・`io/run`（Windows の `.cmd`・起動のテスト）・ログ・終了コード・道具の箱（7.2）・端末の試し（6.2）・npm への試しの版の公開（`next`・trusted publishing）・全体の `sft` から中の版への受け渡し（4.2）・`force-test-ts` の作成（今の sf-project で作り、`sf-tools/package.json` を手で足す） | 空の `sft --help` が、3 つの OS と GitHub Actions で動き、`next` の版を、`force-test-ts` に入れて動かせる |
-| 1. 共通の中身 | プロジェクトの特定・ブランチと段階（`branches.txt`）・マニフェスト（package.xml）・メタデータの種類の表 | 今の `lib/identity.sh`・`branches.sh`・`package-xml.sh` のテストの中身を、新しいテストで満たす。11.4 の表（`doc/rebuild-coverage.md`）を作る |
+| 1. 共通の中身 | プロジェクトの特定・ブランチと段階（`branches.txt`）・マニフェスト（package.xml）・メタデータの種類の表 | 今の `lib/identity.sh`・`branches.sh`・`package-xml.sh` のテストの中身を、新しいテストで満たす。11.4 の表（`doc/design/rebuild-coverage.md`）を作る |
 | 2. GitHub Actions で動くもの | `sft ci`（metasync・release・promote-check・yml の中のシェル）・ワークフローの雛形の書き換え・版の更新の PR の一方通行の規則（4.3） | `force-test-ts` の Actions が、新しい作りで、検証・リリース・同期を通す |
 | 3. 毎日の操作 | `sft check`・`dryrun`・`deploy`・`push`・`pr`・`job`・`switch-org`・フック | ランチャーなしで、1 日の作業を、コマンドで通せる |
 | 4. ランチャーとログ | `sft`（引数なし）・ランチャー・`sft log`（取得役）・`update-cli`・`doctor` | 今の sf-start の 1 日の流れを、`sft` で通せる |
@@ -525,7 +525,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 - 機能ごとに、「今のテストが確かめていること」「今の設計書の決まり」「新しいテスト」の対応表を作り、漏れがないことを確かめてから、その段階を終える
 - **必須の項目**: 終了コード（5.1）・確認の質問の名前（5.4）・環境変数と Actions の Variables（2.2）・ログの形（5.3）・`sf-refresh` と `sf-project` の手順（2.4）
-- 表は、`doc/rebuild-coverage.md`（段階 1 で作る）に置く。新しい形で要らなくなる決まり（シェル特有のもの）は、その理由を書いて外す
+- 表は、`doc/design/rebuild-coverage.md`（段階 1 で作る）に置く。新しい形で要らなくなる決まり（シェル特有のもの）は、その理由を書いて外す
 
 ### 11.5 並行期間の、rr・e2e・開発の道具
 

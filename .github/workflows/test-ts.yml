@@ -1,6 +1,6 @@
 name: テスト（TypeScript 版）
 
-# sf-tools の検査（doc/rebuild-design.md 8 章）。シェル版のテスト（test.yml）は、段階 6 の G で削除した。
+# sf-tools の検査（doc/design/rebuild-design.md 8 章）。シェル版のテスト（test.yml）は、段階 6 の G で削除した。
 # 3 つの OS で、型の確認・書き方の検査・組み立て・テスト（静的な検査と公開物の検査を含む）を動かす。中身は npm run check と同じ。
 # 実際の GitHub / Salesforce には触れない（Secrets は使わない）。
 # このワークフローのジョブは、main の必須チェックに、まだ入れていない（切り替えの前に入れる）。

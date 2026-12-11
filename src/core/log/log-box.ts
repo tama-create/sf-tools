@@ -1,4 +1,4 @@
-// コマンドの記録をログファイルに残す道具の箱（シェル版の sf-project.log・verify.log の移し先。doc/rebuild-design.md 5.3）。
+// コマンドの記録をログファイルに残す道具の箱（シェル版の sf-project.log・verify.log の移し先。doc/design/rebuild-design.md 5.3）。
 //   - 始めに空にする（実行ごとに新しく書く。シェル版の LOG_MODE=NEW と同じ）。毎日のコマンド（commandLogged）だけは、前回までの記録を残して追記する
 //     （大きくなったら、新しい側の約半分だけ残す）
 //   - 画面（標準エラー）に出した行を、時刻と段階を付けて書く。[INFO] などの段階の印がない行は INFO として書く。

@@ -1,5 +1,5 @@
 // 組織の特定と種類の確認。シェル版の lib/org.sh（org_parse_info・org_read_info・org_kind・org_local_release_check）・
-// lib/project.sh の get_target_org・lib/platform.sh の is_real_github_actions の移し先（doc/rebuild-design.md 11.2 の段階 2）。
+// lib/project.sh の get_target_org・lib/platform.sh の is_real_github_actions の移し先（doc/design/rebuild-design.md 11.2 の段階 2）。
 // sf は、渡された道具の箱だけで呼ぶ（7.2）。共有環境・本番へのローカルからのリリースを止める番人なので、
 // 「確かめられないときは、止める側に倒す」（種類を確認できない組織は、本番と同じく、ローカルからは実行させない）
 import type { Toolbox } from "../shared/toolbox.ts";

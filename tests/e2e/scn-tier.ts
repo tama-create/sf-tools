@@ -1,4 +1,4 @@
-// tests/e2e/scn-tier.ts - e2e のシナリオ: tier-switch（段階を外す → 検証・リリースが止まる → 戻す → また動く。doc/tier-scaling-design.md 9.1）
+// tests/e2e/scn-tier.ts - e2e のシナリオ: tier-switch（段階を外す → 検証・リリースが止まる → 戻す → また動く。doc/design/tier-scaling-design.md 9.1）
 // tests/e2e/scenario.sh の scn_tier_switch の移し先（段階 6 の C。doc/stage6-plan.md）。
 //   2 段階以上のテスト用リポジトリで、いちばん下の有効な段階（3 段階なら develop・2 段階なら staging。以下「対象の段階」）を、
 //   管理者用のクローンから sft project remove-tier・add-tier で外して戻す。

@@ -1,5 +1,5 @@
 // sft pr: 次の段階へ PR を出す（出し先を確かめる。シェル版の sf-pr.sh の移し先）。
-// 判断は、一方通行のリリースの確認（promote-check --plan。doc/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
+// 判断は、一方通行のリリースの確認（promote-check --plan。doc/design/one-way-promotion-design.md 3.6）に任せる。ここは、結果の表示・確認・PR の作成の画面を受け持つ。
 // --create: ブラウザを開かず、gh pr create で PR を作る（会話で AI が動かすとき）。
 // --auto: sft push の最後に呼ぶ。出し先は判定のとおり。題名は作業ブランチ名・本文はコミットの一覧で、gh で作る（gh が使えなければ、従来どおりブラウザで PR 作成画面を開く）。
 //   レビュアーは、sf-tools/config/reviewers.txt（1 行に 1 人の GitHub ユーザー名・# はコメント）があれば作成後に付ける（付けられなくても PR は残す）。なければ指定しない（CODEOWNERS があれば GitHub が自動で指定する）。--status: 判定して next-status.txt を書くだけ（ランチャーが裏で動かす。速くするため、R2 の確認は省く = promote-check --quick）。
@@ -143,7 +143,7 @@ export async function runPr(args: readonly string[], box: Toolbox, deps: PrDeps,
     if (rc === 1) {
         log("ERROR", "一方通行のリリースの決まりを破っているため、PR を勧めません:");
         for (const d of plan?.violations ?? []) log("ERROR", `  ${d}`);
-        return dieStatus("決まりを破っています（doc/one-way-promotion-design.md）。");
+        return dieStatus("決まりを破っています（doc/design/one-way-promotion-design.md）。");
     }
     if (rc !== 0)
         return dieStatus(

@@ -1,8 +1,8 @@
 # ==============================================================================
-# wf-sequence.yml - Salesforce マージ順序チェック（sft 版。doc/rebuild-design.md 4.6）
+# wf-sequence.yml - Salesforce マージ順序チェック（sft 版。doc/design/rebuild-design.md 4.6）
 # ==============================================================================
 # main / staging への PR で、一方通行のリリース（develop → staging → main に、同じコミットのまま上げる。
-# doc/one-way-promotion-design.md）の順序を確かめる。判定の本体は sft ci sequence-check（中で sft ci promote-check --only sequence = R0・R1・R3 を呼ぶ）。
+# doc/design/one-way-promotion-design.md）の順序を確かめる。判定の本体は sft ci sequence-check（中で sft ci promote-check --only sequence = R0・R1・R3 を呼ぶ）。
 # 段階の並びは、常に origin/main の sf-tools/config/branches.txt から読む。
 #   - 順序外（R1: PR の先端のコミットに、前の段階のリリースの印がない）・環境ブランチからの PR（R3）・判断できない（R0）: ジョブ
 #     「順序チェック」を失敗にする（警告だけにはしない。Hotfix の例外もない）

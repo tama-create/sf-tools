@@ -1,5 +1,5 @@
 # ==============================================================================
-# wf-validate.yml - Salesforce デプロイ前検証（sft 版。doc/rebuild-design.md 4.6）
+# wf-validate.yml - Salesforce デプロイ前検証（sft 版。doc/design/rebuild-design.md 4.6）
 # ==============================================================================
 # PR の作成・更新のたびに、sft release を検証モード（sf project deploy start --dry-run。組織には反映しない）で実行し、
 # 結果を PR にコメントする。検証が失敗すると、ジョブ「デプロイ検証」が失敗する（main / staging への PR では、ブランチ保護の

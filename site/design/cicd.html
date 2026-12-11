@@ -122,7 +122,7 @@
 </div>
 
 <h3 id="order">マージの順序（一方通行）</h3>
-<p>開発したものは、<code>branches.txt</code> の逆順（下位 → 上位）に、<strong>同じコミットのまま</strong>上げます。3 階層なら <code>develop → staging → main</code> の順です。<code>staging</code> で問題が出たら、<code>staging</code> では直さず、開発の環境で直して、<code>develop</code> から出し直します。これは、おすすめではなく、<strong>仕組みで強制する決まり</strong>です（2026-11-26 から。設計: <code>doc/one-way-promotion-design.md</code>）。</p>
+<p>開発したものは、<code>branches.txt</code> の逆順（下位 → 上位）に、<strong>同じコミットのまま</strong>上げます。3 階層なら <code>develop → staging → main</code> の順です。<code>staging</code> で問題が出たら、<code>staging</code> では直さず、開発の環境で直して、<code>develop</code> から出し直します。これは、おすすめではなく、<strong>仕組みで強制する決まり</strong>です（2026-11-26 から。設計: <code>doc/design/one-way-promotion-design.md</code>）。</p>
 <ul>
   <li><strong>開発者が <code>sft pr</code> を使う限り、順序は守られます</strong>（<a href="../reference/commands-dev.html#sf-pr">sf-pr の説明</a>）。<code>sft pr</code> は、今のコミットがどの段階まで出たかを確かめて、次の出し先を案内します。</li>
   <li>リリースが成功すると、<code>wf-release</code> が、PR の先端のコミットに「リリースの印」（commit status <code>sf-tools/released-&lt;段階&gt;</code>）を付けます。</li>

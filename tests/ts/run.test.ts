@@ -1,4 +1,4 @@
-// src/io/run.ts の起動のテスト（本物の起動。doc/rebuild-design.md 7.2）。3 つの OS の CI で動かす。
+// src/io/run.ts の起動のテスト（本物の起動。doc/design/rebuild-design.md 7.2）。3 つの OS の CI で動かす。
 // 偽物の実行ファイル（node 本体と、npm の形の起動ファイル）を置き、日本語・空白・記号の引数がそのまま届くことを確かめる
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

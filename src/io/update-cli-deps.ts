@@ -27,6 +27,14 @@ function holderAlive(path: string): string | null {
     }
 }
 
+function readLock(path: string): string {
+    try {
+        return readFileSync(path, "utf8");
+    } catch {
+        return "";
+    }
+}
+
 function tryCreate(path: string): boolean {
     try {
         const fd = openSync(path, "wx");
@@ -54,7 +62,9 @@ export function realUpdateCliDeps(box: Toolbox): UpdateCliDeps {
             if (tryCreate(lock)) return { kind: "ok" };
             const pid = holderAlive(lock);
             if (pid !== null) return { kind: "busy", pid };
-            rmSync(lock, { force: true });
+            // 古いロックの回収。判断してから消すまでの間に、別のプロセスが回収して取り直していたら、その新しいロックは消さない
+            const before = readLock(lock);
+            if (readLock(lock) === before) rmSync(lock, { force: true });
             if (tryCreate(lock)) return { kind: "ok" };
             const again = holderAlive(lock);
             return again !== null ? { kind: "busy", pid: again } : { kind: "unwritable" };

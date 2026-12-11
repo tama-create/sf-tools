@@ -19,6 +19,7 @@
 | `vscode/src/menu-model.ts` | VS Code に依存しない部分（`sft menu --json` の読み取り・項目の選び方・端末に打つ命令）。単体テスト: `tests/ts/vscode-model.test.ts`。`vscode/src/package.json` の `"type": "module"` は、本体側の検査（`tsc`・テスト）が、この 1 ファイルを ESM として読むための印 |
 | `vscode/src/extension.ts` | VS Code の API を使う部分（サイドバー・端末）。単体テストの対象外 |
 | `src/commands/menu.ts` | `sft menu --json`（項目の表。ランチャーと同じ表から作る） |
+| `src/commands/status.ts`・`src/core/daily/status.ts` | `sft status --json`（いまの状況） |
 | `.vscode/launch.json`・`tasks.json` | F5 で、拡張機能を試す（Extension Development Host） |
 
 ## 3. 段階
@@ -27,7 +28,7 @@
 |---|---|---|
 | 7-1 | `sft menu --json`（読み取りだけ。形の版 1）と、`Command.readOnly` | **済み**（テストあり） |
 | 7-2 | 拡張機能の骨組み: サイドバーに項目（Check・Dryrun・Deploy・Push & PR）を出し、押すと端末で `sft <名前>` を動かす。固定された sft がなければ、知らせるだけ | **済み（未検証）**: ビルドは通る。VS Code での動作は未確認 |
-| 7-3 | 状況の表示（ブランチ・組織・変更の数・デバッグログ）。読み取りだけのサブコマンドを足し、表示の前に今のフォルダの設定から読み直す（決まり ②） | 未着手 |
+| 7-3 | 状況の表示（ブランチ・組織・変更の数・デバッグログ）。`sft status --json`（読み取りだけ。`git --no-optional-locks`）を足し、読み直すたびに今のフォルダから読む。確かめている間は「確かめています」だけを出す（決まり ②）。ウィンドウに戻ったときにも読み直す | **済み（未検証）**: テストあり。VS Code での動作は未確認 |
 | 7-4 | `--events`（1 行に 1 つの JSON: `log`・`progress`・`question`・`result`。形の版 1）と、確認の質問を VS Code の画面に写す。管理者向けの警告は、赤の警告と確認の組で出す | 未着手（凍結する形のため、設計の確認が先） |
 | 7-5 | `sft mcp`（AI エージェントの連携）と、組織を変える操作の確認を人の画面に出す（D20） | 未着手 |
 | 7-6 | 配布（.vsix と Marketplace・Open VSX）。**公開は最後**（TAMAさんの決定。2026-12-07） | 未着手 |

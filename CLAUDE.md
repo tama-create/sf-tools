@@ -120,6 +120,7 @@ git checkout development && git pull origin main
 ### 2.2 基本
 
 - **整形は Prettier が正本**（4 スペース・行幅 120・ダブルクォート。`.prettierrc.json`）。`npm run format:check` が `npm run check` に入る。Biome は lint だけ（整形は止めてある）。VS Code は `.vscode/settings.json` で、保存時に Prettier が動く（拡張 `esbenp.prettier-vscode`）。Prettier が変える書き方（独自の整列・折り返し）は書かない
+- **コミット前の自動整形**: 初回に `npm run hooks:install`（`.githooks/pre-commit`。コミットする `.ts`・`.js` を Prettier で整えて、コミットに含める。一部だけステージしたファイルは止める）
 
 - すべてのテキストは UTF-8 / LF（Windows で新規ファイルを作ったら改行を確認する）
 - **クロスプラットフォーム**: Windows（`.cmd` の起動・パスの区切り・長いパス・EPERM）と macOS / Linux で同じように動くこと。CI の 3 OS が確認する

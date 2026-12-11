@@ -1,6 +1,6 @@
 {
     "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-    "files": { "includes": ["src/**", "tests/ts/**", "tools/**", "tests/e2e/**/*.ts", "bin/sft.js"] },
+    "files": { "includes": ["src/**", "tests/ts/**", "tools/**", "tests/e2e/**/*.ts", "bin/sft.js", "vscode/src/**"] },
     "formatter": { "enabled": false },
     "linter": {
         "rules": {

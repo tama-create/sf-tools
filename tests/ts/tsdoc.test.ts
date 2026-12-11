@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const files = ["src", "tools"]
+const files = ["src", "tools", "vscode/src"]
     .flatMap((dir) =>
         (readdirSync(`${root}${dir}`, { recursive: true }) as string[]).map((f) => `${dir}/${f.replaceAll("\\", "/")}`),
     )

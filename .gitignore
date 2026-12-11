@@ -9,3 +9,6 @@ dist/
 
 typedoc/node_modules/
 typedoc/out/
+vscode/node_modules/
+vscode/out/
+*.vsix

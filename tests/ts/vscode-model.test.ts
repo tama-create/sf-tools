@@ -1,0 +1,49 @@
+// vscode/src/menu-model.ts のテスト（VS Code に依存しない部分: sft menu の出力の読み取り・項目の選び方・端末に打つ命令）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { commands } from "../../src/commands/index.ts";
+import { menuItems } from "../../src/commands/menu.ts";
+import { isSafeName, parseMenu, terminalCommand, visibleItems } from "../../vscode/src/menu-model.ts";
+
+const item = (name: string, order: number, group: number) => ({
+    name,
+    label: name.toUpperCase(),
+    description: "d",
+    order,
+    group,
+    readOnly: false,
+});
+
+test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた JSON・項目の欠け", () => {
+    const ok = parseMenu(JSON.stringify({ v: 1, items: [item("check", 1, 0)] }));
+    assert.deepEqual("items" in ok ? ok.items : null, [item("check", 1, 0)]);
+    assert.match(
+        "error" in parseMenu('{"v":2,"items":[]}') ? (parseMenu('{"v":2,"items":[]}') as { error: string }).error : "",
+        /版が違います/,
+    );
+    assert.ok("error" in parseMenu("not json"));
+    assert.ok("error" in parseMenu('{"v":1}'));
+    assert.ok("error" in parseMenu('{"v":1,"items":[{"name":"x"}]}'));
+});
+
+test("画面に出す項目: 組 2 以上は出さない。order の順", () => {
+    const names = visibleItems([item("switch-org", 7, 2), item("push", 4, 1), item("check", 1, 0)]).map((i) => i.name);
+    assert.deepEqual(names, ["check", "push"]);
+});
+
+test('端末に打つ命令: node "<場所>" <名前>。使えない名前・引用符は拒否する', () => {
+    assert.equal(terminalCommand("C:/p/sft.js", "check"), 'node "C:/p/sft.js" check');
+    for (const bad of ["", "Check", "a b", "a;b", "$(x)", "--x", "a/b"])
+        assert.throws(() => terminalCommand("x", bad), /使えない名前/, bad);
+    assert.throws(() => terminalCommand('a"b', "check"), /引用符/);
+    assert.equal(isSafeName("switch-org"), true);
+});
+
+test("本物の表: sft menu の出力を、拡張機能が読める（形がずれていない）", () => {
+    const parsed = parseMenu(JSON.stringify({ v: 1, items: menuItems(commands) }));
+    assert.ok("items" in parsed);
+    assert.deepEqual(
+        visibleItems("items" in parsed ? parsed.items : []).map((i) => i.label),
+        ["Check", "Dryrun", "Deploy", "Push & PR"],
+    );
+});

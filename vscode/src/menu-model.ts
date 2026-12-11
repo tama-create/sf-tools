@@ -1,0 +1,77 @@
+/**
+ * 拡張機能の、VS Code に依存しない部分（`sft menu --json` の読み取り・項目の選び方・端末に打つ命令の組み立て）。
+ * 単体テストできるように、`vscode` を読み込まない（tests/ts/vscode-model.test.ts）。
+ *
+ * 決まり（doc/design/rebuild-design.md 6.5）: 判定の中身を持たない。プロジェクトに固定された版の `sft` を `node` で動かすだけ。
+ * 画面に出すのは、`group` が 2 未満の項目だけ（組織の切り替えなどは、ターミナル版のランチャーで行う）。
+ *
+ * @packageDocumentation
+ */
+
+/** `sft menu --json` の項目 1 つ（形の版 1） */
+export type MenuItem = {
+    name: string;
+    label: string;
+    description: string;
+    order: number;
+    group: number;
+    readOnly: boolean;
+};
+
+/** 固定された版の sft の、プロジェクトからの相対の場所 */
+export const PINNED_SFT = "sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js";
+
+/** 画面に出さない組の下限（VS Code のターミナルでは、組織の切り替えなどを出さない: src/commands/launcher.ts と同じ） */
+export const HIDDEN_FROM_GROUP = 2;
+
+/** `sft menu --json` の出力を読む。形が違えば、理由つきで null */
+export function parseMenu(stdout: string): { items: MenuItem[] } | { error: string } {
+    let data: unknown;
+    try {
+        data = JSON.parse(stdout);
+    } catch {
+        return { error: "sft menu の出力を JSON として読めません" };
+    }
+    if (typeof data !== "object" || data === null) return { error: "sft menu の出力の形が違います" };
+    const d = data as { v?: unknown; items?: unknown };
+    if (d.v !== 1) return { error: `sft menu の形の版が違います（v=${String(d.v)}。この拡張機能は v=1 に対応）` };
+    if (!Array.isArray(d.items)) return { error: "sft menu の出力に items がありません" };
+    const items: MenuItem[] = [];
+    for (const raw of d.items as unknown[]) {
+        const i = raw as Partial<MenuItem>;
+        if (
+            typeof i.name !== "string" ||
+            typeof i.label !== "string" ||
+            typeof i.description !== "string" ||
+            typeof i.order !== "number" ||
+            typeof i.group !== "number"
+        )
+            return { error: "sft menu の項目の形が違います" };
+        items.push({
+            name: i.name,
+            label: i.label,
+            description: i.description,
+            order: i.order,
+            group: i.group,
+            readOnly: i.readOnly === true,
+        });
+    }
+    return { items };
+}
+
+/** 画面に出す項目（組が下限未満のもの。order の順） */
+export function visibleItems(items: readonly MenuItem[]): MenuItem[] {
+    return items.filter((i) => i.group < HIDDEN_FROM_GROUP).sort((a, b) => a.order - b.order);
+}
+
+/** 項目の名前は、英小文字・数字・- だけ（端末に打つ命令に、勝手な文字を入れない） */
+export function isSafeName(name: string): boolean {
+    return /^[a-z][a-z0-9-]*$/.test(name);
+}
+
+/** 端末に打つ命令: node "<固定された sft>" <名前>（PowerShell・bash・cmd のどれでも、先頭が node なら通る） */
+export function terminalCommand(sftPath: string, name: string): string {
+    if (!isSafeName(name)) throw new Error(`使えない名前です: ${name}`);
+    if (sftPath.includes('"')) throw new Error("sft の場所に、引用符は使えません");
+    return `node "${sftPath}" ${name}`;
+}

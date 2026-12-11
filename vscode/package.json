@@ -1,0 +1,33 @@
+{
+    "name": "sf-tools-vscode",
+    "displayName": "sf-tools（sft）",
+    "description": "force-* の毎日の操作（Check・Dryrun・Deploy・Push & PR）を、サイドバーのボタンで動かす。判定の中身は持たず、プロジェクトに固定された版の sft を呼ぶだけ",
+    "version": "0.0.0",
+    "private": true,
+    "publisher": "tama-create",
+    "license": "MIT",
+    "engines": { "vscode": "^1.100.0" },
+    "categories": ["Other"],
+    "main": "./out/extension.js",
+    "activationEvents": ["workspaceContains:sf-tools/package.json"],
+    "contributes": {
+        "viewsContainers": {
+            "activitybar": [{ "id": "sftools", "title": "sf-tools", "icon": "media/sft.svg" }]
+        },
+        "views": {
+            "sftools": [{ "id": "sftools.menu", "name": "操作" }]
+        },
+        "commands": [
+            { "command": "sftools.run", "title": "sf-tools: 操作を実行する" },
+            { "command": "sftools.refresh", "title": "sf-tools: 項目を読み直す" }
+        ]
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.json"
+    },
+    "devDependencies": {
+        "@types/node": "24.19.2",
+        "@types/vscode": "1.100.0",
+        "typescript": "6.0.3"
+    }
+}

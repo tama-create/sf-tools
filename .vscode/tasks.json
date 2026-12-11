@@ -4,7 +4,7 @@
         {
             "label": "sftools: build",
             "type": "shell",
-            "command": "npm --prefix vscode install --no-audit --no-fund && npm --prefix vscode run build",
+            "command": "npm run vscode:build",
             "problemMatcher": "$tsc"
         }
     ]

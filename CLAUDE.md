@@ -91,6 +91,7 @@ git checkout development && git pull origin main
 | `doc/ai-dev-loop.md` | force-* で開発を手伝う AI 向けの手順書 |
 | `doc/design/` | 設計書（作った時点の考え方と理由。実際の仕様の正本は `src/` の冒頭コメント。一方通行・段階の増減・AI 操作・再構築の設計など） |
 | `doc/stage6-plan.md` | TS 版への切り替えの記録と残り |
+| `doc/final-test-plan.md` | 公開前の最終テストの計画（順序・許可が要る手順・macOS の確認） |
 
 ### 1.7 Mac と Windows を切り替えて開発する
 

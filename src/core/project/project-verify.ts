@@ -33,7 +33,7 @@ import { originRepo } from "../daily/origin.ts";
 import { stripTermCodes } from "../log/log-format.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { runDiag, tierSuffix } from "../shared/diag.ts";
-import { maskSecrets } from "../shared/mask.ts";
+import { hasSecret, maskSecrets } from "../shared/mask.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
@@ -54,8 +54,6 @@ class Stop extends Error {
     }
 }
 
-const TOKEN_RE =
-    /ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[bp]-[0-9A-Za-z-]{20,}|force:\/\/\S*:\S*:[^@\s]{20,}@/;
 const JOB_RE = /^verify-(hello|comp)(-delete2?)?-[0-9]{6}$/;
 const TIER_ORDER = ["develop", "staging", "main"] as const;
 
@@ -260,7 +258,7 @@ function logsClean(r: Run): boolean {
             } catch {
                 continue;
             }
-            if (TOKEN_RE.test(text)) {
+            if (hasSecret(text)) {
                 err(r, `[ERROR]     Token（または認証 URL）らしい文字列が、ログに残っています: ${dir}/${name}`);
                 found = true;
             }

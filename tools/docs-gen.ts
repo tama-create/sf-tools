@@ -125,10 +125,11 @@ export const GENERATORS: Readonly<Record<string, (format: Format, arg: string, l
     },
 };
 
-const BLOCK_RE = /(<!-- gen:([a-z0-9-]+)(?::([^ >]+))? -->)\n?([\s\S]*?)(<!-- \/gen:\2(?::\3)? -->)/g;
+const BLOCK_RE =
+    /^([ \t]*<!-- gen:([a-z0-9-]+)(?::([^ >]+))? -->)\n([\s\S]*?)^([ \t]*<!-- \/gen:\2(?::\3)? -->)[ \t]*$/gm;
 
 /** Markdown のコードブロック（3 つのバッククォートで囲んだ部分）。枠の例を書いても、置き換えないために分ける */
-const FENCE_RE = /^```[\s\S]*?^```/gm;
+const FENCE_RE = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm;
 
 /** コードブロックを除いた部分だけに、関数を当てる */
 function outsideFences(text: string, fn: (part: string) => string): string {
@@ -143,13 +144,26 @@ function outsideFences(text: string, fn: (part: string) => string): string {
 
 /** 文書の中の枠を、生成した内容で置き換えた、新しい本文。枠がなければ同じ本文（コードブロックの中は対象外） */
 export function applyBlocks(text: string, format: Format, list: readonly Command[]): string {
-    return outsideFences(text, (part) =>
-        part.replace(BLOCK_RE, (_all, open: string, name: string, arg: string | undefined, _old, close: string) => {
-            const gen = GENERATORS[name];
-            if (!gen) throw new Error(`知らない枠の名前: ${name}`);
-            return `${open}\n${gen(format, arg ?? "", list)}\n${close}`;
-        }),
-    );
+    return outsideFences(text, (part) => {
+        let matched = 0;
+        const next = part.replace(
+            BLOCK_RE,
+            (_all, open: string, name: string, arg: string | undefined, old: string, close: string) => {
+                const gen = Object.hasOwn(GENERATORS, name) ? GENERATORS[name] : undefined;
+                if (!gen) throw new Error(`知らない枠の名前: ${name}`);
+                // 閉じ忘れ: 枠の中に、別の枠の開始が入っていたら、間の文章を消してしまうので、止める
+                if (/^[ \t]*<!-- gen:/m.test(old))
+                    throw new Error(`枠 ${name} の終了の印がありません（次の枠までの文章を消さないため、止めました）`);
+                matched++;
+                return `${open}\n${gen(format, arg ?? "", list)}\n${close}`;
+            },
+        );
+        const opens = (part.match(/^[ \t]*<!-- gen:/gm) ?? []).length;
+        const closes = (part.match(/^[ \t]*<!-- \/gen:/gm) ?? []).length;
+        if (opens !== matched || closes !== matched)
+            throw new Error(`枠の開始（${opens}）と終了（${closes}）の印が、対応していません`);
+        return next;
+    });
 }
 
 /** 枠の一覧（名前と引数） */

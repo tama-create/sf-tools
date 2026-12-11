@@ -71,3 +71,14 @@ test("doc/doc-stamps.txt: 行の文書とコードが実在し、すべてのコ
 test("実際の文書の印が合っている（冒頭コメントを変えたら、文書を読み直して --update する）", () => {
     assert.equal(main(["--check"]), 0);
 });
+
+test("確認: 冒頭コメントのないコードは、問題にする（空の本文の印で、変更を見逃さない）", () => {
+    const files: Record<string, string> = { "d.md": "x", "src/commands/a.ts": "import x from 'y';\n" };
+    const fs: Fs = {
+        exists: (p) => p in files,
+        read: (p) => files[p] as string,
+        commands: () => ["src/commands/a.ts"],
+    };
+    const rows = parseStamps(`d.md | src/commands/a.ts | ${stampOf(files["src/commands/a.ts"] as string)} | abc\n`);
+    assert.match(check(rows, fs).join("\n"), /冒頭コメントがありません/);
+});

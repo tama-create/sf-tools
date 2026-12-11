@@ -180,8 +180,23 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
             const back = await git("checkout", "HEAD", "--", file).catch(() => null);
             if (back === null || back.code !== 0) box.files.removeFile(file);
         }
-        if (originalBranch !== "") await git("checkout", originalBranch).catch(() => null);
-        if (stashUsed) await git("stash", "pop").catch(() => null);
+        let backOnOriginal = true;
+        if (originalBranch !== "") {
+            const back = await git("checkout", originalBranch).catch(() => null);
+            if (back === null || back.code !== 0) {
+                backOnOriginal = false;
+                log("WARNING", `元のブランチ ${originalBranch} に戻せませんでした。手元の変更は、退避したままです。`);
+            }
+        }
+        if (stashUsed) {
+            // 元のブランチに戻れなかったときは、別のブランチへ適用しない
+            const popped = backOnOriginal ? await git("stash", "pop").catch(() => null) : null;
+            if (popped === null || popped.code !== 0)
+                log(
+                    "WARNING",
+                    "退避した変更を戻せませんでした。git stash list に残っています（手で git stash pop してください）。",
+                );
+        }
         if (workDir !== "") deps.removeDir(workDir);
     };
 

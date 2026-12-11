@@ -5,7 +5,7 @@
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { KeyFileDeps } from "../core/ci/ci-login-steps.ts";
 
 export function realKeyFileDeps(): KeyFileDeps {
@@ -17,7 +17,9 @@ export function realKeyFileDeps(): KeyFileDeps {
             return path;
         },
         remove: (path) => {
-            rmSync(join(path, ".."), { recursive: true, force: true });
+            const dir = dirname(path);
+            if (!basename(dir).startsWith("sf-key-")) return; // write が作ったフォルダ以外は、消さない
+            rmSync(dir, { recursive: true, force: true });
         },
     };
 }

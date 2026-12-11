@@ -67,7 +67,14 @@ export function folderLock(): LogPullDeps["lock"] {
                     line = "";
                 }
                 if (lockIsStale(line, Math.floor(Date.now() / 1000))) {
-                    rmSync(dir, { recursive: true, force: true });
+                    // 読んだあとに、別のプロセスが回収して取り直していたら、その新しいロックは消さない（同じ内容のときだけ回収）
+                    let again = "";
+                    try {
+                        again = readFileSync(join(dir, "pid"), "utf8");
+                    } catch {
+                        again = "";
+                    }
+                    if (again === line) rmSync(dir, { recursive: true, force: true });
                     continue;
                 }
                 i++;

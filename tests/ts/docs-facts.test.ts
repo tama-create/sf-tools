@@ -19,22 +19,30 @@ const all = docs.map((d) => d.text).join("\n");
 /** コードの表に載らない（サブコマンドの内側の）オプションや、外のコマンドのオプションで、文書に書いてよいもの */
 const ALLOW = new Set<string>([]);
 
+/** 「sft <名前>」（名前の直後が、英数字・- でないもの。pr と project を取り違えない） */
+const mentions = (name: string): RegExp => new RegExp(`\\bsft ${name}(?![\\w-])`);
+
 const longFlags = (flag: string): string[] => [...flag.matchAll(/--[a-z][a-z0-9-]*/g)].map((m) => m[0]);
 
 test("すべてのコマンドが、文書に載っている", () => {
-    const missing = commands.filter((c) => !all.includes(`sft ${c.name}`)).map((c) => c.name);
+    const missing = commands.filter((c) => !mentions(c.name).test(all)).map((c) => c.name);
     assert.deepEqual(missing, []);
 });
 
 test("コマンドのオプションが、文書に載っている（短い形 -v・-m だけで書いてあってもよい）", () => {
     const missing: string[] = [];
     for (const c of commands) {
+        // そのコマンドを書いたページの中だけを見る（別のコマンドの同じ名前のオプションで、通さない）
+        const own = docs
+            .filter((d) => mentions(c.name).test(d.text))
+            .map((d) => d.text)
+            .join("\n");
         for (const o of c.options) {
             const longs = longFlags(o.flag);
             const shorts = [...o.flag.matchAll(/(?<![\w-])-[a-z](?![\w-])/g)].map((m) => m[0]);
             // 1 つの定義に、長い形が複数ある（サブコマンドの書式）ときは、すべて載っていること。1 つのオプションの別名なら、どれか 1 つでよい
             const needs = longs.length > 1 ? longs : [...longs, ...shorts];
-            const found = longs.length > 1 ? needs.every((f) => all.includes(f)) : needs.some((f) => all.includes(f));
+            const found = longs.length > 1 ? needs.every((f) => own.includes(f)) : needs.some((f) => own.includes(f));
             if (!found && needs.length > 0) missing.push(`sft ${c.name} ${needs.join(" / ")}`);
         }
     }

@@ -63,3 +63,22 @@ test("コマンドのリファレンス: 見出しの番号・縦線の退避・
 test("実際のリポジトリの生成物が、最新である（古ければ node tools/docs-gen.ts --update）", () => {
     assert.equal(main(["--check"]), 0);
 });
+
+test("枠: 文章の中の例・閉じ忘れ・字下げした囲み・プロトタイプの名前で、本文を消さない", () => {
+    const list = [cmd("a")];
+    // 段落の中の例（行頭でない）は、枠ではない
+    const inline = "本文に `<!-- gen:exit-codes -->` で始め、`<!-- /gen:exit-codes -->` で終えると書く。\n大事な文章";
+    assert.equal(applyBlocks(inline, "md", list), inline);
+    // 閉じ忘れ（開始が続く）は、間の文章を消さずに、エラー
+    const open = "<!-- gen:exit-codes -->\n大事な文章\n<!-- gen:exit-codes -->\nx\n<!-- /gen:exit-codes -->";
+    assert.throws(() => applyBlocks(open, "md", list), /終了の印がありません/);
+    // 開始だけ・終了だけも、エラー
+    assert.throws(() => applyBlocks("<!-- gen:exit-codes -->\nx", "md", list), /対応していません/);
+    assert.throws(() => applyBlocks("x\n<!-- /gen:exit-codes -->", "md", list), /対応していません/);
+    // 字下げした囲み・~~~ の囲みの中の例は、触らない
+    const fenced =
+        "  ```html\n  <!-- gen:exit-codes -->\n  例\n  <!-- /gen:exit-codes -->\n  ```\n~~~\n<!-- gen:exit-codes -->\n<!-- /gen:exit-codes -->\n~~~";
+    assert.equal(applyBlocks(fenced, "md", list), fenced);
+    // Object の名前は、枠の名前ではない
+    assert.throws(() => applyBlocks("<!-- gen:constructor -->\n<!-- /gen:constructor -->", "md", list), /知らない枠/);
+});

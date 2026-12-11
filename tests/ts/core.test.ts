@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileLine, prefixLines, screenLines, stripTermCodes, timestamp } from "../../src/core/log/log-format.ts";
 import { createLineWriter } from "../../src/core/shared/lines.ts";
-import { maskSecrets } from "../../src/core/shared/mask.ts";
+import { hasSecret, maskSecrets } from "../../src/core/shared/mask.ts";
 import { isUnsafeForCmd, parseNodeShim } from "../../src/core/shared/windows-shim.ts";
 
 test("伏せ字: GitHub・Slack・Salesforce のトークンを伏せる。ほかの文は変えない", () => {
@@ -149,4 +149,12 @@ test("行ごとの出力: 分かれて届いた秘密も伏せる。何行もあ
     writer.push(`${body}\n-----END ${"PRIVATE"} KEY-----\nおわり`);
     writer.flush();
     assert.deepEqual(lines, ["token ghp_***masked***", "***masked***", "おわり"]);
+});
+
+test("hasSecret: 伏せる対象の秘密が残っていれば true。すでに伏せた文・ふつうの文は false（gh CLI・Actions のトークンも対象）", () => {
+    assert.equal(hasSecret(`token=gho_${"a".repeat(36)}`), true);
+    assert.equal(hasSecret(`GITHUB_TOKEN=ghs_${"b".repeat(36)}`), true);
+    assert.equal(hasSecret("https://hooks.slack.com/services/T000/B000/abcdef"), true);
+    assert.equal(hasSecret(maskSecrets(`token=gho_${"a".repeat(36)}`)), false);
+    assert.equal(hasSecret("[INFO] 同期しました"), false);
 });

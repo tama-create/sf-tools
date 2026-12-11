@@ -89,6 +89,10 @@ export function check(rows: readonly Row[], fs: Fs): string[] {
         if (!fs.exists(r.doc)) problems.push(`${r.doc}: 文書がない（${STAMPS_FILE} の行を直してください）`);
         else if (!fs.exists(r.code))
             problems.push(`${r.doc}: 基になるコード ${r.code} がない（${STAMPS_FILE} の行を直してください）`);
+        else if (headerOf(fs.read(r.code)) === "")
+            problems.push(
+                `${r.doc}: 基になるコード ${r.code} に、冒頭コメントがありません（TSDoc の冒頭コメントを書いてください）`,
+            );
         else if (r.stamp === "-")
             problems.push(
                 `${r.doc}: ${r.code} は、まだ見直していません → 読み直して node tools/docs-stamp.ts --update ${r.doc}`,

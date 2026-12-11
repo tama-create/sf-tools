@@ -82,3 +82,8 @@ export function createLineMasker(): (line: string) => string | null {
         return maskSecrets(line);
     };
 }
+
+/** 伏せる対象の秘密が、まだ残っているか（maskSecrets を通して、文が変わるか。すでに伏せた文は false） */
+export function hasSecret(text: string): boolean {
+    return maskSecrets(text) !== text;
+}

@@ -19,6 +19,7 @@ import {
     CHOICE_LABELS,
     eventsArgs,
     type MenuItem,
+    mcpArgs,
     PINNED_SFT,
     parseEventLine,
     parseMenu,
@@ -181,6 +182,20 @@ export function activate(context: vscode.ExtensionContext): void {
             const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
             terminal.show();
             terminal.sendText(terminalCommand(sft, name));
+        }),
+    );
+    // AI エージェント（VS Code の Copilot など）から、sft の道具を呼べるようにする（sft mcp。設計: doc/design/mcp-design.md）。
+    // 固定された sft があるときだけ登録する。起動してよいかは、VS Code が利用者に聞く。書き込みの道具は、確認で止まり、答えは AI に渡らない
+    context.subscriptions.push(
+        vscode.lm.registerMcpServerDefinitionProvider("sftools.mcp", {
+            provideMcpServerDefinitions: () => {
+                const sft = pinnedSft();
+                const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+                if (sft === null || root === undefined) return [];
+                const server = new vscode.McpStdioServerDefinition("sf-tools（sft）", "node", mcpArgs(sft), {});
+                server.cwd = root;
+                return [server];
+            },
         }),
     );
     // ウィンドウに戻ったときに、読み直す（別の窓・端末で、ブランチや組織が変わっているため）

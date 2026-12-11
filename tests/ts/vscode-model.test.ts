@@ -8,6 +8,7 @@ import {
     answerLine,
     eventsArgs,
     isSafeName,
+    mcpArgs,
     parseEventLine,
     parseMenu,
     parseStatus,
@@ -125,4 +126,9 @@ test("sft 側の出す行を、拡張機能の読み取りが読める（形が�
     // 受ける側（sft）が、拡張機能の答えの行を読める
     assert.deepEqual(parseAnswerLine(answerLine(3, "y")), { ok: true, answer: { type: "answer", id: 3, value: "y" } });
     assert.deepEqual(parseAnswerLine(answerLine(3)), { ok: true, answer: { type: "cancel", id: 3 } });
+});
+
+test("MCP サーバーの起動の引数: 固定された sft の場所と mcp。使えない文字は拒否", () => {
+    assert.deepEqual(mcpArgs("/p/sft.js"), ["/p/sft.js", "mcp"]);
+    assert.throws(() => mcpArgs("a\0b"), /使えない文字/);
 });

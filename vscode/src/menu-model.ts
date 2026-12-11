@@ -163,3 +163,9 @@ export function eventsArgs(sftPath: string, name: string): string[] {
     if (!isSafeName(name)) throw new Error(`使えない名前です: ${name}`);
     return [sftPath, name, "--events"];
 }
+
+/** MCP サーバー（`sft mcp`）を起動する引数（node に渡す。固定された sft の場所を、そのまま使う） */
+export function mcpArgs(sftPath: string): string[] {
+    if (sftPath.includes("\0")) throw new Error("sft の場所に、使えない文字があります");
+    return [sftPath, "mcp"];
+}

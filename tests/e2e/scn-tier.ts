@@ -190,10 +190,10 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
     // --- 5: wf-release は、手動で実行できない（workflow_dispatch がない。PR を通らずに組織へ出す道はない。一方通行の決まり）---
     await chk.chk(`wf-release を ${t} で手動の実行できない（workflow_dispatch がない）`, async () => {
         // 通信の失敗を「できない」と取り違えないよう、ワークフローの定義に workflow_dispatch がないことも、読んで確かめる
+        // コメント（雛形は「workflow_dispatch は、ない」と説明している）は読まず、起動条件のキーだけを見る
         const def = await repo.gh.fileText("main", ".github/workflows/wf-release.yml");
-        return (
-            def !== null && !def.includes("workflow_dispatch") && (await repo.gh.dispatch("wf-release.yml", t)) === null
-        );
+        const trigger = (def ?? "").split("\n").some((l) => /^\s*workflow_dispatch\s*:/.test(l));
+        return def !== null && !trigger && (await repo.gh.dispatch("wf-release.yml", t)) === null;
     });
 
     // --- 7・8: 戻す（接続情報が残っているので、つなぎ直さない）→ PR をマージ ---

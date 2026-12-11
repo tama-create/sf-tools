@@ -8,7 +8,7 @@
  *      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
  *      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
  *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
- *      必須のチェックは、ジョブ名だけ）・開発版のときだけ Variable SF_TOOLS_BRANCH=development。失敗は WARNING で続ける
+ *      必須のチェックは、ジョブ名だけ）。失敗は WARNING で続ける
  *  10. Salesforce の接続: ~/.sf-jwt/<REPO_NAME>/server.key・server.crt（あれば再利用を聞く。発行先が空なら証明書だけ作り直す）→
  *      SF_PRIVATE_KEY（base64 の 1 行。標準入力）→ 段階ごとに registerJwtSecretEca（eca.ts）。前回完了した段階は飛ばす（進捗の記録と、
  *      Secret SF_CONSUMER_KEY_<接尾辞> があるとき。鍵を作り直したときは飛ばさない）
@@ -378,7 +378,7 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     const s = state(ctx, "REPO_FULL_NAME");
     const repo = s.REPO_FULL_NAME as string;
     err("[HEADER] GitHub リポジトリ設定・Ruleset の適用");
-    err("[INFO] [1/4] リポジトリ基本設定を適用中...");
+    err("[INFO] [1/3] リポジトリ基本設定を適用中...");
     const edit = await exec(box, "gh", [
         "repo",
         "edit",
@@ -402,7 +402,7 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
         [3, "staging"],
     ] as const) {
         const name = `protect-${branch}`;
-        err(`[INFO] [${i}/4] Ruleset: ${name} を作成中...`);
+        err(`[INFO] [${i}/3] Ruleset: ${name} を作成中...`);
         await deleteExistingRuleset(box, repo, name);
         const r = await exec(box, "gh", ["api", "--method", "POST", `repos/${repo}/rulesets`, "--input", "-"], {
             input: rulesetBody(name, branch),
@@ -410,20 +410,6 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
         if (r?.code === 0) err(`[SUCCESS] ${name} を作成しました。`);
         else err(`[WARNING] ${name} の作成に失敗しました（無料プランでは利用不可の場合があります）。`);
     }
-    if ((s.SF_TOOLS_BRANCH || "main") === "development") {
-        err("[INFO] [4/4] SF_TOOLS_BRANCH=development を GitHub Variable に登録中...");
-        if (
-            (await exec(box, "gh", ["variable", "set", "SF_TOOLS_BRANCH", "--body", "development", "-R", repo]))
-                ?.code === 0
-        )
-            err(
-                "[SUCCESS] SF_TOOLS_BRANCH=development を登録しました。GitHub Actions は sf-tools development ブランチを使用します。",
-            );
-        else {
-            err("[WARNING] SF_TOOLS_BRANCH の登録に失敗しました。手動で設定してください:");
-            err(`[WARNING]   gh variable set SF_TOOLS_BRANCH --body "development" -R "${repo}"`);
-        }
-    } else err("[INFO] [4/4] SF_TOOLS_BRANCH: 配布版（main）のため、登録しません。");
     err("[SUCCESS] 完了: GitHub リポジトリ設定・Ruleset の適用 OK。");
 }
 

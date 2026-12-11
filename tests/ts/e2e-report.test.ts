@@ -8,7 +8,6 @@ import {
     osLabel,
     recordLine,
     scanSecrets,
-    toolsBranch,
 } from "../e2e/report.ts";
 
 const TOKEN = "5AepABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -38,14 +37,6 @@ test("秘密の検査: 形式（秘密鍵・Slack・GitHub の Token・認証 UR
     assert.deepEqual(scanSecrets(`force://PlatformCLI::${"z".repeat(25)}@host`, {}), ["伏せられていない認証 URL"]);
     assert.deepEqual(scanSecrets("force://PlatformCLI::***masked***@host", {}), []);
     assert.deepEqual(scanSecrets("ghp_short", {}), []);
-});
-
-test("版の選択: development（既定）か main だけ。ほかは null", () => {
-    assert.equal(toolsBranch({}), "development");
-    assert.equal(toolsBranch({ E2E_TOOLS_BRANCH: "main" }), "main");
-    assert.equal(toolsBranch({ E2E_TOOLS_BRANCH: "development" }), "development");
-    assert.equal(toolsBranch({ E2E_TOOLS_BRANCH: "staging" }), null);
-    assert.equal(toolsBranch({ E2E_TOOLS_BRANCH: "" }), null);
 });
 
 test("前回残したフォルダ: 決まった形のうち、日時が最新の 1 つ。なければ null", () => {

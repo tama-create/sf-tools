@@ -85,10 +85,10 @@ site/reference/commands-auto.html | src/core/daily/hook.ts | 4e520232cf9b | 5ad1
 site/reference/commands-auto.html | src/core/shared/update-cli.ts | 1754dfb4c8e8 | 5ad1032
 site/reference/commands-auto.html | src/core/daily/metasync.ts | c25462902345 | 5ad1032
 site/admin/setup.html | src/core/project/project-create.ts | 2a7963a67aa4 | 5ad1032
-site/admin/setup.html | src/core/project/create-setup.ts | e79f179ad7d6 | 5ad1032
-site/admin/setup.html | src/core/project/create-connect.ts | 557f52a14a43 | 5ad1032
+site/admin/setup.html | src/core/project/create-setup.ts | ea48f58f718c | f2231d9
+site/admin/setup.html | src/core/project/create-connect.ts | f38642156ef7 | f2231d9
 site/admin/setup.html | src/core/project/eca.ts | 38775a44a299 | 5ad1032
-site/admin/maintenance.html | src/core/project/project-status.ts | 65723eada8dd | 5ad1032
+site/admin/maintenance.html | src/core/project/project-status.ts | fbe5efb4b3c6 | f2231d9
 site/admin/maintenance.html | src/core/project/project-reconnect.ts | 5a402f809dfa | 5ad1032
 site/admin/maintenance.html | src/core/project/project-tier.ts | 87fee44798d2 | 5ad1032
 site/admin/maintenance.html | src/core/project/project-upgrade.ts | 4fd1083428c8 | 5ad1032

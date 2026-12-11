@@ -21,10 +21,7 @@ name: e2e（実環境の通し検証）
 #     先月は、e2e の回数が多く、10/23 に枠を使い切った。mm のたびに動かすと、枠を使い切るうえ、結果を待つ時間も長い。
 #     main に入れる前（rr）に、1 回、緑になっていれば、壊れたものを配布しない、という目的は、果たせる。
 #     重い変更（リリース・削除の流れ・sf-project）を、rr の前に早めに確かめたいときも、同じ手動の実行を使う。
-#   ・週 1 回（月曜 03:00 日本時間。schedule。main に対して）。sf-project の版の選択には「配布版（main）」と答える
-#     （E2E_TOOLS_BRANCH=main。force-* の Actions は sf-tools の main を使い、Variable SF_TOOLS_BRANCH は付かない。利用者が受け取るものの見張り）。
-#   ・手動の入力 tools_branch で、development（既定。検証環境）/ main（配布版。定期実行と同じ確認）を選べる。
-#     手元の sf-tools が development のまま main を選んだときは、sf-project の「ブランチ違い」の確認に Y と答える。
+#   ・週 1 回（月曜 03:00 日本時間。schedule。main に対して）。公開済みの sft（既定 next）で、利用者が受け取るものを見張る。
 #   ・動かす版は、--ref で指定したブランチの e2e.yml（手動の実行は、既定のブランチ（main）に e2e.yml があれば、どのブランチでも起動できる）。
 #
 # 【必要な設定】（リポジトリの Settings → Environments → e2e。doc/design/integration-test-plan.md 12.5）
@@ -44,11 +41,6 @@ name: e2e（実環境の通し検証）
 on:
   workflow_dispatch:
     inputs:
-      tools_branch:
-        description: 'sf-project で答える sf-tools の版（development = 検証環境 / main = 配布版。利用者が受け取るもの）'
-        type: choice
-        options: [development, main]
-        default: development
       sft_version:
         description: 'run.ts が使う、公開した sft（npm の @tama-create/sf-tools）。next（既定）・latest・版（例 1.4.0-dev.17）だけ。作った force-* は、この版を sf-tools/package.json に固定し、Actions も、この版を npm ci で入れる'
         type: string
@@ -61,12 +53,6 @@ on:
 
 permissions:
   contents: read
-
-# e2e が sft project create の版の選択に答える版（tests/e2e/report.ts の toolsBranch）。
-#   定期実行（schedule）は main（利用者が受け取るものの見張り。force-* の Actions も sf-tools の main を使い、Variable SF_TOOLS_BRANCH は付かない）。
-#   手動実行は入力 tools_branch の値（既定 development。rr の前の確認は、既定のまま = 検証環境）
-env:
-  E2E_TOOLS_BRANCH: ${{ github.event_name == 'schedule' && 'main' || inputs.tools_branch || 'development' }}
 
 # 同じテスト用の組織を使うため、ワークフローの実行どうしも、一列に動かす（実行中のものは、止めない）
 concurrency:

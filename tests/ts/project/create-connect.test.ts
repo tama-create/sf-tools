@@ -111,7 +111,7 @@ test("Phase 8: コミットし、PAT を環境変数で渡して push し、な�
     await assert.rejects(phaseInitialCommit(n.ctx), /PAT_TOKEN_VALUE が未設定/);
 });
 
-test("Phase 9: 同名の Ruleset を消してから作り、開発版のときだけ SF_TOOLS_BRANCH を登録する", async () => {
+test("Phase 9: 同名の Ruleset を消してから作る（SF_TOOLS_BRANCH は登録しない）", async () => {
     const body = JSON.parse(rulesetBody("protect-main", "main"));
     assert.deepEqual(body.conditions.ref_name.include, ["refs/heads/main"]);
     assert.deepEqual(
@@ -129,12 +129,12 @@ test("Phase 9: 同名の Ruleset を消してから作り、開発版のとき�
             return undefined;
         },
     });
-    s.t.files.set(ENV, stateText.replace('SF_TOOLS_BRANCH="main"', 'SF_TOOLS_BRANCH="development"'));
+    s.t.files.set(ENV, stateText);
     await phaseRepoRules(s.ctx);
     const gh = s.t.calls.filter((c) => c.command === "gh").map((c) => c.args.join(" "));
     assert.ok(gh.includes("api --method DELETE repos/acme/force-shop/rulesets/7"));
     assert.ok(gh.includes("api --method DELETE repos/acme/force-shop/rulesets/8"));
-    assert.ok(gh.includes("variable set SF_TOOLS_BRANCH --body development -R acme/force-shop"));
+    assert.ok(!gh.some((a) => a.includes("SF_TOOLS_BRANCH")));
     const text = s.t.err.join("\n");
     assert.match(text, /既存の protect-staging を確認できなかった/);
     assert.match(text, /protect-staging の作成に失敗/);

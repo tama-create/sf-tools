@@ -134,10 +134,9 @@ test("本番が main 以外・同じ組織・不足は 1。未接続の段階も
     assert.match(text, /直し方: force-\* の中で sft project add-tier develop/);
 });
 
-test("段階の切り替え: 無効の段階の残り・名前でない行・SF_TOOLS_BRANCH・workflow の非対応", async () => {
+test("段階の切り替え: 無効の段階の残り・名前でない行・workflow の非対応", async () => {
     const w = world({ remoteHeads: ["staging"] });
     w.secrets.push("SF_CONSUMER_KEY_STG");
-    w.vars.SF_TOOLS_BRANCH = "feature";
     w.rulesets["2"] = { name: "protect-staging", checks: [], include: ["refs/heads/staging"] };
     w.originMain["sf-tools/config/branches.txt"] = "main\nfoo\ndevelop\n";
     w.originMain[".github/workflows/wf-propagate.yml"] = "x";
@@ -150,7 +149,6 @@ test("段階の切り替え: 無効の段階の残り・名前でない行・SF_
     assert.match(text, /staging の接続情報が残っています/);
     assert.match(text, /staging を対象にする Ruleset が残っています: protect-staging/);
     assert.match(text, /対応していません（または、雛形と違います）: wf-propagate\.yml$/m);
-    assert.match(text, /SF_TOOLS_BRANCH が「feature」です/);
 });
 
 test("fetch の失敗・origin/main に branches.txt がない は WARNING で続ける", async () => {

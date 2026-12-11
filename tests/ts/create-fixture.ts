@@ -102,4 +102,4 @@ export function makeCtx(w: W, keys: string[] = [], ask: Ask = async () => "yes",
     return { t, ctx };
 }
 
-export const stateText = `GITHUB_OWNER="acme"\nPROJECT_NAME="shop"\nREPO_NAME="force-shop"\nREPO_FULL_NAME="acme/force-shop"\nREPO_DIR="${REPO}"\nENV_TYPE="production"\nSF_TOOLS_BRANCH="main"\n`;
+export const stateText = `GITHUB_OWNER="acme"\nPROJECT_NAME="shop"\nREPO_NAME="force-shop"\nREPO_FULL_NAME="acme/force-shop"\nREPO_DIR="${REPO}"\n`;

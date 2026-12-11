@@ -13,7 +13,7 @@ import { isTargetProject, nativePath, newProjectName } from "./guards.ts";
 import { RepoState } from "./repo-state.ts";
 import { scanSecrets } from "./report.ts";
 import { type Checker, type ExecCtx, execSft, runOk, runRefused, showFileTail } from "./run-core.ts";
-import { makeIdentityInput, makeInput, makeResumeInput, type ToolsBranch, toStdin } from "./run-input.ts";
+import { makeIdentityInput, makeInput, makeResumeInput, toStdin } from "./run-input.ts";
 import { installShims } from "./shims.ts";
 
 /** run.ts の、実行時の選択（コマンドラインのオプション） */
@@ -94,13 +94,7 @@ export type FreshResult = { info: ProjectInfo; initOut: string; initRc: number; 
  * 前掃除 → 新しいプロジェクトの作成。作業フォルダを作り、sft project create に、質問への答えを流す（出力は ${tmp}/sft-create.out にも残す）。
  * 前掃除の失敗・オーナーの選択の不可は、例外
  */
-export async function freshStart(
-    rc: RunCtx,
-    opts: RunOpts,
-    layout: number,
-    tools: ToolsBranch,
-    interrupt = false,
-): Promise<FreshResult> {
+export async function freshStart(rc: RunCtx, opts: RunOpts, layout: number, interrupt = false): Promise<FreshResult> {
     if (!(await cleanupAll(rc, "delete"))) throw new Error("前回のテスト用リソースを削除できませんでした。");
     const info = projectInfo(rc.env, opts.withArgs, newProjectName(new Date(rc.now())));
     if (!isTargetProject(info.project)) throw new Error(`プロジェクト名が不正です: ${info.project}`);
@@ -120,13 +114,11 @@ export async function freshStart(
             );
         identity = ident;
     }
-    // sft は、手元の sf-tools のブランチを聞かない（シェル版の Phase 2 の確認はない）ため、localBranch は渡さない
-    const body = makeInput(
-        layout,
-        tools,
-        { pat: env.E2E_PAT_TOKEN ?? "", slack: env.E2E_SLACK_BOT_TOKEN ?? "", channel: env.E2E_SLACK_CHANNEL_ID ?? "" },
-        null,
-    );
+    const body = makeInput(layout, {
+        pat: env.E2E_PAT_TOKEN ?? "",
+        slack: env.E2E_SLACK_BOT_TOKEN ?? "",
+        channel: env.E2E_SLACK_CHANNEL_ID ?? "",
+    });
     if (body === null) throw new Error(`層数が不正です: ${layout}`);
     if (interrupt) return interruptedStart(rc, info, args, identity, body, layout);
     // 管理者向けの確認（先頭の identity。--with-args のときは、引数で指定するため、なし）を含め、すべて標準入力で流す
@@ -263,22 +255,10 @@ export async function detectLayout(repo: RepoState): Promise<number> {
 }
 
 /** Secret・Variable・ブランチ・ワークフローの確認（リポジトリの状態） */
-export async function verifyBasics(
-    rc: RunCtx,
-    chk: Checker,
-    repo: RepoState,
-    tools: ToolsBranch,
-    tiers: readonly string[],
-): Promise<void> {
+export async function verifyBasics(rc: RunCtx, chk: Checker, repo: RepoState, tiers: readonly string[]): Promise<void> {
     void rc;
     for (const s of ["PAT_TOKEN", "SF_PRIVATE_KEY", "SLACK_BOT_TOKEN"])
         await chk.chk(`Secret ${s} が登録されている`, () => repo.hasSecret(s));
-    // SF_TOOLS_BRANCH は、開発版のときだけ登録される（配布版は、未設定 = Actions が main を使う）
-    if (tools === "main")
-        await chk.chk("Variable SF_TOOLS_BRANCH が登録されていない（配布版）", () =>
-            repo.noVariable("SF_TOOLS_BRANCH"),
-        );
-    else await chk.chk("Variable SF_TOOLS_BRANCH が登録されている", () => repo.hasVariable("SF_TOOLS_BRANCH"));
     await chk.chk("Variable SLACK_CHANNEL_ID が登録されている", () => repo.hasVariable("SLACK_CHANNEL_ID"));
     for (const t of tiers) {
         const sfx = suffixOf(t);
@@ -289,11 +269,9 @@ export async function verifyBasics(
         );
         await chk.chk(`ブランチ ${t} がある`, () => repo.hasBranch(t));
     }
-    if (tools === "main")
-        await chk.chk("SF_TOOLS_BRANCH が未設定（配布版。Actions は main を使う）", () =>
-            repo.noVariable("SF_TOOLS_BRANCH"),
-        );
-    else await chk.chk("SF_TOOLS_BRANCH が development", () => repo.varEquals("SF_TOOLS_BRANCH", "development"));
+    await chk.chk("Variable SF_TOOLS_BRANCH が登録されていない（Actions は、固定した npm の版の sft を使う）", () =>
+        repo.noVariable("SF_TOOLS_BRANCH"),
+    );
     await chk.chk("SLACK_CHANNEL_ID が入力した共有チャンネルの ID", () =>
         repo.varEquals("SLACK_CHANNEL_ID", rc.env.E2E_SLACK_CHANNEL_ID ?? ""),
     );

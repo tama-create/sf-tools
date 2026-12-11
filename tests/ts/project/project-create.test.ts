@@ -76,7 +76,7 @@ test("同じプロジェクトを実行中（PID が生きている）なら止�
 });
 
 test("--resume 2: 成功した Phase ごとに、進捗（Phase・日時・sft の版）を書く。失敗したら、続きをやる案内を出して止める", async () => {
-    const s = setup({}, ["2"]);
+    const s = setup({}, []);
     assert.equal(await s.run([...ID, "--resume", "2"]), 1);
     const p = parseKv(s.t.files.get(PROGRESS) ?? "");
     assert.deepEqual(p, { SF_INIT_DONE_PHASE: "4", SF_INIT_DONE_AT: "2026-12-01 09:05", SF_INIT_SFT_VERSION: "0.1.0" });

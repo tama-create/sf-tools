@@ -12,7 +12,7 @@
  *      有効な段階の表示・名前でない行の WARNING・staging のない develop は ERROR（終了コード 1）。
  *      無効の段階に、ブランチ・接続情報・その段階を対象にする Ruleset が残っていれば INFO。
  *      origin/main の workflow が段階の切り替えに対応していなければ WARNING（tierSwitchWfProblems）。
- *      Variable SF_TOOLS_BRANCH が、未設定・main・development のどれでもなければ WARNING。origin/main に branches.txt がなければ WARNING
+ *      origin/main に branches.txt がなければ WARNING
  * 表示する組織の情報は「GitHub に保存された値」で、いまログインして確かめた値ではない。
  * 終了コード: 0 = 不足なし・違反なし / 1 = 診断で不足がある・本番が main 以外にある・staging のない develop がある・止めたとき
  *
@@ -258,12 +258,6 @@ export async function runProjectStatus(
             );
             err(
                 "[WARNING]     branches.txt から行を消しても、リリース・検証は止まりません。作業用のブランチで sft project update-workflows を実行し、main まで入れてください（廃止した wf-propagate.yml は、sft project update-workflows --remove wf-propagate.yml で消します）。",
-            );
-        }
-        const stb = await variable("SF_TOOLS_BRANCH");
-        if (stb !== "" && stb !== "main" && stb !== "development") {
-            err(
-                `[WARNING]   Variable SF_TOOLS_BRANCH が「${stb}」です（想定は、未設定・main・development。wf-metasync が、想定しない版の sft を使うことがあります）。`,
             );
         }
     }

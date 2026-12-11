@@ -32,20 +32,16 @@ test("Phase 1: ツール・Java・VS Code の拡張・gh の認証を確かめ�
     await assert.rejects(phaseCheckEnv(s.ctx), /gh auth login/);
 });
 
-test("Phase 2: 確認と版の選択のあと、状態ファイルを作り直す（開発版は、もう一度確かめる）", async () => {
-    let s = makeCtx({}, ["2", "1"], async (_n, q) => (q.includes("開発版") ? "no" : "yes"));
+test("Phase 2: 確認のあと、状態ファイルを作り直す（sf-tools の版は聞かない）", async () => {
+    let s = makeCtx({});
     s.t.files.set(ENV, 'OLD="1"\n');
     await phaseProjectInfo(s.ctx);
     const kv = parseKv(s.t.files.get(ENV) ?? "");
     assert.equal(kv.REPO_FULL_NAME, "acme/force-shop");
     assert.equal(kv.REPO_DIR, REPO);
-    assert.equal(kv.SF_TOOLS_BRANCH, "main");
+    assert.equal(kv.SF_TOOLS_BRANCH, undefined);
+    assert.equal(kv.ENV_TYPE, undefined);
     assert.equal(kv.OLD, undefined);
-    s = makeCtx({}, ["2"]);
-    await phaseProjectInfo(s.ctx);
-    assert.equal(parseKv(s.t.files.get(ENV) ?? "").SF_TOOLS_BRANCH, "development");
-    s = makeCtx({}, ["q"]);
-    await assert.rejects(phaseProjectInfo(s.ctx), /中断/);
     s = makeCtx({}, [], answer("no"));
     await assert.rejects(phaseProjectInfo(s.ctx), /中断/);
 });

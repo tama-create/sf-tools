@@ -112,7 +112,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <thead><tr><th>ステップ</th><th>何をするか</th><th>あなたの操作</th></tr></thead>
   <tbody>
     <tr><td>1. 準備の確認</td><td>必要なツール（<code>git</code>・<code>gh</code>・<code>node</code>・<code>npm</code>・<code>sf</code>・<code>code</code>）があるかと、<strong>Java 17 以上</strong>（VS Code の Apex 拡張の要件。環境変数 <code>JAVA_HOME</code> で確認します）と、<strong>VS Code の Salesforce 拡張機能</strong>が入っているか、GitHub CLI へのログインを確かめます。足りないものは、まとめて案内したうえで、止まります（開発者と同じ環境をそろえてから、始めるためです。直し方は、<a href="troubleshooting.html#dev-java">困ったときの節</a>）。GitHub CLI にログインしていなければ、案内して止まります（<code>gh auth login</code> のあと、もう一度実行します）</td><td>なし</td></tr>
-    <tr><td>2. プロジェクトの確認</td><td>作るリポジトリの名前と、管理者用のクローンの場所を表示して、確認します（Y/N/q。<code>N</code> か <code>q</code> で中断します）。「sf-tools の版」の質問では <a href="#in-env">1（配布版）</a>を選びます</td><td>確認と選択</td></tr>
+    <tr><td>2. プロジェクトの確認</td><td>作るリポジトリの名前と、管理者用のクローンの場所を表示して、確認します（Y/N/q。<code>N</code> か <code>q</code> で中断します）</td><td>確認</td></tr>
     <tr><td>3. リポジトリの作成</td><td>GitHub に、<strong>非公開（Private）</strong>のリポジトリを作って、管理者用フォルダにクローンします。sf-tools の雛形（設定ファイル・ワークフロー）をコピーし、使っている sf-tools の版を固定して、Git のフック（コミット・プッシュの前に動くチェック）を入れます</td><td>なし</td></tr>
     <tr><td>4. ブランチの構成</td><td>変更を、段階的に確かめて、最後の段階（<code>main</code>）に出す流れ（<a href="#in-branch">ブランチの構成</a>）を選びます。GitHub のブランチは、ステップ 7 で作ります</td><td>選択</td></tr>
     <tr><td>5. GitHub の Token</td><td>自動で動くワークフローが、リポジトリを更新するための Token（PAT）を確かめて、Secret <code>PAT_TOKEN</code> に登録します</td><td>ブラウザで発行して、貼り付ける</td></tr>
@@ -136,9 +136,6 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 </div>
 
 <h2 id="inputs">入力する項目</h2>
-
-<h3 id="in-env">「sf-tools の版」の質問（1 を選ぶ）</h3>
-<p>ステップ 2 で、「1. 配布版（main）」と「2. 開発版（development）」の選択肢が出ます。<strong>1 を選んでください。</strong>この質問は以前の作りの名残で、いまの版では、実行する sf-tools の版には影響しません（版は、上の説明のとおり固定されます）。次の版で、質問そのものをなくします。</p>
 
 <h3 id="in-branch">ブランチの構成（3 / 2 / 1 階層）</h3>
 <p>ステップ 4 で、段階の数を、番号で選びます（<code>q</code> で中断）。段階ごとに、ブランチと Salesforce の組織が 1 つずつ対応するので、選んだ数だけ、ステップ 8 で組織に接続します。</p>

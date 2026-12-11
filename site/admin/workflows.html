@@ -166,7 +166,6 @@
     <tr><td><code>SF_PRIVATE_KEY</code>・<code>SF_CONSUMER_KEY_*</code>・<code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code></td><td>validate・release・metasync</td><td>Salesforce の組織に、JWT 認証でログインする</td></tr>
     <tr><td><code>PAT_TOKEN</code></td><td><strong>metasync だけ</strong></td><td>リポジトリの取得と、<code>main</code> へのプッシュ（ブランチ保護を迂回し、ワークフローのファイルの変更を含むプッシュもできるようにするため。PAT の持ち主が Admin であることが前提）</td></tr>
     <tr><td><code>SLACK_BOT_TOKEN</code>・<code>SLACK_CHANNEL_ID</code></td><td>release・sequence</td><td>Slack への通知（release はリリースのたび（止めたときも）、sequence は順序外・環境ブランチのとき）</td></tr>
-    <tr><td><code>SF_TOOLS_BRANCH</code>（任意）</td><td>validate・release・metasync</td><td>取ってくる sf-tools のブランチ。ふつうは登録しません（未登録なら <code>main</code>）</td></tr>
   </tbody>
 </table>
 <p>PR へのコメント（validate・sequence）・一方通行の確認（PR・コミットの状態・Actions の実行を読む）・リリースの印を付けること（release）には、GitHub が自動で用意する Token を使うので、登録は要りません。</p>

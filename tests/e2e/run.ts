@@ -7,13 +7,13 @@
 // 【処理の流れ】 前掃除 → sft project create → 確認（Secret・Variable・ブランチ・ワークフロー・Token の漏れ）→
 //   Hello World のリリースと削除（Actions）→ add-tier の確認（1 層のとき）→ sf のエイリアスを元に戻す → 検証の記録の 1 行
 //
-// 【環境変数】 E2E_SFT（使う sft の bin/sft.js。未指定はこの作業ツリー）・E2E_TOOLS_BRANCH（development か main）
+// 【環境変数】 E2E_SFT（使う sft の bin/sft.js。未指定はこの作業ツリー）
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realToolbox } from "../../src/io/toolbox.ts";
 import { cleanupAll } from "./cleanup.ts";
 import { layoutTiers, nativePath, tierAvailable, tierUrl } from "./guards.ts";
-import { findLatestProject, osLabel, recordLine, toolsBranch } from "./report.ts";
+import { findLatestProject, osLabel, recordLine } from "./report.ts";
 import { checkSf, loadGuardedEnv, makeRunCtx } from "./run-context.ts";
 import { Checker, formatElapsed, onTermination } from "./run-core.ts";
 import { type HelloEnv, helloFlow } from "./run-hello.ts";
@@ -145,13 +145,6 @@ export async function main(argv: readonly string[]): Promise<number> {
         err(`[ERROR] ${sfProblem}`);
         return 1;
     }
-    const tools = toolsBranch(env);
-    if (tools === null) {
-        err(
-            `[ERROR] E2E_TOOLS_BRANCH は development または main にしてください（値: ${env.E2E_TOOLS_BRANCH ?? ""}）。`,
-        );
-        return 1;
-    }
     const needTiers = layoutTiers(layout) ?? [];
     for (const t of needTiers) {
         if (!tierAvailable(env, t)) {
@@ -189,7 +182,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         ])
             err(l);
         err(`[INFO]   オーナー: ${env.E2E_OWNER ?? ""}  /  gh ユーザー: ${env.E2E_GH_USER ?? ""}`);
-        err(`[INFO]   sft: ${rc.sft.join(" ")}（版の選択: ${tools}。${layout} 層）`);
+        err(`[INFO]   sft: ${rc.sft.join(" ")}（${layout} 層）`);
         if (!opts.yes && !(await rc.askYn("続行しますか？"))) throw new Error("中断しました。");
 
         // 一時領域の準備: 差し替えコマンド・認証 URL のファイル・sf のエイリアスの保存
@@ -219,7 +212,7 @@ export async function main(argv: readonly string[]): Promise<number> {
             err(`[HEADER] 再開（--resume）: 前回残したテスト用リポジトリを使います（${info.repoFull}）`);
             err("[INFO]   前掃除・sft project create は、行いません。Hello World の部分だけを、再実行します。");
         } else {
-            const fresh = await freshStart(rc, opts, layout, tools, opts.interrupt);
+            const fresh = await freshStart(rc, opts, layout, opts.interrupt);
             info = fresh.info;
             initRc = fresh.initRc;
             initOut = fresh.initOut;
@@ -251,7 +244,7 @@ export async function main(argv: readonly string[]): Promise<number> {
                     () => layoutDetected === layout,
                 );
                 if (mid !== undefined) await verifyInterrupt(rc, chk, state, mid, initOut); // 中断→再開（--interrupt）: 止まった時点の状態と、再開が正しかったこと
-                await verifyBasics(rc, chk, state, tools, tiers);
+                await verifyBasics(rc, chk, state, tiers);
                 await verifyAdmin(rc, chk, state, info, initOut, opts, nativePath);
                 const logs = [
                     { name: "sft-create の出力", text: rc.readFile(initOut) },

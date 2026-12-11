@@ -47,12 +47,6 @@ export function scanSecrets(text: string, env: Env): string[] {
     return found;
 }
 
-/** e2e が、sf-tools の版の選択に答える版（環境変数 E2E_TOOLS_BRANCH）。development（既定）か main。それ以外は null（版を取り違えたまま、動かさない） */
-export function toolsBranch(env: Env): "development" | "main" | null {
-    const v = env.E2E_TOOLS_BRANCH ?? "development";
-    return v === "development" || v === "main" ? v : null;
-}
-
 /** 前回残したテスト用の作業フォルダ（名前が決まった形式のもののうち、最新の 1 つ）の名前。名前は日時なので、並び順が新しい順。なければ null */
 export function findLatestProject(names: readonly string[]): string | null {
     const targets = names.filter(isTargetProject).sort();

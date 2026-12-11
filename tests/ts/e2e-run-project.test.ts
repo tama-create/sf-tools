@@ -124,35 +124,27 @@ test("層数の判定: ブランチから 1・2・3", async () => {
     );
 });
 
-test("リポジトリの確認: 開発版・1 層。すべてそろえば全部 PASS。足りないものは FAIL", async () => {
+test("リポジトリの確認: 1 層。すべてそろえば全部 PASS。足りないもの・あってはならないものは FAIL", async () => {
     const wf = ["wf-metasync.yml", "wf-release.yml", "wf-sequence.yml", "wf-validate.yml"];
     const secrets = ["PAT_TOKEN", "SF_PRIVATE_KEY", "SLACK_BOT_TOKEN", "SF_CONSUMER_KEY_PROD"];
-    const vars = ["SF_TOOLS_BRANCH", "SLACK_CHANNEL_ID", "SF_USERNAME_PROD", "SF_INSTANCE_URL_PROD"];
-    const values = { SF_TOOLS_BRANCH: "development", SLACK_CHANNEL_ID: "C0123456789" };
+    const vars = ["SLACK_CHANNEL_ID", "SF_USERNAME_PROD", "SF_INSTANCE_URL_PROD"];
+    const values = { SLACK_CHANNEL_ID: "C0123456789" };
     const rc = { env: { E2E_SLACK_CHANNEL_ID: "C0123456789" } } as never;
     const ok = new Checker(() => {});
-    await verifyBasics(rc, ok, repoWith(["main"], vars, secrets, values, wf), "development", ["main"]);
+    await verifyBasics(rc, ok, repoWith(["main"], vars, secrets, values, wf), ["main"]);
     assert.equal(ok.fail, 0, `失敗 ${ok.fail}`);
     assert.ok(ok.pass >= 15);
     const ng = new Checker(() => {});
     await verifyBasics(
         rc,
         ng,
-        repoWith(["main"], vars, secrets.slice(1), { ...values, SF_TOOLS_BRANCH: "main" }, [...wf, "wf-propagate.yml"]),
-        "development",
+        repoWith(["main"], [...vars, "SF_TOOLS_BRANCH"], secrets.slice(1), { ...values, SF_TOOLS_BRANCH: "main" }, [
+            ...wf,
+            "wf-propagate.yml",
+        ]),
         ["main"],
     );
-    assert.equal(ng.fail, 3, "PAT_TOKEN なし・SF_TOOLS_BRANCH が development でない・wf-propagate がある");
-});
-
-test("リポジトリの確認: 配布版は、SF_TOOLS_BRANCH が登録されていないこと", async () => {
-    const wf = ["wf-metasync.yml", "wf-release.yml", "wf-sequence.yml", "wf-validate.yml"];
-    const secrets = ["PAT_TOKEN", "SF_PRIVATE_KEY", "SLACK_BOT_TOKEN", "SF_CONSUMER_KEY_PROD"];
-    const vars = ["SLACK_CHANNEL_ID", "SF_USERNAME_PROD", "SF_INSTANCE_URL_PROD"];
-    const rc = { env: { E2E_SLACK_CHANNEL_ID: "C1" } } as never;
-    const c = new Checker(() => {});
-    await verifyBasics(rc, c, repoWith(["main"], vars, secrets, { SLACK_CHANNEL_ID: "C1" }, wf), "main", ["main"]);
-    assert.equal(c.fail, 0);
+    assert.equal(ng.fail, 3, "PAT_TOKEN なし・SF_TOOLS_BRANCH が登録されている・wf-propagate がある");
 });
 
 test("検証の記録の条件: 層数と、省いた確認・付けたオプション", async () => {

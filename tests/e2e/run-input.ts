@@ -2,37 +2,23 @@
 // tests/e2e/lib.sh の e2e_make_input / e2e_make_identity_input の移し先（段階 6 の C。doc/stage6-plan.md）。純粋な関数だけ（外との出入りなし）。
 //
 // sft project create に流す入力（質問の順番）:
-//   Phase 1 続行 Y → Phase 2 確認 Y → 環境種別 2（検証）→ 検証環境で続行 Y（配布版 main は、環境種別 1 のみ）→ Phase 5 ブランチの番号
+//   Phase 1 続行 Y → Phase 2 確認 Y（sf-tools の版は聞かない）→ Phase 5 ブランチの番号
 //   → Phase 6 PAT（先頭の改行は、直前の入力の残りを秘密の入力が空行として無視する。Token は、GitHub に問い合わせて検証される。値は、画面に出ない）
 //   → 空行（Phase 7 の Enter）→ Slack Token → チャンネル ID → 空行（招待の Enter）
 //   → Phase 10 ログイン先 1（login.salesforce.com。アプリの種類は聞かない: 既定は外部クライアントアプリ。ログイン先は、段階の数だけ聞かれる）
 //   Phase 5 の番号は、層数と逆（3 層 = 1、2 層 = 2、1 層 = 3）。
-//   配布版（main）で、手元の sf-tools が main 以外のブランチのときは、Phase 2 が「ローカルは X ですが、選択は main です」と聞くため、Y を 1 つ足す
-
-export type ToolsBranch = "development" | "main";
 
 /** 入力に使う鍵一式の値（Token など。値は、入力の中にだけ入り、ほかには出さない） */
 export type InputSecrets = { pat: string; slack: string; channel: string };
 
 /**
  * sft project create に流す入力の行。layout は 1（main のみ）・2（+ staging）・3（+ develop）。それ以外は null。
- * localBranch: 手元の sf-tools の現在のブランチ（ブランチでなければ null）。配布版のときだけ、main 以外なら、確認の Y を足す
  */
-export function makeInput(
-    layout: number,
-    tools: ToolsBranch,
-    secrets: InputSecrets,
-    localBranch: string | null,
-): string[] | null {
+export function makeInput(layout: number, secrets: InputSecrets): string[] | null {
     const choice = layout === 1 ? "3" : layout === 2 ? "2" : layout === 3 ? "1" : null;
     if (choice === null) return null;
     const lines: string[] = [];
-    if (tools === "main") {
-        lines.push("Y", "Y", "1");
-        if (localBranch !== null && localBranch !== "main") lines.push("Y");
-    } else {
-        lines.push("Y", "Y", "2", "Y");
-    }
+    lines.push("Y", "Y");
     lines.push(choice, secrets.pat, "", secrets.slack, secrets.channel, "");
     for (let i = 0; i < layout; i++) lines.push("1");
     return lines;

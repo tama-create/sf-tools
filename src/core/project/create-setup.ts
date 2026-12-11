@@ -2,9 +2,8 @@
  * sft project create の Phase 1〜5（phases/init/01〜05 の移し先）。Phase は、admin/ の中で動く道具の箱（ctx.admin）で動く。
  *   1. 準備の確認: git・gh・node・npm・sf・code の有無と版、Java 17 以上・VS Code の Salesforce 拡張（足りなければ、案内を出して止める）、
  *      gh の認証（gh auth status が失敗したら止める。シェル版は gh auth login を動かしていたが、対話が要るため、ここでは案内して止める）
- *   2. プロジェクトの確認: リポジトリ・クローン先の確認 → sf-tools の版（配布版 main / 開発版 development。GitHub Actions が使う
- *      sf-tools のブランチ）→ 状態ファイルを作り直す（GITHUB_OWNER・PROJECT_NAME・REPO_NAME・REPO_FULL_NAME・REPO_DIR・ENV_TYPE・
- *      SF_TOOLS_BRANCH）。シェル版の ~/sf-tools の最新化（git pull）は、しない（版の固定: doc/design/rebuild-design.md 2.4.2）
+ *   2. プロジェクトの確認: リポジトリ・クローン先の確認 → 状態ファイルを作り直す（GITHUB_OWNER・PROJECT_NAME・REPO_NAME・REPO_FULL_NAME・REPO_DIR）。
+ *      sf-tools の版は聞かない（GitHub Actions も、固定した npm の版の sft を使う）。シェル版の ~/sf-tools の最新化（git pull）は、しない（版の固定: doc/design/rebuild-design.md 2.4.2）
  *   3. リポジトリの作成: gh repo view → なければ gh repo create --private。クローン（あれば origin を確かめ、main にして pull --ff-only）。
  *      雛形（templates/）を全部コピー（同名は上書き）→ gitignore.template → .gitignore・sfdx-project.json の __REPO_NAME__ を置き換える
  *   4. 設定ファイルの作成（シェル版は sf-refresh.sh の初期化モード）: sf-tools/package.json（自分の版の固定）と package-lock.json（npm install --package-lock-only。
@@ -119,42 +118,12 @@ export async function phaseProjectInfo(ctx: CreateCtx): Promise<void> {
     if (!(await confirmYes(ctx.ask, "▶ よろしいですか？", "セットアップを中断しました。")))
         throw new CreateStop(1, "セットアップを中断しました。");
 
-    err("");
-    err("[INFO] sf-tools の版を選択してください（Salesforce の本番・Sandbox とは、関係ありません）：");
-    err("[INFO]   1. 配布版（main）        - 通常は、こちらを選択してください。");
-    err("[INFO]                              GitHub Actions は、リリース済みの sf-tools（main ブランチ）を使用");
-    err("[INFO]   2. 開発版（development） - sf-tools の開発者専用です（リリース前の動作確認用）。");
-    err("[INFO]                              GitHub Actions は、未リリースの sf-tools（development ブランチ）を使用");
-    err("");
-    let envType = "";
-    let branch = "";
-    while (envType === "") {
-        const k = await ctx.deps.prompts.key("▶ sf-tools の版を選択してください [1/2/q]：", /^[12qQ]$/);
-        if (k === "quit" || /^[qQ]$/.test(k)) throw new CreateStop(1, "セットアップを中断しました。");
-        if (k === "1") {
-            envType = "production";
-            branch = "main";
-            err("[INFO]   → 配布版（sf-tools: main）");
-            break;
-        }
-        // 開発版: 未リリースのコードを使うため、誤選択を防ぐ確認を挟む（いいえなら選択に戻る）
-        err(
-            "[WARNING] 開発版は、sf-tools の開発者専用です。リリース前の未検証コード（sf-tools development）が使われます。",
-        );
-        if (await confirmYes(ctx.ask, "▶ 開発版（development）で続行しますか？", "セットアップを中断しました。")) {
-            envType = "staging";
-            branch = "development";
-            err("[INFO]   → 開発版（sf-tools: development）");
-        } else err("");
-    }
     const text = [
         kvLine("GITHUB_OWNER", owner),
         kvLine("PROJECT_NAME", project),
         kvLine("REPO_NAME", repoName),
         kvLine("REPO_FULL_NAME", full),
         kvLine("REPO_DIR", repoDir),
-        kvLine("ENV_TYPE", envType),
-        kvLine("SF_TOOLS_BRANCH", branch),
     ].join("");
     try {
         box.files.writeText(ctx.envFile, text);

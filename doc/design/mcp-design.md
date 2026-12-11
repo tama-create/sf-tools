@@ -1,6 +1,6 @@
 # `sft mcp`（AI エージェントとの連携）の設計の下書き
 
-> **状態: 下書き（2026-12-11）。TAMAさんの確認前。** 道具の名前と引数は、外から見える形（AI エージェントの設定・利用者の習慣に残る）なので、実装の前に確認を取る。
+> **状態: 確認済み（2026-12-11。第 8 章の 4 つは、すべて推奨どおり）。第 1 段（`sft mcp` 本体）は実装済み。** 実装: `src/core/shared/mcp.ts`・`src/io/mcp-server.ts`・`src/commands/mcp.ts`・`tests/ts/mcp.test.ts`。子の起動は、AI 操作の実際の仕組み（環境変数 `SF_TOOLS_AI=1`。`--ai` の印は入口 `launch.ts` が読むだけ）に合わせ、`dryrun`・`deploy` は `-n`（ブラウザを開かない）、`push` は一時ファイルに書いたメッセージを `-m` で渡す。 道具の名前と引数は、外から見える形（AI エージェントの設定・利用者の習慣に残る）なので、実装の前に確認を取る。
 > 元の設計: `doc/design/rebuild-design.md` 6.6（MCP）・D19・D20、`doc/design/ai-operation-design.md`（AI に許す操作の区分と確認の仕組み）。VS Code の段階は `doc/design/vscode-extension-plan.md`（本書は 7-5）。
 
 ---

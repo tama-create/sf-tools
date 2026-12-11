@@ -16,6 +16,7 @@ import { dryrunCommand } from "./dryrun.ts";
 import { hookCommand } from "./hook.ts";
 import { jobCommand } from "./job.ts";
 import { logCommand } from "./log.ts";
+import { mcpCommand } from "./mcp.ts";
 import { menuCommand } from "./menu.ts";
 import { metasyncCommand } from "./metasync.ts";
 import { prCommand } from "./pr.ts";
@@ -39,6 +40,7 @@ export const commands: readonly Command[] = [
     hookCommand,
     jobCommand,
     logCommand,
+    mcpCommand,
     menuCommand(() => commands),
     metasyncCommand,
     logged(prCommand),

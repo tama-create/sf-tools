@@ -23,6 +23,7 @@ dist/commands/index.js
 dist/commands/job.js
 dist/commands/launcher.js
 dist/commands/log.js
+dist/commands/mcp.js
 dist/commands/menu.js
 dist/commands/metasync.js
 dist/commands/pr.js
@@ -76,6 +77,7 @@ dist/core/log/log-summarize.js
 dist/core/project/login-url.js
 dist/core/daily/manifest-build.js
 dist/core/shared/mask.js
+dist/core/shared/mcp.js
 dist/core/daily/metadata-types.js
 dist/core/daily/metasync.js
 dist/core/daily/new-version.js
@@ -112,6 +114,7 @@ dist/io/hook-install-deps.js
 dist/io/events-box.js
 dist/io/job-deps.js
 dist/io/key-file.js
+dist/io/mcp-server.js
 dist/io/keys.js
 dist/io/log-deps.js
 dist/io/metasync-deps.js

@@ -128,6 +128,27 @@
   <li>作成済みのプロジェクトの <code>metadata.txt</code> は、雛形が更新されても変わりません。</li>
 </ul>
 
+<h2 id="sf-mcp"><code>sft mcp</code>（AI エージェントとの連携）</h2>
+<p>Claude Code や VS Code のエージェントなど、MCP に対応した AI から、sf-tools の毎日の操作を<strong>道具として</strong>呼べるようにします。<code>force-*</code> のフォルダの中で、エージェントの設定に、次のコマンドを書きます。</p>
+<pre><code>node sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js mcp</code></pre>
+<table>
+  <thead><tr><th>道具</th><th>できること</th></tr></thead>
+  <tbody>
+    <tr><td><code>sft_status</code></td><td>ブランチ・接続先の組織・変更の件数・デバッグログの状態を返す（読むだけ）</td></tr>
+    <tr><td><code>sft_check</code></td><td>ターゲットファイルの構文を確かめる（読むだけ）</td></tr>
+    <tr><td><code>sft_dryrun</code></td><td>組織へ、リリースの検証だけを行う（反映しない）</td></tr>
+    <tr><td><code>sft_pr_status</code></td><td>次に PR を出す段階を判定する（読むだけ）</td></tr>
+    <tr><td><code>sft_log_pull</code></td><td>デバッグログを取り、AI 向けの要約を作る（組織には書き込まない）</td></tr>
+    <tr><td><code>sft_deploy</code></td><td>自分用の組織へ、強制リリースする。<strong>確認で止まる</strong></td></tr>
+    <tr><td><code>sft_push</code></td><td>コミット・プッシュする（メッセージは AI が渡す）。<strong>確認で止まる</strong></td></tr>
+  </tbody>
+</table>
+<div class="box warn">
+  <div class="title">書き込みの操作の「はい」は、AI からは渡せません</div>
+  <p><code>sft_deploy</code> と <code>sft_push</code> は、確認の質問で止まり、AI には「人の確認が要ります」と返ります。人が、VS Code の拡張機能の「画面で実行」か、端末で、実行して答えます。共有の環境の組織・本番へのリリースは、今までどおり、コマンド側が拒否します。</p>
+</div>
+<p>GitHub Actions 上では動きません。<code>force-*</code> の外で呼ぶと、道具は「force-* の中で動かしてください」を返します。</p>
+
 </main>
 <aside id="toc"></aside>
 </div>

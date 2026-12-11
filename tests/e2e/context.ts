@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Toolbox } from "../../src/core/toolbox.ts";
+import type { Toolbox } from "../../src/core/shared/toolbox.ts";
 import type { CleanupCtx, LocalFs } from "./cleanup.ts";
 import { checkFixture, type Env, guardEnv, nativePath, parseFixture } from "./guards.ts";
 

@@ -9,7 +9,7 @@ import {
     statSync,
     writeFileSync,
 } from "node:fs";
-import type { Toolbox } from "../core/toolbox.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import { terminalInput } from "./keys.ts";
 import { run } from "./run.ts";
 

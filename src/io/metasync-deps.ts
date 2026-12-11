@@ -1,10 +1,10 @@
-// sft metasync の外の部品の本物（一時フォルダ・lib/metasync.js と config/ の場所・今日の日付）。テストは、偽物を渡す（src/core/metasync.ts）
+// sft metasync の外の部品の本物（一時フォルダ・lib/metasync.js と config/ の場所・今日の日付）。テストは、偽物を渡す（src/core/daily/metasync.ts）
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { MetasyncDeps } from "../core/metasync.ts";
-import type { Toolbox } from "../core/toolbox.ts";
+import type { MetasyncDeps } from "../core/daily/metasync.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import { askYesNo } from "../ui/confirm.ts";
 import { removeTree } from "./temp-dir.ts";
 

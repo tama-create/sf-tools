@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Toolbox } from "../../src/core/toolbox.ts";
+import type { Toolbox } from "../../src/core/shared/toolbox.ts";
 import { fixturePath, loadFixtureEnv, passGuard, realCleanupCtx } from "./context.ts";
 import { nativePath } from "./guards.ts";
 import type { RunCtx } from "./run-project.ts";

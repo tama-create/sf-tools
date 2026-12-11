@@ -1,6 +1,6 @@
 // 文字の入力と、番号の選択（今の lib/input.sh の read_or_quit・read_secret と、番号のメニューを引き継ぐ）。人に聞くときだけ使う
 // （AI 操作・Actions は、呼ぶ前に止める）。q で中断・Ctrl+C は中断・入力の終わり（答える人がいない）は中断
-import type { Input, Output } from "../core/toolbox.ts";
+import type { Input, Output } from "../core/shared/toolbox.ts";
 
 export type Text = { kind: "text"; value: string } | { kind: "quit" } | { kind: "interrupted" };
 

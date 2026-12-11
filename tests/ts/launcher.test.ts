@@ -1,9 +1,9 @@
-// ランチャーのテスト（src/core/launcher-status.ts・src/ui/launcher.ts・src/commands/launcher.ts）
+// ランチャーのテスト（src/core/shared/launcher-status.ts・src/ui/launcher.ts・src/commands/launcher.ts）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { commands } from "../../src/commands/index.ts";
 import { launcherItems, withStartItem } from "../../src/commands/launcher.ts";
-import type { Command } from "../../src/core/command.ts";
+import type { Command } from "../../src/core/shared/command.ts";
 import {
     apexlogState,
     apexlogSummary,
@@ -14,7 +14,7 @@ import {
     statusLines,
     targetOrg,
     uncommittedTargets,
-} from "../../src/core/launcher-status.ts";
+} from "../../src/core/shared/launcher-status.ts";
 import { type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 

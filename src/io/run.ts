@@ -7,9 +7,9 @@
 //   - まとめた出力（output）は、標準出力と標準エラーを行の単位でつなぐ（行の途中に割り込ませない）
 import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
-import { EXIT } from "../core/exit-codes.ts";
-import type { Runner, RunOptions, RunResult } from "../core/toolbox.ts";
-import { isUnsafeForCmd } from "../core/windows-shim.ts";
+import { EXIT } from "../core/shared/exit-codes.ts";
+import type { Runner, RunOptions, RunResult } from "../core/shared/toolbox.ts";
+import { isUnsafeForCmd } from "../core/shared/windows-shim.ts";
 import { envValue, type Resolved, resolveCommand } from "./resolve.ts";
 
 const TIMED_OUT = 124;

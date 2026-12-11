@@ -1,7 +1,7 @@
 // tests/e2e/remote.ts のテスト（外のコマンドは偽物。一覧の絞り込み・再試行・削除の安全ガード・削除用のマニフェスト）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { RunResult } from "../../src/core/toolbox.ts";
+import type { RunResult } from "../../src/core/shared/toolbox.ts";
 import { E2E_ADMIN_ALIAS } from "../e2e/guards.ts";
 import {
     apexCount,

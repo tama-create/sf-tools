@@ -1,7 +1,7 @@
 // tests/e2e/cleanup.ts のテスト（外のコマンド・ファイルは偽物。ローカルの一覧と削除の安全ガード・Salesforce の掃除・一括の掃除）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { RunResult } from "../../src/core/toolbox.ts";
+import type { RunResult } from "../../src/core/shared/toolbox.ts";
 import {
     type CleanupCtx,
     cleanupAll,

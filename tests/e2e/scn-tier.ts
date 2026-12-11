@@ -5,7 +5,7 @@
 //   組織に書き込まないことは、組織に書き込むジョブ（wf-validate の「デプロイ検証」・wf-release の「リリース実行」）が skipped であることで確かめる。
 //   書き込み: main の branches.txt（PR のマージ。終了時に、必ず元の中身に戻す）・対象の段階への PR とマージ（Hello World のファイル。終了時に消す）・
 //             作業用ブランチ（終了時に消す）。ブランチ・PR・接続情報は、実行の前と同じにして終える
-import { HELLO_SET } from "../../src/core/verify-gh.ts";
+import { HELLO_SET } from "../../src/core/project/verify-gh.ts";
 import { nativePath } from "./guards.ts";
 import { runOk } from "./run-core.ts";
 import { delegInput, gitOut } from "./run-project.ts";

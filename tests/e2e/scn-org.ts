@@ -3,8 +3,8 @@
 // 書き込むものは、書き込む前に、元に戻す処理を登録する（scenario-core.ts の Restorer）。
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import { HOOK_ENTRY } from "../../src/core/hook-install.ts";
-import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/verify-gh.ts";
+import { HOOK_ENTRY } from "../../src/core/project/hook-install.ts";
+import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/project/verify-gh.ts";
 import { nativePath, tierAvailable, tierUrl } from "./guards.ts";
 import { apexCount, deleteApex, deployHello } from "./remote.ts";
 import { execSft, insideTestWork, runOk } from "./run-core.ts";

@@ -1,8 +1,9 @@
-// sft pr: 次の段階へ PR を出す（出し先を確かめる）。本体は src/core/pr.ts
+// sft pr: 次の段階へ PR を出す（出し先を確かめる）。本体は src/core/daily/pr.ts
 // ランチャーの項目にはしない（PR は、Push の最後に出す。Push 済みで PR だけ出し直したいときに、このコマンドを使う）
-import { createAsk } from "../core/ai-answers.ts";
-import type { Command } from "../core/command.ts";
-import { runPr } from "../core/pr.ts";
+
+import { runPr } from "../core/daily/pr.ts";
+import { createAsk } from "../core/shared/ai-answers.ts";
+import type { Command } from "../core/shared/command.ts";
 import { openBrowser } from "../io/open-browser.ts";
 import { realPromoteDeps } from "../io/promote-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";

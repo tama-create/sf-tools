@@ -17,7 +17,7 @@
 import { chmodSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Runner } from "../../src/core/toolbox.ts";
+import type { Runner } from "../../src/core/shared/toolbox.ts";
 import { run } from "../../src/io/run.ts";
 
 export type ShimEnv = Readonly<Record<string, string | undefined>>;
@@ -177,7 +177,7 @@ export function entryScript(name: ShimName, moduleUrl: string): string {
 export const posixLauncher = (dir: string, name: string): string => `#!/bin/sh\nexec node "${dir}/${name}.js" "$@"\n`;
 
 /**
- * Windows の起動ファイル（.cmd）。npm の起動ファイルと同じ形にする（sft は、その形の .cmd を、cmd.exe を通さずに動かす: src/core/windows-shim.ts）
+ * Windows の起動ファイル（.cmd）。npm の起動ファイルと同じ形にする（sft は、その形の .cmd を、cmd.exe を通さずに動かす: src/core/shared/windows-shim.ts）
  */
 export const windowsLauncher = (name: string): string =>
     `@ECHO off\r\nSET "dp0=%~dp0"\r\nSET "_prog=node"\r\n"%_prog%"  "%dp0%\\${name}.js" %*\r\n`;

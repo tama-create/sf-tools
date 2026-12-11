@@ -1,7 +1,7 @@
-// sft project update-secret の外の部品の本物（入力の画面・ホーム・一時フォルダ・OS・今の日時）。テストは、偽物を渡す（src/core/update-secret.ts）
+// sft project update-secret の外の部品の本物（入力の画面・ホーム・一時フォルダ・OS・今の日時）。テストは、偽物を渡す（src/core/project/update-secret.ts）
 import { homedir } from "node:os";
-import type { Toolbox } from "../core/toolbox.ts";
-import type { UpdateSecretDeps } from "../core/update-secret.ts";
+import type { UpdateSecretDeps } from "../core/project/update-secret.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import { chooseNumber, readOrQuit } from "../ui/prompt.ts";
 import { realTempDeps } from "./temp-dir.ts";
 

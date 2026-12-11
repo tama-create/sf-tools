@@ -1,7 +1,7 @@
 // tests/e2e/run-hello.ts のテスト（書くファイル・Slack の応答の判定・失敗した実行の 1 回の再実行。GitHub への問い合わせは、偽物で受ける）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HELLO_SET } from "../../src/core/verify-gh.ts";
+import { HELLO_SET } from "../../src/core/project/verify-gh.ts";
 import { type HelloEnv, runOkOrRetry, slackOk, writeRelease, writeRemove } from "../e2e/run-hello.ts";
 
 function files() {

@@ -1,7 +1,7 @@
 // tests/e2e/run.ts（オプションの解釈）と run-project.ts（プロジェクトの名前と場所・層数の判定・リポジトリの確認）のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { VerifyGh } from "../../src/core/verify-gh.ts";
+import { VerifyGh } from "../../src/core/project/verify-gh.ts";
 import { RepoState } from "../e2e/repo-state.ts";
 import { parseRunArgs } from "../e2e/run.ts";
 import { Checker } from "../e2e/run-core.ts";

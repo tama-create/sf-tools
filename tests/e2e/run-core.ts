@@ -7,7 +7,7 @@
 //   ・実行前のガード（guardOk）を通っていなければ、何も実行しない
 //   ・失敗したときに表示する出力の末尾は、鍵一式の値を伏せる（report.ts の formatFileTail）
 import { delimiter } from "node:path";
-import type { Runner } from "../../src/core/toolbox.ts";
+import type { Runner } from "../../src/core/shared/toolbox.ts";
 import { type Env, isTargetProject, maskLine, nativePath } from "./guards.ts";
 import { formatFileTail } from "./report.ts";
 

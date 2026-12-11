@@ -7,7 +7,7 @@
 #   - 順序外（R1: PR の先端のコミットに、前の段階のリリースの印がない）・環境ブランチからの PR（R3）・判断できない（R0）: ジョブ
 #     「順序チェック」を失敗にする（警告だけにはしない。Hotfix の例外もない）
 #   順序外・環境ブランチのときは、PR の会話欄にコメントを投稿し（同じ PR では、既存のコメントを更新する）、Slack に通知する。
-# 手順の中身は `sft ci <手順>`（src/core/ci-*.ts）。
+# 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。
 # 対象が空でも、sft の版（sf-tools/package.json・package-lock.json）と .github/workflows/ を変える PR は、順序チェックを
 # 実行する（設計 4.3 の R1。変更の一覧は gh api で読み、読めなければ素通りさせない）。
 # Actions の画面での名前は「[sequence] マージ順序チェック」（最上位の name:）。
@@ -21,7 +21,7 @@
 # 【ジョブ】
 #   1. 対象ファイル確認（check-branch）: sft ci sequence-branch。順序チェックが必要かを判定し、出力 skip を返す。常に実行する
 #   2. 順序チェック（check-promotion-order）: check-branch のあと。skip が true のときは、スキップされる
-#   ジョブ名「対象ファイル確認」「順序チェック」は、ブランチ保護の必須チェック（名前の正本は sf-tools の src/core/branches.ts の
+#   ジョブ名「対象ファイル確認」「順序チェック」は、ブランチ保護の必須チェック（名前の正本は sf-tools の src/core/daily/branches.ts の
 #   requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。スキップされたジョブは、必須チェック
 #   としては成功として扱われる
 #

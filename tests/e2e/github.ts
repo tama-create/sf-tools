@@ -1,12 +1,13 @@
 // tests/e2e/github.ts - e2e の、GitHub での PR の作成・マージ・Actions の待ちの部品（Hello World のリリースと削除の通しの確認用）。
 // tests/e2e/lib.sh の e2e_gh_pr_* / e2e_pr_comment_* / e2e_pr_head_sha / e2e_release_mark_ok / e2e_cancel_pr_runs / e2e_latest_run_id / e2e_wait_pr_run の移し先
-// （段階 6 の C。doc/stage6-plan.md）。PR・実行の操作そのものは、src/core/verify-gh.ts の VerifyGh（sft project verify と共通）を使う。
+// （段階 6 の C。doc/stage6-plan.md）。PR・実行の操作そのものは、src/core/project/verify-gh.ts の VerifyGh（sft project verify と共通）を使う。
 //   ブランチの作成・ファイルの追加・commit・push は、sft のコマンドで行う（通常の運用と同じ道）。ここが行うのは、PR の作成・マージ
 //   （通常の運用では GitHub の画面）と、Actions の実行の確認だけ。
 // **操作できるのは、テスト用のリポジトリ（{E2E_OWNER}/force-e2e-日時）だけ**。実行前のガード（guards.ts の guardEnv）を通っていなければ動かない。
 //   この安全ガードを緩めないこと（CLAUDE.md 3.1）
-import type { Toolbox } from "../../src/core/toolbox.ts";
-import { VerifyGh, verifyTiming } from "../../src/core/verify-gh.ts";
+
+import { VerifyGh, verifyTiming } from "../../src/core/project/verify-gh.ts";
+import type { Toolbox } from "../../src/core/shared/toolbox.ts";
 import { type Env, isTargetRepo } from "./guards.ts";
 
 const PR_BODY = "e2e の通し検証（自動作成）。マージ後に、リポジトリごと削除されます。";

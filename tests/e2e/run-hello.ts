@@ -4,7 +4,7 @@
 //   sft job（ブランチ作成・clone・接続・準備）→ ファイルを書く → sft dryrun（ローカルの検証）→ sft push（commit・push）→ gh で PR → wf-validate → マージ → wf-release
 // 段階（develop → staging → main）の数だけ、同じブランチから、段階ごとの PR を出す。各段階の組織にだけ、クラスができることを確かめる。
 // 失敗した手順があれば、そこで止める（残ったクラスは、後掃除で削除される）。
-import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/verify-gh.ts";
+import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/project/verify-gh.ts";
 import type { E2eRepo } from "./github.ts";
 import { nativePath } from "./guards.ts";
 import { apexCount, deleteApex, listTargetApex } from "./remote.ts";

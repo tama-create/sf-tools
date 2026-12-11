@@ -1,7 +1,7 @@
 // tests/e2e/repo-state.ts のテスト（Secret・Variable・ブランチ・ワークフロー・PR・branches.txt の確認。一覧が取れないときは、ない・あるの断定をしない）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { VerifyGh } from "../../src/core/verify-gh.ts";
+import { VerifyGh } from "../../src/core/project/verify-gh.ts";
 import { firstColumn, RepoState } from "../e2e/repo-state.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 

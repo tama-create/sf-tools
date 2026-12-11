@@ -4,7 +4,7 @@
 //
 // 守るもの: 一覧が取れなかったとき（gh の一時的な失敗）を、「ない」と取り違えない。「ある」の確認は、取れなければ false。
 // 「ない」の確認も、一覧が取れたときだけ true（取れなければ false）
-import type { VerifyGh } from "../../src/core/verify-gh.ts";
+import type { VerifyGh } from "../../src/core/project/verify-gh.ts";
 
 /** 出力の各行の、最初の空白までの語（gh の secret list・variable list の名前の列） */
 export const firstColumn = (text: string): string[] =>

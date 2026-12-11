@@ -1,26 +1,26 @@
 // sft ci <手順>: GitHub Actions のワークフローから呼ぶ手順（doc/rebuild-design.md 4.6）。
 // yml の中のシェルを、ここに移していく。引数と終了コードは、版をまたいで凍結する（4.7）
 
-import { runCheckBranch } from "../core/ci-check-branch.ts";
-import { runLogin, runSelectOrg } from "../core/ci-login-steps.ts";
-import { runReleaseInfo, runReleaseMark, runReleaseRun, runSlackRelease } from "../core/ci-release-steps.ts";
+import { runCheckBranch } from "../core/ci/ci-check-branch.ts";
+import { runLogin, runSelectOrg } from "../core/ci/ci-login-steps.ts";
+import { runReleaseInfo, runReleaseMark, runReleaseRun, runSlackRelease } from "../core/ci/ci-release-steps.ts";
 import {
     runSequenceBranch,
     runSequenceCheck,
     runSequenceComment,
     runSlackSequence,
-} from "../core/ci-sequence-steps.ts";
+} from "../core/ci/ci-sequence-steps.ts";
 import {
     runValidateComment,
     runValidateGate,
     runValidateRelease,
     runValidateStack,
-} from "../core/ci-validate-steps.ts";
-import type { Command } from "../core/command.ts";
-import { EXIT } from "../core/exit-codes.ts";
-import { runPromoteCheck } from "../core/promote-check.ts";
-import type { ReleaseDeps } from "../core/release.ts";
-import type { Toolbox } from "../core/toolbox.ts";
+} from "../core/ci/ci-validate-steps.ts";
+import { runPromoteCheck } from "../core/ci/promote-check.ts";
+import type { ReleaseDeps } from "../core/daily/release.ts";
+import type { Command } from "../core/shared/command.ts";
+import { EXIT } from "../core/shared/exit-codes.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { realKeyFileDeps } from "../io/key-file.ts";
 import { realPromoteDeps } from "../io/promote-deps.ts";

@@ -1,11 +1,11 @@
-// promote-check の外の部品の本物（一時フォルダ・マニフェストの作成）。テストは、偽物を渡す（src/core/promote-check.ts）
+// promote-check の外の部品の本物（一時フォルダ・マニフェストの作成）。テストは、偽物を渡す（src/core/ci/promote-check.ts）
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildManifest } from "../core/manifest-build.ts";
-import { pairsAll } from "../core/promote.ts";
-import type { PromoteDeps } from "../core/promote-check.ts";
-import type { Toolbox } from "../core/toolbox.ts";
+import { pairsAll } from "../core/ci/promote.ts";
+import type { PromoteDeps } from "../core/ci/promote-check.ts";
+import { buildManifest } from "../core/daily/manifest-build.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import { removeTree } from "./temp-dir.ts";
 
 export function realPromoteDeps(box: Toolbox): PromoteDeps {

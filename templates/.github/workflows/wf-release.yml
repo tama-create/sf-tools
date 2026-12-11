@@ -4,7 +4,7 @@
 # PR が main / staging / develop にマージされたら、マージ先のブランチに対応する Salesforce 組織へ、sft release --release で
 # リリースし（組織に反映する）、リリースの印（commit status）を付け、結果を Slack に通知する。
 # Actions の画面での名前は「[release] デプロイ」（最上位の name:）。
-# 手順の中身は `sft ci <手順>`（src/core/ci-*.ts）。
+# 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。
 # デプロイ対象が空で、sft の版（sf-tools/package.json・package-lock.json）か .github/workflows/ だけを変える PR は、
 # 組織へは何も出さずに、リリースの印だけを付ける（ジョブ「印だけ付ける」。設計 4.3。付けないと、次の段階の PR が R1 で止まる）。
 #

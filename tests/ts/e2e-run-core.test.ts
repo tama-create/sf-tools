@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { delimiter } from "node:path";
 import { test } from "node:test";
-import type { RunOptions, RunResult } from "../../src/core/toolbox.ts";
+import type { RunOptions, RunResult } from "../../src/core/shared/toolbox.ts";
 import {
     Checker,
     type ExecCtx,

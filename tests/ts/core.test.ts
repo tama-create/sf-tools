@@ -1,10 +1,10 @@
 // src/core/ の判定のテスト: 伏せ字・ログの形・Windows の起動ファイルの読み取り
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createLineWriter } from "../../src/core/lines.ts";
-import { fileLine, prefixLines, screenLines, stripTermCodes, timestamp } from "../../src/core/log-format.ts";
-import { maskSecrets } from "../../src/core/mask.ts";
-import { isUnsafeForCmd, parseNodeShim } from "../../src/core/windows-shim.ts";
+import { fileLine, prefixLines, screenLines, stripTermCodes, timestamp } from "../../src/core/log/log-format.ts";
+import { createLineWriter } from "../../src/core/shared/lines.ts";
+import { maskSecrets } from "../../src/core/shared/mask.ts";
+import { isUnsafeForCmd, parseNodeShim } from "../../src/core/shared/windows-shim.ts";
 
 test("伏せ字: GitHub・Slack・Salesforce のトークンを伏せる。ほかの文は変えない", () => {
     // テスト用の偽物の値は、秘密の検査に本物と見なされないように、組み立てて作る

@@ -1,7 +1,7 @@
 // tests/e2e/session.ts のテスト（外のコマンド・ファイルは偽物。認証 URL の取得・エイリアスの保存と復元・管理用ログイン）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { RunResult } from "../../src/core/toolbox.ts";
+import type { RunResult } from "../../src/core/shared/toolbox.ts";
 import {
     aliasDump,
     aliasRestore,

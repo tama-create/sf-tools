@@ -1,7 +1,8 @@
 // sft project create のテストの共通の準備（偽物の道具の箱・admin/ の中の Phase に渡すもの・状態ファイル）
-import type { Ask } from "../../src/core/ai-answers.ts";
-import type { CreateCtx, CreateDeps } from "../../src/core/create-state.ts";
-import { scopeBox } from "../../src/core/scoped-box.ts";
+
+import type { CreateCtx, CreateDeps } from "../../src/core/project/create-state.ts";
+import type { Ask } from "../../src/core/shared/ai-answers.ts";
+import { scopeBox } from "../../src/core/shared/scoped-box.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 
 export const ADMIN = "/w/admin";

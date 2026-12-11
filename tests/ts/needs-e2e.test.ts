@@ -18,9 +18,9 @@ test("差分: 変更があれば 0 と一覧・なければ 1・git の失敗は
     const seen: string[][] = [];
     const found = needsE2e([], (a) => {
         seen.push(a);
-        return "src/core/release.ts\nsrc/core/deploy.ts\n";
+        return "src/core/daily/release.ts\nsrc/core/daily/deploy.ts\n";
     });
-    assert.deepEqual(found, { code: 0, out: ["src/core/release.ts", "src/core/deploy.ts"], err: "" });
+    assert.deepEqual(found, { code: 0, out: ["src/core/daily/release.ts", "src/core/daily/deploy.ts"], err: "" });
     assert.deepEqual(seen[0]?.slice(0, 4), ["diff", "--name-only", "origin/main...origin/development", "--"]);
     assert.equal(needsE2e(["a", "b"], () => "").code, 1);
     assert.equal(

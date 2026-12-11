@@ -7,8 +7,8 @@
 // 今のシェル版の force-* は sf-tools/ に package.json がないので、固定なしになる
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { type Declared, PACKAGE_NAME, type PinFacts } from "../core/delegate.ts";
-import type { Runner } from "../core/toolbox.ts";
+import { type Declared, PACKAGE_NAME, type PinFacts } from "../core/shared/delegate.ts";
+import type { Runner } from "../core/shared/toolbox.ts";
 import { run } from "./run.ts";
 
 type Json = Record<string, unknown>;

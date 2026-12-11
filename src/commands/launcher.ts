@@ -2,8 +2,8 @@
 // 項目: menu を持つコマンドを order の順に並べる。VS Code のターミナル（TERM_PROGRAM=vscode）では、切り替えの組（group 2）を出さない。
 // 裏の判定（sft pr --status）は、同じプロセスの中で、画面に何も出さず・入力を受けずに動かす（別のプロセスを起こさない: 6.3）
 import { basename } from "node:path";
-import type { Command } from "../core/command.ts";
-import type { Toolbox } from "../core/toolbox.ts";
+import type { Command } from "../core/shared/command.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import { runLauncher } from "../ui/launcher.ts";
 
 export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwitched?: () => Promise<void>) {
@@ -16,7 +16,7 @@ export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwi
             label: m.label,
             description: m.description,
             group: m.group,
-            // 組織の切り替えが成功したら、知らせる（デバッグログの取得を、新しい組織に移すため: src/core/start.ts）
+            // 組織の切り替えが成功したら、知らせる（デバッグログの取得を、新しい組織に移すため: src/core/daily/start.ts）
             run: async () => {
                 const code = await c.run([], box);
                 if (c.name === "switch-org" && code === 0) await orgSwitched?.();

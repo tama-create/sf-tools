@@ -4,8 +4,8 @@
 import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { JobDeps } from "../core/job.ts";
-import type { Toolbox } from "../core/toolbox.ts";
+import type { JobDeps } from "../core/daily/job.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import type { LaunchContext } from "../launch.ts";
 import { chooseNumber, readOrQuit } from "../ui/prompt.ts";
 

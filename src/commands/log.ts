@@ -1,13 +1,14 @@
 // sft log: AI の開発サイクル用のデバッグログ（doc/sf-log-design.md）。いまは pull（組織から取って要約）・summarize（手元の目録からの要約）・
 // status（読み取りのみ）・auto on|off（このプロジェクトの答え）・start・stop（手動）。取得役（ランチャーの裏）と自動の取り始めは、
-// sft の起動（src/core/log-session.ts）が動かす（doc/rebuild-coverage.md）
-import { createAsk } from "../core/ai-answers.ts";
-import type { Command } from "../core/command.ts";
-import { runLogAuto } from "../core/log-auto.ts";
-import { runLogPull } from "../core/log-pull.ts";
-import { runLogStart, runLogStop } from "../core/log-start.ts";
-import { runLogStatus } from "../core/log-status.ts";
-import { runLogSummarize } from "../core/log-summarize.ts";
+// sft の起動（src/core/log/log-session.ts）が動かす（doc/rebuild-coverage.md）
+
+import { runLogAuto } from "../core/log/log-auto.ts";
+import { runLogPull } from "../core/log/log-pull.ts";
+import { runLogStart, runLogStop } from "../core/log/log-start.ts";
+import { runLogStatus } from "../core/log/log-status.ts";
+import { runLogSummarize } from "../core/log/log-summarize.ts";
+import { createAsk } from "../core/shared/ai-answers.ts";
+import type { Command } from "../core/shared/command.ts";
 import { folderLock, pidAlive, realLogPullDeps, realLogSummarizeDeps } from "../io/log-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 

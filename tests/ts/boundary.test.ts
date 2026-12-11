@@ -6,7 +6,7 @@
 //   - 雛形・本体に、npx sft を書かない
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -28,7 +28,10 @@ test("検査の対象のファイルがある", () => {
 
 test("src/core/ は、src/core/ の中だけを読み込む", () => {
     for (const f of files.filter((f) => f.path.startsWith("core/"))) {
-        const bad = specifiers(f.text).filter((s) => !s.startsWith("./") || s.includes(".."));
+        // 相対の指定だけを許し、行き先が src/core/（分類のフォルダをまたぐのは可）の外に出るものは禁止する
+        const bad = specifiers(f.text).filter(
+            (s) => !s.startsWith(".") || !posix.normalize(posix.join(posix.dirname(f.path), s)).startsWith("core/"),
+        );
         assert.deepEqual(bad, [], f.path);
     }
 });

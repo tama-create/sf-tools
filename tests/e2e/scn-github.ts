@@ -1,7 +1,7 @@
 // tests/e2e/scn-github.ts - e2e のシナリオ（GitHub だけを使うもの）: log-secrets・manual-delete・validate-fail
 // tests/e2e/scenario.sh の scn_log_secrets・scn_manual_delete・scn_validate_fail の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 書き込むものは、書き込む前に、元に戻す処理を登録する（scenario-core.ts の Restorer）。
-import { EMPTY_TARGET, HELLO_SET, VERIFY_APEX_HELLO } from "../../src/core/verify-gh.ts";
+import { EMPTY_TARGET, HELLO_SET, VERIFY_APEX_HELLO } from "../../src/core/project/verify-gh.ts";
 import { nativePath } from "./guards.ts";
 import { scanSecrets } from "./report.ts";
 import { execSft } from "./run-core.ts";

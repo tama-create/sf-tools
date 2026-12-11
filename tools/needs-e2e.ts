@@ -8,8 +8,8 @@
 //   配布物（src/ bin/sft.js lib/ templates/ config/）と、e2e 自体（tests/e2e/・.github/workflows/e2e.yml）。
 //   ただし、リリース・削除の流れから呼ばれない次のものは除く（変えても、e2e の結果が変わらないため）:
 //     lib/metasync.js  config/metasync-detect.txt  config/metasync-fingerprint.txt  config/metasync-extra.txt
-//     src/commands/metasync.ts  src/core/metasync.ts  src/io/metasync-deps.ts
-//     src/commands/update-cli.ts  src/core/update-cli.ts  src/io/update-cli-deps.ts
+//     src/commands/metasync.ts  src/core/daily/metasync.ts  src/io/metasync-deps.ts
+//     src/commands/update-cli.ts  src/core/shared/update-cli.ts  src/io/update-cli-deps.ts
 //   文書（doc/ site/ *.md）・単体テスト（tests/ の tests/e2e/ 以外）・.github/workflows/test-ts.yml だけの変更は、対象外
 //
 // 【使い方】
@@ -47,10 +47,10 @@ export const E2E_EXCLUDE_PATHS: readonly string[] = [
     "config/metasync-fingerprint.txt",
     "config/metasync-extra.txt",
     "src/commands/metasync.ts",
-    "src/core/metasync.ts",
+    "src/core/daily/metasync.ts",
     "src/io/metasync-deps.ts",
     "src/commands/update-cli.ts",
-    "src/core/update-cli.ts",
+    "src/core/shared/update-cli.ts",
     "src/io/update-cli-deps.ts",
 ];
 

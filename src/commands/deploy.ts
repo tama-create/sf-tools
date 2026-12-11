@@ -1,7 +1,8 @@
-// sft deploy: 現在の開発物を、接続先の組織へ強制リリースする（個人用の Sandbox・Developer Edition・Scratch Org 用）。本体は src/core/deploy.ts
-import { createAsk } from "../core/ai-answers.ts";
-import type { Command } from "../core/command.ts";
-import { runDeploy } from "../core/deploy.ts";
+// sft deploy: 現在の開発物を、接続先の組織へ強制リリースする（個人用の Sandbox・Developer Edition・Scratch Org 用）。本体は src/core/daily/deploy.ts
+
+import { runDeploy } from "../core/daily/deploy.ts";
+import { createAsk } from "../core/shared/ai-answers.ts";
+import type { Command } from "../core/shared/command.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { askYesNo } from "../ui/confirm.ts";
 

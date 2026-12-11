@@ -11,7 +11,7 @@
 //   3. GitHub Actions 上では、専用のワークフロー（tama-create/sf-tools の .github/workflows/e2e.yml が、development または main のブランチ上で、
 //      手動（workflow_dispatch）か定期（schedule）で動くもの。E2E_ALLOW_ACTIONS=1 が必要）以外からは動かない
 //   上の 1・2 は、Actions 上でも同じ。**この安全ガードを緩めないこと**（CLAUDE.md 3.1）
-import { maskSecrets } from "../../src/core/mask.ts";
+import { maskSecrets } from "../../src/core/shared/mask.ts";
 
 const TIME = "[0-9]{8}-[0-9]{6}";
 const TIME_UNDERSCORE = "[0-9]{8}_[0-9]{6}";
@@ -97,7 +97,7 @@ export function guardEnv(env: Env, ghLogin: string | null): string | null {
 
 /**
  * 1 行の文字列から、秘密情報を伏せる（表示・ログに出す前に、必ず通す）。
- * 鍵一式の値（完全一致）→ 認証 URL の形式（リフレッシュトークン）→ Token らしい文字列（src/core/mask.ts）
+ * 鍵一式の値（完全一致）→ 認証 URL の形式（リフレッシュトークン）→ Token らしい文字列（src/core/shared/mask.ts）
  */
 export function maskLine(line: string, env: Env): string {
     let out = line;

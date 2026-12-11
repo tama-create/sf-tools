@@ -5,8 +5,8 @@
 // 質問への答えは、標準入力に流す（run-input.ts）。ブラウザは開かない（差し替え: shims.ts）。
 
 import { delimiter } from "node:path";
-import { ghOwnerCandidates } from "../../src/core/gh-identity.ts";
-import type { Toolbox } from "../../src/core/toolbox.ts";
+import { ghOwnerCandidates } from "../../src/core/shared/gh-identity.ts";
+import type { Toolbox } from "../../src/core/shared/toolbox.ts";
 import { type CleanupCtx, cleanupAll } from "./cleanup.ts";
 import { E2eRepo } from "./github.ts";
 import { isTargetProject, nativePath, newProjectName } from "./guards.ts";

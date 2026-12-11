@@ -4,8 +4,8 @@
 import { closeSync, openSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Toolbox } from "../core/toolbox.ts";
-import type { UpdateCliDeps } from "../core/update-cli.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
+import type { UpdateCliDeps } from "../core/shared/update-cli.ts";
 
 const STALE_MS = 2 * 60 * 60 * 1000;
 

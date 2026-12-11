@@ -1,7 +1,8 @@
-// sft job: 作業用のブランチとジョブフォルダの準備。本体は src/core/job.ts
-import { createAsk } from "../core/ai-answers.ts";
-import type { Command } from "../core/command.ts";
-import { runJob } from "../core/job.ts";
+// sft job: 作業用のブランチとジョブフォルダの準備。本体は src/core/daily/job.ts
+
+import { runJob } from "../core/daily/job.ts";
+import { createAsk } from "../core/shared/ai-answers.ts";
+import type { Command } from "../core/shared/command.ts";
 import { realJobDeps } from "../io/job-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
 

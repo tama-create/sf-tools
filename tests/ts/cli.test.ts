@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { main } from "../../src/cli.ts";
 import { commands } from "../../src/commands/index.ts";
-import { EXIT } from "../../src/core/exit-codes.ts";
+import { EXIT } from "../../src/core/shared/exit-codes.ts";
 import { readVersion } from "../../src/io/package-version.ts";
 import { fakeToolbox } from "./fake-toolbox.ts";
 

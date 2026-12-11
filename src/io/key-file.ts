@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { KeyFileDeps } from "../core/ci-login-steps.ts";
+import type { KeyFileDeps } from "../core/ci/ci-login-steps.ts";
 
 export function realKeyFileDeps(): KeyFileDeps {
     return {

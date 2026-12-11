@@ -2,7 +2,7 @@
 // 表のファイルがなければ null（可否の確認をしない。シェル版の sf-check.sh と同じ）
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { type CapabilityRow, parseCapabilityTable } from "../core/metadata-types.ts";
+import { type CapabilityRow, parseCapabilityTable } from "../core/daily/metadata-types.ts";
 
 export function loadCapabilityTable(
     env: (name: string) => string | undefined,

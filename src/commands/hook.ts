@@ -1,9 +1,10 @@
-// sft hook run <pre-commit|pre-push>: git フックの本体。フック（.git/hooks/）は、これを node で呼ぶだけ。本体は src/core/hook.ts
-// sft hook install / remove: フックの入れ替え（src/core/hook-install.ts）
-import type { Command } from "../core/command.ts";
-import { EXIT } from "../core/exit-codes.ts";
-import { runPreCommit, runPrePush } from "../core/hook.ts";
-import { hookVersionProblem, runHookInstall, runHookRemove } from "../core/hook-install.ts";
+// sft hook run <pre-commit|pre-push>: git フックの本体。フック（.git/hooks/）は、これを node で呼ぶだけ。本体は src/core/daily/hook.ts
+// sft hook install / remove: フックの入れ替え（src/core/project/hook-install.ts）
+
+import { runPreCommit, runPrePush } from "../core/daily/hook.ts";
+import { hookVersionProblem, runHookInstall, runHookRemove } from "../core/project/hook-install.ts";
+import type { Command } from "../core/shared/command.ts";
+import { EXIT } from "../core/shared/exit-codes.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { realHookInstallDeps } from "../io/hook-install-deps.ts";
 import { readPushRefs } from "../io/push-refs.ts";

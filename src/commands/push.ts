@@ -1,9 +1,9 @@
-// sft push: カレント配下をコミットしてプッシュする（本体は src/core/push.ts）
+// sft push: カレント配下をコミットしてプッシュする（本体は src/core/daily/push.ts）
 
-import { createAsk } from "../core/ai-answers.ts";
-import type { Command } from "../core/command.ts";
-import { runPr } from "../core/pr.ts";
-import { runPush } from "../core/push.ts";
+import { runPr } from "../core/daily/pr.ts";
+import { runPush } from "../core/daily/push.ts";
+import { createAsk } from "../core/shared/ai-answers.ts";
+import type { Command } from "../core/shared/command.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { openBrowser } from "../io/open-browser.ts";
 import { realPromoteDeps } from "../io/promote-deps.ts";

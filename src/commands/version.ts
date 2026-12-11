@@ -1,6 +1,6 @@
 // sft version: 版を表示する
-import type { Command } from "../core/command.ts";
-import { EXIT } from "../core/exit-codes.ts";
+import type { Command } from "../core/shared/command.ts";
+import { EXIT } from "../core/shared/exit-codes.ts";
 import { readVersion } from "../io/package-version.ts";
 
 export const versionCommand: Command = {

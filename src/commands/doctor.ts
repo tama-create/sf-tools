@@ -1,6 +1,6 @@
-// sft doctor: 手元の準備と確認（sf・Java・フック・リリース管理ディレクトリ・LWC の npm install）。本体は src/core/doctor.ts
-import type { Command } from "../core/command.ts";
-import { runDoctor } from "../core/doctor.ts";
+// sft doctor: 手元の準備と確認（sf・Java・フック・リリース管理ディレクトリ・LWC の npm install）。本体は src/core/shared/doctor.ts
+import type { Command } from "../core/shared/command.ts";
+import { runDoctor } from "../core/shared/doctor.ts";
 import { realDoctorDeps } from "../io/doctor-deps.ts";
 
 export const doctorCommand: Command = {

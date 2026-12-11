@@ -8,7 +8,7 @@
 //       そのほかの .cmd   → 許されたときだけ cmd.exe を通す
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from "node:path";
-import { parseNodeShim } from "../core/windows-shim.ts";
+import { parseNodeShim } from "../core/shared/windows-shim.ts";
 
 export type Resolved = {
     file: string;

@@ -1,20 +1,20 @@
-// sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/update-workflows.ts）・
-// update-secret（src/core/update-secret.ts）・status（src/core/project-status.ts）・verify（src/core/project-verify.ts）・
-// reconnect（src/core/project-reconnect.ts）・add-tier・remove-tier（src/core/project-tier.ts）・create（src/core/project-create.ts）。
+// sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/project/update-workflows.ts）・
+// update-secret（src/core/project/update-secret.ts）・status（src/core/project/project-status.ts）・verify（src/core/project/project-verify.ts）・
+// reconnect（src/core/project/project-reconnect.ts）・add-tier・remove-tier（src/core/project/project-tier.ts）・create（src/core/project/project-create.ts）。
 // upgrade は、sft の版の固定を上げる（package.json・ロックの書き換えまで。ワークフローは update-workflows）
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createAsk } from "../core/ai-answers.ts";
-import type { Command } from "../core/command.ts";
-import { fileLoggedBox } from "../core/log-box.ts";
-import { runProjectCreate } from "../core/project-create.ts";
-import { runProjectReconnect } from "../core/project-reconnect.ts";
-import { runProjectStatus } from "../core/project-status.ts";
-import { runProjectAddTier, runProjectRemoveTier } from "../core/project-tier.ts";
-import { runProjectUpgrade } from "../core/project-upgrade.ts";
-import { runProjectVerify } from "../core/project-verify.ts";
-import { runUpdateSecret } from "../core/update-secret.ts";
-import { runUpdateWorkflows } from "../core/update-workflows.ts";
+import { fileLoggedBox } from "../core/log/log-box.ts";
+import { runProjectCreate } from "../core/project/project-create.ts";
+import { runProjectReconnect } from "../core/project/project-reconnect.ts";
+import { runProjectStatus } from "../core/project/project-status.ts";
+import { runProjectAddTier, runProjectRemoveTier } from "../core/project/project-tier.ts";
+import { runProjectUpgrade } from "../core/project/project-upgrade.ts";
+import { runProjectVerify } from "../core/project/project-verify.ts";
+import { runUpdateSecret } from "../core/project/update-secret.ts";
+import { runUpdateWorkflows } from "../core/project/update-workflows.ts";
+import { createAsk } from "../core/shared/ai-answers.ts";
+import type { Command } from "../core/shared/command.ts";
 import { realCreateDeps } from "../io/create-deps.ts";
 import { realUpdateSecretDeps } from "../io/update-secret-deps.ts";
 import { askYesNo } from "../ui/confirm.ts";
@@ -93,7 +93,7 @@ export const projectCommand: Command = {
             return 1;
         }
         // force-* の中の保守（status 以外）は、sf-tools/logs/project-<サブコマンド>.log にも記録する。force-* でなければ、どこにも作らない。
-        // create は、admin/ を作ってから、admin/logs/project-create.log に記録する（src/core/project-create.ts）
+        // create は、admin/ を作ってから、admin/logs/project-create.log に記録する（src/core/project/project-create.ts）
         const box =
             sub !== "create" && sub !== "status" && raw.files.exists("sf-tools/config")
                 ? fileLoggedBox(raw, `sf-tools/logs/project-${sub}.log`, `sft project ${sub}`)

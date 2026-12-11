@@ -108,6 +108,7 @@ git checkout development && git pull origin main
 ### 2.1 構成と境界（`tests/ts/boundary.test.ts` が検査）
 
 - `src/commands/`（引数の解釈と部品の組み立て）→ `src/core/`（判断の本体）→ `src/io/`（外との出入り）。`src/ui/` は端末の入力
+- `src/core/` は用途ごとのフォルダに分ける: `ci/`（CI の手順・昇格）・`log/`（ログ）・`project/`（プロジェクトの作成・状態・管理者向け）・`daily/`（毎日のコマンド・metasync・変更セット）・`shared/`（共通の部品）。`tests/ts/` も同じ分け方（単体テストのうち core に対応するもの）
 - **`src/core/` は `src/core/` の中だけを読み込む。**外部との出入りは `Toolbox` などの引数で受け取る（テストで偽物にする）
 - **`child_process` を読み込むのは `src/io/` だけ。同期の起動（`execSync` など）は使わない**（Ctrl+C やキーの読み取りを止めないため）
 - `fs.cpSync` は使わない（Windows の日本語のパスで黙ってコピーしないことがある）
@@ -119,8 +120,8 @@ git checkout development && git pull origin main
 
 - すべてのテキストは UTF-8 / LF（Windows で新規ファイルを作ったら改行を確認する）
 - **クロスプラットフォーム**: Windows（`.cmd` の起動・パスの区切り・長いパス・EPERM）と macOS / Linux で同じように動くこと。CI の 3 OS が確認する
-- 終了コードは `src/core/exit-codes.ts`（例: 20 = AI 操作の確認待ち）。致命的なエラーのメッセージには、復旧の案内を含めない（2 次災害を防ぐ）
-- **秘密（Token・認証 URL・秘密鍵）は、画面・ログ・例外の文に出さない**（`src/core/mask.ts` を通す）。秘密の入力は `*` 表示（`src/ui/`）
+- 終了コードは `src/core/shared/exit-codes.ts`（例: 20 = AI 操作の確認待ち）。致命的なエラーのメッセージには、復旧の案内を含めない（2 次災害を防ぐ）
+- **秘密（Token・認証 URL・秘密鍵）は、画面・ログ・例外の文に出さない**（`src/core/shared/mask.ts` を通す）。秘密の入力は `*` 表示（`src/ui/`）
 - 一時ファイル・フォルダは、`finally` で確実に消す（Windows の EPERM は `src/io/temp-dir.ts` の仕組みを使う）
 
 ### 2.3 冒頭コメント（仕様の正本）とコメント

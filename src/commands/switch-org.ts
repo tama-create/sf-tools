@@ -1,6 +1,7 @@
-// sft switch-org: 接続する組織の切り替え。本体は src/core/switch-org.ts
-import type { Command } from "../core/command.ts";
-import { runSwitchOrg } from "../core/switch-org.ts";
+// sft switch-org: 接続する組織の切り替え。本体は src/core/daily/switch-org.ts
+
+import { runSwitchOrg } from "../core/daily/switch-org.ts";
+import type { Command } from "../core/shared/command.ts";
 import { realSwitchOrgDeps } from "../io/switch-org-deps.ts";
 
 export const switchOrgCommand: Command = {

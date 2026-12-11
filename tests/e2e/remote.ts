@@ -1,12 +1,13 @@
 // tests/e2e/remote.ts - e2e が GitHub・Salesforce に触れる部品（テスト用のリポジトリ・外部クライアントアプリ・Apex の一覧と削除）。
 // tests/e2e/lib.sh の e2e_list_target_* / e2e_delete_* の移し先（段階 6 の C。doc/stage6-plan.md）。
-// 外のコマンドは、呼び出し側が渡す Runner（src/core/toolbox.ts）だけを通す。削除は、guards.ts の名前の形式を必ず通り、
+// 外のコマンドは、呼び出し側が渡す Runner（src/core/shared/toolbox.ts）だけを通す。削除は、guards.ts の名前の形式を必ず通り、
 // 実行前のガード（guardOk）を通っていないと動かない。**この安全ガードを緩めないこと**（CLAUDE.md 3.1）。
 //
 // 一覧の取得に失敗したのを「対象なし」と取り違えると、削除されないまま「成功」と報告してしまうため、
 // 取得の成否を必ず確認し、失敗が続いたら null を返す（呼び出し側が中断する）。
-import type { Runner } from "../../src/core/toolbox.ts";
-import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/verify-gh.ts";
+
+import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/project/verify-gh.ts";
+import type { Runner } from "../../src/core/shared/toolbox.ts";
 import { type Env, isTargetApex, isTargetEca, isTargetRepo, maskLine, tierAlias } from "./guards.ts";
 
 export type RemoteCtx = {

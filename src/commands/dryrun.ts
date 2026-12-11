@@ -1,6 +1,7 @@
 // sft dryrun: 組織への検証（dry-run）を動かす（シェル版の sf-dryrun.sh の移し先。release に、引数をそのまま渡す。release の既定が検証モード）
-import type { Command } from "../core/command.ts";
-import { runRelease } from "../core/release.ts";
+
+import { runRelease } from "../core/daily/release.ts";
+import type { Command } from "../core/shared/command.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { askYesNo } from "../ui/confirm.ts";
 

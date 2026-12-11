@@ -3,9 +3,9 @@
 import { basename } from "node:path";
 import { commands } from "./commands/index.ts";
 import { openStart } from "./commands/start.ts";
-import { commandHelpText, helpText } from "./core/command.ts";
-import { EXIT } from "./core/exit-codes.ts";
-import type { Toolbox } from "./core/toolbox.ts";
+import { commandHelpText, helpText } from "./core/shared/command.ts";
+import { EXIT } from "./core/shared/exit-codes.ts";
+import type { Toolbox } from "./core/shared/toolbox.ts";
 import { readVersion } from "./io/package-version.ts";
 import { realToolbox } from "./io/toolbox.ts";
 

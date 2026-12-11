@@ -5,7 +5,7 @@
 //   - 秘密の入力（readSecret）: 端末のときだけ（SFT_SECRET_STDIN=1 なら、標準入力の 1 行も受け取る）。Enter まで raw モードのまま読み、打った文字の代わりに * を出す（設計 5.5）
 // 読むときだけ標準入力を開き、読み終えたら閉じる（プロセスが終われるように。子のプロセスに入力が渡るように）
 import { StringDecoder } from "node:string_decoder";
-import type { Input } from "../core/toolbox.ts";
+import type { Input } from "../core/shared/toolbox.ts";
 
 type Source = NodeJS.ReadableStream & {
     isTTY?: boolean;

@@ -1,7 +1,7 @@
 // sft check: ターゲットファイル（deploy-target.txt・remove-target.txt）の構文を確かめる（シェル版の sf-check.sh の移し先）。
-// 本体は src/core/check.ts（検証は check-targets.ts）
-import { runCheck } from "../core/check.ts";
-import type { Command } from "../core/command.ts";
+// 本体は src/core/daily/check.ts（検証は check-targets.ts）
+import { runCheck } from "../core/daily/check.ts";
+import type { Command } from "../core/shared/command.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 
 export const checkCommand: Command = {

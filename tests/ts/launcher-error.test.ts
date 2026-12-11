@@ -7,7 +7,7 @@ import {
     parseNextError,
     parsePrevStatus,
     statusLines,
-} from "../../src/core/launcher-status.ts";
+} from "../../src/core/shared/launcher-status.ts";
 import { type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 

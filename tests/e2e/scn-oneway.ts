@@ -9,7 +9,7 @@
 //      「一方通行の確認」で止める（組織へ出さない。N の組織にクラスがない・N の印が付かない・Slack に通知される）
 //   後始末: P の組織のクラスを削除し、P・N のブランチに入れたファイル（実行前から有ったものは除く）を消し、PR を閉じ、ブランチを消す。
 //   前提: P・N の組織が鍵一式にある・どちらの組織にも Hello World のクラスがない（あれば、実行できない。node tests/e2e/cleanup-cli.ts --yes で消す）
-import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/verify-gh.ts";
+import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/project/verify-gh.ts";
 import { tierAvailable } from "./guards.ts";
 import { apexCount, deleteApex } from "./remote.ts";
 import type { Scenario, ScnEnv } from "./scenario-core.ts";

@@ -1,11 +1,11 @@
 // tests/e2e/session.ts - e2e の、sf の「ログインの状態」に触れる部品（認証 URL の取得・sf のエイリアスの保存と復元・管理用ログイン）。
 // tests/e2e/lib.sh の e2e_get_sfdx_auth_url / e2e_alias_dump・snapshot・restore / e2e_sf_admin_login の移し先（段階 6 の C。doc/stage6-plan.md）。
-// 外のコマンドは、呼び出し側が渡す Runner（src/core/toolbox.ts）だけを通す。ファイルの出入りも ctx を通す（テストで偽物にするため）。
+// 外のコマンドは、呼び出し側が渡す Runner（src/core/shared/toolbox.ts）だけを通す。ファイルの出入りも ctx を通す（テストで偽物にするため）。
 //
 // 守るもの:
 //   ・sf alias list の失敗を、空の一覧と取り違えない。取り違えると、復元のときに、開発者の本物のエイリアス（prod・staging・develop など）を、すべて外してしまう
 //   ・認証 URL（リフレッシュトークンを含む）は、画面・ログに出さない。失敗時の sf の出力は、伏せ字（guards.ts の maskLine）を通す
-import type { Runner } from "../../src/core/toolbox.ts";
+import type { Runner } from "../../src/core/shared/toolbox.ts";
 import { type Env, isValidSfdxUrl, maskLine, tierAlias, tierUrl } from "./guards.ts";
 
 export type SessionCtx = {

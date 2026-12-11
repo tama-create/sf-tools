@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import type { RunOptions } from "../../src/core/toolbox.ts";
+import type { RunOptions } from "../../src/core/shared/toolbox.ts";
 import {
     codeShim,
     entryScript,

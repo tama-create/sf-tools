@@ -3,11 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CollectorDeps } from "../core/log-collector.ts";
-import { type LogPullDeps, RUNTIME_SELF } from "../core/log-pull.ts";
-import type { SessionDeps } from "../core/log-session.ts";
-import type { LogSummarizeDeps } from "../core/log-summarize.ts";
-import type { Toolbox } from "../core/toolbox.ts";
+import type { CollectorDeps } from "../core/log/log-collector.ts";
+import { type LogPullDeps, RUNTIME_SELF } from "../core/log/log-pull.ts";
+import type { SessionDeps } from "../core/log/log-session.ts";
+import type { LogSummarizeDeps } from "../core/log/log-summarize.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 import { removeTree } from "./temp-dir.ts";
 import { upgradeRunning } from "./update-cli-deps.ts";
 

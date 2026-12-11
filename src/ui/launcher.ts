@@ -7,7 +7,9 @@
 // 変わった・裏の判定（sft pr --status）が終わったら、コマンドを動かさずに描き直す（待っている入力は、そのまま続ける）。
 // 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
 // なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
-// 組織への接続・doctor・デバッグログの取得は、開く前に src/core/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
+// 組織への接続・doctor・デバッグログの取得は、開く前に src/core/daily/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
+
+import { countTargets } from "../core/ci/promote-check.ts";
 import {
     apexlogState,
     makePaint,
@@ -17,9 +19,8 @@ import {
     statusLines,
     targetOrg,
     uncommittedTargets,
-} from "../core/launcher-status.ts";
-import { countTargets } from "../core/promote-check.ts";
-import type { Toolbox } from "../core/toolbox.ts";
+} from "../core/shared/launcher-status.ts";
+import type { Toolbox } from "../core/shared/toolbox.ts";
 
 export type LauncherItem = {
     /** サブコマンドの名前（▶ の行に出す） */

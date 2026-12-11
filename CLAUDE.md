@@ -131,7 +131,7 @@ git checkout development && git pull origin main
 
 - **各ファイル先頭の TSDoc の冒頭コメント（`/** ... @packageDocumentation */`）が仕様の正本。**変えたら必ず連動して直す。技術者向け・一般向けの文書は、ここを読んで書く。書式は標準の TSDoc に従い（`doc/doc-style.md` 3 章。`@` は `\@` に退避、export したものには `/** */` の説明を付ける）、`tests/ts/tsdoc.test.ts` が検査する。`npm run docs:api` で、TypeDoc が API リファレンスを作る
 - コードを変えたら、冒頭コメント・変えた関数の説明・近くの「なぜ」のコメントを読み直し、mm 依頼の報告に「コメントの見直し済み」と書く
-- 冒頭コメントが変わると文書の印が合わなくなる。`node tools/docs-stamp.ts --check`・`--diff <文書>`・`--update <文書> [<コード>]`（H の書き直しが終わるまで、印は未見直し）
+- コマンドの定義（`Command` の名前・説明・オプション・終了コード）や `exit-codes.ts` を変えたら、`node tools/docs-gen.ts --update` で生成物（`doc/reference/commands.md` と文書の中の `gen:` の枠）を書き直す（古いとテストが落ちる）。冒頭コメントが変わると文書の印が合わなくなる。`node tools/docs-stamp.ts --check`・`--diff <文書>`・`--update <文書> [<コード>]`（H の書き直しが終わるまで、印は未見直し）
 
 ### 2.4 安全ガード（管理者向けの操作）
 

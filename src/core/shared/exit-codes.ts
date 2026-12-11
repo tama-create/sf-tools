@@ -14,3 +14,14 @@ export const EXIT = {
     /** Ctrl+C での中断 */
     interrupted: 130,
 } as const;
+
+/**
+ * 共通の終了コードの説明（文書の生成に使う。`EXIT` のすべての名前に、説明が要る）。
+ * 値の順は、数の小さい順
+ */
+export const EXIT_SUMMARY: Readonly<Record<keyof typeof EXIT, string>> = {
+    ok: "成功",
+    failure: "失敗",
+    needAnswer: "AI 操作の確認待ち（質問に答えて、もう一度実行する）",
+    interrupted: "Ctrl+C での中断",
+};

@@ -76,7 +76,7 @@
 
 #### 3.2.1 版・ワークフローの変更（TypeScript 版で追加。2026-12-05）
 
-リリースの対象（deploy-target・remove-target）が空の PR には、これまで、R0〜R3 を確かめなかった。これでは、sft の版（`sf-tools/package.json`・`package-lock.json`）と `.github/workflows/` を変える PR が、develop を飛ばして main に入れられる。そこで、**対象が空でも、これらを変える PR は、順序チェック（R1 を含む）の対象にする**（`sf-tools/config/` は含めない: `branches.txt` は main のものが唯一のスイッチで、段階を足す・外す PR が成り立たなくなるため。実装: `src/core/ci/promote.ts` の `isToolingPath`）。
+リリースの対象（deploy-target・remove-target）が空の PR には、これまで、R0〜R3 を確かめなかった。これでは、sft の版（`sf-tools/package.json`・`package-lock.json`）と `.github/workflows/` を変える PR が、develop を飛ばして main に入れられる。そこで、**対象が空でも、これらを変える PR は、順序チェック（R1 を含む）の対象にする**（`sf-tools/config/` は含めない: `branches.txt` は main のものが唯一のスイッチで、段階を足す・外す PR が成り立たなくなるため。実装: `src/core/daily/promote.ts` の `isToolingPath`）。
 
 - 変更の一覧は、`gh api repos/<リポジトリ>/pulls/<番号>/files`（移動の前のパスも見る）で読む。読めない・3000 件で切れて見つからないときは、素通りさせない（順序チェックを行う）
 - 対象が空で、これらを変える PR は、マージ後、組織へは何も出さずに、**リリースの印だけ**を付ける（wf-release のジョブ「印だけ付ける」。context は同じ `sf-tools/released-<段階>`）。付けないと、次の段階の PR が、R1 で止まる。**印を付ける前に、リリースのジョブと同じく、R0〜R3 をすべて確かめる**（確かめずに付けると、前の段階を通っていない PR に、印を与えてしまう）。一覧を読めないときは、印を付けない（止まる側に倒す）

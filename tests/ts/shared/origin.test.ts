@@ -1,7 +1,7 @@
-// src/core/daily/origin.ts のテスト（偽物の道具の箱で、git の応答を決める）
+// src/core/shared/origin.ts のテスト（偽物の道具の箱で、git の応答を決める）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { discoverClones, originProblem, originRepo, redactedOrigin } from "../../../src/core/daily/origin.ts";
+import { discoverClones, originProblem, originRepo, redactedOrigin } from "../../../src/core/shared/origin.ts";
 import { fakeToolbox, result } from "../fake-toolbox.ts";
 
 /** -C の場所ごとに、origin の URL を決める（null は origin なし） */

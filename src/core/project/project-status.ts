@@ -19,10 +19,10 @@
  * @packageDocumentation
  */
 
-import { tierList } from "../daily/branches.ts";
-import type { OrgKind } from "../daily/org.ts";
-import { originRepo } from "../daily/origin.ts";
+import { tierList } from "../shared/branches.ts";
 import { runDiag, tierSuffix } from "../shared/diag.ts";
+import type { OrgKind } from "../shared/org.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 export type ProjectStatusDeps = {

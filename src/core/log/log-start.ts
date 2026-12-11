@@ -20,9 +20,9 @@
  * @packageDocumentation
  */
 
-import { isReservedOrgAlias } from "../daily/branches.ts";
-import { getTargetOrg, orgLocalReleaseCheck } from "../daily/org.ts";
 import type { Ask } from "../shared/ai-answers.ts";
+import { isReservedOrgAlias } from "../shared/branches.ts";
+import { getTargetOrg, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { fmtZ, type LogPullDeps, note, otherHandler, parseTime, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
 import { ID_RE, indexMark, kvGet, parseIndex } from "./log-select.ts";

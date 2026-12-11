@@ -10,11 +10,11 @@
  * @packageDocumentation
  */
 
-import { type PromoteDeps, runPromoteCheck } from "../ci/promote-check.ts";
 import type { Ask } from "../shared/ai-answers.ts";
+import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { branchList, isProtectedBranch } from "./branches.ts";
+import { type PromoteDeps, runPromoteCheck } from "./promote-check.ts";
 
 export type PrDeps = {
     promote: PromoteDeps;

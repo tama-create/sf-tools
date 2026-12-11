@@ -1,4 +1,4 @@
-// src/core/daily/package-xml.ts のテスト（シェル版の test_common.sh の merge_package_xml・manifest_overlap などと同じ期待値）
+// src/core/shared/package-xml.ts のテスト（シェル版の test_common.sh の merge_package_xml・manifest_overlap などと同じ期待値）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -7,7 +7,7 @@ import {
     manifestOverlap,
     manifestPairs,
     mergePackageXml,
-} from "../../../src/core/daily/package-xml.ts";
+} from "../../../src/core/shared/package-xml.ts";
 
 function xml(types: Record<string, string[]>, version = "64.0"): string {
     const body = Object.entries(types)

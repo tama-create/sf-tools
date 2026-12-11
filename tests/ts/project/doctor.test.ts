@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { javaMajor, runDoctor } from "../../../src/core/project/doctor.ts";
 import { HOOK_ENTRY, hookScript } from "../../../src/core/project/hook-install.ts";
-import { javaMajor, runDoctor } from "../../../src/core/shared/doctor.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 type World = { branch?: string; sfCode?: number; java?: string | null; npm?: number };

@@ -10,7 +10,7 @@ import {
     sequenceCommentBody,
     sequenceSlackText,
 } from "../../../src/core/ci/ci-sequence-steps.ts";
-import type { PromoteDeps } from "../../../src/core/ci/promote-check.ts";
+import type { PromoteDeps } from "../../../src/core/daily/promote-check.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const outputOf = (files: Map<string, string>) => files.get("out") ?? "";

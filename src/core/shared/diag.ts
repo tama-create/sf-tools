@@ -13,7 +13,7 @@
  *
  * @packageDocumentation
  */
-import { requiredStatusCheckNames } from "../daily/branches.ts";
+import { requiredStatusCheckNames } from "./branches.ts";
 import type { Toolbox } from "./toolbox.ts";
 
 type State = "ok" | "ng" | "warn" | "unknown";

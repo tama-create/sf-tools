@@ -1,7 +1,7 @@
-// src/core/ci/promote-check.ts のテスト（偽物の gh・git で、R0〜R3 の流れを通す）
+// src/core/daily/promote-check.ts のテスト（偽物の gh・git で、R0〜R3 の流れを通す）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type PromoteDeps, runPromoteCheck } from "../../../src/core/ci/promote-check.ts";
+import { type PromoteDeps, runPromoteCheck } from "../../../src/core/daily/promote-check.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const HEAD = "a".repeat(40);

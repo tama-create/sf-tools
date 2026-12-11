@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { getTargetOrg } from "../daily/org.ts";
+import { getTargetOrg } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { collectInterval } from "./log-collector.ts";
 import { RUNTIME_SELF } from "./log-pull.ts";

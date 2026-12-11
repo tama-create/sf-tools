@@ -8,11 +8,11 @@
  * @packageDocumentation
  */
 
+import { type PromoteDeps, runPromoteCheck } from "../daily/promote-check.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { hasContent, toolingChange } from "./ci-check-branch.ts";
 import { jst, postSlack, slackEscape } from "./ci-release-steps.ts";
-import { type PromoteDeps, runPromoteCheck } from "./promote-check.ts";
 
 function setOutput(box: Toolbox, name: string, value: string): void {
     const file = box.env("GITHUB_OUTPUT");

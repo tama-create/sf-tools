@@ -7,10 +7,10 @@
  * @packageDocumentation
  */
 
+import { type PromoteDeps, runPromoteCheck } from "../daily/promote-check.ts";
 import { type ReleaseDeps, runRelease } from "../daily/release.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { type PromoteDeps, runPromoteCheck } from "./promote-check.ts";
 
 const DEFAULT_LOG = "/tmp/sf_result.txt";
 const MAX_LOG_CHARS = 3000;

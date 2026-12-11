@@ -13,8 +13,9 @@
  *
  * @packageDocumentation
  */
-import { HOOK_ENTRY, hookScript, runHookInstall } from "../project/hook-install.ts";
-import type { Toolbox } from "./toolbox.ts";
+
+import type { Toolbox } from "../shared/toolbox.ts";
+import { HOOK_ENTRY, hookScript, runHookInstall } from "./hook-install.ts";
 
 export type DoctorDeps = {
     /** config/install/release/ の場所（雛形のコピー元） */

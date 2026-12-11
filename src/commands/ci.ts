@@ -20,7 +20,7 @@ import {
     runValidateRelease,
     runValidateStack,
 } from "../core/ci/ci-validate-steps.ts";
-import { runPromoteCheck } from "../core/ci/promote-check.ts";
+import { runPromoteCheck } from "../core/daily/promote-check.ts";
 import type { ReleaseDeps } from "../core/daily/release.ts";
 import type { Command } from "../core/shared/command.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";

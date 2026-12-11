@@ -25,11 +25,11 @@
  * @packageDocumentation
  */
 
-import { redactedOrigin } from "../daily/origin.ts";
 import { fileLoggedBox } from "../log/log-box.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { ghExistingProjects, ghOwnerCandidates } from "../shared/gh-identity.ts";
 import { normalizeProjectName } from "../shared/identity.ts";
+import { redactedOrigin } from "../shared/origin.ts";
 import { scopeBox } from "../shared/scoped-box.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import {

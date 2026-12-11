@@ -1,5 +1,5 @@
 /**
- * sft doctor の外の部品の本物（雛形の場所・更新時刻・node の場所・実行権限・OS・印のファイル）。テストは、偽物を渡す（src/core/shared/doctor.ts）
+ * sft doctor の外の部品の本物（雛形の場所・更新時刻・node の場所・実行権限・OS・印のファイル）。テストは、偽物を渡す（src/core/project/doctor.ts）
  *
  * @packageDocumentation
  */
@@ -7,7 +7,7 @@ import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { DoctorDeps } from "../core/shared/doctor.ts";
+import type { DoctorDeps } from "../core/project/doctor.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { realHookInstallDeps } from "./hook-install-deps.ts";
 

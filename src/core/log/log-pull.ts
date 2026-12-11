@@ -19,8 +19,8 @@
  *
  * @packageDocumentation
  */
-import { isReservedOrgAlias } from "../daily/branches.ts";
-import { getTargetOrg, orgLocalReleaseCheck } from "../daily/org.ts";
+import { isReservedOrgAlias } from "../shared/branches.ts";
+import { getTargetOrg, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ID_RE, ISO_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select.ts";
 import { readOrgUser } from "./log-status.ts";

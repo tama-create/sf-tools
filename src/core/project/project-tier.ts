@@ -24,8 +24,8 @@
  * @packageDocumentation
  */
 
-import { originRepo } from "../daily/origin.ts";
 import type { Ask } from "../shared/ai-answers.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { type EcaDeps, EcaStop, registerJwtSecretEca } from "./eca.ts";
 import { tierSwitchWfProblems } from "./project-status.ts";

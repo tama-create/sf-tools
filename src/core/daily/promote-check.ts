@@ -10,8 +10,8 @@
  *
  * @packageDocumentation
  */
-import { tierList } from "../daily/branches.ts";
-import { originRepo } from "../daily/origin.ts";
+import { tierList } from "../shared/branches.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import {
     type CommitStatus,

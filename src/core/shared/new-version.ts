@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import type { Toolbox } from "../shared/toolbox.ts";
+import type { Toolbox } from "./toolbox.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
 const DAY_MS = 24 * 60 * 60 * 1000;

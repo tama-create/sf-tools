@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { getTargetOrg } from "../daily/org.ts";
+import { getTargetOrg } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { type LogPullDeps, read, stateSet } from "./log-pull.ts";
 import { otherRuntime, readOrgUser, runtimeLabel } from "./log-status.ts";

@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { isNewer, LOOKUP_TIMEOUT_MS, RETRY_MS } from "../daily/new-version.ts";
+import { isNewer, LOOKUP_TIMEOUT_MS, RETRY_MS } from "./new-version.ts";
 import type { Toolbox } from "./toolbox.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

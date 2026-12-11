@@ -16,13 +16,13 @@
  * @packageDocumentation
  */
 
-import { contentLines } from "../daily/branches.ts";
-import { redactedOrigin } from "../daily/origin.ts";
-import { checkJava, setupHooks, setupReleaseDir } from "../shared/doctor.ts";
+import { contentLines } from "../shared/branches.ts";
+import { redactedOrigin } from "../shared/origin.ts";
 import { joinPath, scopeBox } from "../shared/scoped-box.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { cloneMatchesRepo } from "./admin-clone.ts";
 import { type CreateCtx, CreateStop, confirmYes, exec, kvLine, must, state } from "./create-state.ts";
+import { checkJava, setupHooks, setupReleaseDir } from "./doctor.ts";
 
 const OWNER_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 export const BRANCHES_REL = "sf-tools/config/branches.txt";

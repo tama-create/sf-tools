@@ -1,4 +1,4 @@
-// src/core/daily/branches.ts・identity.ts のテスト（シェル版の test_common.sh・test_project-identity.sh の、同じ期待値）
+// src/core/shared/branches.ts・identity.ts のテスト（シェル版の test_common.sh・test_project-identity.sh の、同じ期待値）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -7,7 +7,7 @@ import {
     isReservedOrgAlias,
     requiredStatusCheckNames,
     tierList,
-} from "../../../src/core/daily/branches.ts";
+} from "../../../src/core/shared/branches.ts";
 import { normalizeProjectName, parseGithubRemote } from "../../../src/core/shared/identity.ts";
 
 test("ブランチ一覧: コメント・空行・CR を除く。ファイルがない・空は main だけ（警告つき）", () => {

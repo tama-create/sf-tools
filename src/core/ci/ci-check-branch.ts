@@ -10,8 +10,8 @@
  * @packageDocumentation
  */
 
+import { isToolingPath } from "../daily/promote.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { isToolingPath } from "./promote.ts";
 
 /** GitHub の「PR のファイルの一覧」の上限（これ以上の PR は、一覧が切れているかもしれない） */
 const GITHUB_FILES_LIMIT = 3000;

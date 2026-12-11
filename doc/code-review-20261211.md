@@ -62,7 +62,7 @@
 
 独立したレビュー担当（別のエージェント）が、4 章の対応を確認し、**承認**した（条件: `update-cli-deps.ts` の回収の競合を直す。→ 直した）。これで、本記録の指摘への対応は、レビュアーの承認を得た。残る課題:
 
-- **R8**: core 内のフォルダ間の方向の規則を決め、検査を足す（循環 `daily` ⇄ `project` の検査だけは、先に足せる）。
+- **R8（済み・2026-12-11）**: core 内のフォルダ間の依存は、循環していた（基礎の部品が `daily` に置かれていたため）。基礎の部品（`branches`・`new-version`・`org`・`origin`・`package-xml`・`log-format`）を `shared` へ、`promote`・`promote-check` を `daily` へ、`doctor` を `project` へ移し、層の順（`shared` ＜ `log` ＜ `project` ＜ `daily` ＜ `ci`。上は下を読んでよく、下は上を読まない）を、`boundary.test.ts` が検査する。
 - **R1 の残り**: `project verify`（344 行）と `runMetasync`（788 行）の分割（e2e が動かせるときに）。
 - **R2・R3・R4**: 1・2 章の表のとおり。
 - 承認は、本記録の範囲（2026-12-11 の変更）だけ。051b866 のレビューの承認は、まだ得ていない。

@@ -15,8 +15,8 @@
  * @packageDocumentation
  */
 
+import { mergePackageXml } from "../shared/package-xml.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { mergePackageXml } from "./package-xml.ts";
 
 export type TargetArg = { kind: "source-dir" | "metadata"; value: string };
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isNewer, newVersionNotice } from "../../../src/core/daily/new-version.ts";
+import { isNewer, newVersionNotice } from "../../../src/core/shared/new-version.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const STAMP = "/home/u/.sft-update-check";

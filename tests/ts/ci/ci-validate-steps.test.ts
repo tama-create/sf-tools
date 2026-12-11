@@ -9,7 +9,7 @@ import {
     stripAnsi,
     validateCommentBody,
 } from "../../../src/core/ci/ci-validate-steps.ts";
-import type { PromoteDeps } from "../../../src/core/ci/promote-check.ts";
+import type { PromoteDeps } from "../../../src/core/daily/promote-check.ts";
 import type { ReleaseDeps } from "../../../src/core/daily/release.ts";
 import { fakeToolbox, result } from "../fake-toolbox.ts";
 

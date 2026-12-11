@@ -9,10 +9,10 @@
  * @packageDocumentation
  */
 import type { Ask } from "../shared/ai-answers.ts";
+import { isReservedOrgAlias } from "../shared/branches.ts";
 import { createLineWriter } from "../shared/lines.ts";
+import { orgKind, readOrgInfo } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { isReservedOrgAlias } from "./branches.ts";
-import { orgKind, readOrgInfo } from "./org.ts";
 
 export type TestTypesDeps = {
     /** lib/typecheck.js の場所 */

@@ -9,10 +9,10 @@
  * @packageDocumentation
  */
 
-import { contentLines } from "../daily/branches.ts";
-import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../daily/org.ts";
-import { originRepo } from "../daily/origin.ts";
 import type { Ask } from "../shared/ai-answers.ts";
+import { contentLines } from "../shared/branches.ts";
+import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../shared/org.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { chooseLoginUrl } from "./login-url.ts";
 import { base64 } from "./verify-gh.ts";

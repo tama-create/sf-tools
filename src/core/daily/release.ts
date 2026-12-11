@@ -23,14 +23,14 @@
  * @packageDocumentation
  */
 
+import { isReservedOrgAlias } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "../shared/org.ts";
+import { manifestDropPairs, manifestMissingInOrg, manifestOverlap, manifestPairs } from "../shared/package-xml.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { isReservedOrgAlias } from "./branches.ts";
 import { checkTargets } from "./check-targets.ts";
 import { buildManifest, parseTargetList } from "./manifest-build.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
-import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "./org.ts";
-import { manifestDropPairs, manifestMissingInOrg, manifestOverlap, manifestPairs } from "./package-xml.ts";
 
 export type ReleaseDeps = {
     /** 可否の表（なければ null = 可否の確認をしない） */

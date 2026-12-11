@@ -16,8 +16,9 @@
  *
  * @packageDocumentation
  */
-import { stripTermCodes } from "../log/log-format.ts";
+
 import { cleanText } from "./launcher-status.ts";
+import { stripTermCodes } from "./log-format.ts";
 import { maskSecrets } from "./mask.ts";
 
 /** 出す行 */

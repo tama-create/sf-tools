@@ -16,8 +16,8 @@
  * @packageDocumentation
  */
 
-import { type OrgInfo, orgKind, parseOrgInfo } from "../daily/org.ts";
 import type { Ask } from "../shared/ai-answers.ts";
+import { type OrgInfo, orgKind, parseOrgInfo } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { chooseLoginUrl, type LoginUrlPrompts } from "./login-url.ts";
 import { orgKindLabel } from "./project-status.ts";

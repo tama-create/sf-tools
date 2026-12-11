@@ -5,9 +5,9 @@
  * @packageDocumentation
  */
 
-import { parseGithubRemote } from "../shared/identity.ts";
-import type { Toolbox } from "../shared/toolbox.ts";
+import { parseGithubRemote } from "./identity.ts";
 import { compareBytes } from "./package-xml.ts";
+import type { Toolbox } from "./toolbox.ts";
 
 export type OriginResult =
     | { kind: "ok"; owner: string; repo: string }

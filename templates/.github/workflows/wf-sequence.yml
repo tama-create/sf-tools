@@ -21,7 +21,7 @@
 # 【ジョブ】
 #   1. 対象ファイル確認（check-branch）: sft ci sequence-branch。順序チェックが必要かを判定し、出力 skip を返す。常に実行する
 #   2. 順序チェック（check-promotion-order）: check-branch のあと。skip が true のときは、スキップされる
-#   ジョブ名「対象ファイル確認」「順序チェック」は、ブランチ保護の必須チェック（名前の正本は sf-tools の src/core/daily/branches.ts の
+#   ジョブ名「対象ファイル確認」「順序チェック」は、ブランチ保護の必須チェック（名前の正本は sf-tools の src/core/shared/branches.ts の
 #   requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。スキップされたジョブは、必須チェック
 #   としては成功として扱われる
 #

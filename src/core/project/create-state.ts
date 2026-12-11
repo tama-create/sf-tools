@@ -5,9 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import type { Ask } from "../shared/ai-answers.ts";
-import type { DoctorDeps } from "../shared/doctor.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import type { DoctorDeps } from "./doctor.ts";
 import type { EcaDeps } from "./eca.ts";
 import type { HookInstallDeps } from "./hook-install.ts";
 

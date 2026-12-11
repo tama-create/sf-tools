@@ -8,11 +8,11 @@
  */
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { newVersionNotice } from "../core/daily/new-version.ts";
 import { runStart } from "../core/daily/start.ts";
 import { beginLog } from "../core/log/log-session.ts";
 import { cliUpdateNotice } from "../core/shared/cli-update-notice.ts";
 import type { Command } from "../core/shared/command.ts";
+import { newVersionNotice } from "../core/shared/new-version.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { realSessionDeps } from "../io/log-deps.ts";
 import { readVersion } from "../io/package-version.ts";

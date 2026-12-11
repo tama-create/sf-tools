@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { compareBytes } from "../daily/package-xml.ts";
+import { compareBytes } from "../shared/package-xml.ts";
 
 /** wf-release が、組織へのリリースに成功したときに、コミットに付ける commit status の context の前半 */
 export const MARK_PREFIX = "sf-tools/released-";

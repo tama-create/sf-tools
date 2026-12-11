@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import type { Toolbox } from "../shared/toolbox.ts";
+import type { Toolbox } from "./toolbox.ts";
 
 export type OrgInfo = { id: string; name: string; isSandbox: string; edition: string; trialExpires: string };
 

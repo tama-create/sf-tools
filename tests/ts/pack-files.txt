@@ -37,7 +37,7 @@ dist/commands/update-cli.js
 dist/commands/version.js
 dist/core/project/admin-clone.js
 dist/core/shared/ai-answers.js
-dist/core/daily/branches.js
+dist/core/shared/branches.js
 dist/core/daily/check-targets.js
 dist/core/daily/check.js
 dist/core/ci/ci-check-branch.js
@@ -53,7 +53,7 @@ dist/core/project/create-state.js
 dist/core/shared/delegate.js
 dist/core/daily/deploy.js
 dist/core/shared/diag.js
-dist/core/shared/doctor.js
+dist/core/project/doctor.js
 dist/core/project/eca.js
 dist/core/shared/events.js
 dist/core/shared/exit-codes.js
@@ -67,7 +67,7 @@ dist/core/shared/lines.js
 dist/core/log/log-auto.js
 dist/core/log/log-box.js
 dist/core/log/log-collector.js
-dist/core/log/log-format.js
+dist/core/shared/log-format.js
 dist/core/log/log-pull.js
 dist/core/log/log-select.js
 dist/core/log/log-session.js
@@ -80,10 +80,10 @@ dist/core/shared/mask.js
 dist/core/shared/mcp.js
 dist/core/daily/metadata-types.js
 dist/core/daily/metasync.js
-dist/core/daily/new-version.js
-dist/core/daily/org.js
-dist/core/daily/origin.js
-dist/core/daily/package-xml.js
+dist/core/shared/new-version.js
+dist/core/shared/org.js
+dist/core/shared/origin.js
+dist/core/shared/package-xml.js
 dist/core/daily/pr.js
 dist/core/project/project-create.js
 dist/core/project/project-reconnect.js
@@ -91,8 +91,8 @@ dist/core/project/project-status.js
 dist/core/project/project-tier.js
 dist/core/project/project-upgrade.js
 dist/core/project/project-verify.js
-dist/core/ci/promote-check.js
-dist/core/ci/promote.js
+dist/core/daily/promote-check.js
+dist/core/daily/promote.js
 dist/core/daily/push.js
 dist/core/daily/release.js
 dist/core/shared/scoped-box.js

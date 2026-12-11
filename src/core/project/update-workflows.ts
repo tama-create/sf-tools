@@ -9,8 +9,8 @@
  * @packageDocumentation
  */
 
-import { branchList, isProtectedBranch } from "../daily/branches.ts";
 import type { Ask } from "../shared/ai-answers.ts";
+import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 export type UpdateWorkflowsDeps = {

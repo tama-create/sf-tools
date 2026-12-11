@@ -20,8 +20,8 @@
  *
  * @packageDocumentation
  */
-import { isReservedOrgAlias } from "../daily/branches.ts";
-import { orgLocalReleaseCheck } from "../daily/org.ts";
+import { isReservedOrgAlias } from "../shared/branches.ts";
+import { orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { CONSENT_VERSION } from "./log-auto.ts";
 import { type CollectorDeps, claimCollector, runCollector, TICK_MS } from "./log-collector.ts";

@@ -36,6 +36,22 @@ test("src/core/ は、src/core/ の中だけを読み込む", () => {
     }
 });
 
+/** core のフォルダの層（下から上へ）。上の層は下の層を読んでよく、下の層は上の層を読まない */
+const LAYERS = ["shared", "log", "project", "daily", "ci"];
+
+test("core のフォルダ間の依存は、一方向（shared < log < project < daily < ci）。循環させない", () => {
+    const bad: string[] = [];
+    for (const f of files.filter((f) => f.path.startsWith("core/"))) {
+        const own = LAYERS.indexOf(f.path.split("/")[1] ?? "");
+        assert.ok(own >= 0, `${f.path}: core の直下に、層のないフォルダがあります`);
+        for (const s of specifiers(f.text).filter((s) => s.startsWith("."))) {
+            const target = posix.normalize(posix.join(posix.dirname(f.path), s)).split("/")[1] ?? "";
+            if (LAYERS.indexOf(target) > own) bad.push(`${f.path} → ${s}`);
+        }
+    }
+    assert.deepEqual(bad, []);
+});
+
 test("同期の起動は使わない（Ctrl+C やキーの読み取りを止めないため: 6.3）", () => {
     for (const f of files) assert.doesNotMatch(f.text, /\b(execSync|execFileSync|spawnSync)\b/, f.path);
 });

@@ -1,14 +1,14 @@
 /**
- * promote-check の外の部品の本物（一時フォルダ・マニフェストの作成）。テストは、偽物を渡す（src/core/ci/promote-check.ts）
+ * promote-check の外の部品の本物（一時フォルダ・マニフェストの作成）。テストは、偽物を渡す（src/core/daily/promote-check.ts）
  *
  * @packageDocumentation
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pairsAll } from "../core/ci/promote.ts";
-import type { PromoteDeps } from "../core/ci/promote-check.ts";
 import { buildManifest } from "../core/daily/manifest-build.ts";
+import { pairsAll } from "../core/daily/promote.ts";
+import type { PromoteDeps } from "../core/daily/promote-check.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { removeTree } from "./temp-dir.ts";
 

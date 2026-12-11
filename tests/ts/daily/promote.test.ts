@@ -1,4 +1,4 @@
-// src/core/ci/promote.ts のテスト（doc/design/one-way-promotion-design.md 3.2 の規則と、シェル版の sf-promote-check.sh の判定）
+// src/core/daily/promote.ts のテスト（doc/design/one-way-promotion-design.md 3.2 の規則と、シェル版の sf-promote-check.sh の判定）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -11,7 +11,7 @@ import {
     prevTier,
     promoteJson,
     selectMarkStatus,
-} from "../../../src/core/ci/promote.ts";
+} from "../../../src/core/daily/promote.ts";
 
 const REPO = "My-Org/force-acme";
 const SHA = "a".repeat(40);
@@ -133,7 +133,7 @@ test("JSON: キーの名前と並びは、シェル版と同じ", () => {
 });
 
 test("版・ワークフローのパス: package.json・ロックファイル・.github/workflows/ だけ（config は含めない）", async () => {
-    const { isToolingPath } = await import("../../../src/core/ci/promote.ts");
+    const { isToolingPath } = await import("../../../src/core/daily/promote.ts");
     for (const p of ["sf-tools/package.json", "sf-tools/package-lock.json", ".github/workflows/wf-validate.yml"])
         assert.equal(isToolingPath(p), true, p);
     for (const p of ["sf-tools/config/branches.txt", "package.json", "force-app/x.cls", ".github/dependabot.yml", ""])

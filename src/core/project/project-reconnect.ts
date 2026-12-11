@@ -18,9 +18,9 @@
  * @packageDocumentation
  */
 
-import { contentLines } from "../daily/branches.ts";
-import { originRepo } from "../daily/origin.ts";
 import type { Ask } from "../shared/ai-answers.ts";
+import { contentLines } from "../shared/branches.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { type EcaDeps, EcaStop, type EcaTarget, ecaName, registerJwtSecretEca } from "./eca.ts";
 import { orgKindLabel } from "./project-status.ts";

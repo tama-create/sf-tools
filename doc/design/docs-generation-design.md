@@ -33,7 +33,7 @@
 | オプション | `Command.options` | フラグ・説明 |
 | 終了コード | `Command.exitCodes` と `src/core/shared/exit-codes.ts` の `EXIT` | コマンドごとの表・共通の表 |
 | AI 操作の質問 | `Command.questions` | 質問名の一覧 |
-| 段階の名前・必須チェック名 | `src/core/daily/branches.ts` | 予約名・ジョブ名 |
+| 段階の名前・必須チェック名 | `src/core/shared/branches.ts` | 予約名・ジョブ名 |
 | 設定ファイルの項目 | `config/*.txt` の見出しコメント | 項目の一覧（第 2 段階） |
 | ワークフローのジョブ名・起動条件 | `templates/.github/workflows/*.yml` | 一覧（第 2 段階。既存の `workflow-templates.test.ts` が読んでいる） |
 

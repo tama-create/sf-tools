@@ -1,4 +1,4 @@
-// src/core/daily/org.ts のテスト（シェル版の org.sh・platform.sh のテストと同じ期待値）
+// src/core/shared/org.ts のテスト（シェル版の org.sh・platform.sh のテストと同じ期待値）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -7,7 +7,7 @@ import {
     orgKind,
     orgLocalReleaseCheck,
     parseOrgInfo,
-} from "../../../src/core/daily/org.ts";
+} from "../../../src/core/shared/org.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const rec = (over: Record<string, unknown> = {}) =>

@@ -17,9 +17,9 @@
 
 import type { Command } from "../shared/command.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { fileLine, type LogLevel, prefixLines, stripTermCodes, timestamp } from "../shared/log-format.ts";
 import { maskSecrets } from "../shared/mask.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { fileLine, type LogLevel, prefixLines, stripTermCodes, timestamp } from "./log-format.ts";
 
 const LEVEL_RE = /^\s*\[(HEADER|INFO|SUCCESS|WARNING|ERROR|FATAL)\]\s?(.*)$/;
 const RULE_RE = /^[\s─═━╔╗╚╝║|=-]*$/;

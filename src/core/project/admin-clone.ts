@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { originRepo } from "../daily/origin.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** DIR が Git のクローンで、origin が GitHub の owner/repo か。大文字と小文字は区別しない（GitHub は区別しない） */

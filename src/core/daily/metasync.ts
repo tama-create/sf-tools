@@ -10,9 +10,9 @@
  */
 import { EXIT } from "../shared/exit-codes.ts";
 import { maskSecrets } from "../shared/mask.ts";
+import { isRealGithubActions } from "../shared/org.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { isRealGithubActions } from "./org.ts";
-import { originRepo } from "./origin.ts";
 
 export const METASYNC_EXIT = { reserved: 3, secret: 4, publicRepo: 5 } as const;
 

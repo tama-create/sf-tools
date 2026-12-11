@@ -16,7 +16,7 @@
 #   1. 対象ファイル確認（check-branch）: sft ci check-branch。デプロイ対象があるかを判定し、出力 skip を返す。常に実行する
 #   2. デプロイ検証（validate）: check-branch のあと（needs）。skip が true のときは、スキップされる
 #   ジョブ名「対象ファイル確認」「デプロイ検証」は、ブランチ保護（Ruleset protect-main / protect-staging）の必須チェック
-#   （名前の正本は sf-tools の src/core/daily/branches.ts の requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。
+#   （名前の正本は sf-tools の src/core/shared/branches.ts の requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。
 #   スキップされたジョブは、必須チェックとしては成功として扱われる
 #
 # 【処理の流れ】

@@ -13,7 +13,7 @@
  * @packageDocumentation
  */
 
-import { countTargets } from "../core/ci/promote-check.ts";
+import { countTargets } from "../core/daily/promote-check.ts";
 import {
     apexlogState,
     makePaint,

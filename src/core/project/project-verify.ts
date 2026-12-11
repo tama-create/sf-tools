@@ -29,11 +29,11 @@
  * @packageDocumentation
  */
 
-import { originRepo } from "../daily/origin.ts";
-import { stripTermCodes } from "../log/log-format.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { runDiag, tierSuffix } from "../shared/diag.ts";
+import { stripTermCodes } from "../shared/log-format.ts";
 import { hasSecret, maskSecrets } from "../shared/mask.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";

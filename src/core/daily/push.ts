@@ -8,9 +8,9 @@
  * @packageDocumentation
  */
 
+import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { branchList, isProtectedBranch } from "./branches.ts";
 import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
 

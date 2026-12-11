@@ -13,8 +13,8 @@
 import type { Ask } from "../shared/ai-answers.ts";
 import { ghOwnerCandidates } from "../shared/gh-identity.ts";
 import { normalizeProjectName } from "../shared/identity.ts";
+import { discoverClones } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { discoverClones } from "./origin.ts";
 
 /** 人に聞く部品（画面。src/ui/prompt.ts）。中断は "quit"（Ctrl+C も含む） */
 export type JobPrompts = {

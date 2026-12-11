@@ -7,10 +7,10 @@
  */
 
 import type { Ask } from "../shared/ai-answers.ts";
+import { branchList, isProtectedBranch, isReservedOrgAlias } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { branchList, isProtectedBranch, isReservedOrgAlias } from "./branches.ts";
-import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "./org.ts";
 import { type ReleaseDeps, runRelease } from "./release.ts";
 
 export async function runDeploy(args: readonly string[], box: Toolbox, deps: ReleaseDeps, ask: Ask): Promise<number> {

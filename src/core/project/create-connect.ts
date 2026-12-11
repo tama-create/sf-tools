@@ -16,8 +16,7 @@
  * @packageDocumentation
  */
 
-import { requiredStatusCheckNames } from "../daily/branches.ts";
-import { setupHooks } from "../shared/doctor.ts";
+import { requiredStatusCheckNames } from "../shared/branches.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { BRANCHES_REL, nonMainBranches, repoBox } from "./create-setup.ts";
 import {
@@ -30,6 +29,7 @@ import {
     must,
     state,
 } from "./create-state.ts";
+import { setupHooks } from "./doctor.ts";
 import { registerJwtSecretEca } from "./eca.ts";
 import { base64 } from "./verify-gh.ts";
 

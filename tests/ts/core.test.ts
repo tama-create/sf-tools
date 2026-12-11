@@ -1,8 +1,8 @@
 // src/core/ の判定のテスト: 伏せ字・ログの形・Windows の起動ファイルの読み取り
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileLine, prefixLines, screenLines, stripTermCodes, timestamp } from "../../src/core/log/log-format.ts";
 import { createLineWriter } from "../../src/core/shared/lines.ts";
+import { fileLine, prefixLines, screenLines, stripTermCodes, timestamp } from "../../src/core/shared/log-format.ts";
 import { hasSecret, maskSecrets } from "../../src/core/shared/mask.ts";
 import { isUnsafeForCmd, parseNodeShim } from "../../src/core/shared/windows-shim.ts";
 

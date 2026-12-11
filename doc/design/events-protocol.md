@@ -1,6 +1,6 @@
 # 画面とのやり取りの形 `--events`（設計の下書き）
 
-> **状態: 下書き（2026-12-11）。TAMAさんの確認前。** この形は**凍結するもの**（`doc/design/rebuild-design.md` 4.7）。一度出したら、意味を変えない・削除しない（追加だけ）。だから、実装の前に確認を取る。
+> **状態: 確認済み・実装済み（2026-12-11。第 9 章の 4 つは、すべて推奨どおり）。** 実装: `src/core/shared/events.ts`・`src/io/events-box.ts`・`src/launch.ts`・`tests/ts/events.test.ts`。拡張機能側: `vscode/src/`（実際の VS Code では未検証）。 この形は**凍結するもの**（`doc/design/rebuild-design.md` 4.7）。一度出したら、意味を変えない・削除しない（追加だけ）。だから、実装の前に確認を取る。
 > 元の設計: `rebuild-design.md` 6.5。VS Code の拡張機能の段階は `doc/design/vscode-extension-plan.md`（本書は 7-4）。
 
 ---

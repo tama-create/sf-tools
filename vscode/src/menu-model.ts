@@ -117,3 +117,49 @@ export function statusLines(s: Status): string[] {
     if (s.logWarning !== "") lines.push(`⚠ ${s.logWarning}`);
     return lines;
 }
+
+/** `sft <サブコマンド> --events` が出す行（形の版 1。設計: doc/design/events-protocol.md）。知らない種類は null（無視する） */
+export type EventLine =
+    | { type: "log"; level: string; text: string }
+    | { type: "question"; id: number; kind: "key" | "line" | "secret"; prompt: string; choices: string[] }
+    | { type: "result"; code: number };
+
+/** 標準出力の 1 行を読む。形が違う・知らない種類・版が違うときは null */
+export function parseEventLine(text: string): EventLine | null {
+    let d: Record<string, unknown>;
+    try {
+        const data: unknown = JSON.parse(text);
+        if (typeof data !== "object" || data === null) return null;
+        d = data as Record<string, unknown>;
+    } catch {
+        return null;
+    }
+    if (d.v !== 1) return null;
+    if (d.type === "log" && typeof d.level === "string" && typeof d.text === "string")
+        return { type: "log", level: d.level, text: d.text };
+    if (d.type === "result" && typeof d.code === "number") return { type: "result", code: d.code };
+    if (
+        d.type === "question" &&
+        typeof d.id === "number" &&
+        (d.kind === "key" || d.kind === "line" || d.kind === "secret") &&
+        typeof d.prompt === "string"
+    ) {
+        const choices = Array.isArray(d.choices) ? d.choices.filter((c): c is string => typeof c === "string") : [];
+        return { type: "question", id: d.id, kind: d.kind, prompt: d.prompt, choices };
+    }
+    return null;
+}
+
+/** 答えの行（標準入力へ書く 1 行）。value を渡さなければ、cancel */
+export function answerLine(id: number, value?: string): string {
+    return JSON.stringify(value === undefined ? { type: "cancel", id } : { type: "answer", id, value });
+}
+
+/** Y/N/q の選択肢の表示名（key の問いの choices が y・n・q のとき） */
+export const CHOICE_LABELS: Readonly<Record<string, string>> = { y: "はい (Y)", n: "いいえ (N)", q: "中止 (q)" };
+
+/** `sft <名前> --events` の起動の引数（node に渡す） */
+export function eventsArgs(sftPath: string, name: string): string[] {
+    if (!isSafeName(name)) throw new Error(`使えない名前です: ${name}`);
+    return [sftPath, name, "--events"];
+}

@@ -10,13 +10,17 @@
  *
  * @packageDocumentation
  */
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import {
+    answerLine,
+    CHOICE_LABELS,
+    eventsArgs,
     type MenuItem,
     PINNED_SFT,
+    parseEventLine,
     parseMenu,
     parseStatus,
     statusLines,
@@ -92,6 +96,7 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         t.description = node.item.description;
         t.tooltip = `sft ${node.item.name}`;
         t.iconPath = new vscode.ThemeIcon("play");
+        t.contextValue = "sftItem";
         t.command = { command: "sftools.run", title: "実行", arguments: [node.item.name] };
         return t;
     }
@@ -101,11 +106,74 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
     }
 }
 
+/**
+ * `sft <名前> --events` を動かし、出力を出力の欄に写し、問いを VS Code の入力画面に写す（設計: doc/design/events-protocol.md）。
+ * 答えは、必ず人が入れる（自動で返さない）。画面を閉じたら cancel（Ctrl+C と同じ）
+ */
+function runWithEvents(sft: string, root: string, name: string, channel: vscode.OutputChannel): void {
+    channel.show(true);
+    channel.appendLine(`--- sft ${name} ---`);
+    const child = spawn("node", eventsArgs(sft, name), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
+    let buffered = "";
+    let finished = false;
+    // 問いは 1 つずつ（sft は、答えが来るまで次の問いを出さない）
+    const answer = (id: number, value?: string) => child.stdin.write(`${answerLine(id, value)}\n`);
+    const ask = async (q: { id: number; kind: string; prompt: string; choices: string[] }) => {
+        const title = q.prompt.replace(/\s*\[[A-Za-z/]+\]:?\s*$/, "").trim() || q.prompt;
+        if (q.kind === "key" && q.choices.length > 0) {
+            const picked = await vscode.window.showQuickPick(
+                q.choices.map((c) => ({ label: CHOICE_LABELS[c] ?? c, value: c })),
+                { title, placeHolder: title, ignoreFocusOut: true },
+            );
+            answer(q.id, picked?.value);
+        } else {
+            const text = await vscode.window.showInputBox({
+                title,
+                prompt: q.kind === "key" ? "1 文字を入力" : undefined,
+                password: q.kind === "secret",
+                ignoreFocusOut: true,
+            });
+            answer(q.id, text);
+        }
+    };
+    child.stdout.on("data", (chunk: Buffer) => {
+        buffered += chunk.toString("utf8");
+        for (let end = buffered.indexOf("\n"); end >= 0; end = buffered.indexOf("\n")) {
+            const line = buffered.slice(0, end).replace(/\r$/, "");
+            buffered = buffered.slice(end + 1);
+            const ev = parseEventLine(line);
+            if (ev === null) continue; // 知らない種類・形は、無視する（追加に備える）
+            if (ev.type === "log") channel.appendLine(`[${ev.level}] ${ev.text}`);
+            else if (ev.type === "question") void ask(ev);
+            else {
+                finished = true;
+                const message = `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
+                if (ev.code === 0) void vscode.window.showInformationMessage(message);
+                else void vscode.window.showWarningMessage(message);
+            }
+        }
+    });
+    child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
+    child.on("error", (e) => channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`));
+    child.on("close", () => {
+        if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
+    });
+}
+
 export function activate(context: vscode.ExtensionContext): void {
+    const channel = vscode.window.createOutputChannel("sf-tools");
     const provider = new MenuProvider();
     context.subscriptions.push(
         vscode.window.registerTreeDataProvider("sftools.menu", provider),
+        channel,
         vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
+        vscode.commands.registerCommand("sftools.runHere", (arg: unknown) => {
+            const sft = pinnedSft();
+            const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            const name = typeof arg === "string" ? arg : (arg as { item?: MenuItem } | undefined)?.item?.name;
+            if (sft === null || root === undefined || typeof name !== "string") return;
+            runWithEvents(sft, root, name, channel);
+        }),
         vscode.commands.registerCommand("sftools.run", (name: unknown) => {
             const sft = pinnedSft();
             if (sft === null || typeof name !== "string") return;

@@ -18,11 +18,14 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { main } from "./cli.ts";
+import { commands } from "./commands/index.ts";
 import { decidePlan, PACKAGE_NAME, type Plan } from "./core/shared/delegate.ts";
+import { encodeEvent } from "./core/shared/events.ts";
 import { EXIT } from "./core/shared/exit-codes.ts";
 import { createLineWriter } from "./core/shared/lines.ts";
 import { maskSecrets } from "./core/shared/mask.ts";
 import type { Toolbox } from "./core/shared/toolbox.ts";
+import { type EventsIo, eventsToolbox, stdioEventsIo } from "./io/events-box.ts";
 import { findPinnedProject } from "./io/pinned-project.ts";
 import { realToolbox } from "./io/toolbox.ts";
 import { askYesNo } from "./ui/confirm.ts";
@@ -40,7 +43,29 @@ export type LaunchContext = {
     box?: Toolbox;
     /** 中の版を読み込んで、終了コードを返す */
     load?: (entry: string) => Promise<number>;
+    /** `--events` の行の出入り口（省くと、標準出力・標準入力） */
+    events?: EventsIo;
+    /** 中の版へ渡した（結果の行は、渡した先が出す）。start が立てる */
+    delegated?: boolean;
 };
+
+const EVENTS = "--events";
+
+/**
+ * `--events`（画面とのやり取りの形。doc/design/events-protocol.md）を使ってよいか。使えないときは、その理由
+ * 使えるのは、画面に出す毎日のコマンド（メニューの組が 2 未満）と、読み取りだけのコマンドだけ。
+ * GitHub Actions と AI 操作では使えない。管理者向けのコマンドは、秘密の入力・確認が多いので、端末で行う
+ */
+export function eventsRefusal(argv: readonly string[], env: NodeJS.ProcessEnv): string | null {
+    if (env.GITHUB_ACTIONS === "true") return "GitHub Actions 上では、--events を使えません。";
+    if (env.SF_TOOLS_AI === "1" || argv.includes("--ai")) return "AI 操作では、--events を使えません。";
+    const sub = argv.find((a) => a !== EVENTS);
+    if (sub === undefined) return "--events は、サブコマンドと一緒に使います。";
+    const command = commands.find((c) => c.name === sub);
+    const allowed =
+        command !== undefined && (command.readOnly === true || (command.menu !== undefined && command.menu.group < 2));
+    return allowed ? null : `sft ${sub} は、端末で動かしてください（--events は、画面に出す毎日のコマンドだけ）。`;
+}
 
 async function loadEntry(entry: string): Promise<number> {
     // Windows の C:\ のパスは、そのままでは import() に渡せないので、file URL にする
@@ -123,12 +148,14 @@ async function install(
 }
 
 async function start(context: LaunchContext, box: Toolbox): Promise<number> {
+    // サブコマンドは、--events を知らない（箱の差し替えだけ。ここで除く）
+    const argv = context.argv.filter((a) => a !== EVENTS);
     const received = context.env[DELEGATED];
     delete context.env[DELEGATED];
     if (received !== undefined && received !== "") {
         // 約束の版が新しくなっても、宛先が自分なら受ける（新しい版は、足すだけにする: 4.7）
         const target = /^\d+\|(.*)$/s.exec(received)?.[1];
-        if (target !== undefined && samePath(target, context.selfEntry)) return main(context.argv, box);
+        if (target !== undefined && samePath(target, context.selfEntry)) return main(argv, box);
         box.output.err(
             `[ERROR] 受け渡しの印（${DELEGATED}）の宛先が、この sft ではありません: ${maskSecrets(received)}`,
         );
@@ -151,9 +178,9 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
         box.output.err(`[ERROR] ${maskSecrets(plan.reason)}`);
         return EXIT.failure;
     }
-    if (plan.kind === "self") return main(context.argv, box);
+    if (plan.kind === "self") return main(argv, box);
     if (samePath(plan.entry, context.selfEntry)) {
-        if (!installedNow) return main(context.argv, box);
+        if (!installedNow) return main(argv, box);
         // どう呼ばれても、入れ直した回に、読み込み済みの古いコードは動かさない
         box.output.err("[ERROR] 固定した版を入れ直しました。動いている sft は入れ直す前の版なので、ここで止まります");
         return EXIT.failure;
@@ -161,16 +188,28 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
 
     if (context.env.SFT_DEBUG === "1") box.output.err(`[受け渡し] ${context.selfEntry} → ${plan.entry}`);
     context.env[DELEGATED] = `${CONTRACT}|${plan.entry}`;
+    context.delegated = true;
     return (context.load ?? loadEntry)(plan.entry);
 }
 
 export async function launch(context: LaunchContext): Promise<number> {
-    const box = context.box ?? realToolbox();
+    const events = context.argv.includes(EVENTS);
+    const io = events ? (context.events ?? stdioEventsIo()) : null;
+    let box = context.box ?? realToolbox();
+    if (events && io !== null) box = eventsToolbox(box, io);
+    let code: number;
     try {
-        return await start(context, box);
+        const refusal = events ? eventsRefusal(context.argv, context.env) : null;
+        if (refusal !== null) {
+            box.output.err(`[ERROR] ${refusal}`);
+            code = EXIT.failure;
+        } else code = await start(context, box);
     } catch (error) {
         // どこで失敗しても、伏せ字にした 1 行で出す（生の文や、呼び出しの経路を出さない）
         box.output.err(`[ERROR] ${maskSecrets(messageOf(error))}`);
-        return EXIT.failure;
+        code = EXIT.failure;
     }
+    // 結果の行は、最後に 1 回。中の版へ渡したときは、渡した先が出す
+    if (io !== null && context.delegated !== true) io.write(encodeEvent({ v: 1, type: "result", code }));
+    return code;
 }

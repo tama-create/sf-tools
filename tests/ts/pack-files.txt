@@ -54,6 +54,7 @@ dist/core/daily/deploy.js
 dist/core/shared/diag.js
 dist/core/shared/doctor.js
 dist/core/project/eca.js
+dist/core/shared/events.js
 dist/core/shared/exit-codes.js
 dist/core/shared/gh-identity.js
 dist/core/project/hook-install.js
@@ -108,6 +109,7 @@ dist/io/capability-file.js
 dist/io/create-deps.js
 dist/io/doctor-deps.js
 dist/io/hook-install-deps.js
+dist/io/events-box.js
 dist/io/job-deps.js
 dist/io/key-file.js
 dist/io/keys.js

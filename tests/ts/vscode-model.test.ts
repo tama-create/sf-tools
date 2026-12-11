@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { commands } from "../../src/commands/index.ts";
 import { menuItems } from "../../src/commands/menu.ts";
+import { encodeEvent, parseAnswerLine, questionEvent } from "../../src/core/shared/events.ts";
 import {
+    answerLine,
+    eventsArgs,
     isSafeName,
+    parseEventLine,
     parseMenu,
     parseStatus,
     statusLines,
@@ -73,4 +77,52 @@ test("sft status の出力を読んで、表示の行にする: 正しい形・�
     assert.ok("error" in parseStatus('{"v":2}'));
     assert.ok("error" in parseStatus("x"));
     assert.ok("error" in parseStatus('{"v":1,"branch":1}'));
+});
+
+test("events の行を読む: log・question・result。知らない種類・版違い・壊れた行は null。答えの行は answer か cancel", () => {
+    assert.deepEqual(parseEventLine('{"v":1,"type":"log","level":"INFO","text":"a"}'), {
+        type: "log",
+        level: "INFO",
+        text: "a",
+    });
+    assert.deepEqual(parseEventLine('{"v":1,"type":"result","code":0}'), { type: "result", code: 0 });
+    assert.deepEqual(parseEventLine('{"v":1,"type":"question","id":1,"kind":"key","prompt":"p","choices":["y","n"]}'), {
+        type: "question",
+        id: 1,
+        kind: "key",
+        prompt: "p",
+        choices: ["y", "n"],
+    });
+    for (const bad of [
+        '{"v":2,"type":"log","level":"INFO","text":"a"}',
+        '{"v":1,"type":"progress"}',
+        "x",
+        "[]",
+        '{"v":1,"type":"question","id":1,"kind":"zzz","prompt":"p"}',
+    ])
+        assert.equal(parseEventLine(bad), null, bad);
+    assert.equal(answerLine(2, "y"), '{"type":"answer","id":2,"value":"y"}');
+    assert.equal(answerLine(2), '{"type":"cancel","id":2}');
+    assert.deepEqual(eventsArgs("/p/sft.js", "check"), ["/p/sft.js", "check", "--events"]);
+    assert.throws(() => eventsArgs("/p/sft.js", "a;b"), /使えない名前/);
+});
+
+test("sft 側の出す行を、拡張機能の読み取りが読める（形がずれていない）", () => {
+    assert.deepEqual(parseEventLine(encodeEvent({ v: 1, type: "log", level: "WARNING", text: "x" })), {
+        type: "log",
+        level: "WARNING",
+        text: "x",
+    });
+    const q = parseEventLine(encodeEvent(questionEvent(3, "key", "続けますか？ [Y/N/q]: ")));
+    assert.deepEqual(q, {
+        type: "question",
+        id: 3,
+        kind: "key",
+        prompt: "続けますか？ [Y/N/q]: ",
+        choices: ["y", "n", "q"],
+    });
+    assert.deepEqual(parseEventLine(encodeEvent({ v: 1, type: "result", code: 20 })), { type: "result", code: 20 });
+    // 受ける側（sft）が、拡張機能の答えの行を読める
+    assert.deepEqual(parseAnswerLine(answerLine(3, "y")), { ok: true, answer: { type: "answer", id: 3, value: "y" } });
+    assert.deepEqual(parseAnswerLine(answerLine(3)), { ok: true, answer: { type: "cancel", id: 3 } });
 });

@@ -73,16 +73,17 @@
     <tr><td><code>-j</code> / <code>--json</code></td><td>取得の応答の先頭を、ログに記録する</td></tr>
   </tbody>
 </table>
+<p>終了コードは、<code>0</code> = 同期した・変更がなかった、<code>1</code> = 中断です。このほかに、次の意味のものがあります（表は、コードから自動で作っています）。<code>3</code> の対処は、<a href="../admin/troubleshooting.html#metasync-hold">トラブルシューティング</a>にあります。</p>
+<!-- gen:command-exit-codes:metasync -->
 <table>
-  <thead><tr><th>終了コード</th><th>意味</th></tr></thead>
+  <thead><tr><th>コード</th><th>意味</th></tr></thead>
   <tbody>
-    <tr><td>0</td><td>同期した・変更がなかった</td></tr>
-    <tr><td>1</td><td>中断</td></tr>
-    <tr><td>3</td><td>同期したが、削除の保留がある（<a href="../admin/troubleshooting.html#metasync-hold">対処</a>）</td></tr>
-    <tr><td>4</td><td>秘密の疑いで止めた（何もコミットしていない）</td></tr>
-    <tr><td>5</td><td>公開リポジトリ（または確認できない）で、取得せずに止めた</td></tr>
+    <tr><td><code>3</code></td><td>同期したが、削除の保留（S2・S3・S4）がある</td></tr>
+    <tr><td><code>4</code></td><td>秘密の疑いで止めた（何もコミット・push していない）</td></tr>
+    <tr><td><code>5</code></td><td>公開リポジトリ、または公開・非公開を確認できず、取得せずに止めた</td></tr>
   </tbody>
 </table>
+<!-- /gen:command-exit-codes:metasync -->
 <h3>処理の流れ</h3>
 <ol>
   <li>接続先を決めます。手元では、GitHub の Variable <code>SF_ORG_ID_PROD</code> と同じ ID の、ログイン済みの組織を使います（<a href="../admin/troubleshooting.html#metasync-org">決まらないとき</a>）。Actions では、ワークフローがログインした <code>prod</code> の組織です。</li>

@@ -113,3 +113,9 @@ A の結果を見てから、B 以降を続けるか決める。
    - TypeDoc は TypeScript 7 に未対応のため、`typedoc/` に分けた（TypeScript 6 とあわせて閉じ込める。`npm run docs:api`）。
    - 印（`tools/docs-stamp.ts`）は、TSDoc の本文を読む（古い `//` の形も読める。同じ本文なら同じ印）。
 3. **整形は Prettier が正本**（VS Code の保存時の整形と同じ結果にするため。`CLAUDE.md` 2.2）。
+
+## 12. 進捗（2026-12-11）
+
+- **段階 A 完了**: `tools/docs-gen.ts`（`--check`・`--update`・`--list`）、`doc/reference/commands.md`（全部を生成）、`exit-codes.ts` の `EXIT_SUMMARY`、枠 `exit-codes`・`command-list`・`command-options:<名前>`・`command-exit-codes:<名前>`。`tests/ts/docs-gen.test.ts`（生成物が古いとテストが落ちる）。枠の例は、コードブロックの中に書けば、置き換えられない。
+- **段階 B のうち実施した分**: `tests/ts/docs-facts.test.ts`（7 章の検査）。載せ忘れた `--tooling` を文書に足した。`site/reference/commands-dev.html` の終了コード（「1 は失敗または中断」と書いてあったが、中断は 130）と、`commands-auto.html` の metasync の終了コードを、枠に置き換えた。
+- **未実施（効果を見て決める）**: コマンド一覧・オプション表の枠への置き換え（文書側のやさしい言い方と、コードの `summary` の差が大きい。`plain` の追加とセット）、段階 C（設定ファイル・ワークフローのジョブ名）、段階 D（節ごとの印）。

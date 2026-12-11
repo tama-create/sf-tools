@@ -165,6 +165,7 @@ sft pr --create --title 題名 --body-file 本文のファイル</code></pre>
 
 <h2 id="sf-promote-check">一方通行の確認（<code>sft ci promote-check</code>）</h2>
 <p>決まり（R0〜R3）の判定の本体です。<code>sft pr</code> とワークフローが呼びます。読み取りのみで、人が打つ必要はありません。終了コードは 0 = 満たす・1 = 破っている・2 = 判断できない、です。</p>
+<p>主なオプションは、<code>--pr 番号</code>（確かめる PR）・<code>--only sequence|stack</code>（確かめる決まりを絞る）・<code>--json</code>（結果を JSON で出す）・<code>--plan</code>（手元のブランチの、次に出してよい段階を計算する）です。<code>--tooling</code> は、PR の対象が空でも、版・ワークフローだけを変える PR として、前の段階の印を求めます（マージ後に「印だけ付ける」ジョブが使います）。</p>
 
 <h2 id="sf-switch-org"><code>sft switch-org</code></h2>
 <p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗したら、元の設定に戻します。</p>
@@ -199,8 +200,19 @@ sft hook remove</code></pre>
 </ul>
 
 <h2 id="logs-and-codes">終了コードと記録</h2>
+<p>終了コードは、すべてのコマンドで共通です（コマンドごとに、このほかの意味を持つものは、そのコマンドの説明に書いてあります）。表は、コードから自動で作っています。</p>
+<!-- gen:exit-codes -->
+<table>
+  <thead><tr><th>コード</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td><code>0</code></td><td>成功</td></tr>
+    <tr><td><code>1</code></td><td>失敗</td></tr>
+    <tr><td><code>20</code></td><td>AI 操作の確認待ち（質問に答えて、もう一度実行する）</td></tr>
+    <tr><td><code>130</code></td><td>Ctrl+C での中断</td></tr>
+  </tbody>
+</table>
+<!-- /gen:exit-codes -->
 <ul>
-  <li>終了コード: <code>0</code> 成功・<code>1</code> 失敗または中断・<code>20</code> AI 操作の確認待ち。</li>
   <li><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code> は、<code>sf-tools/logs/&lt;名前&gt;.log</code> に追記します。</li>
 </ul>
 

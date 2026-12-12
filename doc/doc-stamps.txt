@@ -14,7 +14,7 @@ site/reference/commands-dev.html | src/commands/release.ts | b56321de9357 | 5ad1
 site/reference/commands-dev.html | src/commands/deploy.ts | b3d59cc3c9b5 | 5ad1032
 site/reference/commands-dev.html | src/commands/push.ts | 4d32ccc25438 | 5ad1032
 site/reference/commands-dev.html | src/commands/pr.ts | 9468767f8969 | 5ad1032
-site/reference/commands-dev.html | src/core/daily/promote-check.ts | 08a829a0b0d5 | 5ad1032
+site/reference/commands-dev.html | src/core/daily/promote-check.ts | e81811c8e864 | ca18a52
 site/reference/commands-dev.html | src/commands/switch-org.ts | 4c4000ca29b4 | 5ad1032
 site/reference/commands-dev.html | src/commands/hook.ts | 431d3b3a75e2 | 5ad1032
 site/reference/commands-dev.html | src/commands/log.ts | 0964541caa40 | 5ad1032
@@ -58,7 +58,7 @@ site/guide/glossary.html | src/commands/release.ts | b56321de9357 | 5ad1032
 site/design/cicd.html | src/commands/metasync.ts | d347219208bb | 5ad1032
 site/design/cicd.html | src/commands/release.ts | b56321de9357 | 5ad1032
 site/design/cicd.html | src/commands/pr.ts | 9468767f8969 | 5ad1032
-site/design/cicd.html | src/core/daily/promote-check.ts | 08a829a0b0d5 | 5ad1032
+site/design/cicd.html | src/core/daily/promote-check.ts | e81811c8e864 | ca18a52
 site/design/cicd.html | src/core/project/update-workflows.ts | 1e89cbfca25f | 5ad1032
 site/design/cicd.html | src/commands/update-cli.ts | e5e1389c7d5c | 5ad1032
 site/reference/structure.html | src/commands/project.ts | 89f7e593877c | 5ad1032

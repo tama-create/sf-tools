@@ -4,6 +4,9 @@
  * 判定は promote.ts。ここは、gh・git から事実を集めて、判定に渡す（外との出入りは、道具の箱だけを通す: 7.2）。
  * 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json] [--quick]
  * --quick: 表示用。R2（積み重ね。マージ済みの PR ごとに gh・git を呼ぶため遅い）を省く。直近 60 秒以内に取得していれば、git fetch も省く（sf-tools/logs/last-fetch.txt）。次の段階・PR の有無・対象が空かだけを求める
+ * R2 は、前のリリースごとに、GitHub の印の確認と、部品（種類:メンバー）の作成が要るため、時間がかかる。速くするため、
+ *   前のリリースの部品は、コミットが変わらないので、保存して使い回し（deps.cachedPairs・sf-tools/logs/promote-cache/）、
+ *   印の確認と部品の作成は、数を絞って同時に動かし、[members] の行は sf を使わずに読む（manifest-build.ts の buildTargetPairs）。判定の中身は変えない
  * --tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印（R1）を求める（R2 は、対象が空のため見ない）。
  *   マージ後の「印だけ付ける」ジョブ用: マージ後は PR の先端が出し先の祖先になり、差分で変更を読めないため、呼ぶ側が API で確かめた結果として受け取る。確認は増える側にだけ働く
  * 終了コード: 0 = すべて満たす（またはスキップ）／ 1 = 破った／ 2 = 判断できない（R0）。--json の形は、シェル版と同じ（凍結: 4.7）
@@ -38,8 +41,33 @@ export type PromoteDeps = {
      * 作業ツリー dir で、ブランチ branch のリリースのフォルダから、宣言した部品（種類:メンバー。* を含む）を作る。
      * 作れない・空なら null（lib/manifest.sh の manifest_build と pairsAll）
      */
-    buildPairs: (dir: string, branch: string) => Promise<string[] | null>;
+    buildPairs: (dir: string, branch: string, cacheKey?: string) => Promise<string[] | null>;
+    /**
+     * 前のリリースのコミット oid の、ブランチ branch の部品を、保存してあれば返す（なければ null）。
+     * コミットは変わらないので、一度作った部品は、作り直さない（buildPairs に cacheKey として oid を渡すと、保存される）
+     */
+    cachedPairs?: (oid: string, branch: string) => string[] | null;
 };
+
+/** 前のリリースの印の確認（GitHub への問い合わせ）を、同時に動かす数 */
+const MARK_CONCURRENCY = 4;
+/** 前のリリースの部品を作る（sf を動かす）のを、同時に動かす数 */
+const BUILD_CONCURRENCY = 3;
+
+/** items を、最大 limit 個ずつ同時に処理して、結果を並びの順に返す。1 つでも失敗したら、その失敗を投げる */
+async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+    const results: R[] = new Array(items.length);
+    let next = 0;
+    const worker = async (): Promise<void> => {
+        for (;;) {
+            const i = next++;
+            if (i >= items.length) return;
+            results[i] = await fn(items[i] as T);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    return results;
+}
 
 const BRANCH_LIST_FILE = "sf-tools/config/branches.txt";
 /** 表示用の判定（--quick）が、直近に取得した時刻（ミリ秒）と手元のブランチを残すファイル（git 管理外）。60 秒以内なら、git fetch を省く */
@@ -560,40 +588,75 @@ export async function runPromoteCheck(args: readonly string[], box: Toolbox, dep
                 throw new CannotJudge(
                     `${branch} → ${tier} のマージ済みの PR が 1000 件以上あり、すべてを確かめられません。`,
                 );
-            const current = await deps.buildPairs(".", branch);
-            if (!current || current.length === 0)
-                throw new CannotJudge(`今回（${head.slice(0, 7)}）のマニフェストを作れません（または空）。`);
-            for (const pr of prs) {
-                if (pr.cross) continue; // フォークからの PR は対象にしない
-                if (pr.oid === head) continue; // 同じコミット
-                if (!(await markOrStop(pr.oid, tier))) continue; // tier に出ていない（リリースに失敗した PR など）
-                if (tier !== topTier && (await markOrStop(pr.oid, topTier))) continue; // 1 周が終わった（main まで届いた）
-                const have = await git("cat-file", "-e", `${pr.oid}^{commit}`).catch(() => ({ code: 1 }));
+            // 今回の部品は、前のリリースの確認と同時に作る（sf の起動が遅いため、待ち時間を重ねる）。先に失敗しても、未処理の拒否にならないようにする
+            const currentP = deps.buildPairs(".", branch);
+            currentP.catch(() => undefined);
+            // 前のリリースごとの印の確認は、PR ごとに独立なので、同時に問い合わせる（1 件ずつだと、PR の数だけ待つ）
+            const eligible = prs.filter((pr) => !pr.cross && pr.oid !== head); // フォークからの PR・同じコミットは対象にしない
+            const marks = await mapLimit(eligible, MARK_CONCURRENCY, async (pr) => {
+                const onTier = await hasMark(pr.oid, tier);
+                const onTop = onTier === 0 && tier !== topTier ? await hasMark(pr.oid, topTier) : 1;
+                return { pr, onTier, onTop };
+            });
+            // 結果は、並びの順に見る（最初の判断できないもので止める。前の動きと同じ）
+            const todo: { number: number; oid: string; previous: string[] | null; wt: string }[] = [];
+            for (const m of marks) {
+                if (m.onTier === 2)
+                    throw new CannotJudge(`${m.pr.oid.slice(0, 7)} の ${tier} の印を確かめられません。`);
+                if (m.onTier !== 0) continue; // tier に出ていない（リリースに失敗した PR など）
+                if (tier !== topTier) {
+                    if (m.onTop === 2)
+                        throw new CannotJudge(`${m.pr.oid.slice(0, 7)} の ${topTier} の印を確かめられません。`);
+                    if (m.onTop === 0) continue; // 1 周が終わった（main まで届いた）
+                }
+                // 前のリリースのコミットは変わらないので、部品を保存してあれば、作り直さない
+                todo.push({
+                    number: m.pr.number,
+                    oid: m.pr.oid,
+                    previous: deps.cachedPairs?.(m.pr.oid, branch) ?? null,
+                    wt: `${temp}/wt-${m.pr.number}`,
+                });
+            }
+            // 保存がないものだけ、作業ツリーを作る（git の操作は 1 つずつ）
+            for (const t of todo) {
+                if (t.previous !== null) continue;
+                const have = await git("cat-file", "-e", `${t.oid}^{commit}`).catch(() => ({ code: 1 }));
                 if (have.code !== 0) {
-                    const fetched = await git("fetch", "--quiet", "origin", pr.oid).catch(() => ({ code: 1 }));
+                    const fetched = await git("fetch", "--quiet", "origin", t.oid).catch(() => ({ code: 1 }));
                     if (fetched.code !== 0)
                         throw new CannotJudge(
-                            `前のリリース（PR #${pr.number}・${pr.oid.slice(0, 7)}）のコミットを取得できません。`,
+                            `前のリリース（PR #${t.number}・${t.oid.slice(0, 7)}）のコミットを取得できません。`,
                         );
                 }
-                const wt = `${temp}/wt-${pr.number}`;
-                const added = await git("worktree", "add", "--quiet", "--detach", wt, pr.oid).catch(() => ({
+                const added = await git("worktree", "add", "--quiet", "--detach", t.wt, t.oid).catch(() => ({
                     code: 1,
                 }));
                 if (added.code !== 0)
-                    throw new CannotJudge(`前のリリース（PR #${pr.number}）の作業ツリーを作れません。`);
-                worktrees.push(wt);
-                const previous = await deps.buildPairs(wt, branch);
-                if (!previous || previous.length === 0) {
+                    throw new CannotJudge(`前のリリース（PR #${t.number}）の作業ツリーを作れません。`);
+                worktrees.push(t.wt);
+            }
+            // 部品を作る（sf の起動が遅いので、数を絞って同時に動かす）
+            await mapLimit(
+                todo.filter((t) => t.previous === null),
+                BUILD_CONCURRENCY,
+                async (t) => {
+                    t.previous = await deps.buildPairs(t.wt, branch, t.oid);
+                },
+            );
+            const current = await currentP;
+            if (!current || current.length === 0)
+                throw new CannotJudge(`今回（${head.slice(0, 7)}）のマニフェストを作れません（または空）。`);
+            for (const t of todo) {
+                if (!t.previous || t.previous.length === 0) {
                     throw new CannotJudge(
-                        `前のリリース（PR #${pr.number}・${pr.oid.slice(0, 7)}）のマニフェストを作れません（または空）。`,
+                        `前のリリース（PR #${t.number}・${t.oid.slice(0, 7)}）のマニフェストを作れません（または空）。`,
                     );
                 }
-                const missing = missingParts(previous, current);
+                const missing = missingParts(t.previous, current);
                 if (missing.length > 0) {
                     violation(
                         "R2",
-                        `前に ${tier} へ出したリリース（PR #${pr.number}・${pr.oid.slice(0, 7)}）の部品が、今回の deploy-target.txt・remove-target.txt にありません: ${missing.join(", ")}`,
+                        `前に ${tier} へ出したリリース（PR #${t.number}・${t.oid.slice(0, 7)}）の部品が、今回の deploy-target.txt・remove-target.txt にありません: ${missing.join(", ")}`,
                     );
                 }
             }

@@ -245,6 +245,49 @@ test("PR: R2 前に出したリリースの部品が、今回にないと破る�
     assert.equal((await run(["--pr", "7"], none)).code, 2);
 });
 
+test("PR: R2 前のリリースの部品を保存してあれば、作業ツリーも部品の作成も省く。作ったものは、コミットを渡して保存させる。判定は同じ", async () => {
+    const world: World = {
+        pr: { branch: "feat", target: "staging" },
+        marks: { [HEAD]: ["develop"], [OLD]: ["staging"] },
+        merged: [{ number: 3, oid: OLD, cross: false }],
+    };
+    const worktreeAdds = (s: ReturnType<typeof setup>) =>
+        s.calls.filter((c) => c.args.join(" ").startsWith("worktree add")).length;
+    // 保存がない: 作業ツリーを作り、部品を作って（コミットを渡す）、破りを見つける
+    const miss = setup(world, TARGETS);
+    const built: { dir: string; key: string | undefined }[] = [];
+    miss.deps.buildPairs = async (dir, _b, key) => {
+        built.push({ dir, key });
+        return dir === "." ? ["ApexClass:A"] : ["ApexClass:A", "ApexClass:Gone"];
+    };
+    miss.deps.cachedPairs = () => null;
+    assert.equal((await run(["--pr", "7", "--json"], miss)).code, 1);
+    assert.equal(worktreeAdds(miss), 1);
+    assert.deepEqual(built, [
+        { dir: ".", key: undefined },
+        { dir: "tmp/wt-3", key: OLD },
+    ]);
+    // 保存がある: 作業ツリーを作らず、今回の分だけ作る。破りの判定は、保存の部品で同じ
+    const hit = setup(world, TARGETS);
+    const hitBuilt: string[] = [];
+    hit.deps.buildPairs = async (dir) => {
+        hitBuilt.push(dir);
+        return ["ApexClass:A"];
+    };
+    hit.deps.cachedPairs = (oid, branch) =>
+        oid === OLD && branch === "feat" ? ["ApexClass:A", "ApexClass:Gone"] : null;
+    const r = await run(["--pr", "7", "--json"], hit);
+    assert.equal(r.code, 1);
+    assert.match(violationsOf(r.json)[0]?.detail ?? "", /ApexClass:Gone/);
+    assert.equal(worktreeAdds(hit), 0);
+    assert.deepEqual(hitBuilt, ["."]);
+    // 保存があり、今回に含まれていれば、通る
+    const pass = setup(world, TARGETS);
+    pass.deps.buildPairs = async () => ["ApexClass:A", "ApexClass:Gone"];
+    pass.deps.cachedPairs = () => ["ApexClass:A"];
+    assert.equal((await run(["--pr", "7"], pass)).code, 0);
+});
+
 test("--plan: 印のない最初の段階が、次の出し先", async () => {
     const s = setup({ currentBranch: "feat", marks: { [HEAD]: ["develop"] } }, TARGETS);
     const r = await run(["--plan", "--json"], s);

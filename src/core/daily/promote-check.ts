@@ -330,6 +330,18 @@ export function countTargets(box: Toolbox, path: string): number | null {
     return n;
 }
 
+/** 今のブランチの対象のファイル（deploy-target.txt・remove-target.txt）が、両方とも空か。両方ともなければ・読めなければ null（ランチャーと status が使う） */
+export function targetsAllEmpty(box: Toolbox, branch: string): boolean | null {
+    try {
+        const counts = ["deploy-target.txt", "remove-target.txt"].map((f) =>
+            countTargets(box, `sf-tools/release/${branch}/${f}`),
+        );
+        return counts.every((n) => n === null) ? null : counts.every((n) => !n);
+    } catch {
+        return null;
+    }
+}
+
 /** sft ci promote-check の本体。一方通行のリリースの確認をする（読み取りのみ）。終了コードを返す */
 export async function runPromoteCheck(args: readonly string[], box: Toolbox, deps: PromoteDeps): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);

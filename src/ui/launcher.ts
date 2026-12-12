@@ -13,7 +13,7 @@
  * @packageDocumentation
  */
 
-import { countTargets } from "../core/daily/promote-check.ts";
+import { targetsAllEmpty } from "../core/daily/promote-check.ts";
 import {
     apexlogState,
     makePaint,
@@ -103,16 +103,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     let lastCheckAt = box.clock.now().getTime();
 
     const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
-    const targetsEmpty = (branch: string): boolean | null => {
-        try {
-            const counts = ["deploy-target.txt", "remove-target.txt"].map((f) =>
-                countTargets(box, `sf-tools/release/${branch}/${f}`),
-            );
-            return counts.every((n) => n === null) ? null : counts.every((n) => !n);
-        } catch {
-            return null;
-        }
-    };
+    const targetsEmpty = (branch: string): boolean | null => targetsAllEmpty(box, branch);
     const envBranches = (): string[] => {
         const text = readOrNull(box, "sf-tools/config/branches.txt") ?? "";
         return text

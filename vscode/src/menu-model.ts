@@ -83,6 +83,12 @@ export type Status = {
     changes: number;
     logState: string;
     logWarning: string;
+    /** デバッグログの詳細（本数・最後の取得の時刻など）。なければ空（古い sft は出さない） */
+    logText: string;
+    /** ブランチの段階の行（Branch: ✓ develop ⇒ ▸ staging (次のPR) ⇒ × main）。なければ空 */
+    branchLine: string;
+    /** 次の PR 先の判定（sft pr --status）を動かす必要があるか */
+    wantCheck: boolean;
 };
 
 /** `sft status --json` の出力を読む。形が違えば、理由つき */
@@ -104,6 +110,9 @@ export function parseStatus(stdout: string): { status: Status } | { error: strin
             changes: d.changes,
             logState: typeof d.logState === "string" ? d.logState : "",
             logWarning: typeof d.logWarning === "string" ? d.logWarning : "",
+            logText: typeof d.logText === "string" ? d.logText : "",
+            branchLine: typeof d.branchLine === "string" ? d.branchLine : "",
+            wantCheck: d.wantCheck === true,
         },
     };
 }
@@ -113,8 +122,11 @@ export function statusLines(s: Status): string[] {
     const lines = [s.branch === "" ? "（ブランチの上にいません）" : `ブランチ: ${s.branch}`];
     lines.push(`組織: ${s.org === "" ? "（接続していません）" : s.org}`);
     lines.push(`変更: ${s.changes} 件`);
-    if (s.logState !== "") lines.push(`デバッグログ: ${s.logState}`);
+    // ログは、詳細（本数・最後の取得）があればそれを、なければ状態だけ（古い sft）
+    if (s.logText !== "") lines.push(`デバッグログ: ${s.logText}`);
+    else if (s.logState !== "") lines.push(`デバッグログ: ${s.logState}`);
     if (s.logWarning !== "") lines.push(`⚠ ${s.logWarning}`);
+    if (s.branchLine !== "") lines.push(s.branchLine);
     return lines;
 }
 

@@ -193,10 +193,15 @@ test("描き直し: 端末なら、前のメニューの一番上までカーソ
     await runLauncher([], gitBox(["\r", "q"]).box, { ...base, screen: screen(40) });
     await runLauncher([], gitBox(["\r", "q"]).box, base);
     assert.deepEqual(rawOut, []);
-    // 項目を動かしたあとの最初のメニューは、下に流す（出力が入って位置が分からない）。その次からは、戻る
+    // 項目を動かすときは、今のメニューを消して（メニュー 10 行 + 打った番号の改行 1 つ = 11 行戻る）、その場所から出力を始める。
+    // 動かしたあとの最初のメニューは、出力の下に流す（出力が入って位置が分からない）。その次の Enter からは、戻る
     rawOut.length = 0;
     await runLauncher([], gitBox(["1", "\r", "q"]).box, { ...base, screen: screen(120) });
-    assert.deepEqual(rawOut, [`${ESC}[11A\r${ESC}[J`]);
+    assert.deepEqual(rawOut, [`${ESC}[11A\r${ESC}[J`, `${ESC}[11A\r${ESC}[J`]);
+    // 端末の幅が足りないときは、項目のときも消さない
+    rawOut.length = 0;
+    await runLauncher([], gitBox(["1", "q"]).box, { ...base, screen: screen(40) });
+    assert.deepEqual(rawOut, []);
 });
 
 test("表示の幅: 全角は 2、色の指定は数えない", () => {

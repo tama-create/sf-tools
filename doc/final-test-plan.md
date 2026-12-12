@@ -14,7 +14,8 @@
 | VS Code 拡張機能（Windows・VS Code の 1 つの版） | 済み（手動） | `doc/design/vscode-extension-plan.md` |
 | MCP（Claude Code・VS Code の Copilot） | 済み（Windows。手動） | `doc/design/mcp-design.md` |
 | `sft_push` の確認待ち（SEC-1 の修正後。Copilot → 通知 →「画面で実行」） | **済み**（Windows。2026-12-12）。呼んだだけでは push されず、「画面で実行」で `-m` のファイルのメッセージが渡って commit・push まで通った（PR は出していない） | 本書 6 章 |
-| macOS（`sft` の本体・拡張機能・MCP・e2e） | **未確認**（CI の単体テストだけ） | — |
+| macOS（`sft` の本体・フック・MCP の読むだけの道具） | **済み**（実機。2026-12-12） | 本書 5.1 |
+| macOS（拡張機能・MCP の登録と書き込みの道具・e2e の実機） | **未確認**（e2e の Actions は、macOS のクライアント側が成功） | 本書 5.2 |
 | `main` の Ruleset の必須チェック名 | **未変更**（シェル版の名前のまま） | `CLAUDE.md` 1.3.2 |
 
 ## 2. 進め方（順序）
@@ -76,6 +77,25 @@ CI の macOS は、単体テストだけを確かめている。実機では、�
 4. `sft mcp`（Claude Code からの登録・道具 7 つ）。
 5. 改行（LF）・パスの区切り・`code` コマンド（VS Code の PATH）・ブラウザを開く処理（`open`）。
 
+### 5.1 確認の記録（2026-12-12）
+
+環境: macOS 27.2.1（arm64）・Node 26.5.0・npm 12.2.3・Salesforce CLI 2.144.6・git 2.54.0。プロジェクトは force-test-mac（固定 `1.4.0-dev.17`。`status`・MCP は、一時的に `1.4.0-dev.18` にして確かめ、元に戻した。全体の `sft` は `1.4.0-dev.18`）。
+
+| 項目 | 結果 | 確かめたこと |
+|---|---|---|
+| 1 | 成功（修正あり） | 最初は失敗。npm 12 は `--json` の出力の形が違い、テスト 3 件が失敗し、「新しい版があります」のお知らせが出なかった。`85775b7` で修正（実際の npm 12 で、修正前は出ず、修正後は出ることを確認。CI は 3 OS とも成功） |
+| 2 | 成功 | 認証切れの検知 → ログインし直し → VS Code の起動 → ランチャー・`status --json`・`check`・`dryrun`（テスト 1 件成功）・終了時のログの後始末 |
+| 3 | 成功 | 起動の準備で、シェル版の古いフックが入れ直された。`pre-commit`・`pre-push` は、通常の PATH と、`/usr/bin:/bin` だけの PATH（画面のある Git アプリの想定）で成功。開発用の `pre-commit` は、使い捨ての複製で、整形と、一部だけのステージの拒否を確認 |
+| 4 | 一部 | `sft mcp` の起動・道具 7 つ・読むだけの道具（`sft_status`・`sft_check`・`sft_pr_status`）。Claude Code からの登録と、書き込みの道具は、未確認（5.2） |
+| 5 | 成功 | `sft` が書いたファイルは LF（11 ファイル）・`code` で VS Code が開く・ブラウザでリリース状況の画面が開く |
+
+### 5.2 残りと、気づいたこと
+
+- **未確認:** MCP の Claude Code からの登録（この Mac に `claude` コマンドがない）・書き込みの道具の確認待ち（公開済みの `1.4.0-dev.18` には、`sft_push` が確認なしで push まで進む欠陥があり、修正 `abf387d` は未公開。**修正の入った版で確かめる。それまで、dev.18 の MCP を登録しない**）。
+- フックに記録する Node の場所が、版の入ったパス（`/opt/homebrew/Cellar/node/26.5.0/bin/node`）。Node を更新すると、PATH に Homebrew がないアプリからのコミット・プッシュが止まる見込み（未確認。`sft` を起動すれば、フックは入れ直される）。
+- ランチャーの「最後の取得」に、開いた直後は、前回の時刻が出ることがある。
+- この Mac には Java がなく、起動時に警告が出る（VS Code の Apex の機能に必要。`sft` の動きには影響しない）。
+
 ## 6. VS Code 拡張機能・MCP
 
 - 拡張機能: Windows と macOS で、サイドバー（状況・項目）・端末実行・「画面で実行」・確認の質問・中止。VS Code の最低版（1.101）と、最新版の 2 つで確かめる。
@@ -85,7 +105,7 @@ CI の macOS は、単体テストだけを確かめている。実機では、�
 
 - [ ] `development` の CI が全緑・`npm run check` が通る・`node tools/docs-stamp.ts --check`・`node tools/docs-gen.ts --check`・`npm run vscode:build`
 - [ ] e2e（Actions）が、公開する版のコミット以降で成功している（dev.18・76f6c0f では成功済み。**独立レビューの対応（abf387d。`mcp.ts` ほか）が dev.18 のあとなので、公開する版でもう一度**。公開する版がこれ以降に変わったら、やり直し）
-- [ ] macOS の実機確認が済み（未）。実機の Windows の通しは、2026-12-12 に成功済み・以後は省く
+- [ ] macOS の実機確認が済み（大部分は済み: 5.1。残りは 5.2）。実機の Windows の通しは、2026-12-12 に成功済み・以後は省く
 - [x] 独立レビューの指摘への対応を、レビュアーが承認している（2026-12-12・abf387d。`doc/code-review-20261211.md` 6 章）
 - [ ] `package.json` の `private` を外す（公開の直前に指示を受けてから）・版の番号の確定
 - [ ] Ruleset の必須チェック名を変えた（確認済み）

@@ -1,105 +1,58 @@
 # ==============================================================================
-# wf-validate.yml - Salesforce デプロイ前検証
+# wf-validate.yml - Salesforce デプロイ前検証（sft 版。doc/design/rebuild-design.md 4.6）
 # ==============================================================================
-# PR の作成・更新のたびに、sf-release.sh を検証モード（sf project deploy start --dry-run。組織には反映しない）で実行し、
+# PR の作成・更新のたびに、sft release を検証モード（sf project deploy start --dry-run。組織には反映しない）で実行し、
 # 結果を PR にコメントする。検証が失敗すると、ジョブ「デプロイ検証」が失敗する（main / staging への PR では、ブランチ保護の
-# 必須チェックのため、マージできなくなる。【ジョブ】参照）。Actions の画面での名前は「[validate] デプロイ前検証」（最上位の name:）。
+# 必須チェックのため、マージできなくなる）。Actions の画面での名前は「[validate] デプロイ前検証」（最上位の name:）。
+# 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。sf-tools は、force-* の sf-tools/package.json の版を npm で入れる。
 #
 # 【起動の条件】
-#   - pull_request の opened / synchronize / reopened（PR の作成・ソースブランチへの push・再オープン）。
-#     マージ先のブランチは問わない（branches の指定なし。main / staging / develop 以外への PR でも動く）
-#   - 起動しない場合: PR のタイトル・本文・マージ先の変更（edited）、マージ・クローズ（closed）、ブランチへの直接の push、
-#     コンフリクトのある PR（GitHub がマージ結果を作れないため）。workflow_dispatch（手動の実行）・schedule はない
+#   - pull_request の opened / synchronize / reopened / edited。マージ先のブランチは問わない
+#   - edited は、マージ先を変えたとき、新しいマージ先の組織で検証し直すため。タイトル・本文だけの変更でも動く。
+#     ジョブの if で絞らない（スキップされたジョブは必須チェックで成功の扱いになり、タイトルを直すだけで、失敗した結果が隠れるため）
+#   - 起動しない場合: マージ・クローズ、ブランチへの直接の push、コンフリクトのある PR。workflow_dispatch・schedule はない
 #
 # 【ジョブ】
-#   1. 対象ファイル確認（check-branch）: デプロイ対象があるかを判定し、出力 skip（true / false）を返す。常に実行する
+#   1. 対象ファイル確認（check-branch）: sft ci check-branch。デプロイ対象があるかを判定し、出力 skip を返す。常に実行する
 #   2. デプロイ検証（validate）: check-branch のあと（needs）。skip が true のときは、スキップされる
-#   ブランチ保護との関係: ジョブ名「対象ファイル確認」「デプロイ検証」は、sf-project の Phase 9（phases/init/09_repo_rules.sh）が、
-#   Ruleset protect-main / protect-staging（対象: main / staging）に登録する必須チェック 3 つのうちの 2 つ（もう 1 つは
-#   wf-sequence.yml の「順序チェック」。名前の正本は lib/project.sh の required_status_check_names）。ジョブ名（name:）を
-#   変えると、必須チェックが永久に満たされず、PR をマージできなくなる。
-#     - 必須チェックは、ジョブ名だけで照合される。main / staging への PR では、このワークフローと wf-sequence.yml の
-#       「対象ファイル確認」が、同じ名前のチェックとして 2 つ並ぶ。この場合に、GitHub が、どちらの結果で（または両方で）
-#       判定するかは、未確認（wf-release.yml の同じ役のジョブは、同じ名前にならないよう、「リリース対象確認」にしてある。
-#       同じコミットが、次の段階の PR にも使われるため、先の PR で成功した同じ名前のチェックが、次の PR の必須チェックを
-#       満たしてしまうのを避ける）
-#     - main / staging への PR: どちらかのジョブが失敗すると、マージできない。スキップされたジョブは、GitHub の仕様で、
-#       必須チェックとしては成功として扱われる（デプロイ対象のない PR は、止まらない）
-#     - それ以外（develop など）への PR: Ruleset がないため、失敗しても、マージは止まらない（結果の表示だけ）
-#     - Ruleset がない場合（作成に失敗した。無料プランの Private リポジトリなど）は、失敗しても、マージは止まらない。
-#       リポジトリの Admin は、Ruleset をバイパスできる（bypass_mode: always）
+#   ジョブ名「対象ファイル確認」「デプロイ検証」は、ブランチ保護（Ruleset protect-main / protect-staging）の必須チェック
+#   （名前の正本は sf-tools の src/core/shared/branches.ts の requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。
+#   スキップされたジョブは、必須チェックとしては成功として扱われる
 #
 # 【処理の流れ】
-#   対象ファイル確認:
-#     1. PR のマージ結果（pull_request の既定のチェックアウト）を取得する
-#     1.5 マージ先が main 以外なら、検証に使う段階（staging への PR → staging、それ以外 → develop）が、段階として有効かを確かめる
-#        （origin/main の sf-tools/config/branches.txt。develop は staging もあるときだけ有効。doc/tier-scaling-design.md 3.4）。
-#        無効なら skip=true（::notice。デプロイ検証は動かない）。main を取得できなければ、::error を出して、このジョブを失敗にする。
-#        branches.txt がなければ、::warning を出し、今までの動き（判定しない）にする。main への PR は、判定しない
-#     2. sf-tools/release/<ソースブランチ名>/ の deploy-target.txt・remove-target.txt に、実質的な行（# の行・空行・
-#        [files]・[members] 以外）があるかを確認する。どちらにもなければ skip=true とし、
-#        「デプロイ対象なし（… に内容なし）のためスキップします。」と表示する。あれば skip=false
-#   デプロイ検証（番号は、本体のコメントの Step の番号と同じ）:
-#     1. PR のマージ結果（pull_request の既定のチェックアウト）を取得する
-#     2. Node.js 22 を入れる
-#     3. Salesforce CLI を入れる（npm install -g @salesforce/cli）
-#     4. sf-tools を、公開リポジトリ https://github.com/tama-create/sf-tools.git から、Variable SF_TOOLS_BRANCH のブランチ
-#        （未設定なら main）で、~/sf-tools に clone する（Token は使わない）
-#     5. マージ先のブランチで、接続先を選ぶ: main → *_PROD、staging → *_STG、それ以外 → *_DEV
-#        （SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL を、GITHUB_ENV に書く）
-#     6. JWT で組織にログインする（sf org login jwt。エイリアス ci-org・既定の組織に設定）。秘密鍵は、Secret SF_PRIVATE_KEY を
-#        base64 -d で /tmp/server.key に戻し（umask 077）、ステップの終了時に必ず消す。ログインの失敗は、ステップの失敗
-#     7. sf-tools/release/branch_name.txt に、ソースブランチ名を書く（sf-release.sh が、対象のフォルダを決めるのに読む）
-#     7.5 PR の先端のコミット（pull_request.head.sha）を、全履歴（fetch-depth: 0）で force-promote-check に取得する
-#        （名前は force- で始める。sf-tools のコマンドは force-* のフォルダでしか動かない）
-#     8. 一方通行の確認（積み重ね）: force-promote-check で sf-promote-check.sh --pr <PR 番号> --only stack を実行する
-#        （R0・R2。GH_TOKEN は自動の GITHUB_TOKEN。doc/one-way-promotion-design.md）。0 でなければ、デプロイ検証はせず、
-#        ::error を出して、その終了コードを使う。0 なら、SF_TARGET_ORG=ci-org で、sf-release.sh --no-open を実行する
-#        （--release なし = 検証モード）。両方の出力は /tmp/sf_result.txt に保存してから、ログに表示する。set +e のため、
-#        どちらが失敗しても、このステップは失敗にせず、終了コードを出力 exit_code に残す
-#     9. （常に。if: always()）PR に結果をコメントする（毎回、新しいコメントを追加する。ログは、端末の色の指定を除き、
-#        3000 文字を超えたら「...(前半省略)...」と末尾の 3000 文字）。見出しは exit_code で決める:
-#        0 → 「✅ … 検証成功」、0 以外 → 「❌ … 検証失敗（終了コード N）」、
-#        空（手順 1〜7 のどれかの失敗、または手順 8 の取り消し・タイムアウトで、終了コードを取得できなかった）→ 「⚠️ … 検証が実行されませんでした（…）」。
-#        投稿の完了を待つ（await）ため、投稿の失敗は、このステップの失敗になる
-#    10. （常に）exit_code で終了する（空なら 1）。0 以外なら、ジョブ「デプロイ検証」が失敗する
+#   対象ファイル確認: 1. PR のマージ結果を取得 2. sft を入れる 3. sft ci check-branch（段階の判定・対象ファイルの確認）
+#   デプロイ検証:
+#     1. PR のマージ結果を取得  2. Node.js 24  3. Salesforce CLI（npm install -g @salesforce/cli）
+#     4. sft を入れる（npm ci --prefix sf-tools。npm のキャッシュは sf-tools/package-lock.json を鍵にする）
+#     5. PR の先端のコミットを、全履歴で force-promote-check に取得する
+#     6. その force-promote-check/sf-tools にも sft を入れる（npm ci --prefix force-promote-check/sf-tools --ignore-scripts。PR が版を変えても、確認は PR 側の sft で動く）
+#     7. sft ci validate-stack（一方通行の確認 R0・R2。出力 stack_exit）。PR の先端の sft は、組織にログインする前に動かして終える
+#     8. sft ci select-org（マージ先 main → *_PROD、staging → *_STG、それ以外 → *_DEV。GITHUB_ENV に書く）
+#     8.5 sft ci login（JWT。秘密鍵は、必ず消す）
+#     8.6 sf-tools/release/branch_name.txt に、ソースブランチ名を書く
+#     8.7 sft ci validate-release（出力 exit_code。STACK_EXIT を見る）
+#     9. （常に）sft ci validate-comment（PR にコメント）
+#    10. （常に）sft ci validate-gate（exit_code で終了。空は 1）
 #
 # 【必要な Secrets / Variables】
-#   Secrets（このリポジトリに設定する。SF_PRIVATE_KEY は sf-project の Phase 10・sf-update-secret.sh が、SF_CONSUMER_KEY_* は
-#   それに加えて sf-project.sh --add-tier（_STG・_DEV だけ）/ --reconnect も登録する）:
-#     SF_PRIVATE_KEY       : JWT の秘密鍵（server.key の PEM を、1 行の Base64 にした値。全組織共通）
-#     SF_CONSUMER_KEY_PROD : main の組織のアプリ（外部クライアントアプリケーション）のコンシューマー鍵
-#     SF_CONSUMER_KEY_STG  : staging の組織のアプリのコンシューマー鍵
-#     SF_CONSUMER_KEY_DEV  : develop の組織のアプリのコンシューマー鍵（main / staging 以外への PR で使う）
-#   Variables（このリポジトリに設定する。SF_USERNAME_*・SF_INSTANCE_URL_* の登録元は、SF_CONSUMER_KEY_* と同じ）:
-#     SF_USERNAME_PROD     : main の組織の接続ユーザー名
-#     SF_USERNAME_STG      : staging の組織の接続ユーザー名
-#     SF_USERNAME_DEV      : develop の組織の接続ユーザー名
-#     SF_INSTANCE_URL_PROD : main の組織の接続 URL（https://login.salesforce.com 等）
-#     SF_INSTANCE_URL_STG  : staging の組織の接続 URL
-#     SF_INSTANCE_URL_DEV  : develop の組織の接続 URL
-#     SF_TOOLS_BRANCH      : clone する sf-tools のブランチ（任意。未設定なら main。Phase 9 は development のときだけ登録する）
-#   このほか、PR へのコメント・一方通行の確認に、自動の GITHUB_TOKEN を使う（設定不要。permissions: pull-requests: write・
-#   contents: read・statuses: read・actions: read）
+#   Secrets: SF_PRIVATE_KEY・SF_CONSUMER_KEY_PROD・SF_CONSUMER_KEY_STG・SF_CONSUMER_KEY_DEV
+#   Variables: SF_USERNAME_PROD / _STG / _DEV・SF_INSTANCE_URL_PROD / _STG / _DEV
+#   このほか、自動の GITHUB_TOKEN を使う（permissions: pull-requests: write・contents: read・statuses: read・actions: read）
 #
 # 【補足】
-#   - 一方通行の確認のうち、順序（R1）と環境ブランチ（R3）は wf-sequence.yml、すべて（R0〜R3）は wf-release.yml が確かめる。
-#     ここは積み重ね（R2: 同じブランチから同じ段階へ前に出した部品が、今回の一覧に含まれる）だけ（sf が要るため）。
-#     マージ先が段階でない PR（feature ブランチ向けなど）は、確かめずに 0
-#   - 検証の中身（マニフェストの生成・テストクラスの指定・sf project deploy start --dry-run）は、sf-release.sh の冒頭コメントを参照
-#   - main / staging 以外への PR（feature ブランチ向けの PR を含む）は、DEV の組織を使う。DEV の組織を登録していない構成
-#     （main のみ・main + staging）では、Secrets / Variables が空のため、手順 6 のログインで失敗する
-#   - 手順 7 までで失敗した場合も、手順 8 が取り消し・タイムアウトになった場合も、手順 9 のコメントは投稿される（ログは、手順 7 までの
-#     失敗なら「（ログファイルが見つかりません）」、手順 8 の取り消し・タイムアウトなら途中までのログ。
-#     見出しは、どちらも「⚠️ … 検証が実行されませんでした」）。ジョブは、手順 10 の exit 1 で、失敗になる
+#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: 設計 4.7）
+#   - 一方通行の確認のうち、順序（R1）と環境ブランチ（R3）は wf-sequence.yml、すべて（R0〜R3）は wf-release.yml が確かめる
 #   - Slack への通知はしない
-#   - フォークからの PR では、GitHub の既定の設定で、Secrets が渡されないため、手順 6 のログインで失敗する
-#     （GITHUB_TOKEN も読み取り専用のため、手順 9 のコメントも失敗する）
+#   - フォークからの PR では、Secrets が渡されないため、ログインで失敗する
 # ==============================================================================
 name: "[validate] デプロイ前検証"
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
+
+env:
+  # sft の入口（絶対パス。working-directory を変えるステップからも呼ぶため）
+  SFT: node ${{ github.workspace }}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
 
 jobs:
   check-branch:
@@ -111,162 +64,94 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: sf-tools/package-lock.json
+      - name: 自動化ツール（sft）を入れる
+        run: npm ci --prefix sf-tools --ignore-scripts
       - id: check
         name: デプロイ対象ファイルを確認
         env:
-          # ブランチ名・PR のタイトルなど、利用者が決められる値は、シェルのスクリプトに直接埋め込まず、環境変数で受け取る
+          # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
-        run: |
-          # >>> sf-tools: tier-switch v1（この印の間は、wf-release・wf-validate で同じ中身にする。--remove-tier・テストが比べる）
-          # load_tiers: origin/main の branches.txt から、有効な段階を読む（# の行・空行を除く。CR・行の前後の空白を除く）
-          #   main を取得できない → ::error を出して 1 を返す（呼び出し側で、ジョブを失敗にする。段階が分からないまま書き込まない）
-          #   branches.txt がない → ::warning を出し、TIERS_KNOWN=0（tier_enabled は、今までの動きのため、常に有効を返す）
-          #   main の取得は、浅いリポジトリ（checkout が既定の fetch-depth: 1）なら --depth=1 で軽く、全履歴なら --depth を付けない。
-          #   全履歴のリポジトリを --depth=1 で取得すると、リポジトリが浅くなり、main の先の履歴が切れて、あとのマージ・祖先の確認が
-          #   失敗するため（2026-11-22 に e2e で、当時の wf-propagate のマージが「refusing to merge unrelated histories」で失敗した）
-          load_tiers() {
-            if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then _depth="--depth=1"; else _depth=""; fi
-            git fetch origin main $_depth -q || { echo "::error title=段階を判定できません::main を取得できません。段階を判定できないため、止めます。"; return 1; }
-            if TIERS_RAW=$(git show FETCH_HEAD:sf-tools/config/branches.txt 2>/dev/null); then
-              TIERS=$(printf '%s\n' "$TIERS_RAW" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^#' | grep -v '^$' || true)
-              TIERS_KNOWN=1
-            else
-              TIERS=""; TIERS_KNOWN=0
-              echo "::warning title=段階の切り替え::main に sf-tools/config/branches.txt がありません。段階の切り替えを使わず、今までの動きにします。"
-            fi
-            for _t in $TIERS; do
-              case "$_t" in main|staging|develop) ;; *) echo "::warning title=段階の切り替え::branches.txt の「${_t}」は、段階の名前ではないため、無視します。" ;; esac
-            done
-            return 0
-          }
-          # tier_enabled 段階: 有効なら 0。main は常に有効。develop は、staging も有効なときだけ有効
-          tier_enabled() {
-            [ "$1" = "main" ] && return 0
-            [ "$TIERS_KNOWN" = 1 ] || return 0
-            case "$1" in staging|develop) ;; *) return 1 ;; esac
-            printf '%s\n' "$TIERS" | grep -qxF -- "$1" || return 1
-            if [ "$1" = "develop" ]; then printf '%s\n' "$TIERS" | grep -qxF -- staging || return 1; fi
-            return 0
-          }
-          # <<< sf-tools: tier-switch v1
-          # 段階の判定（doc/tier-scaling-design.md 3.4）: マージ先から、検証に使う段階を決める
-          #   main → 判定しない（常に有効。main を取得する通信の失敗で、main への PR の必須チェックを止めないため）
-          #   staging → staging の段階 / それ以外（develop・feature など）→ develop の段階（使う組織は、デプロイ検証の Step 5 と同じ）
-          #   段階として無効なら skip=true（検証しない）。main を取得できなければ、このジョブを失敗にする
-          if [[ "$BASE_REF" != "main" ]]; then                                                      # sf-tools: tier-check
-            if [[ "$BASE_REF" == "staging" ]]; then VALIDATE_TIER="staging"; else VALIDATE_TIER="develop"; fi
-            load_tiers || exit 1                                                                     # sf-tools: tier-check
-            if ! tier_enabled "$VALIDATE_TIER"; then                                                 # sf-tools: tier-check
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "::notice title=検証しません::この PR の検証に使う ${VALIDATE_TIER} は、branches.txt にない（develop は staging もないときを含む）ため、段階として無効です。この PR は検証しません。"
-              exit 0
-            fi
-          fi
-          HEAD="$HEAD_REF"
-          DEPLOY="sf-tools/release/${HEAD}/deploy-target.txt"
-          REMOVE="sf-tools/release/${HEAD}/remove-target.txt"
-          # コメント行・空行・セクション行（[files] / [members]）を除いた実質的な内容があるか確認
-          has_content() {
-            [[ -f "$1" ]] && grep -qvE '^\s*(#|$|\[files\]|\[members\])' "$1"
-          }
-          if ! has_content "$DEPLOY" && ! has_content "$REMOVE"; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "デプロイ対象なし（${DEPLOY} / ${REMOVE} に内容なし）のためスキップします。"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: $SFT ci check-branch
 
   validate:
     name: デプロイ検証
     needs: check-branch
     if: needs.check-branch.outputs.skip != 'true'
     runs-on: ubuntu-latest
-
-    # PR へのコメント投稿（PR を読むのにも使う）・一方通行の確認（リリースの印と、印を付けた実行を読む）に必要
+    # PR へのコメント投稿・一方通行の確認（リリースの印と、印を付けた実行を読む）に必要
     permissions:
       pull-requests: write
       contents: read
       statuses: read
       actions: read
-
     steps:
-      # --------------------------------------------------------------------------
-      # Step 1: ソースコードのチェックアウト（PR のマージ結果。pull_request の既定）
-      # --------------------------------------------------------------------------
       - name: ソースコードを取得
         uses: actions/checkout@v7
 
-      # --------------------------------------------------------------------------
-      # Step 2: Node.js のセットアップ
-      # --------------------------------------------------------------------------
       - name: Node.js をインストール
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
-          # package.json の packageManager による自動キャッシュは使わない（v5 以降の既定。sf は npm install -g で入れるため不要。利用者の package.json で動きが変わらないようにする）
-          package-manager-cache: false
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: sf-tools/package-lock.json
 
-      # --------------------------------------------------------------------------
-      # Step 3: Salesforce CLI のインストール
-      # --------------------------------------------------------------------------
       - name: Salesforce CLI をインストール
         run: npm install -g @salesforce/cli
 
-      # --------------------------------------------------------------------------
-      # Step 4: sf-tools のクローン（公開リポジトリ。Token なし。Variable SF_TOOLS_BRANCH のブランチ、未設定なら main）
-      # --------------------------------------------------------------------------
-      - name: 自動化ツール（sf-tools）を取得
-        run: |
-          git clone -b ${{ vars.SF_TOOLS_BRANCH || 'main' }} https://github.com/tama-create/sf-tools.git "$HOME/sf-tools"
-          chmod +x "$HOME/sf-tools/bin/"*.sh "$HOME/sf-tools/lib/"*.sh
+      - name: 自動化ツール（sft）を入れる
+        run: npm ci --prefix sf-tools --ignore-scripts
 
-      # --------------------------------------------------------------------------
-      # Step 5: 接続先 Salesforce 組織の選択（main → *_PROD、staging → *_STG、それ以外 → *_DEV。GITHUB_ENV に書く）
-      # --------------------------------------------------------------------------
+      # 一方通行の確認用に、PR の先端のコミット（head.sha）を、全履歴で取得する
+      #（作業ツリーを分けるためのフォルダ force-promote-check に取得する）。
+      # PR の先端の sft（PR の作者が書き換えられる）は、組織にログインする前に、動かして終える
+      # （ログイン後だと、組織の認証情報がある環境で、PR のコードが動くため）
+      - name: 一方通行の確認用に、PR の先端のコミットを取得
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: force-promote-check
+          fetch-depth: 0
+
+      # force-promote-check（PR の先端のコミット）の中の sft は、そのコミットの sf-tools/package.json の版に固定されているため、
+      # その版を、そこにも入れる（入れないと、固定した版が入っていないとして止まる）
+      - name: 自動化ツール（sft）を、PR の先端のコミットにも入れる
+        run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
+
+      - name: 一方通行の確認（積み重ね）
+        id: stack
+        working-directory: force-promote-check
+        env:
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: $SFT ci validate-stack
+
       - name: 接続先組織を選択（マージ先ブランチに応じて切り替え）
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
-        run: |
-          BASE="$BASE_REF"
-          if   [[ "$BASE" == "main"    ]]; then
-            echo "SF_CONSUMER_KEY=${{ secrets.SF_CONSUMER_KEY_PROD }}" >> "$GITHUB_ENV"
-            echo "SF_USERNAME=${{ vars.SF_USERNAME_PROD }}"            >> "$GITHUB_ENV"
-            echo "SF_INSTANCE_URL=${{ vars.SF_INSTANCE_URL_PROD }}"    >> "$GITHUB_ENV"
-            echo "接続先: main の組織"
-          elif [[ "$BASE" == "staging" ]]; then
-            echo "SF_CONSUMER_KEY=${{ secrets.SF_CONSUMER_KEY_STG }}"  >> "$GITHUB_ENV"
-            echo "SF_USERNAME=${{ vars.SF_USERNAME_STG }}"             >> "$GITHUB_ENV"
-            echo "SF_INSTANCE_URL=${{ vars.SF_INSTANCE_URL_STG }}"     >> "$GITHUB_ENV"
-            echo "接続先: staging の組織"
-          else
-            echo "SF_CONSUMER_KEY=${{ secrets.SF_CONSUMER_KEY_DEV }}"  >> "$GITHUB_ENV"
-            echo "SF_USERNAME=${{ vars.SF_USERNAME_DEV }}"             >> "$GITHUB_ENV"
-            echo "SF_INSTANCE_URL=${{ vars.SF_INSTANCE_URL_DEV }}"     >> "$GITHUB_ENV"
-            echo "接続先: develop の組織"
-          fi
+          SF_CONSUMER_KEY_PROD: ${{ secrets.SF_CONSUMER_KEY_PROD }}
+          SF_USERNAME_PROD: ${{ vars.SF_USERNAME_PROD }}
+          SF_INSTANCE_URL_PROD: ${{ vars.SF_INSTANCE_URL_PROD }}
+          SF_CONSUMER_KEY_STG: ${{ secrets.SF_CONSUMER_KEY_STG }}
+          SF_USERNAME_STG: ${{ vars.SF_USERNAME_STG }}
+          SF_INSTANCE_URL_STG: ${{ vars.SF_INSTANCE_URL_STG }}
+          SF_CONSUMER_KEY_DEV: ${{ secrets.SF_CONSUMER_KEY_DEV }}
+          SF_USERNAME_DEV: ${{ vars.SF_USERNAME_DEV }}
+          SF_INSTANCE_URL_DEV: ${{ vars.SF_INSTANCE_URL_DEV }}
+        run: $SFT ci select-org
 
-      # --------------------------------------------------------------------------
-      # Step 6: Salesforce 組織への認証（JWT Bearer Flow）
-      # --------------------------------------------------------------------------
       - name: Salesforce 組織にログイン
-        run: |
-          # 秘密鍵は、本人だけが読める権限で作り、ログインの成否にかかわらず（失敗しても）、必ず消す
-          umask 077
-          trap 'rm -f /tmp/server.key' EXIT
-          echo "${{ secrets.SF_PRIVATE_KEY }}" | base64 -d > /tmp/server.key
-          sf org login jwt \
-            --client-id    "$SF_CONSUMER_KEY" \
-            --jwt-key-file /tmp/server.key \
-            --username     "$SF_USERNAME" \
-            --instance-url "$SF_INSTANCE_URL" \
-            --set-default \
-            --alias ci-org
-          rm -f /tmp/server.key
+        env:
+          SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
+          ORG_ALIAS: ci-org
+        run: $SFT ci login
 
-      # --------------------------------------------------------------------------
-      # Step 7: デプロイ対象ブランチの設定（sf-tools/release/branch_name.txt に、ソースブランチ名を書く）
-      # --------------------------------------------------------------------------
       - name: デプロイ対象ブランチを設定
         env:
           SOURCE_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -275,115 +160,28 @@ jobs:
           printf '%s\n' "$SOURCE_BRANCH" > sf-tools/release/branch_name.txt
           echo "対象ブランチ: ${SOURCE_BRANCH}"
 
-      # --------------------------------------------------------------------------
-      # Step 7.5: 一方通行の確認用に、PR の先端のコミット（head.sha）を、全履歴で取得する
-      #   （名前は force- で始める。sf-tools のコマンドは force-* のフォルダでしか動かない）
-      # --------------------------------------------------------------------------
-      - name: 一方通行の確認用に、PR の先端のコミットを取得
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: force-promote-check
-          fetch-depth: 0
-
-      # --------------------------------------------------------------------------
-      # Step 8: 一方通行の確認（積み重ね。sf-promote-check.sh --pr <番号> --only stack = R0・R2。doc/one-way-promotion-design.md）と、
-      #   Salesforce へのデプロイ検証（反映なし）。一方通行の確認が 0 でなければ、デプロイ検証はせず、その終了コードを使う。
-      #   set +e のため、どちらが失敗しても、このステップは失敗にしない。終了コードを出力 exit_code に残し、Step 10 で判定する
-      # --------------------------------------------------------------------------
       - name: Salesforce にデプロイ検証を実行（反映なし）
         id: sf_validate
         env:
           SF_TARGET_ORG: ci-org
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set +e
-          ( cd force-promote-check && bash "$HOME/sf-tools/bin/sf-promote-check.sh" --pr "$PR_NUMBER" --only stack ) > /tmp/sf_result.txt 2>&1
-          EXIT_CODE=$?
-          if [ "$EXIT_CODE" -eq 0 ]; then
-            bash "$HOME/sf-tools/bin/sf-release.sh" --no-open >> /tmp/sf_result.txt 2>&1
-            EXIT_CODE=$?
-          else
-            echo "::error title=一方通行の決まり::積み重ねの確認（R2）で止めました。前に出した部品が、今回の一覧にありません（上のログ）。"
-          fi
-          cat /tmp/sf_result.txt
-          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+          STACK_EXIT: ${{ steps.stack.outputs.stack_exit }}
+        run: $SFT ci validate-release
 
-      # --------------------------------------------------------------------------
-      # Step 9: 検証結果を PR にコメントとして投稿（前のステップが失敗しても実行する。毎回、新しいコメントを追加する。
-      #   見出しは、Step 8 の終了コードで決める: 0 → ✅ 検証成功、0 以外 → ❌ 検証失敗、空（Step 8 まで届かなかった、または Step 8 の取り消し・タイムアウト）→ ⚠️）
-      # --------------------------------------------------------------------------
       - name: 検証結果を PR に投稿
         if: always()
-        uses: actions/github-script@v9
         env:
-          # ブランチ名などは、JavaScript のソースに直接埋め込まず、環境変数で受け取る
+          GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
           BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
-          # Step 8 の終了コード（Step 8 まで届かなかった、または Step 8 の取り消し・タイムアウトのときは、空）
+          # デプロイ検証の終了コード（そこまで届かなかった・取り消し・タイムアウトのときは、空）
           EXIT_CODE: ${{ steps.sf_validate.outputs.exit_code }}
-        with:
-          script: |
-            const fs = require('fs');
-            const ヘッドブランチ = process.env.HEAD_REF;
-            const ベースブランチ = process.env.BASE_REF;
-            let ログ = '';
-            try {
-              ログ = fs.readFileSync('/tmp/sf_result.txt', 'utf8');
-            } catch (e) {
-              ログ = '（ログファイルが見つかりません）';
-            }
-            // 端末の色の指定（ANSI エスケープコード）を除く。残すと、PR のコメントや通知メールで「[34m」のように化ける
-            ログ = ログ.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '');
-            // 終了コードが空 = Step 8 の sf-release.sh の終了コードを取得できなかった（前のステップの失敗、または Step 8 の取り消し・タイムアウト）。
-            //   成功と区別するため、「実行されませんでした」と表示する
-            const 終了コード文字列 = (process.env.EXIT_CODE || '').trim();
-            let アイコン, 結果;
-            if (終了コード文字列 === '') {
-              アイコン = '⚠️'; 結果 = '検証が実行されませんでした（sf-release.sh の終了コードを取得できません。前のステップの失敗、または取り消し・タイムアウト）';
-            } else if (終了コード文字列 === '0') {
-              アイコン = '✅'; 結果 = '検証成功';
-            } else {
-              アイコン = '❌'; 結果 = `検証失敗（終了コード ${終了コード文字列}）`;
-            }
-            const 最大文字数 = 3000;
-            const 表示ログ = ログ.length > 最大文字数
-              ? '...(前半省略)...\n' + ログ.slice(-最大文字数)
-              : ログ;
-            const 本文 = [
-              `## ${アイコン} Salesforce 検証結果: ${結果}`,
-              '',
-              `| 項目 | 値 |`,
-              `| --- | --- |`,
-              `| ブランチ | \`${ヘッドブランチ}\` → \`${ベースブランチ}\` |`,
-              `| コミット | \`${process.env.HEAD_SHA}\` |`,
-              `| 実行モード | 検証のみ（反映なし） |`,
-              '',
-              '<details>',
-              '<summary>実行ログ（クリックで展開）</summary>',
-              '',
-              '```',
-              表示ログ,
-              '```',
-              '',
-              '</details>'
-            ].join('\n');
-            // await で、投稿の完了を待つ（待たないと、投稿の失敗が、このステップの失敗にならない）
-            await github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 本文
-            });
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: $SFT ci validate-comment
 
-      # --------------------------------------------------------------------------
-      # Step 10: 検証の終了コードで、ジョブを終える（0 以外・空（空は 1）なら、ジョブ「デプロイ検証」が失敗する。
-      #   main / staging への PR では、必須チェックのため、マージできなくなる）
-      # --------------------------------------------------------------------------
       - name: 検証失敗時はマージをブロック
         if: always()
-        run: |
-          EXIT_CODE="${{ steps.sf_validate.outputs.exit_code }}"
-          exit "${EXIT_CODE:-1}"
+        env:
+          EXIT_CODE: ${{ steps.sf_validate.outputs.exit_code }}
+        run: $SFT ci validate-gate

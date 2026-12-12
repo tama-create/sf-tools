@@ -20,8 +20,8 @@
   <div class="title">最初に試すこと</div>
   <ul>
     <li>エラーの文章を、最後まで読んでみてください。直し方が、書いてあることが多いです。</li>
-    <li>ログは、<code>force-*</code> フォルダの中の <code>sf-tools/logs/&lt;コマンド名&gt;.log</code> に残っています（<code>sf-project.sh</code>・<code>sf-job.sh</code>・<code>sf-test-types.sh</code> と、動作の確認の <code>verify.log</code> は、<code>~/sf-tools/logs/</code> の下です。くわしくは<a href="../reference/structure.html#logs">ログとリポジトリ構成</a>）。</li>
-    <li>管理者は、<a href="maintenance.html#status"><code>sf-project.sh --status</code></a> で、足りないものを調べられます（何も変更しません）。</li>
+    <li>ログは、<code>force-*</code> フォルダの中の <code>sf-tools/logs/</code> に残っています（例: <code>push.log</code>・<code>project-verify.log</code>。セットアップは <code>admin/logs/project-create.log</code>。くわしくは<a href="../reference/structure.html#logs">ログとリポジトリ構成</a>）。</li>
+    <li>管理者は、<a href="maintenance.html#status"><code>sft project status</code></a> で、足りないものを調べられます（何も変更しません）。</li>
     <li>GitHub のワークフローの失敗は、リポジトリの <strong>Actions</strong> の画面で、失敗したステップ（手順）の名前とログを見ます。下の見出しは、そのステップの名前でも探せます。</li>
   </ul>
 </div>
@@ -30,52 +30,52 @@
 <table>
   <thead><tr><th>症状</th><th>見るところ</th></tr></thead>
   <tbody>
-    <tr><td><code>sf-project.sh</code> が途中で止まった・中断したい</td><td><a href="#init">sf-project が止まった・中断したい</a></td></tr>
+    <tr><td><code>sft project create</code> が途中で止まった・中断したい</td><td><a href="#init">sft project create が止まった・中断したい</a></td></tr>
     <tr><td><code>main</code> / <code>staging</code> への PR が、いつまでもマージできない</td><td><a href="#required-checks">必須チェックの名前の食い違い</a></td></tr>
     <tr><td><code>wf-metasync</code> が失敗する</td><td><a href="#pat">PAT_TOKEN</a>・<a href="#metasync-hold">削除の保留</a></td></tr>
     <tr><td>「⛔ 一方通行の決まりにより、この PR はマージできません」・「リリースを止めました」</td><td><a href="#one-way">一方通行の決まりで止められた</a></td></tr>
     <tr><td><code>wf-validate</code> / <code>wf-sequence</code> が動かない・失敗する</td><td><a href="#wf-missing">検証のワークフロー</a></td></tr>
-    <tr><td>手元の <code>sf-metasync.sh</code> が「組織が、ログインされていません」「SF_ORG_ID_PROD を読み取れませんでした」と止まる</td><td><a href="#metasync-org">接続先の組織が決まらない</a></td></tr>
+    <tr><td>手元の <code>sft metasync</code> が「組織が、ログインされていません」「SF_ORG_ID_PROD を読み取れませんでした」と止まる</td><td><a href="#metasync-org">接続先の組織が決まらない</a></td></tr>
     <tr><td>マージしたのに、組織にリリースされない</td><td><a href="#release-skip">リリースされない</a></td></tr>
-    <tr><td><code>sf-update-workflows.sh</code> が止まる</td><td><a href="#sync-wf">sf-update-workflows が止まる</a></td></tr>
-    <tr><td><code>sf-job.sh</code> が動かない</td><td><a href="#dev-job">sf-job が動かない</a></td></tr>
-    <tr><td><code>sf-push.sh</code>・<code>git push</code> が止まる</td><td><a href="#dev-push">sf-push</a>・<a href="#dev-prepush">git push</a></td></tr>
+    <tr><td><code>sft project update-workflows</code> が止まる</td><td><a href="#sync-wf">sf-update-workflows が止まる</a></td></tr>
+    <tr><td><code>sft job</code> が動かない</td><td><a href="#dev-job">sf-job が動かない</a></td></tr>
+    <tr><td><code>sft push</code>・<code>git push</code> が止まる</td><td><a href="#dev-push">sf-push</a>・<a href="#dev-prepush">git push</a></td></tr>
     <tr><td>Dryrun・Deploy が、実行の前に断られる</td><td><a href="#dev-refused">手元から実行できない組織</a></td></tr>
-    <tr><td>VS Code の Apex 拡張に「telemetry handler is null」と出る・<code>sf-refresh.sh</code> が Java の警告を出す</td><td><a href="#dev-java">Java が古い（17 未満）</a></td></tr>
-    <tr><td><code>sf-project.sh</code> が、最初の確認で、「Java が…」「Salesforce の拡張機能が入っていません」と出て止まる</td><td><a href="#dev-java">Java</a>・<a href="#dev-vscode-ext">拡張機能</a></td></tr>
-    <tr><td><code>sf-update-cli.sh</code> が「Salesforce CLI のアップデートに失敗しました」「書き込めません」と出る</td><td><a href="#dev-npm-perm">npm の入れ先に書き込めない</a></td></tr>
+    <tr><td>VS Code の Apex 拡張に「telemetry handler is null」と出る・起動のときに Java の警告が出る</td><td><a href="#dev-java">Java が古い（17 未満）</a></td></tr>
+    <tr><td><code>sft project create</code> が、最初の確認で、「Java が…」「Salesforce の拡張機能が入っていません」と出て止まる</td><td><a href="#dev-java">Java</a>・<a href="#dev-vscode-ext">拡張機能</a></td></tr>
+    <tr><td><code>sft update-cli</code> が Salesforce CLI を更新できないと出る</td><td><a href="#dev-npm-perm">npm の入れ先に書き込めない</a></td></tr>
     <tr><td>「npm の最新版は、今の Node では入れられません」と出る</td><td><a href="#dev-npm-node">npm が、Node に合わない</a></td></tr>
     <tr><td><code>sf</code> を入れ直したのに古いまま・プロジェクトの中に <code>%APPDATA%</code> というフォルダができた</td><td><a href="#dev-sf-path"><code>sf</code> の場所がおかしい</a></td></tr>
-    <tr><td>デバッグログ（<code>sf-log.sh</code>）が「別の環境（wsl）で、デバッグログを取っています」と出て、動かない・取り始めない</td><td><a href="#dev-log-runtime">Git Bash と WSL の混在</a></td></tr>
-    <tr><td><code>sf-log.sh</code> が「手元の状態のロックを取れませんでした」「取得のロックを取れませんでした」と出る</td><td><a href="#dev-log-lock">残ったロック</a></td></tr>
+    <tr><td>デバッグログ（<code>sft log</code>）が「別の環境で…」と出て、動かない・取り始めない</td><td><a href="#dev-log-runtime">ほかの場所がログを扱っている</a></td></tr>
+    <tr><td><code>sft log</code> が「手元の状態のロックを取れませんでした」「取得のロックを取れませんでした」と出る</td><td><a href="#dev-log-lock">残ったロック</a></td></tr>
     <tr><td>どれにも当てはまらない・直らない（不具合だと思う）</td><td><a href="#report">ログの渡し方</a></td></tr>
   </tbody>
 </table>
 
 <h2 id="admin">管理者の方へ（セットアップや自動処理で困ったとき）</h2>
 
-<h3 id="init"><code>sf-project.sh</code> が途中で止まった・中断したい</h3>
+<h3 id="init"><code>sft project create</code> が途中で止まった・中断したい</h3>
 <p>まず、ログを見ます。</p>
-<pre><code>cat ~/sf-tools/logs/sf-project.log</code></pre>
-<p>「どこで間違えたか分からない」ときは、管理者用の <code>admin</code> フォルダの中の <code>force-*</code> で、<code>sf-project.sh --status</code> を実行します。リポジトリ・ブランチ・ワークフロー・Secrets・Variables・ブランチ保護が、そろっているかを、✓（できている）と ✗（足りない。直し方も表示）で教えてくれます（何も変更しません。<a href="maintenance.html#status">診断の説明</a>）。</p>
-<p>原因を直したら、<strong>前と同じ作業フォルダで、もう一度 <code>sf-project.sh</code> を実行</strong>してください（同じオーナー・XXXX を選びます）。途中まで進んでいたときは、開始画面の確認のあとに、「続きをやる」「最初からやり直す」の選択肢が出ます（<a href="setup.html#resume">途中で止まったとき</a>）。</p>
+<pre><code>作業フォルダ/admin/logs/project-create.log</code></pre>
+<p>「どこで間違えたか分からない」ときは、管理者用の <code>admin</code> フォルダの中の <code>force-*</code> で、<code>sft project status</code> を実行します。リポジトリ・ブランチ・ワークフロー・Secrets・Variables・ブランチ保護が、そろっているかを、✓（できている）と ✗（足りない。直し方も表示）で教えてくれます（何も変更しません。<a href="maintenance.html#status">診断の説明</a>）。</p>
+<p>原因を直したら、<strong>前と同じ作業フォルダで、もう一度 <code>sft project create</code> を実行</strong>してください（同じオーナー・XXXX を選びます）。途中まで進んでいたときは、開始画面の確認のあとに、「続きをやる」「最初からやり直す」の選択肢が出ます（<a href="setup.html#resume">途中で止まったとき</a>）。</p>
 <ul>
-  <li><strong>中断したいとき:</strong> セットアップの間は、Ctrl+C が効きません（途中の半端な状態を作らないためです）。質問の画面で <code>q</code> を入力するか、ターミナルを閉じてください。閉じたあとも、もう一度実行すれば、続きから再開できます。</li>
-  <li><strong>「すでに実行中です」と出て止まる:</strong> 同じ作業フォルダ・同じ XXXX の <code>sf-project.sh</code> が、ほかのターミナルで動いています。そちらを終えてから実行してください。前の実行が、もう動いていない（ターミナルを閉じたなど）ときは、自動で引き継ぐので、このメッセージは出ません。</li>
-  <li><strong>完了済みのプロジェクトで、<code>--resume</code> / <code>--only</code> が断られる:</strong> 完了済みのプロジェクトでは、使えません。オプションなしで <code>sf-project.sh</code> を実行して、メニューから選ぶか、<a href="maintenance.html#reconnect"><code>--reconnect</code></a> / <a href="maintenance.html#add-tier"><code>--add-tier</code></a> を使います。</li>
-  <li><strong>実行の場所が違う:</strong> 最初のセットアップは、作業フォルダ（<code>admin</code> や <code>force-*</code> の外）で実行します。<code>--status</code> などの保守のモードは、反対に、<code>force-*</code> の中で実行します。</li>
+  <li><strong>中断したいとき:</strong> 質問の画面で <code>q</code> を入力してください。もう一度実行すれば、続きから再開できます。</li>
+  <li><strong>「すでに実行中です」と出て止まる:</strong> 同じ作業フォルダ・同じ XXXX の <code>sft project create</code> が、ほかのターミナルで動いています。そちらを終えてから実行してください。前の実行が、もう動いていない（ターミナルを閉じたなど）ときは、自動で引き継ぐので、このメッセージは出ません。</li>
+  <li><strong>完了済みのプロジェクトで、<code>--resume</code> / <code>--only</code> が断られる:</strong> 完了済みのプロジェクトでは、使えません。オプションなしで <code>sft project create</code> を実行して、メニューから選ぶか、<a href="maintenance.html#reconnect"><code>sft project reconnect</code></a> / <a href="maintenance.html#add-tier"><code>add-tier</code></a> を使います。</li>
+  <li><strong>実行の場所が違う:</strong> 最初のセットアップは、作業フォルダ（<code>admin</code> や <code>force-*</code> の外）で実行します。<code>sft project status</code> などの保守は、反対に、<code>force-*</code> の中で実行します。</li>
 </ul>
 
 <h3 id="required-checks"><code>main</code> / <code>staging</code> への PR が、マージできない（必須のチェックが「待機中」のまま）</h3>
 <p>PR の画面で、「Expected — Waiting for status to be reported」のような表示のまま、マージのボタンが押せないときの原因です。ブランチ保護（Ruleset）の<strong>必須チェックの名前が、ワークフローの実際のチェック名と合っていない</strong>ためです。名前が合わないと、条件は、永久に満たされません。</p>
-<p>以前のバージョンの <code>sf-project.sh</code> は、必須チェックの名前を <code>validate / 対象ファイル確認</code> のように、ワークフロー名つきで登録していました。正しい名前は、<strong>ジョブ名だけ</strong>の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（いまの <code>sf-project.sh</code> は、この 3 つで登録します）。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
+<p>以前のバージョン（シェル版）は、必須チェックの名前を <code>validate / 対象ファイル確認</code> のように、ワークフロー名つきで登録していました。正しい名前は、<strong>ジョブ名だけ</strong>の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（いまの版は、この 3 つで登録します）。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
 <p>確かめ方と直し方は、次のとおりです。</p>
 <ol class="steps">
-  <li><p>管理者用のフォルダ（<code>admin/force-XXXX</code>）で、<a href="maintenance.html#status"><code>sf-project.sh --status</code></a> を実行します。「Ruleset protect-main: 必須チェックの名前が、ワークフローのジョブ名と合っていません」と出たら、これが原因です（余分な名前と、足りない名前も表示されます。何も変更しません）。</p></li>
+  <li><p>管理者用のフォルダ（<code>admin/force-XXXX</code>）で、<a href="maintenance.html#status"><code>sft project status</code></a> を実行します。「Ruleset protect-main: 必須チェックの名前が、ワークフローのジョブ名と合っていません」と出たら、これが原因です（余分な名前と、足りない名前も表示されます。何も変更しません）。</p></li>
   <li><p>GitHub のリポジトリの <strong>Settings → Rules → Rulesets</strong> で、<code>protect-main</code> と <code>protect-staging</code> を開きます。</p></li>
   <li><p>「Require status checks to pass」の一覧を、<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> の <strong>3 つだけ</strong>にします（ワークフロー名は付けません）。保存します。</p></li>
 </ol>
-<p>新しく作るプロジェクトは、最初から、正しい名前で登録されます。<a href="workflows.html#sync"><code>sf-update-workflows.sh</code></a> はワークフローのファイルだけを書き換え、ブランチ保護は変えないので、この直し方は、手で行う必要があります。必須チェックの仕組みは、<a href="workflows.html#required-checks">ワークフローのページ</a>にあります。</p>
+<p>新しく作るプロジェクトは、最初から、正しい名前で登録されます。<a href="workflows.html#sync"><code>sft project update-workflows</code></a> はワークフローのファイルだけを書き換え、ブランチ保護は変えないので、この直し方は、手で行う必要があります。必須チェックの仕組みは、<a href="workflows.html#required-checks">ワークフローのページ</a>にあります。</p>
 
 <h3 id="pat"><code>wf-metasync</code> が失敗する（<code>PAT_TOKEN</code>）</h3>
 <p><code>wf-metasync</code>（[metasync] メタ同期）は、Secret <code>PAT_TOKEN</code>（GitHub の Token）を使って、リポジトリを取得し、<code>main</code> へプッシュします。失敗したステップで、原因を見分けます。</p>
@@ -87,12 +87,12 @@
     <tr><td>プッシュ（ワークフローのファイルの変更を含むとき）</td><td>Token に <code>workflow</code> の権限がない</td></tr>
   </tbody>
 </table>
-<p>どの場合も、リポジトリのオーナー（組織の場合は、その組織の管理者）のアカウントで、新しい Token（Classic。<code>repo</code>・<code>workflow</code>）を発行し、リポジトリの Secrets の <code>PAT_TOKEN</code> を登録し直してください（手順は<a href="secrets.html#other">そのほかの情報の登録し直し</a>）。<code>sf-project.sh</code> は、登録のときに、Token の有効性・権限・持ち主が Admin であることを確かめますが、そのあとで Token を無効にしたり、期限が切れたり、持ち主の権限が変わったりすると、この状態になります。<code>sf-update-secret.sh</code> では、<code>PAT_TOKEN</code> は更新できません。</p>
+<p>どの場合も、リポジトリのオーナー（組織の場合は、その組織の管理者）のアカウントで、新しい Token（Classic。<code>repo</code>・<code>workflow</code>）を発行し、リポジトリの Secrets の <code>PAT_TOKEN</code> を登録し直してください（手順は<a href="secrets.html#other">そのほかの情報の登録し直し</a>）。<code>sft project create</code> は、登録のときに、Token の有効性・権限・持ち主が Admin であることを確かめますが、そのあとで Token を無効にしたり、期限が切れたり、持ち主の権限が変わったりすると、この状態になります。<code>sft project update-secret</code> では、<code>PAT_TOKEN</code> は更新できません。</p>
 <div class="box warn">
   <div class="title">この失敗は、Slack に通知されません</div>
-  <p><code>wf-metasync</code> は、成功も失敗も通知しません。Actions の画面か、<a href="maintenance.html#status"><code>sf-project.sh --status</code></a> の「直近の実行」で、ときどき確かめてください。</p>
+  <p><code>wf-metasync</code> は、成功も失敗も通知しません。Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」で、ときどき確かめてください。</p>
 </div>
-<p>手元で <code>sf-metasync.sh</code> を実行した時刻と重なって、<code>wf-metasync</code> のプッシュが拒まれることもあります。このときは、Actions の画面から、もう一度実行してください。</p>
+<p>手元で <code>sft metasync</code> を実行した時刻と重なって、<code>wf-metasync</code> のプッシュが拒まれることもあります。このときは、Actions の画面から、もう一度実行してください。</p>
 
 <h3 id="metasync-hold"><code>wf-metasync</code> が、削除の保留で失敗する</h3>
 <p><code>wf-metasync</code> は、組織で削除されたものを、<code>main</code> からも消します。ただし、次のときは、<strong>削除だけを保留</strong>にして（ファイルは残します）、追加・変更の同期は済ませたうえで、ジョブを失敗（終了コード 3）として表示します。</p>
@@ -107,19 +107,19 @@
 <p>直近 24 時間に <code>main</code> へマージされたファイルの削除は、組織へのリリースが終わっていない可能性があるため、別の理由（S5）で保留されます。これは、時間がたてば解けて、ジョブは<strong>失敗になりません</strong>。</p>
 <p>対処は、管理者のクローン（<code>admin</code> ブランチ）で、次のようにします。</p>
 <ol>
-  <li><code>bash ~/sf-tools/bin/sf-metasync.sh --dry-run</code> で、削除の一覧と、保留の理由を見ます（組織から取得して表示するだけで、何も変えません）。</li>
-  <li>削除してよいと判断できたら、<code>bash ~/sf-tools/bin/sf-metasync.sh --allow-mass-delete</code> で実行します（手元だけ。確認が出ます）。削除してはいけないものがあるときは、<code>metadata.txt</code> や組織の状態を直してから、もう一度実行してください。</li>
+  <li><code>sft metasync --dry-run</code> で、削除の一覧と、保留の理由を見ます（組織から取得して表示するだけで、何も変えません）。</li>
+  <li>削除してよいと判断できたら、<code>sft metasync --allow-mass-delete</code> で実行します（手元だけ。確認が出ます）。削除してはいけないものがあるときは、<code>metadata.txt</code> や組織の状態を直してから、もう一度実行してください。</li>
 </ol>
 <p>これまでの動作では、組織で削除されたものが <code>main</code> に残り続けていたため、<strong>初回は、たまっていた古いファイルが一度に削除の対象になります</strong>。上の手順で、1 回確かめてください。</p>
 
-<h3 id="metasync-org">手元の <code>sf-metasync.sh</code> が、接続先の組織を決められずに止まる</h3>
-<p>手元で <code>sf-metasync.sh</code> を実行すると、接続先の組織（<code>main</code> の組織）は、<strong>エイリアスの名前ではなく、組織の ID で決まります</strong>。<code>sf-project</code> が GitHub の Variable <code>SF_ORG_ID_PROD</code> に記録した、1 番目の組織の ID と、この PC の <code>sf</code> にログイン済みの組織の ID を突き合わせて、一致した組織を使います。名前（<code>prod</code> など）は、何でもかまいません。別のプロジェクトの組織で、<code>main</code> を書き換えてしまう取り違えを防ぐためです。次のどれかのときは、何も変えずに止まります（推測して、別の組織には進みません）。</p>
+<h3 id="metasync-org">手元の <code>sft metasync</code> が、接続先の組織を決められずに止まる</h3>
+<p>手元で <code>sft metasync</code> を実行すると、接続先の組織（<code>main</code> の組織）は、<strong>エイリアスの名前ではなく、組織の ID で決まります</strong>。<code>sft project create</code> が GitHub の Variable <code>SF_ORG_ID_PROD</code> に記録した、1 番目の組織の ID と、この PC の <code>sf</code> にログイン済みの組織の ID を突き合わせて、一致した組織を使います。名前（<code>prod</code> など）は、何でもかまいません。別のプロジェクトの組織で、<code>main</code> を書き換えてしまう取り違えを防ぐためです。次のどれかのときは、何も変えずに止まります（推測して、別の組織には進みません）。</p>
 <table>
   <thead><tr><th>表示</th><th>意味と対処</th></tr></thead>
   <tbody>
     <tr><td><code>origin の URL から、GitHub のリポジトリを特定できません</code></td><td><code>force-*</code> フォルダの <code>origin</code> が、GitHub の URL ではありません。<code>git remote get-url origin</code> で確かめてください</td></tr>
-    <tr><td><code>GitHub の Variable SF_ORG_ID_PROD を読み取れませんでした</code></td><td><code>gh</code> が使えない・ログインしていない・リポジトリの Variable を読む権限がない、または、Variable が記録されていません。管理者のアカウントで <code>gh auth login</code> し、<code>gh variable get SF_ORG_ID_PROD -R オーナー/リポジトリ</code> で読めるか確かめます。記録がないときは、<code>force-*</code> の中で <code>sf-project.sh --reconnect main</code> を実行すると、記録されます</td></tr>
-    <tr><td><code>この PC の sf に、組織 ID …（SF_ORG_ID_PROD。main の組織）の組織が、ログインされていません</code></td><td>この PC の <code>sf</code> に、<code>main</code> の組織（<code>sf-project</code> で 1 番目に入れた組織）が、ログインされていません。<code>sf org login web --alias 好きな名前</code> で、その組織にログインしてください（<code>sf-project</code> は、この PC の <code>sf</code> にエイリアスを残しません）。<code>sf org list</code> で、組織の ID が、表示の ID と同じ組織が、あるか確かめられます。別の組織にログインしても、ID が違えば、同じように止まります</td></tr>
+    <tr><td><code>GitHub の Variable SF_ORG_ID_PROD を読み取れませんでした</code></td><td><code>gh</code> が使えない・ログインしていない・リポジトリの Variable を読む権限がない、または、Variable が記録されていません。管理者のアカウントで <code>gh auth login</code> し、<code>gh variable get SF_ORG_ID_PROD -R オーナー/リポジトリ</code> で読めるか確かめます。記録がないときは、<code>force-*</code> の中で <code>sft project reconnect main</code> を実行すると、記録されます</td></tr>
+    <tr><td><code>この PC の sf に、組織 ID …（SF_ORG_ID_PROD。main の組織）の組織が、ログインされていません</code></td><td>この PC の <code>sf</code> に、<code>main</code> の組織（<code>sft project create</code> で 1 番目に入れた組織）が、ログインされていません。<code>sf org login web --alias 好きな名前</code> で、その組織にログインしてください（<code>sft project create</code> は、この PC の <code>sf</code> にエイリアスを残しません）。<code>sf org list</code> で、組織の ID が、表示の ID と同じ組織が、あるか確かめられます。別の組織にログインしても、ID が違えば、同じように止まります</td></tr>
   </tbody>
 </table>
 <p>GitHub Actions の <code>wf-metasync</code> は、この仕組みを使いません（ワークフローが、JWT で、<code>main</code> の組織にログインします）。</p>
@@ -129,7 +129,7 @@
 <table>
   <thead><tr><th>表示</th><th>原因と直し方</th></tr></thead>
   <tbody>
-    <tr><td><code>順序チェック</code> が失敗・「⛔ 一方通行の決まりにより、この PR はマージできません」（<code>[R1]</code>「… は、まだ develop に出ていません」）</td><td>PR の先端のコミットが、前の段階にまだ出ていません。前の段階に出したあとで、変更を push したときも、こうなります（コミットが変わるため）。<code>sf-pr.sh</code> が示す段階（前の段階）から、出し直します。この PR は閉じます</td></tr>
+    <tr><td><code>順序チェック</code> が失敗・「⛔ 一方通行の決まりにより、この PR はマージできません」（<code>[R1]</code>「… は、まだ develop に出ていません」）</td><td>PR の先端のコミットが、前の段階にまだ出ていません。前の段階に出したあとで、変更を push したときも、こうなります（コミットが変わるため）。<code>sft pr</code> が示す段階（前の段階）から、出し直します。この PR は閉じます</td></tr>
     <tr><td><code>デプロイ検証</code> が失敗・「<code>[R2]</code> 前に … へ出したリリース（PR #N）の部品が、今回の deploy-target.txt・remove-target.txt にありません」</td><td>同じブランチから、前に同じ段階へ出した部品を、ターゲットファイルから外しています（上の段階へ、前の部品が届かなくなるため）。外した部品を、<code>deploy-target.txt</code> に戻すか、組織から消すなら <code>remove-target.txt</code> に書いて、push し直します</td></tr>
     <tr><td><code>[R3]</code>「環境ブランチ … から、直接 … へは出せません」</td><td>環境ブランチから PR を出しています。作業用のブランチから出し直します</td></tr>
     <tr><td><code>[R0]</code>「判断できません」</td><td><code>main</code> の <code>branches.txt</code> がない・読めない・並びが正しくない、フォークからの PR、GitHub に問い合わせられない、などです。理由を見て、直してから、Actions の画面の「Re-run jobs」で、やり直します</td></tr>
@@ -141,11 +141,10 @@
 <h3 id="wf-missing"><code>wf-validate</code> / <code>wf-sequence</code> が動かない・失敗する</h3>
 <p>動かないときは、次を確かめてください。</p>
 <ul>
-  <li>ワークフローのファイルが、<code>.github/workflows/</code> の中にあるか。ないときは、<a href="workflows.html#sync"><code>sf-update-workflows.sh</code></a> で、最新の雛形から作り直せます。</li>
+  <li>ワークフローのファイルが、<code>.github/workflows/</code> の中にあるか。ないときは、<a href="workflows.html#sync"><code>sft project update-workflows</code></a> で、最新の雛形から作り直せます。</li>
   <li>PR に、コンフリクトがないか。コンフリクトのある PR では、どちらも動きません。解消すると動きます。</li>
   <li><code>wf-sequence</code> は、<code>main</code> / <code>staging</code> への PR でだけ動きます。</li>
-  <li>PR のタイトル・本文の編集では、動きません（PR の作成・ソースブランチへのプッシュ・再オープンで動きます）。</li>
-</ul>
+  </ul>
 <p>失敗するときは、次を確かめてください。</p>
 <ul>
   <li><strong><code>wf-validate</code> が「Salesforce 組織にログイン」で失敗する:</strong> <code>main</code> / <code>staging</code> 以外への PR は、<code>develop</code> の組織で検証します。<code>develop</code> の組織を登録していない構成（<code>main</code> のみ・<code>main</code> + <code>staging</code>）では、このステップで失敗します。PR の出し先を確かめてください。</li>
@@ -156,74 +155,63 @@
 
 <h3 id="release-skip">マージしたのに、組織にリリースされない</h3>
 <ul>
-  <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身がないと、<code>wf-release</code> の「リリース実行」はスキップされます。Slack にも通知されません。</li>
+  <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身がないと、<code>wf-release</code> の「リリース実行」はスキップされます。Slack にも通知されません（版・ワークフローの PR は「印だけ付ける」が動きます。組織へは出しません）。</li>
   <li><code>wf-metasync</code> が <code>main</code> へ取り込んだ変更は、PR のマージではないので、リリースされません。その段階にリリースするには、その段階への PR を出して、マージします。</li>
   <li>一方通行の決まりを破った PR は、マージしても、<code>wf-release</code> が組織へ出しません（Slack に「リリースを止めました」）。<a href="#one-way">一方通行の決まりで止められた</a>を見てください。</li>
   <li><code>main</code> / <code>staging</code> / <code>develop</code> 以外のブランチへのマージでは、リリースは行われません。</li>
 </ul>
 
-<h3 id="sync-wf"><code>sf-update-workflows.sh</code> が止まる</h3>
+<h3 id="sync-wf"><code>sft project update-workflows</code> が止まる</h3>
 <table>
   <thead><tr><th>表示</th><th>原因と直し方</th></tr></thead>
   <tbody>
     <tr><td>「force-* ディレクトリの中ではありません」</td><td><code>force-*</code> のフォルダに移ってから実行します</td></tr>
-    <tr><td>「… ブランチでは実行できません（環境ブランチです）」「現在のブランチを取得できません」</td><td><code>main</code> などの環境ブランチの上、またはブランチの上にいない（detached HEAD）ためです。<code>sf-job.sh</code> で作業用のブランチ（<code>system-日付</code>）を作って、そこで実行します（<a href="workflows.html#steps">更新の手順</a>）</td></tr>
-    <tr><td>「origin に接続できないため、sf-tools が最新かどうかを確認できません」</td><td>ネットワークの不調などで、GitHub につながりません。つながる状態で、もう一度実行します</td></tr>
-    <tr><td>「sf-tools に未コミットの変更または未 push のコミットがあるため、自動では更新できません」</td><td><code>~/sf-tools</code> を手で変更しています。<code>git -C ~/sf-tools status</code> で確かめて、変更を片付けてから実行します</td></tr>
-    <tr><td>「sf-tools が最新ではないため、続行できません」</td><td>sf-tools の更新の確認で、<code>N</code> / <code>q</code> を答えました。古い雛形でワークフローを書き換えないため、更新しないと実行できません</td></tr>
-    <tr><td>「sf-tools の更新に失敗しました」「sf-tools を更新しても、最新になりませんでした」</td><td>更新の途中で失敗したか、更新の直後に、さらに新しい版が出ました。もう一度実行します</td></tr>
-    <tr><td>「sf-tools が最新ではありません」（<code>--check</code> のとき）</td><td><code>--check</code> は sf-tools を更新しません。<code>--check</code> なしで実行するか、sf-tools を更新してから調べます</td></tr>
+    <tr><td>「… ブランチでは実行できません（環境ブランチです）」「現在のブランチを取得できません」</td><td><code>main</code> などの環境ブランチの上、またはブランチの上にいない（detached HEAD）ためです。<code>sft job</code> で作業用のブランチ（<code>system-日付</code>）を作って、そこで実行します（<a href="workflows.html#steps">更新の手順</a>）</td></tr>
     <tr><td><code>--remove</code> の「ファイル名として正しくありません」「削除対象が見つかりません」「雛形にあるため、削除できません」</td><td>フォルダを含まないファイル名（<code>wf-old.yml</code> など）で、<code>.github/workflows/</code> にあり、雛形から廃止されたものだけを指定できます</td></tr>
   </tbody>
 </table>
 <p>更新したワークフローのプッシュが拒まれるときは、GitHub の認証に <code>workflow</code> の権限（スコープ）があるかを確かめてください。ワークフローのファイルをプッシュするには、この権限が必要です。</p>
 
-<h3 id="clone-token"><code>wf-metasync</code> / <code>wf-validate</code> / <code>wf-release</code> が「自動化ツール（sf-tools）を取得」で失敗する</h3>
-<p><code>sf-tools</code> は公開リポジトリなので、新しいワークフローは、Token なしで取得します。このエラーは、<strong>以前のバージョンの雛形で作ったプロジェクト</strong>で起こります。ワークフローが <code>SF_TOOLS_TOKEN</code> 付きで取得していて、その Token が使えないときに起こります（登録されていない・期限が切れた・無効になった、のどれかです）。</p>
-<p><a href="workflows.html#sync"><code>sf-update-workflows.sh</code></a> で、ワークフローを最新の雛形に合わせると、Token なしの取得に変わります。新しい雛形の取得の行は、次の形です。</p>
-<pre><code>git clone -b ${{ vars.SF_TOOLS_BRANCH || 'main' }} https://github.com/tama-create/sf-tools.git ...</code></pre>
-<p>Variable <code>SF_TOOLS_BRANCH</code> が、存在しないブランチを指しているときも、このステップで失敗します（ふつうは登録しません。未登録なら <code>main</code> を使います）。</p>
-
-<h3 id="node">「差分抽出ツール（Salesforce Git Delta）をインストール」で TypeError が出て失敗する</h3>
-<p>エラーの例: <code>TypeError: webidl.util.markAsUncloneable is not a function</code></p>
-<p>以前のバージョンの雛形で作ったプロジェクトで、ワークフローの Node.js のバージョン（<code>node-version</code>）が古いときに起こります。いまの雛形は、Node.js 22 を使います。<a href="workflows.html#sync"><code>sf-update-workflows.sh</code></a> で、ワークフローを最新の雛形に合わせてください（雛形の変更は、作成済みのプロジェクトには、自動では届きません）。</p>
+<h3 id="clone-token">ワークフローの「自動化ツール（sft）を入れる」で失敗する</h3>
+<p>ワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci --prefix sf-tools</code> で入れます。<code>sf-tools/package.json</code> と <code>package-lock.json</code> がそろってコミットされているか、版が npm に公開されているかを確かめてください。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で書き換えます（手で書き換えると、ロックと食い違います）。</p>
 
 <h2 id="dev">開発者の方へ（毎日の作業で困ったとき）</h2>
-<p>毎日の作業は、ランチャー（<code>sf-job.sh</code> や <code>sf-start.sh</code> のあとに開くメニュー）から行うのがおすすめです。メニューの番号は、1 Check・2 Dryrun・3 Deploy・4 Push・5 PullRequest です（VS Code のターミナル以外では、6 Start・7 SwitchOrg も出ます）。</p>
+<p>毎日の作業は、ランチャー（<code>sft job</code> や <code>sft</code> で開くメニュー）から行うのがおすすめです。メニューの番号は、1 Check・2 Dryrun・3 Deploy・4 Push &amp; PR です（VS Code のターミナル以外では、5 Start・6 SwitchOrg も出ます）。</p>
 
-<h3 id="dev-job"><code>sf-job.sh</code> が動かない</h3>
+<h3 id="dev-job"><code>sft job</code> が動かない</h3>
 <ul>
-  <li><strong>実行する場所:</strong> <code>sf-job.sh</code> は、管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> フォルダの中では、動きません。<strong>作業フォルダ</strong>（作業用のフォルダを、まとめて置いている場所）に移動して、もう一度実行してください。</li>
+  <li><strong>実行する場所:</strong> <code>sft job</code> は、管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> フォルダの中では、動きません。<strong>作業フォルダ</strong>（作業用のフォルダを、まとめて置いている場所）に移動して、もう一度実行してください。</li>
   <li><strong>リポジトリが見つからない:</strong> プロジェクトのリポジトリ（<code>force-XXXX</code>）は、管理者が先に作ります。まだ作られていない・オーナーや XXXX の名前が違う・自分のアカウントに読み書きの権限がない、のどれかです。管理者に確かめてください（リポジトリができるまでは、始められません）。</li>
-  <li><strong>途中で失敗した:</strong> それまでに作ったブランチ・フォルダは、残ります。ブランチを作ったあとでクローンに失敗したときは、同じジョブ名で、もう一度実行し、「既存のブランチを使う」に <code>Y</code> を答えると、続きから進めます。</li>
-  <li><strong>中断したい:</strong> Ctrl+C は効きません。入力の画面で <code>q</code> を入力してください。</li>
+  <li><strong>途中で失敗した:</strong> それまでに作ったブランチ・フォルダは、残ります。ブランチを作ったあとでクローンに失敗したときは、同じジョブ名で、もう一度実行し、「このブランチを使って、続けますか？」に <code>Y</code> を答えると、続きから進めます。</li>
+  <li><strong>「GitHub CLI が未認証」で止まる:</strong> <code>gh auth login</code> でログインしてから、もう一度実行してください。</li>
+  <li><strong>中断したい:</strong> 入力の画面で <code>q</code> を入力してください。</li>
 </ul>
 
-<h3 id="dev-push"><code>sf-push.sh</code>（ランチャーの 4 Push）が止まる</h3>
+<h3 id="dev-push"><code>sft push</code>（ランチャーの 4 Push &amp; PR）が止まる</h3>
 <p>次のときに、コミットする前に止まります。変更が、手元に半端に残らないようにするための仕組みです。</p>
 <ul>
-  <li><strong>ブランチの上にいない（detached HEAD）・保護ブランチ（<code>main</code> など）の上にいる:</strong> <code>sf-job.sh</code> で作った、作業用のブランチに移ってから、もう一度実行してください。</li>
-  <li><strong>「origin/main とのマージに失敗しました」:</strong> <code>sf-push.sh</code> は、コミットの前に、最新の <code>main</code> を取り込みます。同じファイルの同じ場所を、ほかの人が先に変えて <code>main</code> に入っていると、コンフリクトで失敗します（取り込みは取り消され、手元は元のままです）。画面に、失敗の理由が出ます。解消の仕方が分からないときは、管理者かレビュアーに相談してください。</li>
+  <li><strong>ブランチの上にいない（detached HEAD）・保護ブランチ（<code>main</code> など）の上にいる:</strong> <code>sft job</code> で作った、作業用のブランチに移ってから、もう一度実行してください。</li>
+  <li><strong>「origin/main とのマージに失敗しました」:</strong> <code>sft push</code> は、コミットの前に、最新の <code>main</code> を取り込みます。同じファイルの同じ場所を、ほかの人が先に変えて <code>main</code> に入っていると、コンフリクトで失敗します（取り込みは取り消され、手元は元のままです）。画面に、失敗の理由が出ます。解消の仕方が分からないときは、管理者かレビュアーに相談してください。</li>
   <li><strong>「git fetch に失敗しました」:</strong> GitHub につながりません。ネットワークを確かめて、もう一度実行します。</li>
   <li><strong>ターゲットファイルのエラー:</strong> どの行が、なぜエラーかが、画面に出ます。直して、もう一度実行します（書き方は<a href="../reference/target-files.html">ターゲットファイルの書き方</a>）。</li>
 </ul>
-<p>コミットメッセージを空のまま閉じると、コミットもプッシュもせずに終わります。コミットのあとでプッシュだけ失敗したときは、もう一度 <code>sf-push.sh</code> を実行すると、プッシュだけを行います。</p>
+<p>コミットメッセージを空のまま閉じると、コミットもプッシュもせずに終わります。コミットのあとでプッシュだけ失敗したときは、もう一度 <code>sft push</code> を実行すると、プッシュだけを行います。</p>
 
 <h3 id="dev-prepush"><code>git push</code> が止められる</h3>
 <p>プッシュのときに、自動のチェック（pre-push フック）が動きます。次のときは、プッシュを止めます。</p>
 <ul>
-  <li><code>main</code> / <code>staging</code> / <code>develop</code>（保護ブランチ）の上にいるとき、ブランチの上にいないとき、保護ブランチへプッシュしようとしたとき（<code>git push origin feature:main</code> など）。作業用のブランチに移って、PR（取り込みの依頼）を出して、反映してください（<code>sf-pr.sh</code>、ランチャーの 5 PullRequest が、出し先を案内します）。</li>
+  <li><code>main</code> / <code>staging</code> / <code>develop</code>（保護ブランチ）の上にいるとき、ブランチの上にいないとき、保護ブランチへプッシュしようとしたとき（<code>git push origin feature:main</code> など）。作業用のブランチに移って、PR（取り込みの依頼）を出して、反映してください（<code>sft pr</code> が、出し先を案内します）。</li>
   <li>ターゲットファイルの書き方にエラーがあるとき（画面に、エラーの行が出ます）。</li>
   <li>GitHub の最新の取得に失敗したとき（「リモート情報の取得に失敗しました」）・取り込みがコンフリクトしたとき（「… の自動取り込み（git merge）に失敗しました」。取り込みは取り消されます）。</li>
 </ul>
-<p>「リモートの変更を、現在のブランチに取り込みました（早送りを含む）。このプッシュには、取り込みが含まれないため、中止しました。」と表示されたときは、故障ではありません。<code>main</code> などの新しい変更を取り込んだので、<strong>もう一度プッシュ</strong>してください（<code>sf-push.sh</code> をもう一度実行するか、<code>git push</code>）。今度は通ります。</p>
+<p>「リモートの変更を、現在のブランチに取り込みました（早送りを含む）。このプッシュには、取り込みが含まれないため、中止しました。」と表示されたときは、故障ではありません。<code>main</code> などの新しい変更を取り込んだので、<strong>もう一度プッシュ</strong>してください（<code>sft push</code> をもう一度実行するか、<code>git push</code>）。今度は通ります。</p>
 <p>この仕組みを、避けて通る方法は、案内していません。どうしても必要なときは、管理者に相談してください。</p>
 
-<h3 id="dev-dryrun">dry-run（<code>sf-dryrun.sh</code>。ランチャーの 2 Dryrun）が失敗する</h3>
+<h3 id="dev-dryrun">dry-run（<code>sft dryrun</code>。ランチャーの 2 Dryrun）が失敗する</h3>
 <p>画面に、エラーの内容が出ています。多くは、ターゲットファイルの書き方や、変更の内容が原因です。直して、もう一度実行してください。書き方は、<a href="../reference/target-files.html">ターゲットファイルの書き方</a>にあります。実行の前に断られるときは、次の見出しを見てください。</p>
 
 <h3 id="dev-refused">Dryrun・Deploy が、実行の前に断られる（手元から実行できない組織）</h3>
-<p><code>sf-dryrun.sh</code>（2 Dryrun）・<code>sf-deploy.sh</code>（3 Deploy）・<code>sf-release.sh</code> は、手元のパソコンからは、<strong>自分専用の組織</strong>（個人用の Sandbox・Developer Edition・Scratch Org）にだけ使えます。次の組織には、検証（dry-run）も含めて、実行できません。</p>
+<p><code>sft dryrun</code>（2 Dryrun）・<code>sft deploy</code>（3 Deploy）・<code>sft release</code> は、手元のパソコンからは、<strong>自分専用の組織</strong>（個人用の Sandbox・Developer Edition・Scratch Org）にだけ使えます。次の組織には、検証（dry-run）も含めて、実行できません。</p>
 <table>
   <thead><tr><th>表示</th><th>理由</th></tr></thead>
   <tbody>
@@ -232,44 +220,42 @@
     <tr><td>「… の組織の種類を確認できないため、ローカルから実行できません」</td><td>組織の情報を読み取れず、本番でないことを確かめられません（ログインが切れている・組織につながらない など）</td></tr>
   </tbody>
 </table>
-<p>（<code>sf-deploy.sh</code> では、「実行できません」が「強制リリースできません」になります。）共有の段階の組織へは、変更を GitHub に送り、PR を作って、レビューを通し、マージします。そうすると、ワークフローが反映します。自分用の組織に切り替えるには、<code>sf-switch-org.sh</code>（VS Code のターミナル以外で開いたランチャーでは、7 SwitchOrg）を使います。</p>
-<p><code>sf-deploy.sh</code> は、このほか、保護ブランチ（<code>main</code> など）の上や、ブランチの上にいないときも、断ります。作業用のブランチで実行してください。</p>
+<p>（<code>sft deploy</code> では、「実行できません」が「強制リリースできません」になります。）共有の段階の組織へは、変更を GitHub に送り、PR を作って、レビューを通し、マージします。そうすると、ワークフローが反映します。自分用の組織に切り替えるには、<code>sft switch-org</code>（VS Code のターミナル以外で開いたランチャーでは、6 SwitchOrg）を使います。</p>
+<p><code>sft deploy</code> は、このほか、保護ブランチ（<code>main</code> など）の上や、ブランチの上にいないときも、断ります。作業用のブランチで実行してください。</p>
 
 <h3 id="dev-sf"><code>sf</code> は成功しているのに、失敗と表示される</h3>
 <p>Salesforce CLI が、公式インストーラー版のときに起こります。npm 版に入れ替えると、直ります（<a href="../guide/install.html#npm">Salesforce CLI は npm 版を使う</a>）。</p>
 
-<h3 id="dev-java">VS Code の Apex 拡張にエラーが出る・<code>sf-refresh.sh</code> が Java の警告を出す</h3>
+<h3 id="dev-java">VS Code の Apex 拡張にエラーが出る・起動のときに Java の警告が出る</h3>
 <p>VS Code の「出力」パネルの「Apex 言語サーバ」に <code>telemetry handler is null</code> と出て、Apex の補完や定義ジャンプが働かないときは、<strong>Java のバージョンが古い</strong>ことが多いです。Apex 拡張（Salesforce Extension Pack）の言語サーバーは、<strong>Java 17 以上</strong>が必要です（拡張 68.6.1 で確認。Java 11 では、起動の途中で失敗します。画面に出るエラーは、本当の原因（<code>UnsupportedClassVersionError</code>）を隠しています）。</p>
-<p><code>sf-refresh.sh</code> は、<code>sf-start.sh</code> が起動のたびに実行するときに、Java のバージョンを確かめ、次のときに警告を表示します（警告だけで、作業は止まりません）。管理者が使う <code>sf-project.sh</code> は、同じ確認を最初の確認（Phase 1）で行い、<strong>足りないと、止まります</strong>（Salesforce の拡張機能が入っていない場合も、同じです。下の「拡張機能がないと止まるとき」）。</p>
+<p><code>sft</code> の起動のときの準備（<code>sft doctor</code>）は、Java のバージョンを確かめ、次のときに警告を表示します（警告だけで、作業は止まりません）。管理者が使う <code>sft project create</code> は、同じ確認を最初の確認（Phase 1）で行い、<strong>足りないと、止まります</strong>（Salesforce の拡張機能が入っていない場合も、同じです。下の「拡張機能がないと止まるとき」）。</p>
 <ul>
   <li>Java が 17 未満（調べる場所は、環境変数 <code>JAVA_HOME</code>、なければ PATH の <code>java</code>。VS Code の設定は、読みません）</li>
   <li>Java が見つからない・バージョンを読み取れない</li>
 </ul>
-<p><strong>見る場所は、<code>JAVA_HOME</code> に一本化しています。</strong>VS Code の Apex 拡張・ターミナル・sf-tools が、同じ Java を見るため、「VS Code は動くのに、sf-refresh だけ警告が出る」というずれが起きません。</p>
+<p><strong>見る場所は、<code>JAVA_HOME</code> に一本化しています。</strong>VS Code の Apex 拡張・ターミナル・sf-tools が、同じ Java を見るため、「VS Code は動くのに、sft だけ警告が出る」というずれが起きません。</p>
 <p><strong>直し方:</strong></p>
 <ol>
-  <li><strong>JDK 17 以上を入れる。</strong>Windows は <code>winget install --id Microsoft.OpenJDK.17</code>（管理者の確認画面が出ます）。管理者権限が使えないときは、<a href="https://learn.microsoft.com/java/openjdk/download">Microsoft Build of OpenJDK のダウンロードページ</a>から、17 の zip を取得し、自分のフォルダ（例: <code>C:Users（ユーザー名）	oolsjdk-17</code>）に展開します。</li>
+  <li><strong>JDK 17 以上を入れる。</strong>Windows は <code>winget install --id Microsoft.OpenJDK.17</code>（管理者の確認画面が出ます）。管理者権限が使えないときは、<a href="https://learn.microsoft.com/java/openjdk/download">Microsoft Build of OpenJDK のダウンロードページ</a>から、17 の zip を取得し、自分のフォルダ（例: <code>C:\Users\（ユーザー名）\tools\jdk-17</code>）に展開します。</li>
   <li><strong>環境変数 <code>JAVA_HOME</code> を、その JDK のフォルダに設定する。</strong>
     <ul>
-      <li><strong>Windows（Git Bash）:</strong> ユーザーの環境変数に設定します（<strong>管理者権限は不要</strong>。システムの Java より優先されます）。
-<pre><code>setx JAVA_HOME 'C:Users（ユーザー名）	oolsjdk-17'</code></pre></li>
+      <li><strong>Windows:</strong> ユーザーの環境変数に設定します（<strong>管理者権限は不要</strong>。システムの Java より優先されます）。
+<pre><code>setx JAVA_HOME 'C:\Users\（ユーザー名）\tools\jdk-17'</code></pre></li>
       <li><strong>macOS:</strong> <code>~/.zshrc</code> に、次の 1 行を書きます。
 <pre><code>export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code></pre></li>
-      <li><strong>Linux:</strong> <code>~/.bashrc</code> などに、<code>export JAVA_HOME=（JDK のフォルダ）</code> を書きます。</li>
     </ul>
   </li>
-  <li><strong>ターミナルと VS Code を、開き直す。</strong>設定は、開き直したものから有効になります。そのあと <code>sf-refresh.sh</code> を実行して、警告が出ないことを確かめます。</li>
+  <li><strong>ターミナルと VS Code を、開き直す。</strong>設定は、開き直したものから有効になります。そのあと <code>sft doctor</code> を <code>force-*</code> の中で実行して、警告が出ないことを確かめます。</li>
 </ol>
-<p><strong>注意:</strong> Windows では、<code>PATH</code> の先頭に、古い Java（システム側）が残っていることがあり、<code>java -version</code> は、古い版のままかもしれません。sf-tools と Apex 拡張は、<code>JAVA_HOME</code> を先に見るので、動作には影響しません。</p>
-<p><strong>以前の案内（VS Code の設定で指定）を使っているとき:</strong> VS Code の設定 <code>salesforcedx-vscode-apex.java.home</code> で Java を指していると、<code>sf-refresh.sh</code> は、その設定を読めないため、システムの Java が古いままなら、警告が出ます。上の方法で <code>JAVA_HOME</code> を設定するのが、いちばん分かりやすい解決です。設定を残したままで、確認だけを省くときは、環境変数 <code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> を設定します。なお、下限のバージョンは、環境変数 <code>SF_TOOLS_JAVA_MIN_MAJOR</code>（既定 17）で変えられます。</p>
-<h4 id="dev-vscode-ext">拡張機能がないと止まるとき（<code>sf-project.sh</code>）</h4>
-<p>管理者が使う <code>sf-project.sh</code> は、最初の確認で、VS Code に Salesforce の拡張機能（Salesforce Extension Pack。ID <code>salesforce.salesforcedx-vscode</code>）が入っているかを確かめ、なければ止まります。案内に出るコマンドで、入れてください（入れたあと、VS Code を開き直します）。自動では入れません。</p>
+<p><strong>注意:</strong> Windows では、<code>PATH</code> の先頭に、古い Java（システム側）が残っていることがあり、<code>java -version</code> は、古い版のままかもしれません。sft と Apex 拡張は、<code>JAVA_HOME</code> を先に見るので、動作には影響しません。</p>
+<p><strong>以前の案内（VS Code の設定で指定）を使っているとき:</strong> VS Code の設定 <code>salesforcedx-vscode-apex.java.home</code> で Java を指していると、<code>sft</code> は、その設定を読めないため、システムの Java が古いままなら、警告が出ます。上の方法で <code>JAVA_HOME</code> を設定するのが、いちばん分かりやすい解決です。設定を残したままで、確認だけを省くときは、環境変数 <code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> を設定します。なお、下限のバージョンは、環境変数 <code>SF_TOOLS_JAVA_MIN_MAJOR</code>（既定 17）で変えられます。</p>
+<h4 id="dev-vscode-ext">拡張機能がないと止まるとき（<code>sft project create</code>）</h4>
+<p>管理者が使う <code>sft project create</code> は、最初の確認で、VS Code に Salesforce の拡張機能（Salesforce Extension Pack。ID <code>salesforce.salesforcedx-vscode</code>）が入っているかを確かめ、なければ止まります。案内に出るコマンドで、入れてください（入れたあと、VS Code を開き直します）。自動では入れません。</p>
 <pre><code>code --install-extension salesforce.salesforcedx-vscode</code></pre>
 <p>別の VS Code（Insiders など）に入れていて、この確認を省くときは、環境変数 <code>SF_TOOLS_SKIP_VSCODE_CHECK=1</code> を設定します。</p>
 
-<h3 id="dev-npm-perm"><code>sf-update-cli.sh</code> が「Salesforce CLI のアップデートに失敗しました」「npm のインストール先に書き込めません」と出る</h3>
-<p>npm の入れ先（<code>npm config get prefix</code>）が、<code>C:\Program Files\nodejs</code> のように、書き込みに管理者権限が要る場所になっています。入れ先を、自分のフォルダに変えると、管理者権限なしで更新できます（最初の 1 回だけ。手順は、<a href="../guide/install.html#npm-prefix">npm の入れ先を、自分のフォルダにする</a>）。</p>
-<p>自動で動いたときの表示は、<code>sf-refresh.log</code> にだけ残るため、気づきにくい失敗です。<code>sf-update-cli.sh</code> を手動で実行すると、画面に出ます。</p>
+<h3 id="dev-npm-perm"><code>sft update-cli</code> が Salesforce CLI を更新できない</h3>
+<p>npm の入れ先（<code>npm config get prefix</code>）が、<code>C:\Program Files\nodejs</code> のように、書き込みに管理者権限が要る場所になっていることがあります。入れ先を、自分のフォルダに変えると、管理者権限なしで更新できます（最初の 1 回だけ。手順は、<a href="../guide/install.html#npm-prefix">npm の入れ先を、自分のフォルダにする</a>）。</p>
 
 <h3 id="dev-npm-node">「npm の最新版は、今の Node では入れられません」と出る</h3>
 <p>失敗ではなく、案内です。npm は Node に付いてきて、最新の npm は、Node が新しくないと入らないことがあります。そのときは、npm は今の版のままにして、更新しません。sf-tools は、npm の最低の版を決めていないので、<strong>そのままでも動きます</strong>。</p>
@@ -279,56 +265,40 @@
 <h3 id="dev-sf-path"><code>sf</code> を入れ直したのに古いまま・プロジェクトの中に <code>%APPDATA%</code> というフォルダができた</h3>
 <p>原因は、2 つあります。</p>
 <ul>
-  <li><strong>古い <code>sf</code> が、先に見つかっている。</strong><code>type -a sf</code> で場所を確かめます。2 行以上出るときは、古い方（<code>C:\Program Files\nodejs</code> や <code>C:\sf</code> など）を消します（<a href="../guide/install.html#npm-switch">入れ替え</a>）。</li>
-  <li><strong><code>npm config set prefix "%APPDATA%\npm"</code> と、書いてしまった。</strong>Git Bash では、<code>%APPDATA%</code> が展開されず、「いま居るフォルダの下の <code>%APPDATA%</code> という名前のフォルダ」に、<code>sf</code> が入ります。入れ先を、実際のパス（<code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code>）で設定し直して、<code>sf</code> を入れ直します。できてしまったフォルダは、プロジェクトの中で、<code>git status</code> に <code>%APPDATA%/</code> と出ます。<strong>コミットしないで</strong>ください。内容を確かめてから、削除します。</li>
+  <li><strong>古い <code>sf</code> が、先に見つかっている。</strong><code>where.exe sf</code>（Mac は <code>which -a sf</code>）で場所を確かめます。自分のフォルダ以外（<code>C:\Program Files\nodejs</code> や <code>C:\sf</code> など）にもあるときは、古い方を消します（<a href="../guide/install.html#npm-switch">入れ替え</a>）。</li>
+  <li><strong>Git Bash で <code>npm config set prefix "%APPDATA%\npm"</code> と書いてしまった。</strong>Git Bash では、<code>%APPDATA%</code> が展開されず、「いま居るフォルダの下の <code>%APPDATA%</code> という名前のフォルダ」に、<code>sf</code> が入ります。入れ先を、実際のパス（<code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code>）で設定し直して、<code>sf</code> を入れ直します。できてしまったフォルダは、プロジェクトの中で、<code>git status</code> に <code>%APPDATA%/</code> と出ます。<strong>コミットしないで</strong>ください。内容を確かめてから、削除します。</li>
 </ul>
 
-<h3 id="dev-log-runtime">デバッグログが「別の環境（wsl）で、デバッグログを取っています」と出る</h3>
-<p>同じプロジェクトを、Windows の Git Bash と WSL の両方から開いたときに出ます。デバッグログ（<code>logs/apex/</code>）は、<strong>同時には 1 つの環境だけ</strong>が扱います（2 つの環境は、おたがいのプロセスが見えないため、混ぜると、取得がぶつかったり、相手の取得を止めたりするからです）。表示された環境（例: wsl）で sf-start が動いているあいだ、ほかの環境では、<code>sf-log.sh status</code> だけが答え、ほかのコマンドは何もしません。AI のコマンドも、sf-start と同じ環境で実行します。</p>
-<p>別の環境に切り替えるときは、次のどれかにします。</p>
-<ul>
-  <li><strong>扱っている環境で、sf-start（ランチャー）を終える。</strong>デバッグログの後始末がされ、すぐに別の環境で始められます。</li>
-  <li>急ぐときは、扱っている環境で <code>bash ~/sf-tools/bin/sf-log.sh stop</code> を実行します。</li>
-  <li>扱っていた環境のウィンドウを × で閉じた・PC が止まったときは、<strong>30 分</strong>待つと、別の環境で始められます（扱っていた環境の「生きている合図」が 30 分途絶えたら、止まったとみなします）。</li>
-</ul>
-<p>「別の環境（不明（古い形の記録））」と出るときは、sf-tools を更新する前から動いていた取得役の記録です。どの環境のものか分からないため、起動から <strong>12 時間</strong>は、動いているものとみなします。待てないときは、<strong>どの環境でも sf-start が動いていないことを確かめてから</strong>、プロジェクトの <code>logs/apex/.collector</code> を消します。sf-tools を更新したら、各環境で sf-start を終えてから起動し直すのが確実です。</p>
-<p>いまの状態は、<code>bash ~/sf-tools/bin/sf-log.sh status</code> で確かめられます（「取得役: 別の環境（wsl）で動作中（最後の合図は N 秒前）」・「取得役の起動待ち」・「状態不明」など）。</p>
+<h3 id="dev-log-runtime">デバッグログが「別の環境で…」と出る</h3>
+<p>デバッグログ（<code>logs/apex/</code>）は、<strong>同時には 1 つの場所だけ</strong>が扱います。以前のシェル版や、WSL など別の環境から同じプロジェクトのログを扱っていると、この表示になります。扱っている側のランチャーを終えてください。ウィンドウを × で閉じた・PC が止まったときは、<strong>30 分</strong>待つと始められます。いまの状態は <code>sft log status</code> で確かめられます。</p>
 
-<h3 id="dev-log-lock"><code>sf-log.sh</code> が、ロックを取れずに止まる</h3>
-<p><code>sf-log.sh</code> は、手元の状態を書き換えるあいだ、<code>logs/apex/</code> の中にロックのフォルダ（<code>.lock</code>・<code>.fetch.lock</code>・<code>.read.lock</code>）を作ります。中の <code>pid</code> ファイルに、持ち主のプロセスの番号・環境・取った時刻を書き、持ち主がいなくなったロックは、自動で片付けます（別の環境のロックは、取った時刻から 10 分たってから）。</p>
-<p><code>pid</code> ファイルがない・中身が読めないロックは、持ち主が分からないため、自動では片付けません。何度やっても止まるときは、<strong>どの環境でも sf-start と <code>sf-log.sh</code> が動いていないことを確かめてから</strong>、表示されたロックのフォルダ（例: <code>logs/apex/.lock</code>）を消します。</p>
+<h3 id="dev-log-lock"><code>sft log</code> が、ロックを取れずに止まる</h3>
+<p><code>sft log</code> は、手元の状態を書き換えるあいだ、<code>logs/apex/</code> の中にロックのフォルダ（<code>.lock</code>・<code>.fetch.lock</code>・<code>.read.lock</code>）を作り、持ち主がいなくなったロックは自動で片付けます。持ち主が分からないロックは、自動では片付けません。何度やっても止まるときは、<strong>どこでもランチャーと <code>sft log</code> が動いていないことを確かめてから</strong>、表示されたロックのフォルダ（例: <code>logs/apex/.lock</code>）を消します。</p>
 
 <h3 id="crlf">CRLF の警告が出る</h3>
 <p>Windows と、ほかの環境の、改行コード（行の終わりの印）の違いを知らせる、Git の警告です。動作には影響しないので、そのままで大丈夫です。</p>
 
 <h2 id="report">直らないとき・不具合を連絡するとき（ログの渡し方）</h2>
-<p>sf-tools は、失敗したことを、<strong>開発者へ自動で知らせたり、送ったりはしません</strong>。あなたのプロジェクトの情報が、勝手に外へ出ないようにするためです。直らないときや、不具合だと思うときは、<strong>ログを、あなたが確かめてから、管理者（または sf-tools の担当者）へ渡して</strong>ください。ログがあれば、担当者が、同じバージョンの sf-tools と近い環境を用意して、同じ失敗を再現して調べられます。</p>
+<p>sf-tools は、失敗したことを、<strong>開発者へ自動で知らせたり、送ったりはしません</strong>。あなたのプロジェクトの情報が、勝手に外へ出ないようにするためです。直らないときや、不具合だと思うときは、<strong>ログを、あなたが確かめてから、管理者（または sf-tools の担当者）へ渡して</strong>ください。ログがあれば、担当者が、同じ版の sf-tools と近い環境を用意して、同じ失敗を再現して調べられます。</p>
 
 <h3 id="report-what">渡すもの</h3>
 <ul>
-  <li><strong>失敗したコマンドの名前と、何をしようとしていたか</strong>（例: 「<code>sf-push.sh</code> で Push しようとして、止まった」）。</li>
+  <li><strong>失敗したコマンドの名前と、何をしようとしていたか</strong>（例: 「<code>sft push</code> で Push しようとして、止まった」）。</li>
   <li><strong>画面に出たメッセージ</strong>（そのまま貼ってください）。</li>
-  <li><strong>そのコマンドのログ</strong>（<code>&lt;コマンド名&gt;.log</code>）。場所は<a href="../reference/structure.html#logs">ログとリポジトリ構成</a>の表にあります。<code>force-*</code> フォルダの中の <code>sf-tools/logs/</code>、または <code>~/sf-tools/logs/</code> の下です。</li>
-  <li>同じフォルダに <code>error.log</code> があれば、それも（<code>run</code> で失敗したコマンドの出力が、まとまっています）。</li>
+  <li><strong>そのコマンドのログ</strong>。<code>force-*</code> フォルダの中の <code>sf-tools/logs/</code> にあります（場所は<a href="../reference/structure.html#logs">ログとリポジトリ構成</a>）。</li>
+  <li><strong>版</strong>（再現に使います）。次を実行して、表示を貼ってください。</li>
 </ul>
-
-<h3 id="report-env">ログの <code>[ENV]</code> の行（再現に使う情報）</h3>
-<p>ログには、再現に必要な<strong>番号だけ</strong>が、<code>[ENV]</code> の行として残ります（パス・ユーザー名・Token は含みません）。</p>
-<table>
-  <thead><tr><th>いつ書かれるか</th><th>書かれること</th></tr></thead>
-  <tbody>
-    <tr><td>コマンドを始めたとき（その実行の始まり。ログを実行のたびに作り直すコマンドでは、ログの先頭。追記するログでは、途中にも入ります）</td><td><code>[ENV] sf-tools 1a2b3c4 (main) | OS msys | bash 5.2.37 | sf-push</code> のように、sf-tools のバージョン（コミットの短い ID とブランチ）・OS・bash の版・コマンド名。sf-tools が Git のコピーでないときは、「不明」。<code>sf-project.sh</code> のように、1 つのログに、途中の手順（Phase）も追記するコマンドでは、最初の 1 行だけです</td></tr>
-    <tr><td>致命的なエラーで止まったとき</td><td><code>[ENV] git 2.56.0 | node v22.1.0 | sf @salesforce/cli/2.50.1</code> のように、git・node・sf の版（<code>sf</code> は、起動せず、インストールされた記録から読みます）。入っていないものは「なし」、見つからないものは「不明」</td></tr>
-  </tbody>
-</table>
-<p>ログが長いときは、全体を渡すのが確実です。重いときは、<code>[ENV]</code> の行（複数あれば、いちばん最後の、失敗した実行のもの）と、失敗した前後だけでも構いません。</p>
-<pre><code>grep '\[ENV\]' sf-tools/logs/sf-push.log        # 環境の行だけを取り出す
-tail -n 200 sf-tools/logs/sf-push.log           # 最後の 200 行（失敗の前後）</code></pre>
+<pre><code>sft --version
+node --version
+git --version
+sf --version</code></pre>
+<p><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code> が失敗したときは、そのログの末尾の <code>[ENV]</code> の行にも版が残ります。</p>
+<p><code>sft --version</code> は、<code>force-*</code> の中で実行すると、プロジェクトが固定した版を表示します。</p>
 
 <h3 id="report-check">渡す前に確かめること</h3>
 <p>ログには、実行したコマンド、フォルダやファイルの名前、組織のユーザー名などが含まれることがあります。<strong>渡す前に、ログを開いて、見せてよい内容かを確かめて</strong>ください。</p>
 <ul>
-  <li>コマンドの行にある Token は、自動で伏せ字（<code>***masked***</code>）になります。ただし、<strong>コマンドの出力は伏せ字になりません</strong>。念のため、<code>ghp_</code>・<code>github_pat_</code>・<code>xoxb-</code>・<code>BEGIN PRIVATE KEY</code>・パスワードのような文字が入っていないかを、検索して確かめます。</li>
+  <li>知っている形の Token・認証 URL は、自動で伏せ字になります。ただし、<strong>知らない形の秘密は伏せられません</strong>。念のため、<code>ghp_</code>・<code>github_pat_</code>・<code>xoxb-</code>・<code>BEGIN PRIVATE KEY</code>・パスワードのような文字が入っていないかを、検索して確かめます。</li>
   <li>入っていたら、その部分を消して（<code>***</code> などに置き換えて）から渡します。もし Token が出てしまっていたら、<a href="secrets.html">Secrets のページ</a>の手順で、その Token を作り直してください。</li>
   <li>見せたくない情報（顧客名など）が入っていたら、その行も消して構いません。消したことを、一言添えてください。</li>
 </ul>

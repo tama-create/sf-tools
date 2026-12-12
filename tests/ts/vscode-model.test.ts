@@ -1,0 +1,191 @@
+// vscode/src/menu-model.ts のテスト（VS Code に依存しない部分: sft menu の出力の読み取り・項目の選び方・端末に打つ命令）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { commands } from "../../src/commands/index.ts";
+import { menuItems } from "../../src/commands/menu.ts";
+import { encodeEvent, parseAnswerLine, questionEvent } from "../../src/core/shared/events.ts";
+import {
+    answerLine,
+    eventsArgs,
+    isSafeName,
+    mcpArgs,
+    PENDING_RELATIVE,
+    PENDING_TTL_MS,
+    parseEventLine,
+    parseMenu,
+    parsePending,
+    parseStatus,
+    pendingText,
+    statusLines,
+    terminalCommand,
+    visibleItems,
+} from "../../vscode/src/menu-model.ts";
+
+const item = (name: string, order: number, group: number) => ({
+    name,
+    label: name.toUpperCase(),
+    description: "d",
+    order,
+    group,
+    readOnly: false,
+});
+
+test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた JSON・項目の欠け", () => {
+    const ok = parseMenu(JSON.stringify({ v: 1, items: [item("check", 1, 0)] }));
+    assert.deepEqual("items" in ok ? ok.items : null, [item("check", 1, 0)]);
+    assert.match(
+        "error" in parseMenu('{"v":2,"items":[]}') ? (parseMenu('{"v":2,"items":[]}') as { error: string }).error : "",
+        /版が違います/,
+    );
+    assert.ok("error" in parseMenu("not json"));
+    assert.ok("error" in parseMenu('{"v":1}'));
+    assert.ok("error" in parseMenu('{"v":1,"items":[{"name":"x"}]}'));
+});
+
+test("画面に出す項目: 組 2 以上は出さない。order の順", () => {
+    const names = visibleItems([item("switch-org", 7, 2), item("push", 4, 1), item("check", 1, 0)]).map((i) => i.name);
+    assert.deepEqual(names, ["check", "push"]);
+});
+
+test('端末に打つ命令: node "<場所>" <名前>。使えない名前・引用符は拒否する', () => {
+    assert.equal(terminalCommand("C:/p/sft.js", "check"), 'node "C:/p/sft.js" check');
+    for (const bad of ["", "Check", "a b", "a;b", "$(x)", "--x", "a/b"])
+        assert.throws(() => terminalCommand("x", bad), /使えない名前/, bad);
+    assert.throws(() => terminalCommand('a"b', "check"), /引用符/);
+    assert.equal(isSafeName("switch-org"), true);
+});
+
+test("本物の表: sft menu の出力を、拡張機能が読める（形がずれていない）", () => {
+    const parsed = parseMenu(JSON.stringify({ v: 1, items: menuItems(commands) }));
+    assert.ok("items" in parsed);
+    assert.deepEqual(
+        visibleItems("items" in parsed ? parsed.items : []).map((i) => i.label),
+        ["Check", "Dryrun", "Deploy", "Push & PR"],
+    );
+});
+
+test("sft status の出力を読んで、表示の行にする: 正しい形・版が違う・ないものは出さない", () => {
+    const ok = parseStatus('{"v":1,"branch":"feature/x","org":"dev1","changes":3,"logState":"on","logWarning":""}');
+    assert.ok("status" in ok);
+    assert.deepEqual("status" in ok ? statusLines(ok.status) : [], [
+        "ブランチ: feature/x",
+        "組織: dev1",
+        "変更: 3 件",
+        "デバッグログ: on",
+    ]);
+    const none = parseStatus('{"v":1,"branch":"","org":"","changes":0}');
+    assert.deepEqual("status" in none ? statusLines(none.status) : [], [
+        "（ブランチの上にいません）",
+        "組織: （接続していません）",
+        "変更: 0 件",
+    ]);
+    assert.ok("error" in parseStatus('{"v":2}'));
+    assert.ok("error" in parseStatus("x"));
+    assert.ok("error" in parseStatus('{"v":1,"branch":1}'));
+});
+
+test("events の行を読む: log・question・result。知らない種類・版違い・壊れた行は null。答えの行は answer か cancel", () => {
+    assert.deepEqual(parseEventLine('{"v":1,"type":"log","level":"INFO","text":"a"}'), {
+        type: "log",
+        level: "INFO",
+        text: "a",
+    });
+    assert.deepEqual(parseEventLine('{"v":1,"type":"result","code":0}'), { type: "result", code: 0 });
+    assert.deepEqual(parseEventLine('{"v":1,"type":"question","id":1,"kind":"key","prompt":"p","choices":["y","n"]}'), {
+        type: "question",
+        id: 1,
+        kind: "key",
+        prompt: "p",
+        choices: ["y", "n"],
+    });
+    for (const bad of [
+        '{"v":2,"type":"log","level":"INFO","text":"a"}',
+        '{"v":1,"type":"progress"}',
+        "x",
+        "[]",
+        '{"v":1,"type":"question","id":1,"kind":"zzz","prompt":"p"}',
+    ])
+        assert.equal(parseEventLine(bad), null, bad);
+    assert.equal(answerLine(2, "y"), '{"type":"answer","id":2,"value":"y"}');
+    assert.equal(answerLine(2), '{"type":"cancel","id":2}');
+    assert.deepEqual(eventsArgs("/p/sft.js", "check"), ["/p/sft.js", "check", "--events"]);
+    assert.throws(() => eventsArgs("/p/sft.js", "a;b"), /使えない名前/);
+});
+
+test("sft 側の出す行を、拡張機能の読み取りが読める（形がずれていない）", () => {
+    assert.deepEqual(parseEventLine(encodeEvent({ v: 1, type: "log", level: "WARNING", text: "x" })), {
+        type: "log",
+        level: "WARNING",
+        text: "x",
+    });
+    const q = parseEventLine(encodeEvent(questionEvent(3, "key", "続けますか？ [Y/N/q]: ")));
+    assert.deepEqual(q, {
+        type: "question",
+        id: 3,
+        kind: "key",
+        prompt: "続けますか？ [Y/N/q]: ",
+        choices: ["y", "n", "q"],
+    });
+    assert.deepEqual(parseEventLine(encodeEvent({ v: 1, type: "result", code: 20 })), { type: "result", code: 20 });
+    // 受ける側（sft）が、拡張機能の答えの行を読める
+    assert.deepEqual(parseAnswerLine(answerLine(3, "y")), { ok: true, answer: { type: "answer", id: 3, value: "y" } });
+    assert.deepEqual(parseAnswerLine(answerLine(3)), { ok: true, answer: { type: "cancel", id: 3 } });
+});
+
+test("MCP サーバーの起動の引数: 固定された sft の場所と mcp。使えない文字は拒否", () => {
+    assert.deepEqual(mcpArgs("/p/sft.js"), ["/p/sft.js", "mcp"]);
+    assert.throws(() => mcpArgs("a\0b"), /使えない文字/);
+});
+
+const NOW = Date.parse("2026-12-11T10:00:00.000Z");
+const pend = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+        v: 1,
+        tool: "sft_deploy",
+        sub: "deploy",
+        question: "deploy.force",
+        at: "2026-12-11T09:55:00.000Z",
+        ...over,
+    });
+
+test("依頼の読み取り: 正しい deploy・push。メッセージの形・サブコマンド・版・時刻・期限を検査する（ファイルは信用しない）", () => {
+    const d = parsePending(pend(), NOW);
+    assert.ok("pending" in d && d.pending.sub === "deploy" && d.pending.question === "deploy.force");
+    const p = parsePending(pend({ tool: "sft_push", sub: "push", message: "修正しました" }), NOW);
+    assert.ok("pending" in p && p.pending.message === "修正しました");
+    const bad: Record<string, unknown>[] = [
+        { v: 2 },
+        { sub: "release" },
+        { tool: "sft_push" },
+        { sub: "push", tool: "sft_push" },
+        { sub: "push", tool: "sft_push", message: "a\nb" },
+        { sub: "push", tool: "sft_push", message: "a".repeat(201) },
+        { message: "deploy にメッセージはない" },
+        { question: "Bad Name" },
+        { at: "壊れた" },
+        { at: "2026-12-11T09:44:00.000Z" },
+        { at: "2026-12-11T11:00:00.000Z" },
+    ];
+    for (const o of bad) assert.ok("ignore" in parsePending(pend(o), NOW), JSON.stringify(o));
+    assert.ok("ignore" in parsePending("壊れた", NOW));
+    assert.ok("ignore" in parsePending("[]", NOW));
+    assert.equal(PENDING_TTL_MS, 15 * 60_000);
+    assert.equal(PENDING_RELATIVE, "sf-tools/logs/mcp-pending.json");
+});
+
+test("通知の文: 何を頼まれたかを全部出す（push はメッセージの全文）。eventsArgs の追加の引数は -m <ファイル> だけ", () => {
+    assert.match(pendingText({ tool: "sft_deploy", sub: "deploy", question: "", at: "x" }), /sft deploy/);
+    assert.match(
+        pendingText({ tool: "sft_push", sub: "push", message: "全文です", question: "", at: "x" }),
+        /「全文です」/,
+    );
+    assert.deepEqual(eventsArgs("/p/sft.js", "push", ["-m", "/tmp/m.txt"]), [
+        "/p/sft.js",
+        "push",
+        "--events",
+        "-m",
+        "/tmp/m.txt",
+    ]);
+    for (const extra of [["-m"], ["--force"], ["-m", "--x"], ["-m", ""], ["-m", "a", "b"], ["-x", "a"]])
+        assert.throws(() => eventsArgs("/p/sft.js", "push", extra), /-m <ファイル>/, JSON.stringify(extra));
+});

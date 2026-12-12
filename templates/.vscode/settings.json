@@ -23,8 +23,6 @@
     "package.json": true,
     "package-lock.json": true,
     "sfdx-project.json": true,
-    "sf-start.sh": true,
-    "sf-switch-org.sh": true,
     "README.md": true
   },
   "search.exclude": {

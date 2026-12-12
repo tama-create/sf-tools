@@ -1,0 +1,271 @@
+/**
+ * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと端末で `sft <名前>` を動かす。
+ *
+ * 【決まり】（doc/design/rebuild-design.md 6.5。作るときの 4 つの決まり）
+ *   1. 開いただけで、プロジェクトのファイルを書き換えない（設定ファイルにも書かない）
+ *   2. 組織・ブランチの表示は、古い保存の情報を使わない（読み直すたびに、今のフォルダから `sft status --json` で読む。確かめている間は「確かめています」だけを出す）
+ *   3. 利用状況を、外へ送らない（テレメトリなし）
+ *   4. 部品を、勝手に入れたり更新したりしない（固定された sft がなければ、知らせるだけ）
+ *   開いたとき・読み直しで動かすのは、読み取りだけの `sft menu --json`・`sft status --json` だけ。ほかの操作は、人がボタンを押したときだけ
+ *
+ * @packageDocumentation
+ */
+import { execFile, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as vscode from "vscode";
+import {
+    answerLine,
+    CHOICE_LABELS,
+    eventsArgs,
+    type MenuItem,
+    mcpArgs,
+    PENDING_RELATIVE,
+    PINNED_SFT,
+    parseEventLine,
+    parseMenu,
+    parsePending,
+    parseStatus,
+    pendingText,
+    statusLines,
+    terminalCommand,
+    visibleItems,
+} from "./menu-model";
+
+type Node = { kind: "item"; item: MenuItem } | { kind: "note"; text: string };
+
+/** 固定された sft の場所（プロジェクトの最初のフォルダの中）。なければ null */
+function pinnedSft(): string | null {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!root) return null;
+    const path = join(root, PINNED_SFT);
+    return existsSync(path) ? path : null;
+}
+
+/** 読み取りだけのサブコマンド（menu・status）を、同期でなく起動して、標準出力を返す（画面を止めない。プロジェクトのフォルダで動かす） */
+function readOnly(sft: string, cwd: string, sub: "menu" | "status"): Promise<string | null> {
+    return new Promise((resolve) => {
+        execFile("node", [sft, sub, "--json"], { cwd, timeout: 15_000 }, (err, stdout) => resolve(err ? null : stdout));
+    });
+}
+
+class MenuProvider implements vscode.TreeDataProvider<Node> {
+    private readonly changed = new vscode.EventEmitter<void>();
+    readonly onDidChangeTreeData = this.changed.event;
+    private nodes: Node[] = [{ kind: "note", text: "確かめています…" }];
+
+    /** 読み直す。確かめている間は、前の値を出さない（古い情報で、組織やブランチを見せない） */
+    async load(): Promise<void> {
+        this.nodes = [{ kind: "note", text: "確かめています…" }];
+        this.changed.fire();
+        const sft = pinnedSft();
+        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        if (sft === null || root === undefined) {
+            this.nodes = [
+                {
+                    kind: "note",
+                    text: "固定された sft が見つかりません（sf-tools/node_modules）。端末で sft を開いて、準備してください",
+                },
+            ];
+            this.changed.fire();
+            return;
+        }
+        const [statusOut, menuOut] = await Promise.all([readOnly(sft, root, "status"), readOnly(sft, root, "menu")]);
+        const nodes: Node[] = [];
+        const status = statusOut === null ? null : parseStatus(statusOut);
+        if (status === null || "error" in status)
+            nodes.push({
+                kind: "note",
+                text: status === null ? "状況を読めません（node と sft の状態を確かめてください）" : status.error,
+            });
+        else for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
+        const menu = menuOut === null ? null : parseMenu(menuOut);
+        if (menu === null || "error" in menu)
+            nodes.push({
+                kind: "note",
+                text: menu === null ? "項目を読めません（node と sft の状態を確かめてください）" : menu.error,
+            });
+        else for (const item of visibleItems(menu.items)) nodes.push({ kind: "item", item });
+        this.nodes = nodes;
+        this.changed.fire();
+    }
+
+    getTreeItem(node: Node): vscode.TreeItem {
+        if (node.kind === "note") {
+            const t = new vscode.TreeItem(node.text);
+            t.iconPath = new vscode.ThemeIcon("info");
+            return t;
+        }
+        const t = new vscode.TreeItem(node.item.label);
+        t.description = node.item.description;
+        t.tooltip = `sft ${node.item.name}`;
+        t.iconPath = new vscode.ThemeIcon("play");
+        t.contextValue = "sftItem";
+        t.command = { command: "sftools.run", title: "実行", arguments: [node.item.name] };
+        return t;
+    }
+
+    getChildren(): Node[] {
+        return this.nodes;
+    }
+}
+
+/**
+ * `sft <名前> --events` を動かし、出力を出力の欄に写し、問いを VS Code の入力画面に写す（設計: doc/design/events-protocol.md）。
+ * 答えは、必ず人が入れる（自動で返さない）。画面を閉じたら cancel（Ctrl+C と同じ）
+ */
+function runWithEvents(
+    sft: string,
+    root: string,
+    name: string,
+    channel: vscode.OutputChannel,
+    extra: readonly string[] = [],
+    onDone?: () => void,
+): void {
+    channel.show(true);
+    channel.appendLine(`--- sft ${name} ---`);
+    const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
+    let buffered = "";
+    let finished = false;
+    // 問いは 1 つずつ（sft は、答えが来るまで次の問いを出さない）
+    const answer = (id: number, value?: string) => child.stdin.write(`${answerLine(id, value)}\n`);
+    const ask = async (q: { id: number; kind: string; prompt: string; choices: string[] }) => {
+        const title = q.prompt.replace(/\s*\[[A-Za-z/]+\]:?\s*$/, "").trim() || q.prompt;
+        if (q.kind === "key" && q.choices.length > 0) {
+            const picked = await vscode.window.showQuickPick(
+                q.choices.map((c) => ({ label: CHOICE_LABELS[c] ?? c, value: c })),
+                { title, placeHolder: title, ignoreFocusOut: true },
+            );
+            answer(q.id, picked?.value);
+        } else {
+            const text = await vscode.window.showInputBox({
+                title,
+                prompt: q.kind === "key" ? "1 文字を入力" : undefined,
+                password: q.kind === "secret",
+                ignoreFocusOut: true,
+            });
+            answer(q.id, text);
+        }
+    };
+    child.stdout.on("data", (chunk: Buffer) => {
+        buffered += chunk.toString("utf8");
+        for (let end = buffered.indexOf("\n"); end >= 0; end = buffered.indexOf("\n")) {
+            const line = buffered.slice(0, end).replace(/\r$/, "");
+            buffered = buffered.slice(end + 1);
+            const ev = parseEventLine(line);
+            if (ev === null) continue; // 知らない種類・形は、無視する（追加に備える）
+            if (ev.type === "log") channel.appendLine(`[${ev.level}] ${ev.text}`);
+            else if (ev.type === "question") void ask(ev);
+            else {
+                finished = true;
+                const message = `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
+                if (ev.code === 0) void vscode.window.showInformationMessage(message);
+                else void vscode.window.showWarningMessage(message);
+            }
+        }
+    });
+    child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
+    child.on("error", (e) => channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`));
+    child.on("close", () => {
+        onDone?.();
+        if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
+    });
+}
+
+/**
+ * AI が MCP で求めた、確認待ちの依頼（sf-tools/logs/mcp-pending.json）を読み、人に通知する（設計: doc/design/d20-human-confirmation.md）。
+ * 読むだけ（ファイルを書き換えない）。人が「画面で実行」を押したときだけ、同じコマンドを `--events` で動かす（自動では動かさない）。
+ * 同じ依頼は、1 回だけ通知する（処理済みの記録は、VS Code の workspaceState）
+ */
+/** この窓の中で、すでに通知を出した依頼（時刻）。重ねて出さない */
+const shownPending = new Set<string>();
+
+async function checkPending(context: vscode.ExtensionContext, channel: vscode.OutputChannel): Promise<void> {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const sft = pinnedSft();
+    if (root === undefined || sft === null) return;
+    let text: string;
+    try {
+        text = readFileSync(join(root, PENDING_RELATIVE), "utf8");
+    } catch {
+        return;
+    }
+    const parsed = parsePending(text, Date.now());
+    if ("ignore" in parsed) return;
+    const request = parsed.pending;
+    // 処理済み（人が「画面で実行」か「無視」を選んだもの）は、再読み込みのあとも出さない。選ばずに通知が消えただけなら、
+    // この窓の中では 1 回だけ（ファイルの変化が重なっても、重ねて出さない）。窓を開き直せば、期限（15 分）まで、もう一度出す
+    if (context.workspaceState.get<string>("sftools.handledPending") === request.at || shownPending.has(request.at))
+        return;
+    shownPending.add(request.at);
+    const choice = await vscode.window.showWarningMessage(pendingText(request), "画面で実行", "無視");
+    if (choice !== undefined) await context.workspaceState.update("sftools.handledPending", request.at);
+    if (choice !== "画面で実行") return;
+    if (request.sub === "push") {
+        // メッセージは、通知に全文を出したものだけを、一時のファイルに書いて渡す
+        const dir = mkdtempSync(join(tmpdir(), "sft-push-"));
+        const file = join(dir, "message.txt");
+        writeFileSync(file, `${request.message ?? ""}\n`, "utf8");
+        runWithEvents(sft, root, "push", channel, ["-m", file], () => rmSync(dir, { recursive: true, force: true }));
+    } else runWithEvents(sft, root, request.sub, channel);
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+    const channel = vscode.window.createOutputChannel("sf-tools");
+    const provider = new MenuProvider();
+    context.subscriptions.push(
+        vscode.window.registerTreeDataProvider("sftools.menu", provider),
+        channel,
+        vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
+        vscode.commands.registerCommand("sftools.runHere", (arg: unknown) => {
+            const sft = pinnedSft();
+            const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            const name = typeof arg === "string" ? arg : (arg as { item?: MenuItem } | undefined)?.item?.name;
+            if (sft === null || root === undefined || typeof name !== "string") return;
+            runWithEvents(sft, root, name, channel);
+        }),
+        vscode.commands.registerCommand("sftools.run", (name: unknown) => {
+            const sft = pinnedSft();
+            if (sft === null || typeof name !== "string") return;
+            // 確認の質問・管理者向けの警告は、sft が端末に出す（拡張機能では省かない）
+            const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
+            terminal.show();
+            terminal.sendText(terminalCommand(sft, name));
+        }),
+    );
+    // AI エージェント（VS Code の Copilot など）から、sft の道具を呼べるようにする（sft mcp。設計: doc/design/mcp-design.md）。
+    // 固定された sft があるときだけ登録する。起動してよいかは、VS Code が利用者に聞く。書き込みの道具は、確認で止まり、答えは AI に渡らない
+    context.subscriptions.push(
+        vscode.lm.registerMcpServerDefinitionProvider("sftools.mcp", {
+            provideMcpServerDefinitions: () => {
+                const sft = pinnedSft();
+                const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+                if (sft === null || root === undefined) return [];
+                const server = new vscode.McpStdioServerDefinition("sf-tools（sft）", "node", mcpArgs(sft), {});
+                server.cwd = root;
+                return [server];
+            },
+        }),
+    );
+    // AI の確認待ちの依頼を見て、人に通知する（ファイルの変化と、開いたとき）
+    const root = vscode.workspace.workspaceFolders?.[0];
+    if (root !== undefined) {
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, PENDING_RELATIVE));
+        context.subscriptions.push(
+            watcher,
+            watcher.onDidCreate(() => void checkPending(context, channel)),
+            watcher.onDidChange(() => void checkPending(context, channel)),
+        );
+        void checkPending(context, channel);
+    }
+    // ウィンドウに戻ったときに、読み直す（別の窓・端末で、ブランチや組織が変わっているため）
+    context.subscriptions.push(
+        vscode.window.onDidChangeWindowState((e) => {
+            if (e.focused) void provider.load();
+        }),
+    );
+    void provider.load();
+}
+
+export function deactivate(): void {}

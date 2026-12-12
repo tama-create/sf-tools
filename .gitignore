@@ -6,3 +6,9 @@ doc/blog-draft-*.md
 # TypeScript 版（作り直し）
 node_modules/
 dist/
+
+typedoc/node_modules/
+typedoc/out/
+vscode/node_modules/
+vscode/out/
+*.vsix

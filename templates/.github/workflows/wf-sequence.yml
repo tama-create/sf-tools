@@ -1,86 +1,58 @@
 # ==============================================================================
-# wf-sequence.yml - Salesforce マージ順序チェック
+# wf-sequence.yml - Salesforce マージ順序チェック（sft 版。doc/design/rebuild-design.md 4.6）
 # ==============================================================================
 # main / staging への PR で、一方通行のリリース（develop → staging → main に、同じコミットのまま上げる。
-# doc/one-way-promotion-design.md）の順序を確かめる。判定の本体は sf-tools の bin/sf-promote-check.sh（--only sequence =
-# R0・R1・R3）。段階の並びは、常に origin/main の sf-tools/config/branches.txt から読む。
-#   - 順序外（R1: PR の先端のコミットに、前の段階のリリースの印（wf-release が付ける commit status）がない）: ジョブ
-#     「順序チェック」を失敗にする（警告だけにはしない。緊急の Hotfix の例外もない。2026-11-26 の決定）
-#   - 環境ブランチ（branches.txt のブランチ）から直接出された PR（R3）: 失敗
-#   - 判断できない（R0: main・branches.txt が読めない・構成の誤り・フォークからの PR など）: 失敗
+# doc/design/one-way-promotion-design.md）の順序を確かめる。判定の本体は sft ci sequence-check（中で sft ci promote-check --only sequence = R0・R1・R3 を呼ぶ）。
+# 段階の並びは、常に origin/main の sf-tools/config/branches.txt から読む。
+#   - 順序外（R1: PR の先端のコミットに、前の段階のリリースの印がない）・環境ブランチからの PR（R3）・判断できない（R0）: ジョブ
+#     「順序チェック」を失敗にする（警告だけにはしない。Hotfix の例外もない）
 #   順序外・環境ブランチのときは、PR の会話欄にコメントを投稿し（同じ PR では、既存のコメントを更新する）、Slack に通知する。
-# Ruleset がない組織（無料プランの非公開リポジトリ）では、失敗してもマージは止まらない。その場合も、wf-release が同じ確認を
-# して、組織へは出さない（最後の守り）。Actions の画面での名前は「[sequence] マージ順序チェック」（最上位の name:）。
+# 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。
+# 対象が空でも、sft の版（sf-tools/package.json・package-lock.json）と .github/workflows/ を変える PR は、順序チェックを
+# 実行する（設計 4.3 の R1。変更の一覧は gh api で読み、読めなければ素通りさせない）。
+# Actions の画面での名前は「[sequence] マージ順序チェック」（最上位の name:）。
 #
 # 【起動の条件】
-#   - pull_request（types の指定なし = opened / synchronize / reopened）で、マージ先が main または staging のとき
-#   - 起動しない場合: develop など、main / staging 以外への PR。PR のタイトル・本文・マージ先の変更（edited）、
-#     マージ・クローズ（closed）、ブランチへの直接の push、コンフリクトのある PR（GitHub がマージ結果を作れないため）。
-#     workflow_dispatch（手動の実行）・schedule はない
+#   - pull_request（opened / synchronize / reopened / edited）で、マージ先が main または staging のとき
+#   - edited は、マージ先を main / staging に変えたときにも確かめるため。タイトル・本文だけの変更でも動く（ジョブの if で絞らない:
+#     スキップされたジョブは必須チェックで成功の扱いになり、失敗した結果が隠れるため）
+#   - 起動しない場合: develop など、main / staging 以外への PR。closed・直接の push・コンフリクトのある PR
 #
 # 【ジョブ】
-#   1. 対象ファイル確認（check-branch）: 順序チェックが必要かを判定し、出力 skip（true / false）を返す。常に実行する
-#   2. 順序チェック（check-promotion-order）: check-branch のあと（needs）。skip が true のときは、スキップされる。
-#      権限: contents: read・pull-requests: write（コメント・PR を読む）・statuses: read（印）・actions: read（印を付けた実行）
-#   ブランチ保護との関係: ジョブ名「対象ファイル確認」「順序チェック」は、sf-project の Phase 9（phases/init/09_repo_rules.sh）が、
-#   Ruleset protect-main / protect-staging（対象: main / staging）に登録する必須チェック 3 つのうちの 2 つ（もう 1 つは
-#   wf-validate.yml の「デプロイ検証」。名前の正本は lib/project.sh の required_status_check_names）。ジョブ名（name:）を変えると、必須チェックが永久に満たされず、
-#   PR をマージできなくなる。
-#     - 必須チェックは、ジョブ名だけで照合される。main / staging への PR では、wf-validate.yml と、このワークフローの
-#       「対象ファイル確認」が、同じ名前のチェックとして 2 つ並ぶ。この場合に、GitHub が、どちらの結果で（または両方で）
-#       判定するかは、未確認
-#     - 順序外・環境ブランチ・判断できない PR: 「順序チェック」が失敗するため、マージできない（Ruleset があるとき）
-#     - スキップされたジョブは、GitHub の仕様で、必須チェックとしては成功として扱われる（対象が空の PR。組織へは何も出ない）
-#     - Ruleset がない場合（作成に失敗した。無料プランの Private リポジトリなど）は、失敗しても、マージは止まらない。
-#       リポジトリの Admin は、Ruleset をバイパスできる（bypass_mode: always）。どちらの場合も、wf-release が組織へは出さない
+#   1. 対象ファイル確認（check-branch）: sft ci sequence-branch。順序チェックが必要かを判定し、出力 skip を返す。常に実行する
+#   2. 順序チェック（check-promotion-order）: check-branch のあと。skip が true のときは、スキップされる
+#   ジョブ名「対象ファイル確認」「順序チェック」は、ブランチ保護の必須チェック（名前の正本は sf-tools の src/core/shared/branches.ts の
+#   requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。スキップされたジョブは、必須チェック
+#   としては成功として扱われる
 #
 # 【処理の流れ】
-#   対象ファイル確認:
-#     1. PR のマージ結果（pull_request の既定のチェックアウト）を取得する
-#     2. origin の main を取得し（git fetch origin main --depth=1。失敗したら、::warning を出し、skip=false で終わる。
-#        順序チェックが、自分で main を取得して、失敗するため）、main の
-#        sf-tools/config/branches.txt から、環境ブランチの一覧を読む（# の行・空行を除く。branches.txt がない・ブランチの行が
-#        ない場合は、環境ブランチなしとして、手順 3 へ進む）。ソースブランチが環境ブランチなら、skip=false で終わる
-#        （環境ブランチには、通常、sf-tools/release/<ブランチ名>/ がなく、手順 3 でスキップされて、素通りになるため）
-#     3. sf-tools/release/<ソースブランチ名>/ の deploy-target.txt・remove-target.txt に、実質的な行（# の行・空行・
-#        [files]・[members] 以外）があるかを確認する。どちらにもなければ skip=true（スキップの旨を表示）、あれば skip=false
+#   対象ファイル確認: 1. PR のマージ結果を取得 2. sft を入れる 3. sft ci sequence-branch
+#     （環境ブランチからの PR は skip=false。対象が空なら skip=true。ただし、版・ワークフローを変える PR は skip=false）
 #   順序チェック:
-#     1. PR の先端のコミット（pull_request.head.sha）を、全履歴（fetch-depth: 0）で force-promote-check に取得する
-#        （名前は force- で始める。sf-tools のコマンドは force-* のフォルダでしか動かない）。sf-tools（公開リポジトリ）を、
-#        Variable SF_TOOLS_BRANCH のブランチ（未設定なら main）で ~/sf-tools に clone する
-#     2. マージ順序を検証する（ステップ「マージ順序を検証」。id: sequence_check）: force-promote-check で
-#        sf-promote-check.sh --pr <PR 番号> --only sequence --json を実行する（GH_TOKEN は自動の GITHUB_TOKEN）。
-#        出力: feature（ソースブランチ）・detail（破った理由。判断できないときはその理由）・env_branch=true（R3 のとき）・
-#        out_of_order（終了コード 0 なら false、R1 を破ったら true）。終了コードが 0 でなければ、::error を出して失敗する
-#     3. （順序外・環境ブランチのとき。前のステップが失敗しても実行する）Slack の chat.postMessage に、通知を送る
-#        （Secret SLACK_BOT_TOKEN・Variable SLACK_CHANNEL_ID）。送信に失敗した（curl の失敗・応答の ok が true でない）ときは、
-#        ::warning を出す（このステップは失敗にしない。応答の JSON は、ランナーの node で読む）
-#     4. （out_of_order が出力されたとき・環境ブランチのとき。前のステップが失敗しても実行する）PR の会話欄にコメントする。
-#        目印（<!-- sf-tools:sequence -->）のある既存のコメントがあれば、更新する。なければ、新しく投稿する。
-#        内容は、環境ブランチ → 「⛔ 環境ブランチからの PR は、許可されていません」、順序外 → 「⛔ 一方通行の決まりにより、
-#        この PR はマージできません」（理由つき）、順序どおり → 「✅ マージ順序は、問題ありません」（ただし、順序どおりで、
-#        既存のコメントがない場合は、何も投稿しない）
+#     1. PR の先端のコミットを、全履歴で force-promote-check に取得  2. sft を入れる（force-promote-check の中の sf-tools に。PR の先端の版）
+#     3. sft ci sequence-check（出力 feature・detail・env_branch・out_of_order。0 でなければ失敗）
+#     4. （順序外・環境ブランチのとき。常に）sft ci slack-sequence（失敗しても、ステップは失敗にしない）
+#     5. （常に）sft ci sequence-comment（目印 <!-- sf-tools:sequence --> のコメントを更新）
 #
 # 【必要な Secrets / Variables】
-#   Secrets（このリポジトリに設定する。sf-project の Phase 7 が登録する）:
-#     SLACK_BOT_TOKEN  : Slack API の Bot Token（順序外・環境ブランチからの PR の通知に使用）
-#   Variables（このリポジトリに設定する。sf-project の Phase 7 が登録する）:
-#     SLACK_CHANNEL_ID : 通知先 Slack チャンネル ID
-#     SF_TOOLS_BRANCH  : clone する sf-tools のブランチ（任意。未設定なら main）
-#   このほか、PR へのコメント・一方通行の確認に、自動の GITHUB_TOKEN を使う（設定不要）
+#   Secrets: SLACK_BOT_TOKEN（任意）  Variables: SLACK_CHANNEL_ID（任意）
+#   自動の GITHUB_TOKEN（permissions: contents: read・pull-requests: write・statuses: read・actions: read）
 #
 # 【補足】
-#   - branches.txt は、PR のマージ結果ではなく、常に origin の main から読む（PR のマージ結果には、含まれない場合があるため）
-#   - run は bash -e で動く（GitHub Actions の既定。pipefail は付かない）
-#   - フォークからの PR: R0 で失敗にする（force-* は組織の非公開リポジトリで、フォークからの PR は想定しない）
-#   - Salesforce の組織には、接続しない（sf も使わない。R2（積み重ね）は wf-validate.yml が確かめる）
+#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: 設計 4.7）
+#   - 一方通行の印（commit status の context・path）の形は、版をまたいで凍結（設計 4.7）。前の段階の別の版の wf-release が付けた印を読む
 # ==============================================================================
 name: "[sequence] マージ順序チェック"
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches:
       - main
       - staging
+
+env:
+  # sft の入口（絶対パス。working-directory を変えるステップからも呼ぶため）
+  SFT: node ${{ github.workspace }}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
 
 jobs:
   check-branch:
@@ -90,46 +62,25 @@ jobs:
       skip: ${{ steps.check.outputs.skip }}
     permissions:
       contents: read
+      pull-requests: read   # 変更するファイルの一覧（版・ワークフローの変更の確認）を読むため
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: sf-tools/package-lock.json
+      - name: 自動化ツール（sft）を入れる
+        run: npm ci --prefix sf-tools --ignore-scripts
       - id: check
         name: デプロイ対象ファイルを確認
         env:
-          # ブランチ名・PR のタイトルなど、利用者が決められる値は、シェルのスクリプトに直接埋め込まず、環境変数で受け取る
+          # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: |
-          HEAD="$HEAD_REF"
-          DEPLOY="sf-tools/release/${HEAD}/deploy-target.txt"
-          REMOVE="sf-tools/release/${HEAD}/remove-target.txt"
-          has_content() {
-            [[ -f "$1" ]] && grep -qvE '^\s*(#|$|\[files\]|\[members\])' "$1"
-          }
-          # 環境ブランチ（branches.txt のブランチ）から直接出された PR は、デプロイ対象がなくても、必ず、順序チェックを行う。
-          #   環境ブランチには、通常、sf-tools/release/<ブランチ名>/ がなく、下の判定でスキップされて、素通りになるため。
-          #   branches.txt は、main から読む（PR のマージ結果には、含まれない場合があるため）
-          # main の取得（git fetch）に失敗したら、環境ブランチかを判定できない。スキップで素通りさせないよう、skip=false で終える
-          #   （このジョブを失敗にはしない。順序チェックが、自分で main を取得して、失敗にするため。このジョブの失敗は、
-          #   同じ名前のチェックが成功しているコミットでは、マージを止められない恐れがある）
-          if ! git fetch origin main --depth=1 -q; then
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::main を取得できませんでした。環境ブランチかを判定できないため、順序チェックを実行します。"
-            exit 0
-          fi
-          # main に branches.txt がない・ブランチの行が 1 つもない場合は、環境ブランチなしとして続ける。
-          #   run は bash -e で動き、pipefail は付かないため、パイプの途中の git show・grep の失敗（該当なし）では止まらない。
-          #   || true は、-eo pipefail で動かしても止まらないための保険（tests/test_wf-sequence.sh は、-eo pipefail で確かめる）
-          ENV_BRANCHES=$(git show FETCH_HEAD:sf-tools/config/branches.txt 2>/dev/null | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' | tr -d '\r' || true)
-          if echo "$ENV_BRANCHES" | grep -qxF -- "$HEAD"; then
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "環境ブランチ（${HEAD}）からの PR のため、デプロイ対象がなくても、順序チェックを実行します。"
-            exit 0
-          fi
-          if ! has_content "$DEPLOY" && ! has_content "$REMOVE"; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "デプロイ対象なし（${DEPLOY} / ${REMOVE} に内容なし）のためスキップします。"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: $SFT ci sequence-branch
 
   check-promotion-order:
     name: 順序チェック
@@ -141,12 +92,9 @@ jobs:
       pull-requests: write   # 順序外・環境ブランチの ⛔ のコメントを、PR の会話欄に投稿するため（PR を読むのにも使う）
       statuses: read         # リリースの印（commit status）を読むため
       actions: read          # 印を付けた wf-release の実行を確かめるため
-
     steps:
-      # --------------------------------------------------------------------------
-      # Step 1: PR の先端のコミット（head.sha）を、全履歴で取得する（一方通行の確認は、この作業ツリーで行う。
-      #   フォルダの名前は force- で始める。sf-tools のコマンドは force-* のフォルダでしか動かない）
-      # --------------------------------------------------------------------------
+      # 一方通行の確認は、PR の先端のコミットを全履歴で取得した作業ツリーで行う
+      #（作業ツリーを分けるためのフォルダ force-promote-check に取得する）
       - name: ソースコードを取得
         uses: actions/checkout@v7
         with:
@@ -154,139 +102,52 @@ jobs:
           path: force-promote-check
           fetch-depth: 0
 
-      - name: 自動化ツール（sf-tools）を取得
-        run: git clone -b ${{ vars.SF_TOOLS_BRANCH || 'main' }} https://github.com/tama-create/sf-tools.git ~/sf-tools
+      # sft は、PR のマージ結果ではなく、先端のコミットの sf-tools/package.json の版を入れる
+      #（sf-tools は、force-promote-check の中。このジョブの SFT も、その中の sf-tools を指す）
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: force-promote-check/sf-tools/package-lock.json
+      - name: 自動化ツール（sft）を入れる
+        run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
 
-      # --------------------------------------------------------------------------
-      # Step 2: マージ順序の検証（sf-promote-check.sh --pr <番号> --only sequence。R0・R1・R3。doc/one-way-promotion-design.md）
-      #   順序外（R1）・環境ブランチ（R3）・判断できない（R0）は、ジョブを失敗にする（警告だけにしない。Hotfix の例外もない）。
-      #   出力: env_branch（R3）・out_of_order（R1。true / false）・feature・detail（破った理由。コメントと Slack に使う）
-      # --------------------------------------------------------------------------
       - name: マージ順序を検証
         id: sequence_check
+        working-directory: force-promote-check
         env:
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # ブランチ名は、シェルのスクリプトに直接埋め込まず、環境変数で受け取る
+          # ブランチ名は、シェルに直接埋め込まず、環境変数で受け取る
           FEATURE_REF: ${{ github.event.pull_request.head.ref }}
-        run: |
-          cd force-promote-check
-          echo "feature=${FEATURE_REF}" >> "$GITHUB_OUTPUT"
-          RC=0
-          OUT=$(bash ~/sf-tools/bin/sf-promote-check.sh --pr "$PR_NUMBER" --only sequence --json) || RC=$?
-          JSON=$(printf '%s\n' "$OUT" | tail -n 1)
-          echo "結果: ${JSON}"
-          # 破った規則と理由を読む（ランナーの node。JSON を読めなければ、空）
-          RULES=$(node -e 'const j=JSON.parse(process.argv[1]); console.log(j.violations.map(v=>v.rule).join(" "))' "$JSON" 2>/dev/null || true)
-          DETAIL=$(node -e 'const j=JSON.parse(process.argv[1]); console.log((j.violations.map(v=>v.detail).join(" ") || j.error || "").replace(/[\r\n]/g," "))' "$JSON" 2>/dev/null || true)
-          echo "detail=${DETAIL}" >> "$GITHUB_OUTPUT"
-          case " $RULES " in *" R3 "*) echo "env_branch=true" >> "$GITHUB_OUTPUT" ;; esac
-          if [ "$RC" -eq 0 ]; then
-            echo "out_of_order=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=順序 OK::前の段階に出した、同じコミットです（または、確かめるものがありません）。"
-            exit 0
-          fi
-          case " $RULES " in *" R1 "*) echo "out_of_order=true" >> "$GITHUB_OUTPUT" ;; esac
-          echo "::error title=一方通行の決まり::${DETAIL:-判断できませんでした（ログを見てください）}"
-          exit 1
+        run: $SFT ci sequence-check
 
-      # --------------------------------------------------------------------------
-      # Step 3: 順序未確認時・環境ブランチからの PR のときの Slack 通知（前のステップが失敗しても実行する。
-      #   送信の失敗は ::warning にし、このステップは失敗にしない）
-      # --------------------------------------------------------------------------
       - name: Slack に順序未確認を通知
         if: always() && (steps.sequence_check.outputs.out_of_order == 'true' || steps.sequence_check.outputs.env_branch == 'true')
         env:
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
           ENV_BRANCH: ${{ steps.sequence_check.outputs.env_branch }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
-          # ブランチ名・PR のタイトルは、シェルのスクリプトに直接埋め込まず、環境変数で受け取る
           FEATURE_RAW: ${{ steps.sequence_check.outputs.feature }}
           DETAIL_RAW: ${{ steps.sequence_check.outputs.detail }}
           PR_TITLE_RAW: ${{ github.event.pull_request.title || '' }}
           PR_NUMBER_RAW: ${{ github.event.pull_request.number || '' }}
           PR_URL_RAW: ${{ github.event.pull_request.html_url || '' }}
           BASE_RAW: ${{ github.event.pull_request.base.ref }}
-        run: |
-          # Slack に送る JSON の文字列として安全にする（" と \ のエスケープ・制御文字の除去・Slack の特殊文字 & < > の置き換え）
-          json_escape() { printf '%s' "$1" | tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
-          FEATURE=$(json_escape "$FEATURE_RAW")
-          DETAIL=$(json_escape "$DETAIL_RAW")
-          PR_TITLE=$(json_escape "$PR_TITLE_RAW")
-          PR_NUMBER=$(json_escape "$PR_NUMBER_RAW")
-          PR_URL=$(json_escape "$PR_URL_RAW")
-          BASE=$(json_escape "$BASE_RAW")
-          DATETIME=$(TZ='Asia/Tokyo' date '+%Y-%m-%d %H:%M:%S JST')
+        run: $SFT ci slack-sequence
 
-          if [ "$ENV_BRANCH" = "true" ]; then
-            MESSAGE=":no_entry: *環境ブランチからの PR は許可されていません*\n• ブランチ \`${FEATURE}\` は、環境ブランチです\n• PR: <${PR_URL}|#${PR_NUMBER} ${PR_TITLE}>\n• 対象: \`${FEATURE}\` → \`${BASE}\`\n• 実行日時: ${DATETIME}\n• この PR は却下し、feature ブランチから作り直してください"
-          else
-            MESSAGE=":no_entry: *一方通行の決まりにより、この PR はマージできません*\n• ${DETAIL}\n• PR: <${PR_URL}|#${PR_NUMBER} ${PR_TITLE}>\n• 対象: \`${FEATURE}\` → \`${BASE}\`\n• 実行日時: ${DATETIME}\n• 前の段階に、同じコミットを出してから、出し直してください"
-          fi
-          CHANNEL=$(json_escape "$SLACK_CHANNEL_ID")   # Variable の値も、JSON の文字列として安全にする
-          PAYLOAD="{\"channel\": \"${CHANNEL}\", \"text\": \"${MESSAGE}\"}"
-
-          # 送信の失敗（curl の失敗・応答の ok が true でない（Token の誤り・Bot がチャンネルにいないなど））は、::warning を出すだけで、
-          #   このステップは失敗にしない。応答の JSON は、Node で読む（ランナーに入っている node を使う）
-          RESPONSE=$(curl -sS -X POST "https://slack.com/api/chat.postMessage" \
-            -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "$PAYLOAD" || true)   # 意図的なエラー無視（下で応答を確かめ、::warning にする）
-          echo "Slack の応答: $RESPONSE"
-          if ! node -e 'process.exit(JSON.parse(process.argv[1]).ok === true ? 0 : 1)' "$RESPONSE" 2>/dev/null; then
-            echo "::warning title=Slack 通知の失敗::Slack への通知が、失敗しました（応答の ok が true ではありません）。Secret SLACK_BOT_TOKEN・Variable SLACK_CHANNEL_ID を確認してください。"
-          fi
-
-      # --------------------------------------------------------------------------
-      # Step 4: 順序外・環境ブランチからの PR の理由（⛔）を、PR の会話欄に投稿する（開発者・レビュアーが、止められた理由を見られるように）
-      #   同じ PR では、既存のコメント（目印: sf-tools:sequence）を更新する（順序どおりになったら「✅」に書き換える）。
-      #   順序どおりで、以前の警告もない場合は、何も投稿しない
-      # --------------------------------------------------------------------------
       - name: 順序の結果を PR に投稿
         if: always() && github.event_name == 'pull_request' && (steps.sequence_check.outputs.out_of_order != '' || steps.sequence_check.outputs.env_branch == 'true')
-        uses: actions/github-script@v9
         env:
-          # ブランチ名などは、JavaScript のソースに直接埋め込まず、環境変数で受け取る
+          SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           ENV_BRANCH: ${{ steps.sequence_check.outputs.env_branch }}
           OUT_OF_ORDER: ${{ steps.sequence_check.outputs.out_of_order }}
           FEATURE: ${{ steps.sequence_check.outputs.feature }}
           DETAIL: ${{ steps.sequence_check.outputs.detail }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        with:
-          script: |
-            const 目印 = '<!-- sf-tools:sequence -->';
-            const 順序外 = process.env.OUT_OF_ORDER === 'true';
-            const 環境ブランチ = process.env.ENV_BRANCH === 'true';
-            const { owner, repo } = context.repo;
-            const issue_number = context.payload.pull_request.number;
-            const コメント一覧 = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const 既存 = コメント一覧.find((c) => c.body && c.body.includes(目印));
-            if (!順序外 && !環境ブランチ && !既存) return;
-            let 本文;
-            if (環境ブランチ) {
-              本文 = [
-                目印,
-                '## ⛔ 環境ブランチからの PR は、許可されていません',
-                '',
-                `\`${process.env.FEATURE}\` は、環境ブランチ（\`branches.txt\` に記載のブランチ）です。\`${process.env.BASE_REF}\` への PR は、feature ブランチから作成してください。`,
-                '',
-                '**この PR は却下し、feature ブランチから作り直してください。**（通常は、`sf-pr.sh` が示す順序で、PR を出します）',
-              ].join('\n');
-            } else if (順序外) {
-              本文 = [
-                目印,
-                '## ⛔ 一方通行の決まりにより、この PR はマージできません',
-                '',
-                process.env.DETAIL,
-                '',
-                `開発物は develop → staging → main の順に、同じコミットのまま上げます（staging で問題が出たら、開発環境で直して develop から出し直します）。`,
-                '**前の段階に、同じコミットを出してから、この PR を出し直してください。**（通常は、`sf-pr.sh` が示す順序で、PR を出します）。この PR をマージしても、組織へのリリース（wf-release）は止まります',
-              ].join('\n');
-            } else {
-              本文 = [目印, '## ✅ マージ順序は、問題ありません', '', '前の段階に出した、同じコミットであることを確認しました。'].join('\n');
-            }
-            if (既存) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: 既存.id, body: 本文 });
-            } else {
-              await github.rest.issues.createComment({ owner, repo, issue_number, body: 本文 });
-            }
+        run: $SFT ci sequence-comment

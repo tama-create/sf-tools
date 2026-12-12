@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "sf-tools の拡張機能を試す（F5）",
+            "type": "extensionHost",
+            "request": "launch",
+            "args": ["--extensionDevelopmentPath=${workspaceFolder}/vscode", "${input:forceProject}"],
+            "outFiles": ["${workspaceFolder}/vscode/out/**/*.js"],
+            "preLaunchTask": "sftools: build"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "forceProject",
+            "type": "promptString",
+            "description": "試す force-* のフォルダの絶対パス（sf-tools/node_modules に固定された sft が入っているもの）"
+        }
+    ]
+}

@@ -14,7 +14,14 @@
   },
   "files": [
     "bin/sft.js",
-    "dist/"
+    "dist/",
+    "lib/apexlog.js",
+    "lib/metasync.js",
+    "lib/typecheck.js",
+    "lib/package.json",
+    "config/",
+    "templates/",
+    "doc/ai-dev-loop.md"
   ],
   "engines": {
     "node": ">=24"
@@ -23,14 +30,19 @@
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check --error-on-warnings",
-    "format": "biome check --write",
+    "format": "prettier --write \"{src,tests,tools,bin,lib,vscode/src}/**/*.{ts,js}\" && biome check --write",
+    "vscode:build": "npm --prefix vscode install --no-audit --no-fund && npm --prefix vscode run build",
+    "docs:api": "npm --prefix typedoc install --no-audit --no-fund && npm --prefix typedoc run build",
+    "format:check": "prettier --check \"{src,tests,tools,bin,lib,vscode/src}/**/*.{ts,js}\"",
     "test": "node --test --test-timeout=120000 \"tests/ts/**/*.test.ts\"",
-    "check": "npm run typecheck && npm run lint && npm run build && npm run test",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "check": "npm run typecheck && npm run format:check && npm run lint && npm run build && npm run test",
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
     "@types/node": "24.19.2",
+    "prettier": "3.10.2",
     "typescript": "7.0.2"
   },
   "publishConfig": {

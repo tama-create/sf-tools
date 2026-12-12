@@ -1,81 +1,36 @@
 # ==============================================================================
-# wf-metasync.yml - Salesforce メタデータ自動同期
+# wf-metasync.yml - Salesforce メタデータ自動同期（sft 版。doc/design/rebuild-design.md 4.6）
 # ==============================================================================
 # main の Salesforce 組織（エイリアス prod）の最新のメタデータを取得し、変更があれば、Git の main ブランチにコミットして push する
 # （Salesforce 組織の内容を正とする）。main の変更は、staging・develop のブランチへは伝播しない（一方通行の原則。
-# doc/one-way-promotion-design.md 3.7。開発のブランチが、sf-push.sh で main を取り込む）。
-# Actions の画面での名前は「[metasync] メタ同期」（最上位の name:）。
+# doc/design/one-way-promotion-design.md 3.7）。Actions の画面での名前は「[metasync] メタ同期」（最上位の name:）。
+# sf-tools は、force-* の sf-tools/package.json の版を npm で入れる。ログインは `sft ci select-org`・`sft ci login`、
+# 同期は `sft metasync`。
 #
 # 【起動の条件】
 #   - schedule: cron "0 0 * * 1-5"（UTC の月〜金 0:00 = 日本時間の月〜金 9:00。毎日 1 回。--full 付き）と、
-#     cron "0 3-10/3 * * 1-5"（UTC の月〜金 3:00・6:00・9:00 = 日本時間の月〜金 12:00・15:00・18:00）。
-#     既定のブランチ（main）にあるこのファイルで動く。GitHub の混雑により、開始が遅れることがある。
-#     --full は、変更の検知（Variable SF_METASYNC_DETECT が shadow・on のとき）が「変更なし」でも、全件取得する指定
-#     （検知できない種類（区分 C）の変更を、毎日 1 回は反映するため）。手動の実行にも付く
-#   - workflow_dispatch（手動の実行。入力なし）。どのブランチで実行しても、main を取得して同期する
-#     （sf-project のセットアップの最後と、sf-project.sh --verify が、gh workflow run で起動する）
-#   - 起動しない場合: PR・push などのイベント（schedule と workflow_dispatch 以外では、動かない）
+#     cron "0 3-10/3 * * 1-5"（日本時間の月〜金 12:00・15:00・18:00）。既定のブランチ（main）にあるこのファイルで動く
+#   - workflow_dispatch（手動の実行。入力なし。--full 付き）。どのブランチで実行しても、main を取得して同期する
+#   - 起動しない場合: PR・push などのイベント
 #
 # 【ジョブ】
-#   1. メタデータ同期（sync）: 条件なしで、常に実行する。同時実行の制御（concurrency。グループ metasync・実行中のものは
-#      取り消さない）で、1 つずつ動く（【補足】参照）
-#   ブランチ保護との関係: 必須チェックではない（PR では動かない）
+#   1. メタデータ同期（sync）: 条件なしで、常に実行する。concurrency（グループ metasync・実行中のものは取り消さない）で、1 つずつ動く。
+#      必須チェックではない（PR では動かない）
 #
 # 【処理の流れ】
-#   （番号は、本体のコメントの Step の番号と同じ）
-#   1. main を、全履歴（fetch-depth: 0）で、Secret PAT_TOKEN を使って取得する（以降の git push も、この PAT で行う）
-#   2. Node.js 22 を入れる
-#   3. Salesforce CLI を入れる（npm install --global @salesforce/cli）。sf のプラグインは入れない
-#      （以前入れていた sfdx-git-delta と Java は、sf-metasync.sh が使わなくなったため、外した。古い雛形のままでも、動く）
-#   4. JWT で main の組織にログインする（sf org login jwt。エイリアス prod・既定の組織に設定）。秘密鍵は、Secret SF_PRIVATE_KEY を
-#      base64 -d で /tmp/server.key に戻し（umask 077）、ステップの終了時に必ず消す
-#   5. コミットのユーザーを github-actions[bot]（github-actions[bot]@users.noreply.github.com）にする
-#   6. sf-tools を、公開リポジトリ https://github.com/tama-create/sf-tools.git から、Variable SF_TOOLS_BRANCH のブランチ
-#      （未設定なら main）で、~/sf-tools に clone する（Token は使わない）
-#   7. sf-metasync.sh を実行する（GitHub Actions 上のため、警告・確認は表示されない）。オプションは、毎日 1 回の cron と
-#      手動の実行のときだけ --full、それ以外はなし。環境変数 SF_METASYNC_DETECT に、Variable SF_METASYNC_DETECT（未設定なら off）を、
-#      環境変数 SF_METASYNC_FINGERPRINT に、Variable SF_METASYNC_FINGERPRINT（未設定なら off）を、SF_METASYNC_SECRET_SCAN に、Variable
-#      SF_METASYNC_SECRET_SCAN（未設定なら shadow）を、SF_METASYNC_EXTRA に、Variable SF_METASYNC_EXTRA（未設定なら off）を渡す。GH_TOKEN（公開・非公開の確認）と Slack の Secret / Variable も渡す。
-#      主な動き（SF_METASYNC_DETECT が off のとき。shadow・on の検知は、sf-metasync.sh の冒頭コメントを参照）:
-#        sf-tools/config/metadata.txt の種類を、組織から一時プロジェクトへ取得する → main の「同期の対象のフォルダ」を、取得した内容と
-#        同じにする（追加・変更・削除。削除には、安全の守りがある）→ 差分があれば「定期更新: Salesforce変更の自動反映 (YYYY-MM-DD)」で
-#        コミットし、git push --no-verify origin main する。変更がなければ、何もせずに成功する。
-#        詳細と終了コード（0: 同期した・変更なし / 1: 中断 / 3: 同期したが、削除の保留がある）は、sf-metasync.sh の冒頭コメントを参照。
-#        終了コード 3 のとき、ジョブは失敗として表示される（追加・変更の同期は済んでいる）
-#   どの手順が失敗しても、以降の手順は行わず、ジョブは失敗する。Slack に通知するのは、sf-metasync.sh が止めたとき（秘密情報の疑い = 終了コード 4、
-#   公開リポジトリ = 終了コード 5）だけ。それ以外の失敗は、通知しない
+#   1. main を、全履歴で、Secret PAT_TOKEN を使って取得する（以降の git push も、この PAT で行う）
+#   2. Node.js 24  3. Salesforce CLI（npm install --global @salesforce/cli）  4. sft（npm ci --prefix sf-tools --ignore-scripts）
+#   5. sft ci select-org（BASE_REF=main → *_PROD）→ sft ci login（エイリアス prod）
+#   6. Git ユーザー情報を設定（github-actions[bot]）
+#   7. sft metasync（--full: 毎日 1 回の cron と、手動の実行。終了コード 3・4・5 は、sft metasync の説明を参照）
 #
 # 【必要な Secrets / Variables】
-#   Secrets（このリポジトリに設定する）:
-#     SF_PRIVATE_KEY       : JWT の秘密鍵（server.key の PEM を、1 行の Base64 にした値。全組織共通。sf-project の Phase 10・
-#                            sf-update-secret.sh が登録する）
-#     SF_CONSUMER_KEY_PROD : main の組織のアプリ（外部クライアントアプリケーション）のコンシューマー鍵
-#                            （sf-project の Phase 10・sf-update-secret.sh・sf-project.sh --reconnect が登録する）
-#     SLACK_BOT_TOKEN      : Slack API の Bot Token（任意。秘密の疑い・公開リポジトリで止めたときの通知に使う。wf-release.yml と同じもの。
-#                            未設定なら、通知せずに WARNING を出す）
-#     PAT_TOKEN            : GitHub の PAT（Classic。repo・workflow の権限。sf-project の Phase 6 が登録する）。
-#                            main・staging への push で、Ruleset protect-main / protect-staging（必須チェック）をバイパスする
-#                            （PAT の持ち主が Admin のとき）ために使う
-#   Variables（このリポジトリに設定する。SF_USERNAME_PROD・SF_INSTANCE_URL_PROD の登録元は、SF_CONSUMER_KEY_PROD と同じ）:
-#     SF_USERNAME_PROD     : main の組織の接続ユーザー名
-#     SF_INSTANCE_URL_PROD : main の組織の接続 URL（https://login.salesforce.com 等）
-#     SF_TOOLS_BRANCH      : clone する sf-tools のブランチ（任意。未設定なら main。Phase 9 は development のときだけ登録する）
-#     SF_METASYNC_DETECT   : 変更の検知のモード（任意。off / shadow / on。未設定なら off = 従来どおり、毎回、全件取得）
-#     SF_METASYNC_FINGERPRINT : 一覧の指紋のモード（任意。off / shadow / on。未設定なら off。shadow は、指紋と実際の変更の食い違いをログに記録する。取得は省かない。
-#                            on は、指紋が「変更なし」なら取得を省く。指紋の対象外の種類（Settings など）だけの変更は、毎日 1 回の --full の回に反映される）
-#     SF_METASYNC_SECRET_SCAN : 秘密情報の検査のモード（任意。off / shadow / on。未設定なら shadow = 検査して WARNING を出すが、止めない。
-#                            on = 疑いがあれば、何もコミット・push せずに止め、Slack に通知する）
-#     SF_METASYNC_EXTRA    : 追加の取得のモード（任意。off / on。未設定なら off。on は、レポート・ダッシュボード・メールテンプレート・StandardValueSet・標準オブジェクト上の
-#                            項目などを、名前を指定して、もう 1 回取る。初回は大量に追加される）
-#     SLACK_CHANNEL_ID     : 通知先 Slack チャンネル ID（任意。wf-release.yml と同じもの）
+#   Secrets: PAT_TOKEN・SF_PRIVATE_KEY・SF_CONSUMER_KEY_PROD・SLACK_BOT_TOKEN（任意）
+#   Variables: SF_USERNAME_PROD・SF_INSTANCE_URL_PROD・SF_METASYNC_DETECT / _FINGERPRINT / _SECRET_SCAN / _EXTRA（任意）・SLACK_CHANNEL_ID（任意）
 #
 # 【補足】
-#   - 同期の push は、pull_request ではないため、wf-release.yml は動かない（組織へのリリースは行わない）
-#   - 同時実行の制御: 定期の実行と、手動の実行が重なっても、並行せず、1 つずつ動く（sf-metasync.sh は、並行して動かせない）。
-#     待機中の実行は、GitHub の仕様で、より新しい実行に置き換えられ、「取り消し」と表示される（新しい実行が、開始の時点の
-#     組織の最新を同期するため、同期の漏れはない）。ローカルの sf-metasync.sh との重なり（グループが別のため、並行して動ける）は、
-#     防げない。main の push が拒まれたとき（ローカルの sf-metasync.sh との重なり）は、ジョブが失敗する（Slack には通知しない）ので、
-#     再実行する
+#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: 設計 4.7）
+#   - 同期の実行中の待機の置き換え: 待機中のものは、より新しい実行に置き換えられるが、新しい実行が、その時点の最新を同期するため、漏れはない
 # ==============================================================================
 name: "[metasync] メタ同期"
 on:
@@ -84,23 +39,21 @@ on:
     - cron: "0 3-10/3 * * 1-5"
   workflow_dispatch:
 
+env:
+  # sft の入口（絶対パス）
+  SFT: node ${{ github.workspace }}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
+
 jobs:
   sync:
     name: メタデータ同期
     runs-on: ubuntu-latest
-    # 同期は、1 つずつ動かす（sf-metasync.sh は、並行して動かせない。定期と手動の実行が重なる場合のため）。
-    #   実行中のものは取り消さない。待機中のものは、GitHub の仕様で、より新しい実行に置き換えられる（取り消される）が、
-    #   新しい実行が、その時点の組織の最新を同期するため、同期の漏れはない
     concurrency:
       group: metasync
       cancel-in-progress: false
     permissions:
       contents: write
-
     steps:
-      # --------------------------------------------------------------------------
-      # Step 1: リポジトリの main ブランチを完全な履歴付きでチェックアウト（PAT_TOKEN を使う。以降の git push も、この PAT で行われる）
-      # --------------------------------------------------------------------------
+      # main を、完全な履歴付きで取得する（PAT_TOKEN を使う。以降の git push も、この PAT で行われる）
       - name: ソースコードを取得
         uses: actions/checkout@v7
         with:
@@ -108,60 +61,39 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.PAT_TOKEN }}
 
-      # --------------------------------------------------------------------------
-      # Step 2: Node.js のセットアップ
-      # --------------------------------------------------------------------------
       - name: Node.js をインストール
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
-          # package.json の packageManager による自動キャッシュは使わない（v5 以降の既定。sf は npm install -g で入れるため不要。利用者の package.json で動きが変わらないようにする）
-          package-manager-cache: false
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: sf-tools/package-lock.json
 
-      # --------------------------------------------------------------------------
-      # Step 3: Salesforce CLI のインストール
-      # --------------------------------------------------------------------------
       - name: Salesforce CLI をインストール
         run: npm install --global @salesforce/cli
 
-      # --------------------------------------------------------------------------
-      # Step 4: main の Salesforce 組織への認証（JWT。sf-metasync.sh が使うエイリアス prod で登録する）
-      # --------------------------------------------------------------------------
-      - name: Salesforce 組織にログイン
-        run: |
-          # 秘密鍵は、本人だけが読める権限で作り、ログインの成否にかかわらず（失敗しても）、必ず消す
-          umask 077
-          trap 'rm -f /tmp/server.key' EXIT
-          echo "${{ secrets.SF_PRIVATE_KEY }}" | base64 -d > /tmp/server.key
-          sf org login jwt \
-            --client-id    "${{ secrets.SF_CONSUMER_KEY_PROD }}" \
-            --jwt-key-file /tmp/server.key \
-            --username     "${{ vars.SF_USERNAME_PROD }}" \
-            --instance-url "${{ vars.SF_INSTANCE_URL_PROD }}" \
-            --set-default \
-            --alias prod
-          rm -f /tmp/server.key
+      - name: 自動化ツール（sft）を入れる
+        run: npm ci --prefix sf-tools --ignore-scripts
 
-      # --------------------------------------------------------------------------
-      # Step 5: Git コミット用ユーザー情報の設定
-      # --------------------------------------------------------------------------
+      - name: 接続先組織を選択（main の組織）
+        env:
+          BASE_REF: main
+          SF_CONSUMER_KEY_PROD: ${{ secrets.SF_CONSUMER_KEY_PROD }}
+          SF_USERNAME_PROD: ${{ vars.SF_USERNAME_PROD }}
+          SF_INSTANCE_URL_PROD: ${{ vars.SF_INSTANCE_URL_PROD }}
+        run: $SFT ci select-org
+
+      # sft metasync が使うエイリアス prod で登録する
+      - name: Salesforce 組織にログイン
+        env:
+          SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
+          ORG_ALIAS: prod
+        run: $SFT ci login
+
       - name: Git ユーザー情報を設定
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      # --------------------------------------------------------------------------
-      # Step 6: sf-tools のクローン（公開リポジトリ。Token なし。Variable SF_TOOLS_BRANCH のブランチ、未設定なら main）
-      # --------------------------------------------------------------------------
-      - name: 自動化ツール（sf-tools）を取得
-        run: |
-          git clone -b ${{ vars.SF_TOOLS_BRANCH || 'main' }} https://github.com/tama-create/sf-tools.git ~/sf-tools
-          chmod +x ~/sf-tools/bin/sf-metasync.sh
-
-      # --------------------------------------------------------------------------
-      # Step 7: メタデータ取得・Git 同期の実行（main へのコミット・push まで。
-      #   GitHub Actions 上のため、警告・確認は表示されない）
-      # --------------------------------------------------------------------------
       - name: メタデータ取得・Git 同期を実行
         env:
           SF_METASYNC_DETECT: ${{ vars.SF_METASYNC_DETECT || 'off' }}
@@ -170,8 +102,8 @@ jobs:
           SF_METASYNC_EXTRA: ${{ vars.SF_METASYNC_EXTRA || 'off' }}
           # リポジトリの公開・非公開の確認（gh api repos/…）に使う。公開、または確認できないときは、取得せずに止める（終了コード 5）
           GH_TOKEN: ${{ github.token }}
-          # 止めたときの Slack 通知（任意。wf-release.yml と同じ Secret / Variable）
+          # 止めたときの Slack 通知（任意）
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
         # --full: 毎日 1 回の cron（0 0 * * 1-5）と、手動の実行では、変更の検知が「変更なし」でも、全件取得する
-        run: ~/sf-tools/bin/sf-metasync.sh ${{ (github.event_name != 'schedule' || github.event.schedule == '0 0 * * 1-5') && '--full' || '' }}
+        run: $SFT metasync ${{ (github.event_name != 'schedule' || github.event.schedule == '0 0 * * 1-5') && '--full' || '' }}

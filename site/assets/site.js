@@ -11,11 +11,11 @@
       { t: "用語集", h: "guide/glossary.html" }
     ]},
     { title: "管理者ガイド（先に行う）", items: [
-      { t: "新規プロジェクトの作成（sf-project）", h: "admin/setup.html" },
+      { t: "新規プロジェクトの作成（sft project create）", h: "admin/setup.html" },
       { t: "構成の変更と診断", h: "admin/maintenance.html" },
       { t: "認証情報（Secrets / Variables）", h: "admin/secrets.html" },
-      { t: "ワークフローの更新（sf-update-workflows）", h: "admin/workflows.html" },
-      { t: "動作の確認（--verify）", h: "admin/verify.html" },
+      { t: "ワークフローの更新（sft project update-workflows）", h: "admin/workflows.html" },
+      { t: "動作の確認（sft project verify）", h: "admin/verify.html" },
       { t: "トラブルシューティング", h: "admin/troubleshooting.html" }
     ]},
     { title: "使い方ガイド（開発者向け。管理者の準備のあと）", items: [

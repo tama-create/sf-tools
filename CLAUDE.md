@@ -1,6 +1,6 @@
 # sf-tools — Claude Code 向けプロジェクトガイド
 
-> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照。**
+> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照**（2026-12-07 に、シェル版を削除して TypeScript 版に一本化した。dev-reference と食い違うときは、コードと本書が正）。
 
 ---
 
@@ -8,42 +8,40 @@
 
 ### 1.1 絶対禁止
 
-- **mm（開発反映）と rr（リリース）は、それぞれの言葉が明示されるまで絶対に実行しないこと。作業完了・テストPASS・確認取得などいかなる状況でも、明示なしにコミット・プッシュ・PR作成・マージを行うことは絶対禁止**
-- **sf-tools の `main` へのマージは「rr」のときだけ。「mm」では `main` に触れない。** `main` へのマージは全ユーザーへの配布と同義（各 `~/sf-tools` の `git pull` で届く）
+- **mm（開発反映）と rr（リリース）は、それぞれの言葉が明示されるまで絶対に実行しないこと。作業完了・テスト PASS・確認取得などいかなる状況でも、明示なしにコミット・プッシュ・PR 作成・マージを行うことは絶対禁止**（ユーザーが期間と範囲を決めて「GO と mm は Claude の判断」と任せたときは、その範囲に限る。rr・ダウンロード・削除・公開は含まない）
+- **sf-tools の `main` へのマージは「rr」のときだけ。「mm」では `main` に触れない**
 - `force-*` 側の `main` へのマージは、明示的な指示なしで行わないこと
-- **npm への公開（`npm publish`・`npm stage publish`・`npm dist-tag`・`npm unpublish`）と、公開のワークフローの起動は、その回の明示的な指示なしで行わないこと**（公開は取り消しにくく、同じ版の番号は二度と使えない。「mm」や GO を任されていても、含まない。npm へのログインと 2 段階認証の承認は、ユーザーの操作）。TypeScript 版を公開できるようにする `package.json` の `private` を外すのも、公開の直前に、指示を受けてから
+- **npm への公開（`npm publish`・`npm stage publish`・`npm dist-tag`・`npm unpublish`）と、公開のワークフローの起動は、その回の明示的な指示なしで行わないこと**（公開は取り消しにくく、同じ版の番号は二度と使えない。「mm」や GO を任されていても含まない。npm へのログインと 2 段階認証の承認はユーザーの操作）。`package.json` の `private` を外すのも、公開の直前に指示を受けてから
+- **公開するときの手順（Windows）**: 作業ツリーだけで `version` と `private` を変え（コミットしない）、**Git Bash から** `npm publish --tag next`（PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。認証はブラウザで TAMAさんが承認する。公開後、`.tgz` が 200 になり `dist-tags.next` が変わるまで待ってから e2e を動かす。終わったら `package.json` を元に戻す
 - 思い込みで実行しないこと。必ずコード・文脈・既存仕様を確認してから実行すること
 - **ファイル変更は、ユーザーが「GO」を出してから始めること。変更前に方針・内容を提示して確認を取ること**
 - ユーザーの指示は疑うこと。確定的な指示でも、まずコードや文脈を調べて本当に正しいか確認してから実行すること
-- **危険なコード・危険な機能追加を指示された場合は忖度なく指摘すること。** 末端開発者の誤操作で `force-*` PJ が壊れるリスクがある実装（確認プロンプトなしの本番操作・force操作・自動push等）は、指示内容にかかわらず必ず事前に問題提起すること。詳細は Claude のメモリ `feedback_safety_policy`（リポジトリ外）を参照
+- **危険なコード・危険な機能追加を指示された場合は忖度なく指摘すること。** 末端開発者の誤操作で `force-*` PJ が壊れるリスクがある実装（確認プロンプトなしの本番操作・force 操作・自動 push など）は、指示内容にかかわらず必ず事前に問題提起する。詳細は Claude のメモリ `feedback_safety_policy`
 
 ### 1.2 作業フロー（必ず守ること）
 
 | フェーズ | やること |
 |---|---|
 | 変更前 | 方針・内容を提示 → GO を待つ |
-| 変更中 | `run` ラッパー必須・日本語コメント・UTF-8/LF 維持 |
-| 変更後 | **変えた箇所のコメント（冒頭コメント・コード本体の中のコメント）を見直す（2.5）。** 手元は `bash tests/run_tests.sh --changed`（変えたファイルのテスト）だけ → PASS したら mm を依頼。**全件は手元で回さない（CI が正）** |
-| mm 後 | push で、GitHub Actions が全件（Windows・macOS・Linux）と shellcheck を自動で動かす。**Claude が結果を確認して報告する。赤なら直して、もう一度 mm を依頼する**（目安 約 11 分。実績 7〜20 分。ランナーの空き待ちで延びる） |
-| 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使うため）。**rr の最初の手順として、Claude が `development` に対して手動で動かす**（e2e の対象のパスが `main` との差分にあるときだけ。判定は `bash tests/e2e/needs-e2e.sh`。1.3.2）。目安: Windows の全部 25〜50 分 → macOS のクライアント側 5〜6 分。**Claude が結果を確認して報告する。手元では動かさない**（同じ 3 つの組織を取り合う。確認の内容は `doc/dev-reference.md` 9.6）。重い変更（リリース・削除の流れ・sf-project）を、rr の前に早めに確かめたいときも、同じ手動の実行を使う。ユーザーに手動の確認を頼むのは、e2e で見えないことだけ |
-| リリース | CI 全緑の報告後に rr を依頼。rr の中で、必要なら e2e を動かし、緑を確認してから、PR・マージに進む（1.3.2） |
+| 変更後 | **変えた箇所のコメント（冒頭コメント・本体のコメント）を見直す（2.3）。** 手元で `npx tsc -p tsconfig.json`・`npm run lint`・`npm test` を通してから mm を依頼する |
+| mm 後 | push で GitHub Actions（`test-ts.yml`。Windows・macOS・Linux）が動く。**Claude が結果を確認して報告する。赤なら直して、もう一度 mm** |
+| 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使う）。rr の最初の手順として、Claude が `development` に対して手動で動かす（対象のパスが `main` との差分にあるときだけ。判定は `node tools/needs-e2e.ts`） |
+| リリース | CI 全緑の報告後に rr を依頼 |
 
-> **mm の前に、`--changed` の PASS は必須。PASS 確認なしの mm 依頼は禁止。全件は、mm 後の CI の結果が正（手元の Windows は遅く、全件は 2 時間以上かかることもある。手元で全件が必要なときだけ、WSL で `run_tests.sh`）。CI が赤のまま、PR・rr を進めない。**
-> **レビュー（`/code-review` など）は、全指摘に「修正した」か「修正しない理由の申告」を行い、レビュアー（独立したエージェントかユーザー）が承認して、はじめて「通った」とする。自分の判断だけで見送って、通ったことにしない（無承認での「レビュー OK」の報告は禁止）。**
-> **rr の前に、CI の全件が緑（`development` の最新のコミットで）が必須。さらに、`main` との差分に **e2e の対象のパス**が含まれるとき（`bash tests/e2e/needs-e2e.sh` の戻り値が 0）は、e2e（Actions の `e2e.yml`）が、その対象のパスを最後に変えたコミット（`bash tests/e2e/needs-e2e.sh --last-change`）以降で成功していることも必須**（成功がなければ、rr の最初の手順として、Claude が動かす。1.3.2）。**対象のパスの定義の正本は `tests/e2e/needs-e2e.sh`**（配布物の `bin/` `lib/` `phases/` `hooks/` `templates/` `config/` と、e2e 自体の `tests/e2e/` `e2e.yml` のうち、リリース・削除に関係しない 6 ファイル `bin/sf-metasync.sh` `bin/sf-update-cli.sh` `lib/metasync.js` `config/metasync-detect.txt` `config/metasync-fingerprint.txt` `config/metasync-extra.txt` と、sf-metasync.sh の部品のフォルダ `phases/metasync` を除いたもの。詳細は `doc/dev-reference.md` 9.3）。戻り値が 1（`tests/`（e2e 以外）`doc/` `.github/workflows/test.yml` や、上の 6 ファイルなどだけの変更）なら、e2e は不要。**e2e は、1 回で、Actions の無料枠（テスト用の組織の月 2,000 分）を約 40 分ぶん使う。mm では動かさず、rr の前の 1 回にする。リリース・削除に関係する変更は、まとめて 1 回の rr にする。** CI が赤のままの rr 依頼・e2e が赤の rr は、進めない（直して、もう一度 mm → rr）。
-> **変更に e2e の確認が足りないときは、e2e のほうを広げる**（手動の検証を、ユーザーに頼まない）。
-> **無言の時間を作らない（止まって見えるのは、サボりとみなす）。** ユーザーの画面には、ツールの中身も裏の処理も見えない。作業の開始時・調査や待ちに入る前に、今していること・待っていること・次にすることを 1〜2 行で書く。30 秒以上の処理は、ターミナルのタブでログの流れを見せ、途中経過をこまめに伝える。判断を求めているときは「指示待ち」とはっきり書き、完了したらすぐ結果を伝える（先に状況を聞かれたら失敗）。
+- **e2e は、無料枠（月 2,000 分）を使うので、コードを凍結したあと、公開する版で 1 回だけ動かす。失敗したら、全部を動かし直さず、失敗した場面だけを `scenario.ts` で確かめる。動かす前に、e2e の部品の検査（実物の雛形・設定を読むもの）を、手元の単体テストで済ませる。Actions の e2e と実機の通しを重ねて動かさない**（方針の詳細: `doc/final-test-plan.md` 2.3）
+- **手元の検査の PASS なしの mm 依頼は禁止。CI が赤のまま、PR・rr を進めない。**
+- **rr の前の条件**: CI が緑（`development` の最新のコミット）。`node tools/needs-e2e.ts` が 0（対象のパスの変更あり）なら、e2e が `node tools/needs-e2e.ts --last-change` の SHA 以降で成功していること。対象のパスの定義の正本は `tools/needs-e2e.ts`。1（文書・単体テストなどだけの変更）なら e2e は不要。変更に e2e の確認が足りないときは、e2e のほうを広げる（手動の検証をユーザーに頼まない）
+- **レビューは、全指摘に「修正した」か「修正しない理由の申告」を行い、レビュアー（独立したエージェントかユーザー）が承認して、はじめて「通った」とする**
+- **無言の時間を作らない（止まって見えるのはサボりとみなす）。** 開始時・調査や待ちに入る前に、今していること・待っていること・次にすることを 1〜2 行で書く。30 秒以上の処理はターミナルのタブでログの流れを見せる。返答の最後に「いま動かしているもの／何も動かしていない」と、次にすること（推奨）を書く。判断を求めているときは「指示待ち」とはっきり書き、完了したらすぐ結果を伝える
 
 ### 1.3 mm / rr 実行手順
 
-> **gh のアカウント**: push・PR・マージは、sf-tools のオーナーの認証で、**自動で**行う（利用者に、切り替えを頼まない）。gh のアクティブなアカウントは、書き換えず、コマンドごとに、トークンを指定する（`GH_TOKEN="$(gh auth token --user <オーナー>)"`、push は `http.extraheader`）。
+> **gh のアカウント**: push・PR・マージは、sf-tools のオーナーの認証で自動で行う（利用者に切り替えを頼まない）。gh のアクティブなアカウントは書き換えず、コマンドごとにトークンを指定する（`GH_TOKEN="$(gh auth token --user <オーナー>)"`、push は `http.extraheader`）。e2e の実機の実行は、テスト用の gh ユーザーのトークンを使う（`doc/stage6-plan.md` 4.1）。
 
 #### 1.3.1 mm（開発反映）
 
-「mm」と明示された場合のみ、以下の手順を一括実行すること。**`main` には触れない。**
-
 ```bash
-git checkout development                 # development ブランチに移動
+git checkout development
 git add <対象ファイル>
 git commit -m "..."
 git push origin development
@@ -51,259 +49,137 @@ git push origin development
 
 #### 1.3.2 rr（リリース）
 
-「rr」と明示された場合のみ、以下の手順を一括実行すること。前提: `development` が mm 済み（未コミットの変更なし）で、CI が全緑であること（1.2）。e2e が必要で、まだ成功していなければ、手順の中で動かす（「rr」の指示に含まれる。約 40 分。待つ間は、ターミナルのタブでログの流れを見せ、途中経過を伝える）。
+前提: `development` が mm 済み（未コミットの変更なし）で CI が全緑。
 
 ```bash
 git checkout development
-git fetch origin                         # origin/development・origin/main が手元より進んでいないか確認
-bash tests/e2e/needs-e2e.sh              # 戻り値 0 = e2e が必要（変わった対象のファイルを表示）/ 1 = 不要（そのまま PR へ）
-# 必要なとき: 成功済みか確認する。`--last-change` の SHA 以降の実行が success なら、動かし直さない（下の注）
-#   last=$(bash tests/e2e/needs-e2e.sh --last-change)
-#   GH_TOKEN="$(gh auth token --user <オーナー>)" gh run list --workflow e2e.yml --branch development --status success --json headSha --jq '.[].headSha'
-#   各 SHA について git merge-base --is-ancestor "$last" <SHA>（戻り値 0 なら、成功済み）
-# 成功済みでなければ、e2e を動かして、完了を待つ（約 40 分。赤なら、ここで中止）
+git fetch origin                                  # origin/development・origin/main が手元より進んでいないか
+node tools/needs-e2e.ts                           # 0 = e2e が必要 / 1 = 不要
+# 必要で、last=$(node tools/needs-e2e.ts --last-change) 以降の成功した実行がなければ:
 GH_TOKEN="$(gh auth token --user <オーナー>)" gh workflow run e2e.yml --ref development
-GH_TOKEN="$(gh auth token --user <オーナー>)" gh run list --workflow e2e.yml --branch development --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId'   # 起動した実行の ID
-GH_TOKEN="$(gh auth token --user <オーナー>)" gh run watch <実行ID> --exit-status
+GH_TOKEN="$(gh auth token --user <オーナー>)" gh run watch <実行ID> --exit-status   # 赤ならここで中止
 gh pr create --base main
-gh pr checks <PR番号> --watch             # PR の CI（必須チェック 11 個）の完了を待つ。Ruleset が、緑になるまで、マージを止める
-gh pr merge <PR番号> --merge             # --delete-branch は付けない
-git checkout development                 # マージ後も development に戻る
-git pull origin main                     # main の最新を取り込む
+gh pr checks <PR番号> --watch                      # 必須チェックの完了を待つ
+gh pr merge <PR番号> --merge                      # --delete-branch は付けない
+git checkout development && git pull origin main
 ```
 
-> 注: e2e の実行は、`--ref` で指定した `development` の先頭のコミットで動く。起動したあとに `development` へ push しても、その実行は、起動時のコミットのまま（対象のパスを変えていなければ、成功は有効）。e2e が赤のときは、PR を作らず、原因を調べて報告する（再実行は、枠を使うため、原因を直してから）。
->
-> **PR の CI が全緑（必須チェックがすべて成功・`mergeStateStatus` が `CLEAN`）になったら、確認を待たず、そのままマージする**（「rr」の指示に含まれる。「マージしますか」と聞かない）。マージ・`development` への復帰・`main` の取り込みまで終えたら、すぐ「rr 完了」と報告する（先に状況を聞かれたら失敗。1.2）。CI が赤・`BLOCKED` のままなら、マージしない。
+- e2e が赤なら PR を作らず、原因を直してから（再実行は枠を使う）
+- PR の CI が全緑（`mergeStateStatus` が `CLEAN`）なら、確認を待たずにマージし、すぐ「rr 完了」と報告する。赤・`BLOCKED` はマージしない
+- `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（2026-12-12 に、シェル版の名前から変更済み）。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
 
 ### 1.4 メモリ・ドキュメント管理
 
-- 「記憶して」と言われた場合は、`memory/` と `CLAUDE.md` の両方に保存すること
-- 「ドキュメントを最新化して」と言われた場合は、リポジトリ内のすべての `*.md` と、文書サイト（`site/`）をアップデートすること
-- `*.md` ファイルには必ず項目番号を付けること（大項目 `1`、中項目 `1.1`、小項目 `1.1.1`。見出しの階層と番号の深さを合わせ、連番にする。`tests/test_docs.sh` が確認する）。HTML の文書サイト `site/` は、見出しの番号を `assets/site.js` が自動で付けるので、**手で書かない**（階層は飛ばさない。`tests/test_site.sh` が確認する）
-- 対話・解説・要約はすべて日本語で行うこと
-- **`CLAUDE.md` を更新したときは、その都度ブラッシュアップすること。** 増築（追記）を繰り返すと重複・番号ズレが生じるため、更新のたびに構成・重複・番号を見直すこと
+- 「記憶して」と言われたら、`memory/` と `CLAUDE.md` の両方に保存する
+- 「ドキュメントを最新化して」と言われたら、リポジトリの `*.md` と文書サイト（`site/`）を更新する
+- `*.md` の見出しには項目番号を付ける（`1`・`1.1`・`1.1.1`。階層と番号の深さを合わせ、連番）。`site/` の HTML の見出しの番号は `assets/site.js` が自動で付けるので手で書かない
+- 対話・解説・要約はすべて日本語
+- `CLAUDE.md` を更新するときは、重複・番号ずれを見直して軽く保つ
 
 ### 1.5 Git worktree を使うとき
 
-- worktree で作業したブランチが `rr` で `main` にマージされたあとは、そのworktreeは役目を終えている。**古いworktreeのファイルを本体の作業ディレクトリへコピー・参照しない**（別のworktree/別マシンでの後続の変更を上書きして消す事故になる）
-- 複数のworktreeやマシンで並行して作業している可能性があるときは、書き込み前に `git fetch` して `origin/development` や `origin/main` が自分の手元より進んでいないか確認する
-- （KonaYufuPJで、古いworktreeの内容を本体へコピーして公開ページの最新更新27コミット分を消しかけた事故が実際に発生している。同じ轍を踏まない）
+- `rr` で `main` にマージされた worktree は役目を終えている。**古い worktree のファイルを本体へコピー・参照しない**
+- 並行して作業している可能性があるときは、書き込み前に `git fetch` して、`origin` が手元より進んでいないか確認する
 
 ### 1.6 ドキュメントの役割分担
 
-| ファイル | 役割 | 方針 |
-|---|---|---|
-| `CLAUDE.md` | AI（Claude）向けのルール・指示 | **極力軽くすること**。重要事項のみ記載し、詳細は dev-reference に逃がす |
-| `doc/dev-reference.md` | AI（Claude）向けの詳細実装リファレンス | 処理フロー・関数仕様・判定ロジックなど実装詳細を書く |
-| `README.md` | 人間向けの入口（概要） | **短く**（概要・最短の使い方・コマンド早見表・文書へのリンク）。詳細は書かず、文書サイトへのリンクにする |
-| `site/`（HTML の文書サイト） | 人間向けの詳細（使い方ガイド・管理者ガイド・リファレンス） | **わかりやすく詳しく書く**。使い方・挙動・設計意図をユーザーが理解できるよう記述する。ページの足し方・テストは `doc/dev-reference.md` 9.8 |
-| `doc/dev-guide.md` | sf-tools の開発者向けの手順書 | 開発・リリースの流れ（mm・rr）と e2e の使い方 |
-| `doc/doc-style.md` | 文書の 3 階層の決まり | コードの冒頭コメント（正本）→ 技術者向け → 一般向け。情報は上から下へだけ流す。書き方は本書に従う |
-| `doc/ai-dev-loop.md` | force-* で開発を手伝う AI 向けの手順書（デバッグログを読みながら直す） | force-* の `CLAUDE.md`・`AGENTS.md`（`templates/` から入る 1 行）が指す。sf-log の動きを変えたら、合わせて直す |
-
-> CLAUDE.md が重くなると Claude のパフォーマンスと回答精度が低下する。ルールや判断基準は簡潔に、詳細は必ず dev-reference に書くこと。
+| ファイル | 役割 |
+|---|---|
+| `CLAUDE.md` | AI 向けのルール・判断基準。**軽く保ち**、詳細は dev-reference へ |
+| `doc/dev-reference.md` | AI 向けの実装の地図と検証の記録 |
+| `README.md` | 人間向けの入口（短く） |
+| `site/` | 人間向けの詳細（使い方・管理者・リファレンス） |
+| `doc/doc-style.md` | 文書の 3 階層の決まり（コードの冒頭コメント → 技術者向け → 一般向け。情報は上から下へ） |
+| `doc/ai-dev-loop.md` | force-* で開発を手伝う AI 向けの手順書 |
+| `doc/design/` | 設計書（作った時点の考え方と理由。実際の仕様の正本は `src/` の冒頭コメント。一方通行・段階の増減・AI 操作・再構築の設計など） |
+| `doc/stage6-plan.md` | TS 版への切り替えの記録と残り |
+| `doc/final-test-plan.md` | 公開前の最終テストの計画（順序・許可が要る手順・macOS の確認） |
 
 ### 1.7 Mac と Windows を切り替えて開発する
 
-sf-tools は、Mac と Windows のどちらでも開発する（2026-11-28 から）。合図の言葉を言われたら、次を行う。
-
 | 合図 | やること |
 |---|---|
-| 「作業開始」 | 現在のブランチと未コミットを確認し、`git fetch`。`development` にいて、追跡しているファイルに未コミットの変更がなく、早送りできるときだけ、`git pull --ff-only origin development`（この合図は、この取り込みの指示を含む）。できないときは、**上書き・退避・破棄をせず**、状況を報告して指示を待つ。最後に、直近の変更と、残っている作業（コミットと `doc/` から分かるもの）を報告する |
-| 「作業終了」 | 未コミット・未プッシュ・`development` の CI の結果を確認し、次の PC への引き継ぎ（済んだこと・残り・注意）を報告する。**mm / rr は、指示がなければ実行しない** |
+| 「作業開始」 | ブランチと未コミットを確認して `git fetch`。`development` で未コミットがなく早送りできるときだけ `git pull --ff-only origin development`（合図はこの取り込みの指示を含む）。できなければ上書き・退避・破棄をせず報告して指示を待つ。直近の変更と残りの作業を報告する |
+| 「作業終了」 | 未コミット・未プッシュ・CI の結果を確認し、引き継ぎ（済み・残り・注意）を報告する。mm / rr は指示がなければ実行しない |
 
-- **引き継ぐ内容は、コミットか `doc/` に残す。** 会話の流れ・Claude のメモリ・未コミットの変更は、もう一方の PC に届かない。会話にしかない引き継ぎがあれば、「作業終了」で知らせて、残すことを提案する
-- **同じ変更を、2 台で同時に進めない。** 区切れない作業は、同じ PC で終える
-- どちらの PC でも、`~/sf-tools` は開発する場所であり、使う場所でもある（**編集中の変更も、その PC の `sf-start.sh` などで使われる**）
-- **Mac では WSL を使わない。** テストは、標準の Bash（3.2）でそのまま動かし、改行の変換（2.2）は不要。ウィンドウを閉じる・PC の再起動など、Windows の実機でしか分からない動きは、Windows で確認する
+- 引き継ぐ内容はコミットか `doc/` に残す（会話・メモリ・未コミットは、もう一方の PC に届かない）。同じ変更を 2 台で同時に進めない
+- force-* の対象は Windows（Git Bash）と macOS（WSL は対象外）
 
 ---
 
-## 2. コーディング規約
+## 2. コーディング規約（TypeScript）
 
-### 2.1 run ラッパー
+### 2.1 構成と境界（`tests/ts/boundary.test.ts` が検査）
 
-コマンド実行には必ず `run` ラッパーを使うこと。
+- `src/commands/`（引数の解釈と部品の組み立て）→ `src/core/`（判断の本体）→ `src/io/`（外との出入り）。`src/ui/` は端末の入力
+- `src/core/` は用途ごとのフォルダに分け、**層の順に、上から下へだけ読む**: `shared/`（共通の部品・基礎: 段階・組織・origin など）＜ `log/`（ログ）＜ `project/`（プロジェクトの作成・状態・管理者向け）＜ `daily/`（毎日のコマンド・metasync・変更セット・一方通行の判定）＜ `ci/`（GitHub Actions の手順）。下の層が上の層を読むと、`boundary.test.ts` が落ちる。`tests/ts/` も同じ分け方（単体テストのうち core に対応するもの）
+- **`src/core/` は `src/core/` の中だけを読み込む。**外部との出入りは `Toolbox` などの引数で受け取る（テストで偽物にする）
+- **`child_process` を読み込むのは `src/io/` だけ。同期の起動（`execSync` など）は使わない**（Ctrl+C やキーの読み取りを止めないため）
+- `fs.cpSync` は使わない（Windows の日本語のパスで黙ってコピーしないことがある）
+- 雛形・本体に `npx sft` を書かない（npm の `sft` は別人のパッケージ）
+- Node 24 が型を取り除いて `.ts` を直接動かせる書き方だけを使う（`erasableSyntaxOnly`: enum・namespace・パラメータプロパティを使わない）。実行時の追加パッケージは増やさない
+- `lib/*.js`（`apexlog.js`・`metasync.js`・`typecheck.js`）は CommonJS の子プロセス用。`lib/package.json` を消さない
 
-**例外（直接実行してよいケース）:**
+### 2.2 基本
 
-| パターン | 理由 |
-|---|---|
-| `command -v cmd` | 存在確認 |
-| `if cmd; then` | 条件チェック |
-| `VAR=$(cmd)` | 変数代入 |
-| `cmd &` | バックグラウンド起動 |
-| `cmd \|\| true` | 意図的エラー無視 |
+- **整形は Prettier が正本**（4 スペース・行幅 120・ダブルクォート。`.prettierrc.json`）。`npm run format:check` が `npm run check` に入る。Biome は lint だけ（整形は止めてある）。VS Code は `.vscode/settings.json` で、保存時に Prettier が動く（拡張 `esbenp.prettier-vscode`）。Prettier が変える書き方（独自の整列・折り返し）は書かない
+- **コミット前の自動整形**: 初回に `npm run hooks:install`（`.githooks/pre-commit`。コミットする `.ts`・`.js` を Prettier で整えて、コミットに含める。一部だけステージしたファイルは止める）
 
-> 例外を使う場合はその行にコメントで理由を記載すること。新規スクリプト作成・変更時は `run` 漏れがないか必ずレビューすること。
+- すべてのテキストは UTF-8 / LF（Windows で新規ファイルを作ったら改行を確認する）
+- **クロスプラットフォーム**: Windows（`.cmd` の起動・パスの区切り・長いパス・EPERM）と macOS / Linux で同じように動くこと。CI の 3 OS が確認する
+- 終了コードは `src/core/shared/exit-codes.ts`（例: 20 = AI 操作の確認待ち）。致命的なエラーのメッセージには、復旧の案内を含めない（2 次災害を防ぐ）
+- **秘密（Token・認証 URL・秘密鍵）は、画面・ログ・例外の文に出さない**（`src/core/shared/mask.ts` を通す）。秘密の入力は `*` 表示（`src/ui/`）
+- 一時ファイル・フォルダは、`finally` で確実に消す（Windows の EPERM は `src/io/temp-dir.ts` の仕組みを使う）
 
-### 2.2 基本規約
+### 2.3 冒頭コメント（仕様の正本）とコメント
 
-- すべてのテキストファイルは UTF-8 / LF で統一すること
-  - **新規ファイル作成後は必ず LF 変換すること**（Write ツールは CRLF を生成するため）
-  - 変換コマンド（Windows。Mac では不要）: `wsl bash -c "sed -i 's/\r//' <file>"`
-- `jq` など追加依存は原則追加しないこと（`awk` / `sed` / `grep` など標準コマンドを使う）。**JSON の読み取り**: GitHub の情報は `gh --jq`、sf CLI の出力などは `json_get`（`lib/common.sh`。Node の標準機能のみ）。シェルの `grep` / `sed` で JSON を読まない
-- **クロスプラットフォーム（Windows の Git Bash・macOS・Linux で、同じように動くこと。絶対条件）**: GNU 固有の書き方を使わない。`sed -i` は使わず `sed_inplace`（`lib/platform.sh`）、`base64 -w 0` は使わず `base64_oneline`、sed の `\x1b` / `\t` は使わず `$'\033'` / `$'\t'` で展開してから渡す（`_strip_ansi`・`_strip_term_codes`）、`date -d` / `readlink -f` / `grep -P` / `stat -c`（`_get_mtime` を使う）・`touch -d`・`timeout` などは避ける。`wc -l` の結果を文字列として使うときは `tr -d ' '` を付ける（BSD は先頭に空白が付く）。CI（`test-macos` / `test-windows`）で、macOS 標準の Bash 3.2・BSD の sed のまま確認する
-- **言語の方針**: 新機能は、基本的にシェルで書く。JSON / XML の処理や、状態・分岐が多い処理など、シェルだけでは重いと判断した場合に限り、
-  Node（標準ライブラリのみ・追加パッケージなし。`sf` が npm 版のため、Node は前提）を、**境界を 1 か所にして**使ってよい。
-  呼び出す側からは、シェルの関数・コマンドとして見えるようにする（テストも、既存の `tests/run_tests.sh` から回す）
-- 致命的エラー時は `die` で即終了すること
-- 一時ファイルは `trap ... EXIT` で確実にクリーンアップすること
-- ログレベルは `INFO` / `SUCCESS` / `WARNING` / `ERROR` / `FATAL` を使い分けること
-  - `FATAL` は `die` が内部で使用する。直接呼び出し不可
-  - **`die` のメッセージに復旧案内を含めないこと**（事実のみ記載。2次災害防止）
-- **Bash 3.2 で動くこと（macOS 標準の `/bin/bash`。追加のインストールなしで動かすため）**。Bash 4 以降の機能は使わない: `local -n`（→ `set_var`）・`declare -A`（→ 配列）・`mapfile` / `readarray`（→ `while read`）・`${x^}` / `${x,,}`（→ `tr`）・`wait -n`・`|&` / `&>>`・`$( )` の中の `case`。`timeout` は使わず `run_with_timeout`（`lib/platform.sh`）。`tests/test_common.sh` の `test_bash32_compat` が検査する。詳細は `doc/dev-reference.md` セクション1 参照
+- **各ファイル先頭の TSDoc の冒頭コメント（`/** ... @packageDocumentation */`）が仕様の正本。**変えたら必ず連動して直す。技術者向け・一般向けの文書は、ここを読んで書く。書式は標準の TSDoc に従い（`doc/doc-style.md` 3 章。`@` は `\@` に退避、export したものには `/** */` の説明を付ける）、`tests/ts/tsdoc.test.ts` が検査する。`npm run docs:api` で、TypeDoc が API リファレンスを作る
+- コードを変えたら、冒頭コメント・変えた関数の説明・近くの「なぜ」のコメントを読み直し、mm 依頼の報告に「コメントの見直し済み」と書く
+- コマンドの定義（`Command` の名前・説明・オプション・終了コード）や `exit-codes.ts` を変えたら、`node tools/docs-gen.ts --update` で生成物（`doc/reference/commands.md` と文書の中の `gen:` の枠）を書き直す（古いとテストが落ちる）。冒頭コメントが変わると文書の印が合わなくなる。`node tools/docs-stamp.ts --check`・`--diff <文書>`・`--update <文書> [<コード>]`（H の書き直しが終わるまで、印は未見直し）
 
-### 2.3 インタラクティブ入力
+### 2.4 安全ガード（管理者向けの操作）
 
-全インタラクティブ入力は `lib/common.sh` が提供する関数（実体は `lib/input.sh`）を使うこと。スクリプト内での独自実装・重複定義は禁止。
-
-| 関数 | 用途 |
-|---|---|
-| `read_key VAR [PROMPT] [VALID]` | 1文字即時選択（Y/N/q・番号など） |
-| `read_input VAR [PROMPT]` | テキスト自由入力（readline 対応） |
-| `press_enter [MSG]` | Enter 待ち（q で中断） |
-| `read_or_quit VAR PROMPT` | テキスト入力（空 Enter 無視・q で中断） |
-| `ask_yn "質問" [名前]` | Y/N/q 確認（q は `die`）。名前は AI 操作の質問の名前（`doc/ai-operation-design.md`） |
-| `need_answer 名前 "質問"` | AI 操作（`SF_TOOLS_AI=1`）の確認待ち（終了コード 20）。入力の関数は `$( )` の中で呼ばない |
-| `read_secret VAR PROMPT` | 秘密情報（Token など）の入力（`*` で表示。値は画面・ログに出さない） |
-
-> `phases/start/launcher.sh`（`sf-start.sh` が開くメニュー）は `common.sh` を source しない standalone 設計のため例外。`read -rsn1` 直書き時は `|| { printf "\n"; exit 0; }` で EOF 対応を必ず付けること。
-
-### 2.4 安全ガード（管理者向け警告）
-
-**管理者向けコマンドには必ず冒頭に赤い警告ボックス + `ask_yn || die` を入れること。新規スクリプト追加・既存スクリプト変更時も同様。**
-
-| ルール | 内容 |
-|---|---|
-| 警告ボックス表示 | `print_admin_warning`（`lib/common.sh`。赤 = `CLR_ERR` の枠）で表示する。`echo` で直書きしない（使い方は `doc/dev-reference.md` 3.4.1） |
-| `ask_yn \|\| die` | N/q で必ず中断すること（`|| die` 必須）。`lib/wizard.sh` の `wizard_confirm`（Enter / Y で進み、N / q は die）も、同等として扱う（sf-project の開始画面）|
-| `check_gh_owner "$OWNER"` | gh 認証ユーザーがリポジトリオーナーと一致するか確認（不一致は `die`。ただしオーナーが組織で、ユーザーがその有効な admin なら通過）|
-| GITHUB_ACTIONS スキップ | `GITHUB_ACTIONS=true` の場合は警告・確認をスキップして自動実行（**例外**: `sf-update-workflows.sh`・`sf-project.sh`（`--add-tier`・`--remove-tier`・`--reconnect` を含む）は省略しない。`sf-test-types.sh` と `sf-project.sh --verify` は、Actions 上では実行を拒否する）|
-| 二重確認の防止 | `SF_DEPLOY_CONFIRMED=1` を export して呼び出し先の確認をスキップ |
-
-**管理者向けコマンド一覧（警告必須）:**
-
-| スクリプト | 状態 |
-|---|---|
-| `sf-project.sh`（`--add-tier`・`--remove-tier`・`--reconnect` の `phases/init/add_tier.sh`・`remove_tier.sh`・`reconnect.sh` を含む） | ✅ 実装済み |
-| `sf-metasync.sh` | ✅ 実装済み |
-| `sf-update-secret.sh` | ✅ 実装済み |
-| `sf-update-workflows.sh` | ✅ 実装済み |
-| `sf-project.sh --verify`（`phases/init/verify.sh`） | ✅ 実装済み（警告ボックス + 実行内容の表示 + `wizard_confirm`（Enter。入力を最小に）。本番を含むときは、文面で明示） |
-| `sf-test-types.sh` | ✅ 実装済み（警告ボックス + `ask_yn \|\| die`（`-y` で省略可）。GitHub Actions 上・予約名のエイリアス・本番は拒否。作成・削除は `SfToolsE2eMin` を含むものだけ（LWC は名前が小文字で始まる決まりのため、`sfToolsE2eMin` の綴りも可）。**この安全ガードを緩めないこと**） |
-
-> **警告は、必ず、確認（`ask_yn || die` / `wizard_confirm`）とセットにする。** 警告を出しただけで、先へ進まない（表示だけで流れると、意味がない）。読み取りのみのモード（`--list` など）も、同じ（`-y` で省略できるようにする）
-> `sf-hook.sh` / `sf-unhook.sh`（手元のフックの入れ替え）・`sf-release.sh`（単独では、まず打たない。確認のみ）・`sf-deploy.sh`（開発者向けのラッパー）は、管理者向けではないため、警告ボックスは不要
-
-### 2.5 冒頭コメント（仕様の正本）
-
-**各シェルスクリプト冒頭のコメントは仕様の正本。スクリプトを変更した場合は冒頭コメントも必ず連動して更新すること。**
-
-全 `sf-*.sh` スクリプトは `--help` / `-h` オプションに対応している。冒頭コメントの第2ブロック（2つ目の `===` 行〜3つ目の `===` 行）がヘルプとして表示される。
-
-**コードを変えたら、コメントも必ず見直す。冒頭コメントだけでなく、コード本体の中のコメントも対象。** 対象は、①冒頭コメント ②変えた関数・ブロックの説明コメント ③変えた行の横のコメントと、近くの「なぜ」の説明。古い説明を残さない（コードと食い違うコメントは、ないより悪い）。mm を依頼する前に、`git diff` の変更箇所とその周りのコメントを読み直して確かめ、依頼の報告に「コメントの見直し済み」と書くこと（検出する仕組みは、冒頭コメントの印だけ。本体のコメントは、見直しの習慣が、唯一の守りになる）。
-
-**冒頭コメントは、文書の 3 階層の最上位**（技術的で正確に書く。書式は `doc/doc-style.md` 3.2）。技術者向け・一般向けの文書（`site/`）は、これを読み取って書く。**コードを変えたら、同じ変更の中で冒頭コメントも直し、mm の前に、見出しの書式（【使い方】【オプション】【処理の流れ】【前提条件】【補足】）と、コードの動きとの一致を確かめること。** CI は文書を自動で書き換えない。冒頭コメントを変えて、対応する文書の印（`doc/doc-stamps.txt`）が合わなくなると、`tests/test_docs_stamps.sh` が失敗する。文書を読み直して直し、`bash tests/docs-stamp.sh --update <文書> [<コード>]` で印を付け直す（冒頭コメントが変わったコードが複数あるときは、1 本ずつ読んで、`<コード>` を付ける）（`--check` で一覧、`--diff <文書>` で変更を見られる）。
+- **管理者向けのコマンドは、冒頭に警告を表示し、確認（Y/N/q）を取ってから進む。警告だけで流さない**。`GITHUB_ACTIONS=true` で省く処理を足すときは慎重に（`project`・`update-workflows`・`test-types` は省かない／Actions では拒否する）
+- 削除・書き込みは、名前の形式とオーナーの一致を確かめたものだけ。**安全ガードを緩めない**（`sft test-types` の `SfToolsE2eMin` の制限、e2e の `isTarget*`）
+- 本番や共有の段階（予約名）への、ローカルからの強制操作は拒否する
 
 ---
 
 ## 3. テスト規約
 
-### 3.1 実行方法
-
 ```bash
-bash tests/run_tests.sh                        # 全テスト実行（手元では通常は不要。mm 後に CI が全件を実行する。手元で必要なとき、Windows は WSL で）
-bash tests/run_tests.sh --shard 2/6            # 全ファイルを 6 組に分けた 2 番目だけ実行（CI の Windows が、6 つのジョブで並列に動かす）
-bash tests/run_tests.sh test_sf-metasync.sh   # 単体実行（端末から 1 本だけ動かすと、確認の入力待ちで止まることがある。末尾に < /dev/null を付ける）
-bash tests/run_tests.sh --changed             # 変更ファイルに対応するテストのみ実行
-bash tests/run_tests.sh --jobs 4 / --serial   # 同時に動かすファイル数（既定: CPU の数。--serial は 1 つずつ）
-bash tests/test_integration.sh                # 結合テスト L1（実 git ＋ fake。run_tests.sh の全件にも含まれる。手元の Windows は約 10 分、CI は 1〜3 分）
-bash tests/e2e/doctor.sh                       # e2e を動かせる環境かの確認（読み取りのみ。新しい環境で、run.sh の前に実行）
-bash tests/e2e/run.sh                          # 実環境の通し検証（通常のテストには含まれない。通常は rr の中で、Actions の e2e.yml を手動で動かす。手元は新しい環境の確認・調査のときだけ: 1.2）
-bash tests/e2e/scenario.sh --list             # 実環境のシナリオ（run.sh が残したリポジトリに、名前で選んで実行。読み取りのみのものから）
+npm test                          # 全テスト（tests/ts。外は偽物）
+node --test tests/ts/<名前>.test.ts
+npm run lint                      # biome（CI は --error-on-warnings）
+npm run format                    # 整形（Prettier。.prettierrc.json が正本）。手で直したあとは VS Code の保存時の整形（Prettier 拡張）でよい
+npx tsc -p tsconfig.json
+node tests/e2e/run.ts             # 実環境の通し検証（通常のテストには含まれない。rr の中は Actions の e2e.yml）
+node tests/e2e/scenario.ts --list # 残したリポジトリに、シナリオを名前で選んで実行
 ```
 
-> **開発中も mm 前も `--changed`、全件は CI が正** が基本ワークフロー。PR（main・development 向け）と development への push で、GitHub Actions（`.github/workflows/test.yml`）が、全件テスト・結合テスト L1・shellcheck を実行する（Windows は 6 つのジョブに分けて並列。所要時間は 1.2）。
-> `tests/e2e/` は実際の GitHub / Salesforce にテスト用のものを作って削除する。**削除の安全ガード（名前の形式・オーナーの一致）を緩めないこと**。詳細は `doc/dev-reference.md` 9.6。
-
-### 3.2 デグレ防止チェックリスト
-
-- **新規 `sf-*.sh` を追加した場合**：対応する `test_sf-*.sh` を作成し、`tests/run_tests.sh` の `TEST_FILES` に追加すること。どれかの文書の基として `doc/doc-stamps.txt` にも足すこと（ないと `tests/test_docs_stamps.sh` が失敗する）
-- **インタラクティブ入力を含むスクリプトのテスト**：`echo "n" |` または `run_script_with_no()` で stdin を供給すること（ブロック防止）
-- **既存ロジックを変更する場合**：変更前後の動作差分をコメントまたはコミットメッセージに明記すること
-- **コマンドのオプションを足す・変える場合**：冒頭コメントの【オプション】も直すこと（`tests/test_cli_args.sh` が、文書に書いたオプションをコードが受け付けるか、不正な引数で止まらないかを全コマンドで確認する）
-- **git 操作を含む新規スクリプトを作成する場合**：`doc/dev-reference.md` 4（スクリプト別処理概要）に実行フローを先に記載してから実装すること
-- **ブラウザ・GUI系コマンドを呼ぶスクリプトを追加した場合**：`test_helper.sh` の `create_mock_browser` にモックを追加すること
-
-> テスト対象一覧・`test_helper.sh` の関数詳細は `doc/dev-reference.md` セクション2 参照
+- 既存のロジックを変えるときは、変更前後の動作の差をコメントかコミットメッセージに書く。新しい機能にはテストを足す
+- 外部の操作は偽物（`tests/ts/fake-toolbox.ts`）で確かめる。実機で分かる欠陥があるので、リリース・削除の流れは e2e でも確かめる
+- `npm pack` の中身は `tests/ts/pack-files.txt` と完全一致させる
+- e2e は実際の GitHub / Salesforce にテスト用のものを作って削除する。**削除の安全ガードを緩めない**
 
 ---
 
 ## 4. プロジェクト概要
 
-Salesforce 開発の環境構築と日々の作業を自動化するシェルスクリプト集。
-`~/sf-tools/` に設置し、各 Salesforce プロジェクト (`force-*` ディレクトリ) から呼び出して使う。
-
-### 4.1 このリポジトリ固有の前提
-
-- `~/sf-tools/` に設置して使う
-- 実行場所は各 Salesforce プロジェクト (`force-*`) 側
-- `sf-hook.sh` は `hooks/pre-commit`・`hooks/pre-push` をコピーする設計
-- husky が設定されている場合は `core.hooksPath` を削除する設計
-- **force-* の対象は Windows（Git Bash）と macOS だけ。WSL は対象外で、sf-tools の開発（テストを速く動かす）に使う**（2026-11-27 の決定。テストが WSL で動くため、コードが WSL で動くことは保つ。WSL 向けの処理を消すかは未決定）
-- **動作環境（Windows の Git Bash・macOS・Linux・WSL）の「検証済み」は、実際に動かした環境だけを書く**（README・文書サイト（`site/guide/install.html`）の表と、`doc/dev-reference.md` 9.7 の記録を、実際の確認と一致させる。未検証は「未検証」と書く。目標は、すべての OS で動くこと）。新しい環境は、`bash tests/e2e/doctor.sh` で確認してから `bash tests/e2e/run.sh`
-- Salesforce CLI（`sf`）は **npm 版が前提**（`check_sf_cli`）。Windows の Git Bash で公式インストーラー版を使うと、成功しても終了コード 1 になるため非対応（`run` は終了コードのみで判定する。詳細は `doc/dev-reference.md` 3.3）
-
-### 4.2 ディレクトリ構成
-
-> コマンド一覧・ディレクトリ構成は、文書サイト（`site/reference/commands.html`・`site/reference/structure.html`）を参照。`README.md` セクション 5 は、早見表。
+Salesforce 開発の環境構築と日々の作業を自動化する CLI `sft`（`@tama-create/sf-tools`）。各 `force-*` が `sf-tools/package.json` で版を固定し、`bin/sft.js` から呼ぶ。GitHub Actions も同じ版を `npm ci` で使う。
 
 | パス | 役割 |
 |---|---|
-| `bin/sf-*.sh` | 各種自動化スクリプト本体 |
-| `lib/` | 共通ライブラリ。`common.sh` が窓口（`log` / `run` / `die` など。`input.sh`・`platform.sh`・`project.sh` を読み込む。`project.sh` は、テーマごとの `identity.sh`・`branches.sh`・`sftools-update.sh`・`admin-clone.sh`・`package-xml.sh` を読み込む）。`org.sh`・`wizard.sh`・`diag.sh`・`verify-common.sh` などは、使うスクリプトが個別に読み込む（`doc/dev-reference.md` 3） |
-| `phases/init/` | sf-project.sh のサブスクリプト（Phase 01〜10・`init-common.sh`・`--add-tier` / `--remove-tier` / `--reconnect` / `--status` / `--verify` の `add_tier.sh` / `remove_tier.sh` / `reconnect.sh` / `status.sh` / `verify.sh`） |
-| `config/changeset-types.txt` | 変更セットで扱える種類の一覧（公式の Metadata Coverage Report。「全種類を対象にする」目標の一覧。`sf-test-types.sh --coverage` で、確認の進み具合を見る） |
-| `config/metadata-capability.txt` | メタデータの種類ごとの「リリース・削除」の可否の表（`sf-test-types.sh` が実機で確認した結果。`sf-check.sh` が読む） |
-| `hooks/` | git フック（`pre-commit`・`pre-push`）の実体。`bin/` のスクリプトを呼ぶだけのラッパー |
-| `templates/` | force-* へ配布する雛形。**force-* にそのまま置くもの（同じ名前・同じ場所）だけを入れる**（Phase 3 が丸ごとコピーするため）。**参照は sf-project（Phase 3・sf-project から実行中の `sf-refresh.sh`）と `sf-update-workflows.sh`（ワークフロー）だけ** |
-| `config/install/` | `sf-refresh.sh` が名前や場所を変えて force-* に置く雛形（`release/` の deploy-target.txt・remove-target.txt と `gitmessage`）。`templates/` に置かない。日常運用で参照してよいのは、`sf-refresh.sh` の `phase_setup_release_dir`（release の雛形）のみ |
-| `tests/` | モックベースの単体テスト一式と、結合テスト L1（`test_integration*.sh`・`tests/integration/`） |
-| `tests/e2e/` | 実環境での `sf-project` の通し検証（自動実行。作ったものは既定で残し、次回の前掃除で削除）。通常のテストには含めない |
-| `site/` | 利用者向けの文書サイト（HTML。GitHub Pages で公開。`doc/dev-reference.md` 9.8） |
-| `doc/` | 設計思想・戦略・開発リファレンス |
+| `bin/sft.js` | 入口（固定された版への引き継ぎも） |
+| `src/` | 本体（`commands/`・`core/`・`io/`・`ui/`） |
+| `lib/*.js` | 子プロセスで動かす部品 |
+| `config/` | 能力表・変更セットの種類・metasync の検知・`install/`（force-* に置く雛形の部品） |
+| `templates/` | force-* にそのまま置く雛形（ワークフロー 4 本・設定。npm が `.gitignore` を包まないため `gitignore.template`） |
+| `tests/ts/` | 単体テスト（偽物） |
+| `tests/e2e/` | 実環境の通し検証（`run.ts`・`scenario.ts`・`ci-*.ts`） |
+| `tools/` | 開発の道具（`needs-e2e.ts`・`docs-stamp.ts`） |
+| `doc/`・`site/` | 設計書・利用者向け文書 |
 
-**サブスクリプトのフォルダ構成ルール:** メインスクリプトからフェーズ単位で呼ばれるサブスクリプト・部品は **`phases/<script名>/`** に配置すること（`lib/` はライブラリ専用）。**`bin/` の `sf-*.sh` は、人が単独で起動するコマンドだけ**（部品の例: `phases/start/launcher.sh`・`phases/hook/`・`phases/log/`。2026-11-28）。
-
-### 4.3 ブランチ運用（sf-tools リポジトリ）
-
-| ブランチ | 用途 |
-|---|---|
-| `development` | 開発ブランチ（通常の作業はここで行う） |
-| `main` | リリースブランチ（`development` → PR → merge でリリース＝全ユーザーへ配布） |
-
-- 作業は `development` ブランチで行い、`main` へは PR 経由でマージする
-- mm = commit → push（`development` まで。`main` には入らない）
-- rr = （必要なら e2e を動かして緑を確認）→ PR 作成 → `main` へマージ（配布）。実施前の確認は 1.2（CI 全緑・e2e の対象のパスの変更があれば e2e の成功）
-- 検証環境 = Variable `SF_TOOLS_BRANCH=development` の force-*（Actions が sf-tools の `development` を使う）。詳細は `doc/dev-reference.md` セクション 9
-- `main` のブランチ保護は、`sf-tools` が公開リポジトリのため設定済み（Ruleset `protect-main`: 削除禁止・強制プッシュ禁止・PR 必須・**必須チェック 11 個（通常の CI。e2e は含めない）**）。直接 push は拒否され、CI が緑でない PR はマージできない。ジョブ名を変えるときは、Ruleset も更新する（`doc/dev-reference.md` 9.5）。上記の運用ルールを守る
-
----
-
-## 5. 詳細リファレンス
-
-詳細な仕様・関数リスト・コマンド集は **`doc/dev-reference.md`** を参照すること。
-
-| セクション | 内容 |
-|---|---|
-| 1. クロスプラットフォーム詳細 | Bash バージョン要件・OS検出ルール・新規スクリプト追加後のチェック |
-| 2. テスト詳細 | テスト対象一覧・CI・結合テスト L1・test_helper.sh 関数 |
-| 3. 共通ライブラリ（`lib/`）詳細 | 全関数・戻り値・ログレベル・安全ガードパターン |
-| 4. スクリプト別処理概要 | 各スクリプトの詳細フロー |
-| 5. ドキュメント連動ルール | 変更時の確認先 |
-| 6. スクリプト依存関係マップ | 呼び出し関係 |
-| 7. デバッグコマンド集 | テスト / Salesforce CLI / Git・GitHub コマンド |
-| 8. force-* ローカル環境 | ディレクトリ構成 |
-| 9. 開発・リリース手順 | 検証環境・検証チェックリスト（rr の前提）・ガードレール（Ruleset・必須チェック: 9.5）・e2e（9.6）・検証済み環境の記録（9.7）・文書サイト（9.8） |
+- 作業は `development`、`main` へは PR 経由（`mm` は `development` まで、`rr` が配布）
+- `main` は Ruleset `protect-main`（削除禁止・強制プッシュ禁止・PR 必須・必須チェック）。**sf-tools は公開リポジトリ**
+- 動作環境の「検証済み」は、実際に動かした環境だけを書く（未検証は「未検証」）

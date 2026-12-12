@@ -1,0 +1,18 @@
+# Prettier は TypeScript・JavaScript（src・tests・tools・bin・lib）だけを整える。
+# 文書・サイト・雛形・設定は対象外（VS Code の保存時の整形で、勝手に書き換わらないようにする）
+node_modules
+dist
+coverage
+*.md
+*.html
+*.yml
+*.yaml
+*.json
+*.txt
+*.css
+site
+doc
+templates
+config
+.claude
+.github

@@ -1,0 +1,31 @@
+/**
+ * sft metasync: main の組織のメタデータを、main ブランチへ同期する（管理者向け。Actions の wf-metasync が毎日呼ぶ）。
+ * 本体は src/core/daily/metasync.ts（計画・反映などの Node の部品は lib/metasync.js）
+ *
+ * @packageDocumentation
+ */
+
+import { runMetasync } from "../core/daily/metasync.ts";
+import type { Command } from "../core/shared/command.ts";
+import { realMetasyncDeps } from "../io/metasync-deps.ts";
+
+/** sft metasync のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
+export const metasyncCommand: Command = {
+    name: "metasync",
+    summary: "組織のメタデータを、main ブランチへ同期する（管理者向け）",
+    options: [
+        { flag: "-n, --dry-run", summary: "計画の表示までで終了する（作業ツリー・コミット・push は行わない）" },
+        { flag: "-y, --yes", summary: "--dry-run のときだけ、続行の確認を省く" },
+        { flag: "--allow-mass-delete", summary: "削除の保留（S3・S4）を解く（手元で実行したときだけ）" },
+        { flag: "--full", summary: "変更の検知が「変更なし」でも、全件取得する" },
+        { flag: "-j, --json", summary: "取得の応答（JSON）の先頭を、ログにも記録する" },
+    ],
+    users: ["actions", "human"],
+    exitCodes: [
+        { code: 3, summary: "同期したが、削除の保留（S2・S3・S4）がある" },
+        { code: 4, summary: "秘密の疑いで止めた（何もコミット・push していない）" },
+        { code: 5, summary: "公開リポジトリ、または公開・非公開を確認できず、取得せずに止めた" },
+    ],
+    questions: [],
+    run: (args, box) => runMetasync(args, box, realMetasyncDeps(box)),
+};

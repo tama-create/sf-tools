@@ -23,6 +23,7 @@
 import type { LogSession } from "../log/log-session.ts";
 import type { LoginUrlPrompts } from "../project/login-url.ts";
 import { chooseLoginUrl } from "../project/login-url.ts";
+import { AI_GUIDE, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** 起動の準備が使う部品（フォルダ名・ログイン先の質問・手元の準備・ランチャー・デバッグログの自動の取り始め） */
@@ -109,23 +110,6 @@ export function writeOrgConfig(box: Toolbox, alias: string): void {
     box.files.makeDir(".sfdx");
     box.files.writeText(".sf/config.json", `${JSON.stringify({ "target-org": alias })}\n`);
     box.files.writeText(".sfdx/sfdx-config.json", `${JSON.stringify({ defaultusername: alias })}\n`);
-}
-
-/** AI 向けの手順書（固定した版と一緒に入る） */
-const AI_GUIDE = "sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md";
-
-function aiGuidanceMissing(box: Toolbox): string[] {
-    const has = (path: string, needle: string) => {
-        try {
-            return box.files.exists(path) && box.files.readText(path).includes(needle);
-        } catch {
-            return false;
-        }
-    };
-    const missing: string[] = [];
-    if (!has("CLAUDE.md", `@${AI_GUIDE}`)) missing.push("CLAUDE.md");
-    if (!has("AGENTS.md", AI_GUIDE)) missing.push("AGENTS.md");
-    return missing;
 }
 
 /** 起動の準備（組織への接続の確認・手元の準備）を行う。終了コードを返す */

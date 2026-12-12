@@ -37,6 +37,7 @@ dist/commands/update-cli.js
 dist/commands/version.js
 dist/core/project/admin-clone.js
 dist/core/shared/ai-answers.js
+dist/core/shared/ai-guide.js
 dist/core/shared/branches.js
 dist/core/daily/check-targets.js
 dist/core/daily/check.js

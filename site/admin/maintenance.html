@@ -177,6 +177,7 @@ sft push                                   # コミットして、PR を出す</
   <li><code>upgrade</code> は、ファイルを書き換えるだけです（コミット・プッシュはしません）。環境ブランチの上では動かず、未コミットの変更があると止まります。公開されていない版には、書き換えません。</li>
   <li>版とワークフローの変更も、ふつうの変更と同じく、<code>develop</code> → <code>staging</code> → <code>main</code> の順に上げます（<a href="workflows.html#one-way">一方通行の決まり</a>）。</li>
   <li>各パソコンでは、次に <code>sft</code> を打ったときに、固定された版を入れるかを聞かれます。</li>
+  <li>プロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> にある「sf-tools の案内」の行が古い形（シェル版のころの、パソコンの中の場所を指すもの）だと、<code>upgrade</code> が警告します。AI が sf-tools の手順書を読めないためです。<code>npm ci</code> のあと、固定した版の中の <code>templates/CLAUDE.md</code>・<code>templates/AGENTS.md</code> の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください（その外に書いたプロジェクト独自の決まりは、そのままです）。<code>upgrade</code> は、これらのファイルを書き換えません。</li>
 </ul>
 
 <h2 id="status">セットアップを診断する（<code>status</code>）</h2>

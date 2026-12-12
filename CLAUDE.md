@@ -12,7 +12,7 @@
 - **sf-tools の `main` へのマージは「rr」のときだけ。「mm」では `main` に触れない**
 - `force-*` 側の `main` へのマージは、明示的な指示なしで行わないこと
 - **npm への公開（`npm publish`・`npm stage publish`・`npm dist-tag`・`npm unpublish`）と、公開のワークフローの起動は、その回の明示的な指示なしで行わないこと**（公開は取り消しにくく、同じ版の番号は二度と使えない。「mm」や GO を任されていても含まない。npm へのログインと 2 段階認証の承認はユーザーの操作）。`package.json` の `private` を外すのも、公開の直前に指示を受けてから
-- **公開するときの手順（Windows）**: 作業ツリーだけで `version` と `private` を変え（コミットしない）、**Git Bash から** `npm publish --tag next`（PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。認証はブラウザで TAMAさんが承認する。公開後、`.tgz` が 200 になり `dist-tags.next` が変わるまで待ってから e2e を動かす。終わったら `package.json` を元に戻す
+- **公開するときの手順の正本は、1.3.3（版のタグ → `publish.yml`）。** 下は、仕組みが使えないときの、手元からの手順（Windows）: 作業ツリーだけで `version` と `private` を変え（コミットしない）、**Git Bash から** `npm publish --tag next`（PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。認証はブラウザで TAMAさんが承認する。公開後、`.tgz` が 200 になり `dist-tags.next` が変わるまで待ってから e2e を動かす。終わったら `package.json` を元に戻す
 - 思い込みで実行しないこと。必ずコード・文脈・既存仕様を確認してから実行すること
 - **ファイル変更は、ユーザーが「GO」を出してから始めること。変更前に方針・内容を提示して確認を取ること**
 - ユーザーの指示は疑うこと。確定的な指示でも、まずコードや文脈を調べて本当に正しいか確認してから実行すること
@@ -67,6 +67,20 @@ git checkout development && git pull origin main
 - e2e が赤なら PR を作らず、原因を直してから（再実行は枠を使う）
 - PR の CI が全緑（`mergeStateStatus` が `CLEAN`）なら、確認を待たずにマージし、すぐ「rr 完了」と報告する。赤・`BLOCKED` はマージしない
 - `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（2026-12-12 に、シェル版の名前から変更済み）。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
+
+#### 1.3.3 公開（npm。`publish.yml`）
+
+rr（`main` へのマージ）では公開されない。**公開は、TAMAさんの指示があった回だけ、版のタグを打って行う**（タグを打つ = 公開のワークフローの起動。1.1）。
+
+```bash
+git fetch origin && git tag v1.4.0 origin/main        # 安定版: rr のマージ済みの main に付ける（試験版 v1.4.0-dev.20 は origin/development でもよい）
+git push origin v1.4.0                                 # push で publish.yml が動く（push は、gh のトークンを指定して行う）
+```
+
+- `publish.yml` は、タグの形（`v<数字>.<数字>.<数字>[-<印>]`）と、コミットの場所（安定版は `main` のコミットだけ。試験版は `main` か `development` のコミット。e2e は rr の前に、`development` の試験版で動かすため）を確かめ、`npm run check` を通してから公開する。版の番号はタグから決める（`package.json` の `version`・`private` は、コミットしない）
+- 印のある版（`v1.4.0-dev.20`）は `next`、印のない版（`v1.4.0`）は `latest` に載せる。**`latest` に載るのは、安定版の正式公開だけ**
+- 認証は、npm の Trusted Publishing（OIDC）。秘密のトークンは持たない。npm 側の設定（パッケージの Settings → Trusted Publisher: 所有者 `tama-create`・リポジトリ `sf-tools`・ワークフロー `publish.yml`・Environment `npm-publish`）と、Environment `npm-publish` の承認者の設定は、TAMAさんが行う（最初の 1 回）
+- 打ったタグは消さない（同じ版の番号は、二度と使えない。公開に失敗したときは、直して、新しい版のタグを打つ）
 
 ### 1.4 メモリ・ドキュメント管理
 

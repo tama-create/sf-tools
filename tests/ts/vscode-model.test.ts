@@ -16,6 +16,8 @@ import {
     parsePending,
     parseStatus,
     pendingText,
+    RELOAD_SKIP_MS,
+    shouldReloadOnFocus,
     statusLines,
     terminalCommand,
     visibleItems,
@@ -188,4 +190,21 @@ test("通知の文: 何を頼まれたかを全部出す（push はメッセー�
     ]);
     for (const extra of [["-m"], ["--force"], ["-m", "--x"], ["-m", ""], ["-m", "a", "b"], ["-x", "a"]])
         assert.throws(() => eventsArgs("/p/sft.js", "push", extra), /-m <ファイル>/, JSON.stringify(extra));
+});
+
+test("窓に戻ったときの読み直し: 前回の成功から間がなければ省く。最中・時計の戻りの扱い", () => {
+    const t = 1_000_000;
+    // まだ読んでいない・前回が失敗（0）: 読み直す
+    assert.equal(shouldReloadOnFocus(t, 0, false), true);
+    // 前回の成功から間がない: 省く（行き来のたびに「確かめています」を出さない）
+    assert.equal(shouldReloadOnFocus(t, t - 1_000, false), false);
+    assert.equal(shouldReloadOnFocus(t, t - (RELOAD_SKIP_MS - 1), false), false);
+    // ちょうど期限・過ぎた: 読み直す
+    assert.equal(shouldReloadOnFocus(t, t - RELOAD_SKIP_MS, false), true);
+    assert.equal(shouldReloadOnFocus(t, t - RELOAD_SKIP_MS * 10, false), true);
+    // 読み直しの最中: 重ねて読まない（終われば最新になる）。未読でも同じ
+    assert.equal(shouldReloadOnFocus(t, 0, true), false);
+    assert.equal(shouldReloadOnFocus(t, t - RELOAD_SKIP_MS * 10, true), false);
+    // 時計が戻っていた（前回の時刻が未来）: 古い値を信じず、読み直す
+    assert.equal(shouldReloadOnFocus(t, t + 5_000, false), true);
 });

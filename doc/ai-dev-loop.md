@@ -105,6 +105,15 @@
 - 反映するメタデータを、ターゲットファイル `sf-tools/release/<ブランチ>/deploy-target.txt`（削除は `remove-target.txt`）に書く。ブランチは `sf-tools/release/branch_name.txt` に書かれている。書き方は `sft check --help` と、文書サイトの「ターゲットファイルの書き方」
 - `sft check` で書き方を確かめ、`sft dryrun -n` で反映できるかを確かめる。失敗したら、表示されたエラーを直して繰り返す
 
+#### 3.2.1 組織から消すとき（削除）
+
+- 消すものは、`remove-target.txt` の `[members]` に、`種類:名前` で書く（例: `ApexClass:HelloWorldTwo`・`ApexClass:HelloWorldTwoTest`）。消す部品の `-meta.xml` は、名前に含まれるので、別に書かない
+- リポジトリのファイル（`force-app/` の `.cls`・`-meta.xml` など）は、消してよい。**消したあとは、`[files]` にパスで書かない**（ファイルがないと、sft がマニフェストを作れない）。名前（`[members]`）で書く
+- 消す部品を、`deploy-target.txt` に残さない（反映と削除の両方にあると、止まる）。前に反映した部品は、`deploy-target.txt` から外し、`remove-target.txt` に移す（外すだけだと、上の段階の検証が止まる）
+- **`package.xml` と `destructiveChanges.xml` は、sft が `sft check`・`sft dryrun`・`sft deploy` のたびに、ターゲットファイルから作り直す。手で書き換えない**（書き換えても、次に消える。「マニフェストを直した」では、何も直っていない）。直すのは、ターゲットファイルだけ
+- 組織にない名前は、自動で外れて WARNING に出る（名前の書き間違いも、ここに出る）。WARNING の一覧に、消したい名前が入っていないかを、必ず見る
+- 反映は、これまでと同じく、`sft dryrun -n` → 人の「はい」→ `sft deploy -n`（2.2）。**人に見せる要点に、消す部品の一覧を入れる**（削除は元に戻せない。項目なら、中のデータも消える）。`sf project deploy` や `sf project delete` を、直接動かさない
+
 ### 3.3 反映して、確かめる操作を、人に頼む
 
 - 反映は、2.2 のとおり、人の「はい」をもらってから、AI が `sft deploy -n` で行う（自分用の組織の内容を上書きする）。人がランチャーの Deploy で行ってもよい

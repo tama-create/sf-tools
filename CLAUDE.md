@@ -66,7 +66,7 @@ git checkout development && git pull origin main
 
 - e2e が赤なら PR を作らず、原因を直してから（再実行は枠を使う）
 - PR の CI が全緑（`mergeStateStatus` が `CLEAN`）なら、確認を待たずにマージし、すぐ「rr 完了」と報告する。赤・`BLOCKED` はマージしない
-- **シェル版を削除したあとの最初の rr の直前に、`main` の Ruleset `protect-main` の必須チェックを、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）` に変える**（今の必須チェックはシェル版の名前で、そのままでは PR が通らない）。GitHub の設定の変更なので、変える前にユーザーに確認する
+- `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（2026-12-12 に、シェル版の名前から変更済み）。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
 
 ### 1.4 メモリ・ドキュメント管理
 

@@ -13,6 +13,7 @@
 | そのあとの変更（`status`・`menu`・`mcp`・`--events`・D20・core のフォルダ移動・コードレビューの修正・TSDoc 化・R4） | **済み**（Actions の e2e が、Windows・macOS とも成功。試しの版 `1.4.0-dev.18`・タグ `next`・コミット 76f6c0f。2026-12-11） | e2e `e2e.yml` の run 48790512711 |
 | VS Code 拡張機能（Windows・VS Code の 1 つの版） | 済み（手動） | `doc/design/vscode-extension-plan.md` |
 | MCP（Claude Code・VS Code の Copilot） | 済み（Windows。手動） | `doc/design/mcp-design.md` |
+| `sft_push` の確認待ち（SEC-1 の修正後。Copilot → 通知 →「画面で実行」） | **済み**（Windows。2026-12-12）。呼んだだけでは push されず、「画面で実行」で `-m` のファイルのメッセージが渡って commit・push まで通った（PR は出していない） | 本書 6 章 |
 | macOS（`sft` の本体・拡張機能・MCP・e2e） | **未確認**（CI の単体テストだけ） | — |
 | `main` の Ruleset の必須チェック名 | **未変更**（シェル版の名前のまま） | `CLAUDE.md` 1.3.2 |
 

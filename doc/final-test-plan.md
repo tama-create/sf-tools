@@ -8,7 +8,7 @@
 
 | 項目 | 状態 | 根拠 |
 |---|---|---|
-| 単体テスト・型・lint・整形・組み立て（718 件） | 済み（3 OS で緑） | CI `test-ts.yml`（最新の `development`） |
+| 単体テスト・型・lint・整形・組み立て（719 件） | 済み（3 OS で緑） | CI `test-ts.yml`（最新の `development`） |
 | 実機の Windows での通し | **済み**（179 件成功・0 件失敗。`1.4.0-dev.18`・コミット 55eab56。2026-12-12） | `doc/dev-reference.md` 9.7 |
 | そのあとの変更（`status`・`menu`・`mcp`・`--events`・D20・core のフォルダ移動・コードレビューの修正・TSDoc 化・R4） | **済み**（Actions の e2e が、Windows・macOS とも成功。試しの版 `1.4.0-dev.18`・タグ `next`・コミット 76f6c0f。2026-12-11） | e2e `e2e.yml` の run 48790512711 |
 | VS Code 拡張機能（Windows・VS Code の 1 つの版） | 済み（手動） | `doc/design/vscode-extension-plan.md` |

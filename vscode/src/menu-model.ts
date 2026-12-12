@@ -174,21 +174,6 @@ export function mcpArgs(sftPath: string): string[] {
     return [sftPath, "mcp"];
 }
 
-/** 窓に戻ったとき、前の読み直しが成功してからこの時間（ミリ秒）以内なら、読み直さない（窓を行き来するたびに「確かめています」を出さない） */
-export const RELOAD_SKIP_MS = 30_000;
-
-/**
- * 窓に戻ったときに、サイドバーを読み直すか。読み直しの最中は読み直さない（終われば最新になる）。
- * loadedAtMs は、前の読み直しが成功した時刻（まだ・失敗なら 0）。時計が戻っていたら、読み直す。
- * 操作（端末・「画面で実行」）が終わったとき・手動の読み直しは、この判定を通さず、必ず読み直す（組織・ブランチを変えたかもしれないため）
- */
-export function shouldReloadOnFocus(nowMs: number, loadedAtMs: number, loading: boolean): boolean {
-    if (loading) return false;
-    if (loadedAtMs <= 0) return true;
-    const age = nowMs - loadedAtMs;
-    return age < 0 || age >= RELOAD_SKIP_MS;
-}
-
 /** AI が求めた、確認待ちの依頼（`sf-tools/logs/mcp-pending.json`。形の版 1。設計: doc/design/d20-human-confirmation.md） */
 export type PendingRequest = {
     tool: "sft_deploy" | "sft_push";

@@ -6,7 +6,7 @@
  *   2. 組織・ブランチの表示は、古い保存の情報を使わない（読み直すたびに、今のフォルダから `sft status --json` で読む。確かめている間は「確かめています」だけを出す）
  *   3. 利用状況を、外へ送らない（テレメトリなし）
  *   4. 部品を、勝手に入れたり更新したりしない（固定された sft がなければ、知らせるだけ）
- *   窓に戻ったときの読み直しは、前回の成功から 30 秒以内なら省く（行き来のたびに「確かめています」を出さない。操作が終わったとき・手動の読み直しは、必ず読み直す）
+ *   読み直すのは、開いたとき・操作（端末・「画面で実行」）が終わったとき・手動（サイドバーの更新ボタン）だけ。窓に戻ったときには読み直さない（表示が古くても、sft deploy は実行時に、実際に接続している組織を確かめて聞く）
  *   開いたとき・読み直しで動かすのは、読み取りだけの `sft menu --json`・`sft status --json` だけ。ほかの操作は、人がボタンを押したときだけ
  *
  * @packageDocumentation
@@ -29,7 +29,6 @@ import {
     parsePending,
     parseStatus,
     pendingText,
-    shouldReloadOnFocus,
     statusLines,
     terminalCommand,
     visibleItems,
@@ -56,27 +55,9 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
     private readonly changed = new vscode.EventEmitter<void>();
     readonly onDidChangeTreeData = this.changed.event;
     private nodes: Node[] = [{ kind: "note", text: "確かめています…" }];
-    private loading = false;
-    /** 前の読み直しが成功した時刻（まだ・失敗なら 0） */
-    private loadedAt = 0;
-
-    /** 窓に戻ったとき。前の読み直しから間がない（RELOAD_SKIP_MS 以内）なら、読み直さない */
-    reloadOnFocus(): void {
-        if (shouldReloadOnFocus(Date.now(), this.loadedAt, this.loading)) void this.load();
-    }
 
     /** 読み直す。確かめている間は、前の値を出さない（古い情報で、組織やブランチを見せない） */
     async load(): Promise<void> {
-        this.loading = true;
-        this.loadedAt = 0;
-        try {
-            await this.loadNodes();
-        } finally {
-            this.loading = false;
-        }
-    }
-
-    private async loadNodes(): Promise<void> {
         this.nodes = [{ kind: "note", text: "確かめています…" }];
         this.changed.fire();
         const sft = pinnedSft();
@@ -109,8 +90,6 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         else for (const item of visibleItems(menu.items)) nodes.push({ kind: "item", item });
         this.nodes = nodes;
         this.changed.fire();
-        // 状況も項目も読めたときだけ、「読んだ時刻」を残す（読めなかったら、次に窓に戻ったとき、すぐ読み直す）
-        if (status !== null && !("error" in status) && menu !== null && !("error" in menu)) this.loadedAt = Date.now();
     }
 
     getTreeItem(node: Node): vscode.TreeItem {
@@ -282,11 +261,8 @@ export function activate(context: vscode.ExtensionContext): void {
         );
         void checkPending(context, channel);
     }
-    // ウィンドウに戻ったときに、読み直す（別の窓・端末で、ブランチや組織が変わっているため）
+    // 読み直すのは、開いたとき（下の load）・操作が終わったとき・手動（更新ボタン）だけ。窓に戻ったときには読み直さない
     context.subscriptions.push(
-        vscode.window.onDidChangeWindowState((e) => {
-            if (e.focused) provider.reloadOnFocus();
-        }),
         // 端末で動かした操作（sft <名前>）が終わったら、必ず読み直す（組織・ブランチ・変更の件数が変わるため）
         vscode.window.onDidCloseTerminal((t) => {
             if (t.name.startsWith("sft ")) void provider.load();

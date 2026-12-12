@@ -11,6 +11,7 @@
 | 単体テスト・型・lint・整形・組み立て（719 件） | 済み（3 OS で緑） | CI `test-ts.yml`（最新の `development`） |
 | 実機の Windows での通し | **済み**（179 件成功・0 件失敗。`1.4.0-dev.18`・コミット 55eab56。2026-12-12） | `doc/dev-reference.md` 9.7 |
 | そのあとの変更（`status`・`menu`・`mcp`・`--events`・D20・core のフォルダ移動・コードレビューの修正・TSDoc 化・R4） | **済み**（Actions の e2e が、Windows・macOS とも成功。試しの版 `1.4.0-dev.18`・タグ `next`・コミット 76f6c0f。2026-12-11） | e2e `e2e.yml` の run 48790512711 |
+| 公開する版の e2e（独立レビューの対応・npm 12 の修正のあと。**1 回で成功**） | **済み**（Windows・全部＋macOS・クライアント側とも成功。`1.4.0-dev.19`・タグ `next`・コミット bd2e9f3。2026-12-12） | e2e `e2e.yml` の run 48928790502 |
 | VS Code 拡張機能（Windows・VS Code の 1 つの版） | 済み（手動） | `doc/design/vscode-extension-plan.md` |
 | MCP（Claude Code・VS Code の Copilot） | 済み（Windows。手動） | `doc/design/mcp-design.md` |
 | `sft_push` の確認待ち（SEC-1 の修正後。Copilot → 通知 →「画面で実行」） | **済み**（Windows。2026-12-12）。呼んだだけでは push されず、「画面で実行」で `-m` のファイルのメッセージが渡って commit・push まで通った（PR は出していない） | 本書 6 章 |
@@ -104,7 +105,7 @@ CI の macOS は、単体テストだけを確かめている。実機では、�
 ## 7. 公開の直前の確認（チェックリスト）
 
 - [ ] `development` の CI が全緑・`npm run check` が通る・`node tools/docs-stamp.ts --check`・`node tools/docs-gen.ts --check`・`npm run vscode:build`
-- [ ] e2e（Actions）が、公開する版のコミット以降で成功している（dev.18・76f6c0f では成功済み。**独立レビューの対応（abf387d。`mcp.ts` ほか）が dev.18 のあとなので、公開する版でもう一度**。公開する版がこれ以降に変わったら、やり直し）
+- [x] e2e（Actions）が、公開する版のコミット以降で成功している（`1.4.0-dev.19`・bd2e9f3・run 48928790502。2026-12-12。配布物が変わったら、やり直し）
 - [ ] macOS の実機確認が済み（大部分は済み: 5.1。残りは 5.2）。実機の Windows の通しは、2026-12-12 に成功済み・以後は省く
 - [x] 独立レビューの指摘への対応を、レビュアーが承認している（2026-12-12・abf387d。`doc/code-review-20261211.md` 6 章）
 - [ ] `package.json` の `private` を外す（公開の直前に指示を受けてから）・版の番号の確定

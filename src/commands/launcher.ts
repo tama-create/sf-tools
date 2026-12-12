@@ -99,5 +99,16 @@ export async function openLauncher(
         tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),
         startPrStatus: pr ? () => pr.run(["--status"], quiet) : null,
         earlyCheck: early ?? undefined,
+        // 端末のときだけ、メニューを描き直すとき、カーソルを戻して同じ場所に描く（TERM=dumb は、制御の文字を解釈しない）
+        screen:
+            process.stderr.isTTY === true && process.stdin.isTTY === true && box.env("TERM") !== "dumb"
+                ? {
+                      columns: () => process.stderr.columns ?? 0,
+                      rows: () => process.stderr.rows ?? 0,
+                      raw: (text) => {
+                          process.stderr.write(text);
+                      },
+                  }
+                : undefined,
     });
 }

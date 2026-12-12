@@ -70,17 +70,20 @@ git checkout development && git pull origin main
 
 #### 1.3.3 公開（npm。`publish.yml`）
 
-rr（`main` へのマージ）では公開されない。**公開は、TAMAさんの指示があった回だけ、版のタグを打って行う**（タグを打つ = 公開のワークフローの起動。1.1）。
+rr（`main` へのマージ）では公開されない。**公開は、TAMAさんが「リリースして」と指示した回だけ、Claude が版のタグを打って行う**（タグの push = 公開のワークフローの起動。1.1。TAMAさんがコマンドを打つ・承認する必要はない）。
 
-```bash
-git fetch origin && git tag v1.4.0 origin/main        # 安定版: rr のマージ済みの main に付ける（試験版 v1.4.0-dev.20 は origin/development でもよい）
-git push origin v1.4.0                                 # push で publish.yml が動く（push は、gh のトークンを指定して行う）
-```
+「リリースして」と言われたら、次の順に進める（どれかが満たされなければ、止めて理由を報告する）:
+
+1. 公開する版の番号を決める（TAMAさんが言った版。言われなければ、`npm view @tama-create/sf-tools dist-tags` と既存のタグ（`git tag`）を見て、次の番号を提案し、確認を取る。**同じ版の番号は、二度と使えない**）
+2. **安定版（印なし。`latest`）の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI（`test-ts.yml`）が緑・`node tools/needs-e2e.ts` が 0 なら、e2e が `--last-change` 以降の成功した実行で済んでいる。**試験版（印あり。`next`）**は、`development` のコミットでもよい（e2e は、この試験版で動かす）
+3. タグを打って push する（`git fetch origin && git tag v<版> <コミット> && git push origin v<版>`。push は gh のトークンを指定して行う）
+4. `gh run watch` で `publish.yml` の完了を見守り（ターミナルのタブに流す）、`npm view @tama-create/sf-tools dist-tags`・`.tgz` が 200 になることを確かめて、結果を報告する
 
 - `publish.yml` は、タグの形（`v<数字>.<数字>.<数字>[-<印>]`）と、コミットの場所（安定版は `main` のコミットだけ。試験版は `main` か `development` のコミット。e2e は rr の前に、`development` の試験版で動かすため）を確かめ、`npm run check` を通してから公開する。版の番号はタグから決める（`package.json` の `version`・`private` は、コミットしない）
-- 印のある版（`v1.4.0-dev.20`）は `next`、印のない版（`v1.4.0`）は `latest` に載せる。**`latest` に載るのは、安定版の正式公開だけ**
-- 認証は、npm の Trusted Publishing（OIDC）。秘密のトークンは持たない。npm 側の設定（パッケージの Settings → Trusted Publisher: 所有者 `tama-create`・リポジトリ `sf-tools`・ワークフロー `publish.yml`・Environment `npm-publish`）と、Environment `npm-publish` の承認者の設定は、TAMAさんが行う（最初の 1 回）
-- 打ったタグは消さない（同じ版の番号は、二度と使えない。公開に失敗したときは、直して、新しい版のタグを打つ）
+- 印のある版（`v1.4.0-dev.20`）は `next`、印のない版（`v1.4.0`）は `latest` に載せる。**`latest` に載るのは、安定版の正式公開だけ**（使う人が増える。慎重に）
+- 認証は、npm の Trusted Publishing（OIDC）。秘密のトークンは持たない。npm 側の設定（パッケージの Settings → Trusted Publisher: 所有者 `tama-create`・リポジトリ `sf-tools`・ワークフロー `publish.yml`・Environment `npm-publish`）は、TAMAさんが、最初に 1 回だけ行う。Environment に承認者は設定しない
+- 打ったタグは消さない。公開に失敗したときは、原因を直して、新しい版のタグを打つ（失敗した版の番号は、公開に成功していなければ、使い直せる。npm に載ったかを `npm view` で確かめてから）
+- VS Code の拡張機能の配布は、別（`.vsix`・Marketplace）。このワークフローは、npm のパッケージだけ
 
 ### 1.4 メモリ・ドキュメント管理
 

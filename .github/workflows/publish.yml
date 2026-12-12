@@ -8,7 +8,7 @@ name: 公開（npm）
 #   3. npm run check（prepublishOnly）を通ってから公開する。印（-dev.20 など）のある版は next、ない版は latest に載せる
 # 認証は、npm の Trusted Publishing（OIDC）。秘密のトークンは持たない・使わない。
 #   npm 側の設定（パッケージの Settings → Trusted Publisher）: 所有者 tama-create・リポジトリ sf-tools・ワークフロー publish.yml・Environment npm-publish
-# Environment npm-publish に、承認者（TAMAさん）を設定すると、公開の前に、承認の画面が出る（GitHub の設定）
+# Environment npm-publish には、承認者を設定しない（TAMAさんの決定。公開は、「リリースして」と指示したあと、Claude がタグを打って行う。承認の手間をなくすため）
 on:
   push:
     tags:

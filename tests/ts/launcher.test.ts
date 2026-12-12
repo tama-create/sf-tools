@@ -15,7 +15,7 @@ import {
     targetOrg,
     uncommittedTargets,
 } from "../../src/core/shared/launcher-status.ts";
-import { type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
+import { comparable, type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 
 const plain = makePaint(false);
@@ -222,6 +222,16 @@ test("裏の判定: 先端ごとに 1 回だけ頼み、終わったら、入力
     const text = t.err.join("\n");
     assert.match(text, /確かめています/);
     assert.equal(t.prompts.length, 1); // 描き直しても、入力は待ったまま
+});
+
+test("描き直すかの比べ: Log の括弧（期限・本数・最後の取得）と「更新中」の違いは除く。段階・状態の違いは残す", () => {
+    const a = "  TSUTAO-TEST @ tama-dev ／ Log: 取得中 (00:06/26本・最後の取得 22:06)\n  Branch: ✓ develop ⇒ ▸ staging";
+    const b =
+        "  TSUTAO-TEST @ tama-dev ／ Log: 取得中 (00:06/27本・最後の取得 22:09)  \n  Branch: ✓ develop ⇒ ▸ staging";
+    assert.equal(comparable(a), comparable(b.replace("  \n", "\n")));
+    assert.equal(comparable(`${a}  （更新中…）`), comparable(a));
+    assert.notEqual(comparable(a), comparable(a.replace("取得中", "準備中")));
+    assert.notEqual(comparable(a), comparable(a.replace("▸ staging", "▸ main")));
 });
 
 test("Enter だけ: メニューを描き直し、保存した結果があっても判定し直す。項目は動かさない", async () => {

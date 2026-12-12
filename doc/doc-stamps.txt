@@ -91,7 +91,7 @@ site/admin/setup.html | src/core/project/eca.ts | 38775a44a299 | 5ad1032
 site/admin/maintenance.html | src/core/project/project-status.ts | fbe5efb4b3c6 | f2231d9
 site/admin/maintenance.html | src/core/project/project-reconnect.ts | 5a402f809dfa | 5ad1032
 site/admin/maintenance.html | src/core/project/project-tier.ts | 87fee44798d2 | 5ad1032
-site/admin/maintenance.html | src/core/project/project-upgrade.ts | 4fd1083428c8 | 5ad1032
+site/admin/maintenance.html | src/core/project/project-upgrade.ts | a6d6370010fe | 3ddaf1e
 site/admin/verify.html | src/core/project/project-verify.ts | 841284f2b05b | 5ad1032
 site/guide/daily.html | src/core/shared/launcher-status.ts | 123e220fc72d | 5ad1032
 site/guide/daily.html | src/ui/launcher.ts | 18beab30c563 | 5ad1032

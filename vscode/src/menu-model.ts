@@ -198,6 +198,9 @@ export type PendingRequest = {
 /** 依頼の置き場（プロジェクトからの相対） */
 export const PENDING_RELATIVE = "sf-tools/logs/mcp-pending.json";
 
+/** デバッグログの取得役の状態ファイル（プロジェクトからの相対）。変わったら、状況の行だけを静かに読み直す */
+export const LOG_STATUS_RELATIVE = "logs/apex/.status";
+
 /** 依頼の有効期限（ミリ秒）。過ぎたものは、通知しない */
 export const PENDING_TTL_MS = 15 * 60_000;
 

@@ -8,6 +8,7 @@ import {
     answerLine,
     eventsArgs,
     isSafeName,
+    LOG_STATUS_RELATIVE,
     mcpArgs,
     PENDING_RELATIVE,
     PENDING_TTL_MS,
@@ -185,6 +186,7 @@ test("依頼の読み取り: 正しい deploy・push。メッセージの形・�
     assert.ok("ignore" in parsePending("[]", NOW));
     assert.equal(PENDING_TTL_MS, 15 * 60_000);
     assert.equal(PENDING_RELATIVE, "sf-tools/logs/mcp-pending.json");
+    assert.equal(LOG_STATUS_RELATIVE, "logs/apex/.status"); // 取得役が書く状態ファイル（ランチャーが読むものと同じ）
 });
 
 test("通知の文: 何を頼まれたかを全部出す（push はメッセージの全文）。eventsArgs の追加の引数は -m <ファイル> だけ", () => {

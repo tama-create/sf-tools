@@ -7,6 +7,8 @@
  *   3. 利用状況を、外へ送らない（テレメトリなし）
  *   4. 部品を、勝手に入れたり更新したりしない（固定された sft がなければ、知らせるだけ）
  *   読み直すのは、開いたとき・操作（端末・「画面で実行」）が終わったとき・手動（サイドバーの更新ボタン）だけ。
+ *   ただし、デバッグログの取得役の状態ファイル（logs/apex/.status）が変わったときは、状況の行だけを静かに読み直す
+ *   （「確かめています」は出さず、項目も判定も動かさない。開いた直後の「準備中」が、取得中に変わるため）。
  *   次の PR 先（ブランチの段階）の判定（sft pr --status）は、使える結果がないときだけ、読み直しの中で 1 回動かす（結果は sf-tools/logs/ に書かれる。追跡されるファイルは書き換えない。ランチャーと同じ）。窓に戻ったときには読み直さない（表示が古くても、sft deploy は実行時に、実際に接続している組織を確かめて聞く）
  *   開いたとき・読み直しで動かすのは、読み取りだけの `sft menu --json`・`sft status --json` と、上の判定（sft pr --status）だけ。ほかの操作は、人がボタンを押したときだけ
  *
@@ -21,6 +23,7 @@ import {
     answerLine,
     CHOICE_LABELS,
     eventsArgs,
+    LOG_STATUS_RELATIVE,
     type MenuItem,
     mcpArgs,
     PENDING_RELATIVE,
@@ -75,6 +78,8 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
     private nodes: Node[] = [{ kind: "note", text: "確かめています…" }];
     /** 読み直しの通し番号。判定を待つあいだに、別の読み直しが始まったら、古い結果で表示を上書きしない */
     private generation = 0;
+    /** 最後に読み直したときの項目の行（状況の行だけを読み直すときに使う） */
+    private menuNodes: Node[] = [];
 
     /** 状況の出力と、項目の行から、表示の並びを作る */
     private compose(statusOut: string | null, menuNodes: Node[]): { nodes: Node[]; wantCheck: boolean } {
@@ -117,6 +122,7 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
                 text: menu === null ? "項目を読めません（node と sft の状態を確かめてください）" : menu.error,
             });
         else for (const item of visibleItems(menu.items)) menuNodes.push({ kind: "item", item });
+        this.menuNodes = menuNodes;
         const first = this.compose(statusOut, menuNodes);
         this.nodes = first.nodes;
         this.changed.fire();
@@ -127,6 +133,23 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         const after = this.compose(await readOnly(sft, root, "status", ["--after-check"]), menuNodes);
         if (gen !== this.generation) return;
         this.nodes = after.nodes;
+        this.changed.fire();
+    }
+
+    /**
+     * 状況の行だけを、静かに読み直す（デバッグログの状態ファイルが変わったとき。準備中 → 取得中 など）。
+     * 「確かめています」は出さず、項目も判定（sft pr --status）も動かさない。判定が要る状況・読み直しの最中・変わらないときは、何もしない
+     */
+    async refreshStatus(): Promise<void> {
+        const sft = pinnedSft();
+        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        if (sft === null || root === undefined || this.menuNodes.length === 0) return; // まだ読み込んでいない
+        const gen = this.generation;
+        const out = await readOnly(sft, root, "status");
+        if (gen !== this.generation) return; // 待つあいだに、読み直しが始まった（そちらを優先する）
+        const next = this.compose(out, this.menuNodes);
+        if (next.wantCheck || JSON.stringify(next.nodes) === JSON.stringify(this.nodes)) return;
+        this.nodes = next.nodes;
         this.changed.fire();
     }
 
@@ -298,6 +321,18 @@ export function activate(context: vscode.ExtensionContext): void {
             watcher.onDidChange(() => void checkPending(context, channel)),
         );
         void checkPending(context, channel);
+        // デバッグログの取得役の状態ファイルが変わったら、状況の行だけを静かに読み直す（開いた直後の「準備中」が、取得中に変わるため）
+        const logWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(root, LOG_STATUS_RELATIVE),
+        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const soon = () => {
+            if (timer !== undefined) clearTimeout(timer);
+            timer = setTimeout(() => void provider.refreshStatus(), 1500); // 続けて書かれても、1 回にまとめる
+        };
+        context.subscriptions.push(logWatcher, logWatcher.onDidCreate(soon), logWatcher.onDidChange(soon), {
+            dispose: () => timer !== undefined && clearTimeout(timer),
+        });
     }
     // 読み直すのは、開いたとき（下の load）・操作が終わったとき・手動（更新ボタン）だけ。窓に戻ったときには読み直さない
     context.subscriptions.push(

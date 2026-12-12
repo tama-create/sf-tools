@@ -29,6 +29,16 @@ test("試しの版は next と比べる。結果を記録し、24 時間は問�
     assert.equal(t.calls.length, 1, "記録があるので、問い合わせない");
 });
 
+test("npm 12 の出力（札の一覧が配列に包まれる）でも、知らせる", async () => {
+    const t = fakeToolbox((c) =>
+        c.command === "npm"
+            ? result({ stdout: JSON.stringify([{ latest: "1.4.0-dev.1", next: "1.4.0-dev.6" }]) })
+            : result({ code: 1 }),
+    );
+    const notice = await newVersionNotice(t.box, { current: "1.4.0-dev.5", stampFile: STAMP });
+    assert.match(notice ?? "", /今 1\.4\.0-dev\.5 → 1\.4\.0-dev\.6/);
+});
+
 test("同じ版・新しくない版・問い合わせの失敗・Actions・SFT_NO_UPDATE_CHECK は、知らせない", async () => {
     assert.equal(await newVersionNotice(fakeToolbox(tags).box, { current: "1.4.0-dev.6", stampFile: STAMP }), null);
     assert.equal(
@@ -63,7 +73,7 @@ test("正式な版は latest と比べる。記録が壊れていれば、確か
     assert.equal(t.calls.length, 1);
 });
 
-test("記録: 24 時間たてば問い合わせ直す・札が違えば使わない・未来の時刻は使わない・失敗は 1 時間試さない・開発中の版は比べない", async () => {
+test("記録: 24 時間たてば問い合わせ直す・札が違えば使わない・未来の時刻は使わない・失敗は 5 分試さない・開発中の版は比べない", async () => {
     const day = 24 * 60 * 60 * 1000;
     const mk = (rec: object) => {
         const t = fakeToolbox(tags);

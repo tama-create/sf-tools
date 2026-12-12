@@ -14,7 +14,7 @@
 
 import type { Ask } from "../shared/ai-answers.ts";
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
-import { isNewer } from "../shared/new-version.ts";
+import { isNewer, npmJson } from "../shared/new-version.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
@@ -75,7 +75,14 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
             .catch(() => null);
         err(`[INFO] 固定している版: ${now}`);
         if (r === null || r.code !== 0) throw new Stop(2, "npm の札の一覧を取得できません。");
-        err(`[INFO] npm の札: ${r.stdout.replace(/\s+/g, " ").trim()}`);
+        // npm の版で出力の形が違う（npmJson）ので、読み直してから 1 行にする。読めなければ、出力のまま表示する
+        let tags = r.stdout;
+        try {
+            tags = JSON.stringify(npmJson(r.stdout), null, 1);
+        } catch {
+            // 表示だけなので、止めない
+        }
+        err(`[INFO] npm の札: ${tags.replace(/\s+/g, " ").trim()}`);
         return 0;
     }
     if (version === now) {

@@ -26,7 +26,9 @@ async function packFiles(): Promise<string[]> {
     const { stdout } = await exec(process.execPath, [npm, "pack", "--dry-run", "--json", "--ignore-scripts"], {
         cwd: root,
     });
-    const [pack] = JSON.parse(stdout) as [{ files: { path: string }[] }];
+    // 出力の形は、npm 11 までが配列、npm 12 からがパッケージ名をキーにしたオブジェクト。どちらも、最初の値を読む
+    const [pack] = Object.values(JSON.parse(stdout) as Record<string, { files: { path: string }[] }>);
+    assert.ok(pack, "npm pack の出力を読めません");
     return pack.files.map((f) => f.path).sort();
 }
 

@@ -57,10 +57,19 @@ export function isNewer(a: string, b: string): boolean {
     return false;
 }
 
+/**
+ * npm の --json の出力を読む。npm 12 は、値が 1 つでも配列に包んで返す（npm 11 までは、そのまま）ため、
+ * 要素が 1 つの配列は、中身を返す。JSON でなければ例外
+ */
+export function npmJson(stdout: string): unknown {
+    const v: unknown = JSON.parse(stdout);
+    return Array.isArray(v) && v.length === 1 ? v[0] : v;
+}
+
 /** npm view の dist-tags の出力から、札の版を取り出す */
 function tagVersion(stdout: string, tag: string): string | null {
     try {
-        const v = (JSON.parse(stdout) as Record<string, unknown>)[tag];
+        const v = (npmJson(stdout) as Record<string, unknown>)[tag];
         return typeof v === "string" && parse(v) ? v : null;
     } catch {
         return null;
@@ -81,7 +90,7 @@ export async function newVersionNotice(box: Toolbox, deps: NewVersionDeps): Prom
             version?: unknown;
             failedAt?: unknown;
         };
-        // 問い合わせに失敗した直後（1 時間以内）は、もう一度試さない（通信できない場所で、毎回待たせない）
+        // 問い合わせに失敗した直後（RETRY_MS の間）は、もう一度試さない（通信できない場所で、毎回待たせない）
         if (typeof rec.failedAt === "number" && now - rec.failedAt >= 0 && now - rec.failedAt < RETRY_MS) return null;
         if (
             rec.tag === tag &&

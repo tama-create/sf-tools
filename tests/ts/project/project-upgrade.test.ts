@@ -100,6 +100,17 @@ test("upgrade: 同じ版なら何もしない。--check は、固定している
     assert.match(u.err.join("\n"), /"next": "1\.4\.0-dev\.5"/);
 });
 
+test("upgrade: --check は、npm 12 の出力（配列に包まれる）でも、npm 11 と同じ 1 行にする", async () => {
+    const t = fakeToolbox((c: Call) =>
+        c.command === "npm"
+            ? result({ stdout: '[\n {\n  "latest": "1.4.0-dev.1",\n  "next": "1.4.0-dev.5"\n }\n]' })
+            : result(),
+    );
+    t.files.set("sf-tools/package.json", PKG);
+    assert.equal(await runProjectUpgrade(["--check"], t.box, deps, always("yes")), 0);
+    assert.ok(t.err.includes('[INFO] npm の札: { "latest": "1.4.0-dev.1", "next": "1.4.0-dev.5" }'));
+});
+
 test("upgrade: ロックが元からなければ、失敗のとき作りかけを消す。npm にない版は、確認の前に止める", async () => {
     const t = setup({ installFail: true });
     t.files.delete("sf-tools/package-lock.json");

@@ -160,6 +160,8 @@ export type PendingRecord = {
     question: string;
     /** 依頼した時刻（ISO 8601）。拡張機能は、15 分で無視する */
     at: string;
+    /** 書いた `sft mcp` の印（io の makePending が付ける）。同じ force-* で複数の `sft mcp` が動くとき、自分の記録だけを消すため */
+    owner?: string;
 };
 
 /** 確認待ちで止まった書き込みの道具から、依頼の記録を作る（質問の名前は、`[確認待ち] 名前: …` の行から。秘密は伏せる） */
@@ -262,7 +264,8 @@ export class McpServer {
                     tools: TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
                 });
             case "tools/call":
-                return this.callTool(id, params);
+                // id のない呼び出しは通知の形（返答しない決まり）。道具を動かさずに捨てる
+                return isRequest ? this.callTool(id, params) : null;
             default:
                 return isRequest ? fail(id, -32601, `知らないメソッドです: ${m.method}`) : null;
         }

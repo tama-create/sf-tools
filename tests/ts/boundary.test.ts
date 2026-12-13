@@ -1,7 +1,8 @@
 // 静的な検査（doc/design/architecture.md 3.3・3.4・8 章）
 //   - src/core/ は、Node 専用の機能や外のパッケージを読み込まない（Cloudflare でも動かせるようにする）
-//   - 外のコマンドの起動（node:child_process）は、src/io/ の中だけ
+//   - 外のコマンドの起動（node:child_process）は、src/io/ の中だけ（検査の範囲は src/ だけ。vscode/ の拡張機能は別のパッケージで、対象外）
 //   - 同期の起動を使わない
+//   - 画面（process.stdout・process.stderr・console）へ直接書くのは、io・launch.ts・端末のランチャーだけ
 //   - fs.cpSync（と fs.cp）を使わない
 //   - 雛形・本体に、npx sft を書かない
 import assert from "node:assert/strict";
@@ -54,6 +55,15 @@ test("core のフォルダ間の依存は、一方向（shared < log < project <
 
 test("同期の起動は使わない（Ctrl+C やキーの読み取りを止めないため: 6.3）", () => {
     for (const f of files) assert.doesNotMatch(f.text, /\b(execSync|execFileSync|spawnSync)\b/, f.path);
+});
+
+test("画面（process.stdout・process.stderr・console）へ直接書くのは、src/io/・launch.ts・端末のランチャーだけ（--events の箱で、画面に直接書かないため）", () => {
+    // 端末のランチャーは、--events では拒否される（人が端末で使うもの）。ほかのコマンドは、道具の箱（box.output）を通す
+    const allowed = (path: string) =>
+        path.startsWith("io/") || path === "launch.ts" || path === "commands/launcher.ts" || path === "ui/launcher.ts";
+    for (const f of files.filter((f) => !allowed(f.path))) {
+        assert.doesNotMatch(f.text, /\bprocess\s*\.\s*(stdout|stderr)\b|\bconsole\s*\./, f.path);
+    }
 });
 
 test("雛形・本体に、npx sft を書かない（npm の sft は別人のパッケージ: 3.1）", () => {

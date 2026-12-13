@@ -130,7 +130,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 - `src/commands/`（引数の解釈と部品の組み立て）→ `src/core/`（判断の本体）→ `src/io/`（外との出入り）。`src/ui/` は端末の入力
 - `src/core/` は用途ごとのフォルダに分け、**層の順に、上から下へだけ読む**: `shared/`（共通の部品・基礎: 段階・組織・origin など）＜ `log/`（ログ）＜ `project/`（プロジェクトの作成・状態・管理者向け）＜ `daily/`（毎日のコマンド・metasync・変更セット・一方通行の判定）＜ `ci/`（GitHub Actions の手順）。下の層が上の層を読むと、`boundary.test.ts` が落ちる。`tests/ts/` も同じ分け方（単体テストのうち core に対応するもの）
 - **`src/core/` は `src/core/` の中だけを読み込む。**外部との出入りは `Toolbox` などの引数で受け取る（テストで偽物にする）
-- **`child_process` を読み込むのは `src/io/` だけ。同期の起動（`execSync` など）は使わない**（Ctrl+C やキーの読み取りを止めないため）
+- **`child_process` を読み込むのは `src/io/` だけ。同期の起動（`execSync` など）は使わない**（Ctrl+C やキーの読み取りを止めないため。`vscode/` の拡張機能は別のパッケージなので、この決まりの対象外）
 - `fs.cpSync` は使わない（Windows の日本語のパスで黙ってコピーしないことがある）
 - 雛形・本体に `npx sft` を書かない（npm の `sft` は別人のパッケージ）
 - Node 24 が型を取り除いて `.ts` を直接動かせる書き方だけを使う（`erasableSyntaxOnly`: enum・namespace・パラメータプロパティを使わない）。実行時の追加パッケージは増やさない

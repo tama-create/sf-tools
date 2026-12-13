@@ -204,6 +204,8 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
 /** 起動の最初の手順。固定した版があれば中の版へ渡し、なければ自分で動く。終了コードを返す */
 export async function launch(context: LaunchContext): Promise<number> {
     const events = context.argv.includes(EVENTS);
+    // 中の版へ渡すと、中の版の launch も、自分の出入り口を作る（標準入力の受け口が 2 つになる）。外側のは、問いが来ても使われない
+    // （標準入力は、問われるまで止めてあり、読むのは、問う側だけ）ので、害はない
     const io = events ? (context.events ?? stdioEventsIo()) : null;
     let box = context.box ?? realToolbox();
     if (events && io !== null) box = eventsToolbox(box, io);

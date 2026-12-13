@@ -80,7 +80,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 4. 公開後、`.tgz` が 200 になり `npm view @tama-create/sf-tools dist-tags` が変わるのを待ち、`package.json` を元に戻し（`git checkout package.json`）、結果を報告する
 
 - 印のある版（`1.4.0-dev.20`）は `next`、印のない版（`1.4.0`）は `latest`。**`latest` に載るのは、安定版の正式公開だけ**（使う人が増える。慎重に）
-- npm にログインしていないと、公開は 404 で失敗する。その場合は `npm login --auth-type=web` を、ターミナルのタブで始め、TAMAさんにブラウザでの承認を頼む
+- npm にログインしていないと、公開は 404（`PUT` の `E404`）で失敗する。その場合は `npm login --auth-type=web` を、ターミナルのタブで始め、TAMAさんにブラウザでの承認を頼む。**ログインは `npm whoami` の監視で自動で検知し、確認を待たずに公開をやり直す**（TAMAさんに「ログインした」と言わせない）
 - 公開に失敗したときは、原因を直す。npm に載っていない版の番号は、使い直せる（`npm view` で確かめてから）
 - VS Code の拡張機能の配布は、別（`.vsix`・Marketplace）
 - **`.github/workflows/publish.yml`（版のタグで公開する仕組み）は、今は使わない**。npm の Trusted Publisher の登録に、物理のセキュリティキーが要る（TAMAさんは持っていない）。キーかパスキーを npm に登録できたら、`npm trust github @tama-create/sf-tools --file publish.yml --repo tama-create/sf-tools --env npm-publish`（登録のとき、`npm publish` の許可が要る）で登録して、タグで公開できる（タグを打つ = 公開のワークフローの起動。1.1）。それまでタグ `v*` は打たない（打つと、失敗するだけ）

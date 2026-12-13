@@ -10,7 +10,8 @@
  *     宛先が自分でなければ、止まる（同じ所へ、何度も渡さないように）
  *
  * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
- * 入れ直しても、読み込み済みの古いコードが動き続けるため
+ * 入れ直しても、読み込み済みの古いコードが動き続けるため。
+ * `sft mcp` も、聞かずに止まる（標準入力が MCP の通信路で、質問を読むと通信を壊すため）
  *
  * @packageDocumentation
  */
@@ -116,6 +117,12 @@ async function install(
     const question = `npm ci --prefix "${plan.folder}" で、固定した版を入れますか？`;
     if (context.env.GITHUB_ACTIONS === "true" || isInside(plan.folder, context.selfEntry)) {
         output.err(`[ERROR] ${fact}`);
+        return EXIT.failure;
+    }
+    if (context.argv.find((a) => !a.startsWith("-")) === "mcp") {
+        // MCP サーバーは、標準入力が通信路。質問を読むと通信を壊す（または、答えを待って止まる）ので、聞かずに止める
+        output.err(`[ERROR] ${fact}`);
+        output.err(`${plan.folder} で npm ci を実行してから、もう一度起動してください`);
         return EXIT.failure;
     }
     output.err(`[WARNING] ${fact}`);

@@ -425,6 +425,19 @@ test("版が違うとき、人が N・q・入力なしなら 1、Ctrl+C なら 1
     }
 });
 
+test("sft mcp: 版が入っていなくても、質問しない（標準入力は通信路）。入れ方を知らせて 1 で止まる", async () => {
+    const made = makeProject("mcp", { installed: null });
+    // 入力に「y」を用意しても、読まれない・npm ci は動かない
+    const c = context(made.deep, ["y"], {}, ["mcp"]);
+    assert.equal(await launch(c.value), 1);
+    assert.equal(c.fake.calls.length, 0);
+    assert.deepEqual(c.loaded, []);
+    const shown = c.fake.err.join("\n");
+    assert.match(shown, /入っていません/);
+    assert.match(shown, /npm ci を実行/);
+    assert.ok(!shown.includes("入れますか"), "質問は出さない");
+});
+
 test("Y なら npm ci で入れて、そろったら渡す。そろわなければ、渡さずに止まる", async () => {
     const made = makeProject("入れる", { installed: null });
     const ok = context(made.deep, ["y"]);

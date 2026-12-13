@@ -50,6 +50,27 @@
   <li>コマンドの確認（Y/N）は、AI が勝手に答えません。答えを用意していない確認に来ると、コマンドは止まり、AI が、その質問をそのまま聞き返します。</li>
   <li>共有の環境の組織と本番の組織には、AI に頼んでも、手元からは反映できません（ランチャーと同じです）。作業の開始（<code>sft</code>。VS Code とランチャーを開く）と組織の切り替えは、人が行います。「新しい作業を始めて」と頼むと、AI は <code>sft job</code> でブランチとクローンまでを作り、そのあとの <code>sft</code> は、人に頼みます。</li>
 </ul>
+<h3 id="mcp">AI の道具として登録する（MCP）</h3>
+<p>MCP（AI が外の道具を呼ぶための共通の決まり）を話せる AI なら、<code>sft</code> を、<strong>AI の道具</strong>として登録できます。言葉で頼むときと同じ決まりで動き、AI に許す操作は、次の 7 つだけです。</p>
+<table>
+  <tr><th>道具</th><th>動かすもの</th><th>区分</th></tr>
+  <tr><td><code>sft_status</code>・<code>sft_check</code>・<code>sft_dryrun</code>・<code>sft_pr_status</code>・<code>sft_log_pull</code></td><td>状況の確認・チェック・dry-run・PR 先の判定・デバッグログの取得</td><td>確かめるだけ。頼むとすぐ動きます</td></tr>
+  <tr><td><code>sft_deploy</code>・<code>sft_push</code></td><td>自分の組織への反映・コミットと送信</td><td>書き込む。<strong>確認の質問で止まり、AI は答えられません</strong>。人が、画面（拡張機能の「画面で実行」）か端末で答えます</td></tr>
+</table>
+<p>共有の環境の組織・本番の組織・管理者向けの操作は、道具として出しません（コマンド側の拒否は、AI を通しても変わりません）。</p>
+<ul>
+  <li><strong>VS Code の拡張機能を入れている場合:</strong> 拡張機能が、自動で VS Code に登録します。設定は要りません（VS Code 1.101 以上）。</li>
+  <li><strong>Claude Code:</strong> <code>force-*</code> フォルダで、次のように登録します（版を固定した <code>sft</code> が、先に入っている必要があります）。
+    <pre><code>claude mcp add sft -- node sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js mcp</code></pre>
+    ほかの AI も、「コマンド <code>node</code>、引数 <code>sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js mcp</code>、作業フォルダ <code>force-*</code>」で登録できます（設定の書き方は、それぞれの AI の説明を見てください）。</li>
+  <li>固定した版が入っていないと、起動は止まります（質問はしません）。<code>sf-tools</code> フォルダで <code>npm ci</code> を実行してから、もう一度起動してください。</li>
+</ul>
+<div class="box warn">
+  <div class="title">Salesforce の DX MCP Server を使っているとき</div>
+  <p>Salesforce の DX MCP Server（<code>@salesforce/mcp</code>。Agentforce Vibes には、初めから入っています）は、組織を直接変えられます。<strong>sf-tools の守り（一方通行・共有の組織の拒否）を通りません。</strong>触れられる組織の許可を、自分の組織だけに絞ってください（設定の方法は、Salesforce の説明を見てください）。sf-tools の MCP は、sf-tools にしかない流れ（ターゲットファイル・チェックから反映まで・ログの取得・PR）に使い、一般的な作業は DX MCP Server に任せる、という分け方がおすすめです。</p>
+</div>
+<p>確かめた範囲: Windows で、Claude Code と VS Code（拡張機能による自動登録・Copilot）から、読み取りの道具と、確認の質問で止まることまで確かめています。Mac では、<code>sft mcp</code> の読み取りの道具と、確認で止まることは確かめましたが、Claude Code からの登録と VS Code の Copilot は、まだ確かめていません。</p>
+
 <h2 id="launcher">ランチャーで進める（おすすめ）</h2>
 <p>毎日の操作は、ランチャーのメニューから、<strong>番号を 1 つ押すだけ</strong>で実行できます。コマンドの名前を覚える必要は、ありません。コマンドを直接打つこともできます（慣れている方は、そちらでも構いません）。便利なので、ランチャーをおすすめしています。</p>
 <div class="box ok">

@@ -1,6 +1,15 @@
 // src/io/run.ts の守りのテスト（本物の起動）。守りを外すと失敗するように書く（2026-12-01 のレビュー R6・R10・R14・R16）
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    unlinkSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, test } from "node:test";
@@ -48,7 +57,8 @@ async function assertGone(pidFile: string) {
 
 test("時間切れで、TERM を無視する子の子も止まる", async () => {
     const pidFile = join(base, "timeout.pid");
-    const r = await run(process.execPath, ["-e", parentOf(pidFile)], { timeoutMs: 2_000 });
+    // 負荷が高いと、親が子の子を起こして番号を書くまでに、時間がかかる。時間切れが先に来ないよう、余裕を持つ
+    const r = await run(process.execPath, ["-e", parentOf(pidFile)], { timeoutMs: 5_000 });
     assert.equal(r.code, 124);
     await assertGone(pidFile);
 });
@@ -56,7 +66,11 @@ test("時間切れで、TERM を無視する子の子も止まる", async () => 
 test("中断で、TERM を無視する子の子も止まる", async () => {
     const pidFile = join(base, "abort.pid");
     const stop = new AbortController();
-    setTimeout(() => stop.abort(), 2_000);
+    // 子の子の番号が書かれてから中断する（書かれる前に止めると、確かめる相手がいない）。負荷が高くても、20 秒までは待つ
+    void (async () => {
+        for (let i = 0; i < 200 && !existsSync(pidFile); i += 1) await sleep(100);
+        stop.abort();
+    })();
     const r = await run(process.execPath, ["-e", parentOf(pidFile)], { signal: stop.signal });
     assert.equal(r.code, 130);
     await assertGone(pidFile);

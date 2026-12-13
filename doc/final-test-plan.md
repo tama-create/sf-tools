@@ -54,7 +54,7 @@ e2e は、長く（約 40 分）、テスト用の組織の Actions の無料枠
 
 ## 4. macOS の実機確認
 
-CI の macOS は、単体テストだけを確かめている。実機では、次を確かめる（Mac を使うときに、TAMAさんが操作する。手順は、そのとき Claude が 1 つずつ書く）。
+CI の macOS は、単体テスト（`test-ts.yml`）と、e2e のクライアント側（`e2e.yml`）を確かめている。実機では、次を確かめる（Mac を使うときに、TAMAさんが操作する。手順は、そのとき Claude が 1 つずつ書く）。
 
 1. `git pull` のあと `npm ci`・`npm run check`（Mac で緑になること）。
 2. 固定した版の入ったプロジェクト（force-test-mac）で、`sft`（起動の準備 → ランチャー）・`sft status`・`sft check`・`sft dryrun`。
@@ -72,7 +72,7 @@ CI の macOS は、単体テストだけを確かめている。実機では、�
 ## 5. VS Code 拡張機能・MCP
 
 - 拡張機能: Windows と macOS で、サイドバー（状況・項目）・端末実行・「画面で実行」・確認の質問・中止。VS Code の最低版（1.101）と、最新版の 2 つで確かめる。
-- MCP: Claude Code（`claude mcp add`）と VS Code の Copilot の両方で、読むだけの道具が動き、書き込みの道具が確認待ち（終了コード 20）で止まり、拡張機能が通知し、人が押したときだけ画面で実行されること（D20）。
+- MCP: Claude Code（`claude mcp add`）と VS Code の Copilot の両方で、読むだけの道具が動き、書き込みの道具が確認待ち（終了コード 20）で止まり、拡張機能が通知し、人が押したときだけ画面で実行されること（`doc/design/d20-human-confirmation.md`）。
 
 ## 6. 公開の直前の確認（チェックリスト）
 

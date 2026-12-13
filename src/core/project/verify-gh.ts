@@ -1,6 +1,5 @@
 /**
- * リポジトリの検証（sft project verify）の部品: GitHub での PR・ワークフローの実行の待ちと読み取り・API でのブランチとファイルの操作・
- * Hello World の Apex の本文
+ * リポジトリの検証（sft project verify）の部品: GitHub での PR・ワークフローの実行の待ちと読み取り・API でのブランチとファイルの操作・Hello World の Apex の本文。
  * どのリポジトリを操作してよいかの安全ガードは、呼ぶ側が行う。gh の失敗は、戻り値（null・false・空）で返す（例外にしない）。
  * 環境変数（任意）:
  *   VERIFY_GH_TIMEOUT（gh 1 回の上限の秒。120）・VERIFY_POLL_SEC（間隔の秒。5）・VERIFY_WF_TIMEOUT（完了を待つ上限の秒。1200）・

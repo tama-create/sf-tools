@@ -19,7 +19,7 @@
 - **管理者向けのコマンド（`sft project create` など）**の階層 2 にあたるのは、`doc/dev-reference.md` と、コードの冒頭コメント（階層 1）そのものです。`site/admin/` は、管理者向けの階層 3 で、手順を詳しく、やさしく書きます。`site/reference/commands.html` は、管理者向けコマンドについては、`site/admin/` へ案内します。
 - **階層 1 が正本**です。間違いがあってはいけません。ここが間違っていると、2 と 3 も、すべて間違いになります。
 - 階層 2・3 は、**同じ内容を、読み手に合わせて、言い換えたもの**です。階層が下がるほど、表現はやさしくなり、細かい仕様は省かれます。
-- コードの表（`Command`・`EXIT` など）に構造化してある事実は、**文書に書き写さず、道具が差し込む**（設計: `doc/design/docs-generation-design.md`。実装は段階的）。
+- コードの表（`Command`・`EXIT` など）に構造化してある事実は、**文書に書き写さず、道具が差し込む**（設計: `doc/design/docs-generation-design.md`。差し込む範囲は、`docs-generation-design.md` 8 章）。
 
 ---
 
@@ -162,5 +162,6 @@ TypeScript の標準の書式（**TSDoc**。Javadoc に相当する）に従う�
 | 文書サイトの形式・リンク・NAV・`sft <名前>` の実在 | `tests/ts/site.test.ts`（見出しの番号は `site/assets/site.js` が自動で付けるため、手で書かない） |
 | 元の冒頭コメントが変わったのに、対応する文書が見直されていないか | `node tools/docs-stamp.ts --check`（`tests/ts/docs-stamp.test.ts` が、実際の文書の印も確かめる）。`doc/doc-stamps.txt` に、「文書 ↔ 基になるコード」と、見直した時点の冒頭コメントのチェックサムを記録し、変わると失敗する（検出だけ。文書は自動で書き換えない）。`src/commands/` のコマンドが、どの文書の基にもなっていなくても失敗する |
 | API リファレンスが作れるか | `npm run docs:api`（TypeDoc。`typedoc/out/` に出る。git には入れない。TypeDoc は TypeScript 7 に未対応のため、`typedoc/` に、TypeScript 6 とあわせて分けてある） |
-| Markdown の見出しの番号・文書に書いた事実（コマンド名・オプション名）がコードにあるか | **自動の確認はない**（事実の確認は、生成の仕組み `doc/design/docs-generation-design.md` 7 章を使う） |
+| Markdown の見出しの番号 | **自動の確認はない**（人が読んで確かめる） |
+| 文書に書いた `sft <コマンド>`・`--オプション` がコードにあるか（`site/`・`README.md`） | `tests/ts/docs-facts.test.ts`（検査の範囲は `doc/design/docs-generation-design.md` 7 章）。ほかの文書の事実は、自動の確認がない |
 | 分かりやすさ | 人が読んで確かめる。必要に応じて、別の AI にレビューを依頼する |

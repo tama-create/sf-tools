@@ -6,7 +6,7 @@ name: e2e（実環境の通し検証）
 # 【動かし方】
 #   ・Windows（Git Bash）で、全部（sft project create・wf-metasync・Hello World のリリースと削除・--add-tier）を確認する。
 #     サーバー側（Actions のワークフロー）は、クライアントの OS に関係なく、いつも GitHub の Linux 上で動くため、この 1 回で足りる。
-#     Windows の最後に、残ったテスト用リポジトリに対して、実環境のシナリオ（tests/e2e/scenario.ts。dist-main を除く）も動かす。
+#     Windows の最後に、残ったテスト用リポジトリに対して、実環境のシナリオ（tests/e2e/scenario.ts）も動かす。
 #   ・続けて、macOS（標準の Bash 3.2）で、まず、Windows が作ったテスト用リポジトリを clone して、OS 混在の確認（シナリオ cross-os: 改行・フック・
 #     ワークフローの一致。読み取りのみ）を行い、そのあと、クライアント側だけ（--no-actions --no-add-tier）を確認する。
 #   ・同じテスト用の組織を使うため、2 つのジョブは一列に動かす（Windows → macOS。ワークフローの実行どうしも、concurrency で一列）。
@@ -24,7 +24,7 @@ name: e2e（実環境の通し検証）
 #   ・週 1 回（月曜 03:00 日本時間。schedule。main に対して）。公開済みの sft（既定 next）で、利用者が受け取るものを見張る。
 #   ・動かす版は、--ref で指定したブランチの e2e.yml（手動の実行は、既定のブランチ（main）に e2e.yml があれば、どのブランチでも起動できる）。
 #
-# 【必要な設定】（リポジトリの Settings → Environments → e2e。doc/design/integration-test-plan.md 12.5）
+# 【必要な設定】（リポジトリの Settings → Environments → e2e。doc/design/dev-guide.md 4 章）
 #   ・Environment `e2e`（Deployment branches は、development と main だけ）
 #   ・Secrets（e2e の Environment に登録。値は、ログで伏せられる。sf-tools は公開リポジトリのため、すべて Secrets にする）
 #       E2E_GH_TOKEN         テスト用の組織の管理者の Classic PAT（スコープ: repo / workflow / admin:org / delete_repo）。gh が使う

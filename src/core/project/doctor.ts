@@ -8,8 +8,7 @@
  *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
  *      main・detached HEAD では、release/<ブランチ>/ を作らない
  *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
- * しないこと（設計 2.4.1）: ~/sf-tools の git pull（版は固定）・自動の更新。
- * 未了: コピー元（config/install/release/）を npm の公開物に入れる（公開の直前）
+ * 版は固定: sft 自身の更新・CLI の自動の更新はしない（設計 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation
  */
@@ -92,7 +91,7 @@ function javaGuidance(box: Toolbox, min: number, platform: string, level: "WARNI
 
 async function checkSf(box: Toolbox, deps: DoctorDeps): Promise<void> {
     if (box.files.exists(deps.sfBrokenMark)) {
-        box.output.err("[WARNING] Salesforce CLI の入れ替えが、途中で切れています（sf-update-cli が見つけました）:");
+        box.output.err("[WARNING] Salesforce CLI の入れ替えが、途中で切れています（sft update-cli が見つけました）:");
         for (const line of box.files.readText(deps.sfBrokenMark).split("\n")) {
             // 表示を崩す制御文字を除く
             const clean = [...line].filter((ch) => ch.charCodeAt(0) >= 0x20 && ch.charCodeAt(0) !== 0x7f).join("");

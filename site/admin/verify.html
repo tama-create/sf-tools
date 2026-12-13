@@ -71,7 +71,7 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
       <li><code>wf-metasync</code>（Salesforce → Git の同期）を、手動で 1 回実行し、成功する（JWT ログイン・sf-tools の取得を含む）。<code>main</code> の組織の変更が、<code>main</code> にコミットされることがあります。手前の確認が NG のときは、実行しません。<code>--no-metasync</code> で、省略できます。</li>
     </ul>
   </li>
-  <li><p><strong>リリース:</strong> リリース用のブランチ（<code>main</code> の先頭から作り、Hello World のファイルと、ターゲットファイルを置きます）1 本から、段階ごとに PR を出します。順番は、<code>develop</code> → <code>staging</code> → <code>main</code> です（ない段階は飛ばします）。各段階で、<code>wf-validate</code>（検証）→ マージ → <code>wf-release</code> と進みます（同じコミットのまま上げるので、一方通行の決まりの確認が通ります）。<code>main</code> の変更は、環境のブランチへ伝播しません（<code>wf-propagate</code> は廃止しました）。</p></li>
+  <li><p><strong>リリース:</strong> リリース用のブランチ（<code>main</code> の先頭から作り、Hello World のファイルと、ターゲットファイルを置きます）1 本から、段階ごとに PR を出します。順番は、<code>develop</code> → <code>staging</code> → <code>main</code> です（ない段階は飛ばします）。各段階で、<code>wf-validate</code>（検証）→ マージ → <code>wf-release</code> と進みます（同じコミットのまま上げるので、一方通行の決まりの確認が通ります）。<code>main</code> の変更は、環境のブランチへ伝播しません（<code>wf-propagate</code> はありません）。</p></li>
   <li><p><strong>削除:</strong> 削除用のブランチ（<code>main</code> の先頭から作ります。<code>remove-target.txt</code> と、リポジトリのクラスのファイルの削除）から、同じ順に、各段階へ PR → <code>wf-validate</code> → マージ → <code>wf-release</code>（リリースと同じく、同じコミットのまま上げます）。段階ごとに、リリースと同じ確認をします。組織のクラスと、リポジトリのファイルの両方が、消えます。</p></li>
   <li><p><strong>後始末と結果:</strong> 今回作った作業用のブランチを削除し、確認の成功・失敗の件数を表示します（やり直しで成功したワークフローがあれば、その件数も）。</p></li>
 </ol>

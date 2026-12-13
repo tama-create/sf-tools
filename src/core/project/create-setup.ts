@@ -3,11 +3,11 @@
  *   1. 準備の確認: git・gh・node・npm・sf・code の有無と版、Java 17 以上・VS Code の Salesforce 拡張（足りなければ、案内を出して止める）、
  *      gh の認証（gh auth status が失敗したら止める。対話が要るため、gh auth login は動かさず、案内して止める）
  *   2. プロジェクトの確認: リポジトリ・クローン先の確認 → 状態ファイルを作り直す（GITHUB_OWNER・PROJECT_NAME・REPO_NAME・REPO_FULL_NAME・REPO_DIR）。
- *      sf-tools の版は聞かない（GitHub Actions も、固定した npm の版の sft を使う）。~/sf-tools の最新化（git pull）は、しない（版の固定: doc/design/architecture.md 2.4.2）
+ *      sf-tools の版は聞かない（GitHub Actions も、固定した npm の版の sft を使う）。sft 自身の更新はしない（版の固定: doc/design/architecture.md 2.4.2）
  *   3. リポジトリの作成: gh repo view → なければ gh repo create --private。クローン（あれば origin を確かめ、main にして pull --ff-only）。
  *      雛形（templates/）を全部コピー（同名は上書き）→ gitignore.template → .gitignore・sfdx-project.json の __REPO_NAME__ を置き換える
  *   4. 設定ファイルの作成: sf-tools/package.json（自分の版の固定）と package-lock.json（npm install --package-lock-only。
- *      なければ作る・あれば触らない）・sf-tools/config の metadata.txt・branches.txt（ないものだけ雛形から）・
+ *      なければ作る・あれば触らない。ロックだけがなければ作る）・sf-tools/config の metadata.txt・branches.txt（ないものだけ雛形から）・
  *      フック（sft の凍結した入口があれば）・release/ の準備・.gitmessage と commit.template
  *   5. ブランチの構成: 1) main / staging / develop 2) main / staging 3) main。branches.txt は、# の行だけを残して書き直し、
  *      BRANCH_COUNT を状態ファイルに追記する

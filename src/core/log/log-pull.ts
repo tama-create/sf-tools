@@ -1,6 +1,6 @@
 /**
  * sft log pull: 新しいデバッグログを組織から取り、AI が最初に読む要約（logs/apex/latest.md）を作る。
- * sft log pull の、取得役がいないときの道。組織には書き込まない。
+ * 組織には書き込まない。
  *   1. 接続先（-o > SF_TARGET_ORG > sf org display）。予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID
  *   2. 取得役（node。log-collector.ts）が生きていれば、自分では取らず、依頼（requests/pull.<ID>）を置いて、応答（done.<ID>）を最大 90 秒待つ。
  *      別の環境が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が

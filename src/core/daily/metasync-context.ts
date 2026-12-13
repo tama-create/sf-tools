@@ -8,8 +8,8 @@
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
-/** metasync 固有の終了コード（予約名の組織・秘密の検出・公開リポジトリ） */
-export const METASYNC_EXIT = { reserved: 3, secret: 4, publicRepo: 5 } as const;
+/** metasync 固有の終了コード（削除の保留・秘密の検出・公開リポジトリ） */
+export const METASYNC_EXIT = { held: 3, secret: 4, publicRepo: 5 } as const;
 
 /** metasync が使う部品（一時フォルダの作成と削除・確認・lib/metasync.js と config/ の場所など） */
 export type MetasyncDeps = {

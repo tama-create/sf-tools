@@ -1,7 +1,6 @@
 /**
  * プロジェクトの特定のうち、判定だけの部分（GitHub の URL の読み取り・プロジェクト名の正規化）。
- *
- * git・gh を呼ぶ部分は、道具の箱を使うので、あとで別のモジュールに足す
+ * git・gh を呼ぶ部分は、道具の箱を使うので、gh-identity.ts・origin.ts にある。
  *
  * @packageDocumentation
  */

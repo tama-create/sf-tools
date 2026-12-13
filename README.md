@@ -18,7 +18,7 @@ sf-tools は、**ソースコードを Git で管理する、普通の開発の�
 
 **全体の構成**（誰が、どこで、何を使うのか）は、**[文書サイトのトップページ](https://tama-create.github.io/sf-tools/)** の図にあります。
 
-### 1.1 特長（4 つ）
+### 1.1 特長（5 つ）
 
 #### 1.1.1 土台を、コマンド 1 つで作れる
 
@@ -46,6 +46,10 @@ sf-tools は、**ソースコードを Git で管理する、普通の開発の�
 #### 1.1.4 版を固定して使う
 
 各プロジェクト（`force-XXXX`）は、使う sf-tools の版を `sf-tools/package.json` に固定します。手元と GitHub Actions が同じ版で動き、ツールの更新で、作業中のプロジェクトの動きが急に変わることはありません。版は、管理者が `sft project upgrade` で上げます。
+
+#### 1.1.5 Windows・Mac のどちらでも動く
+
+`sft` は Node.js で動くので、Windows と Mac で、同じコマンド・同じメニューで使えます。確かめた内容は、動作環境の文書にあります。
 
 ### 1.2 補足: AI にコードを書かせる開発との相性
 
@@ -81,6 +85,7 @@ AI でコードを作る開発でも、手元で作って、Git で管理し、G
 | Salesforce CLI（**npm 版**） | `sf --version` | 組織への接続・反映・取得 |
 | GitHub CLI | `gh --version` | GitHub へのログイン・ブランチと PR の操作（管理者は、リポジトリの作成・認証情報の登録にも） |
 | Visual Studio Code | `code --version` | エディタの起動。Salesforce Extension Pack（Apex の編集には Java 17 以上）を入れることをお勧めします |
+| Java 17 以上（JDK） | `java -version` | Apex の編集（VS Code の拡張機能）。`sft project create`（管理者）は、Java 17 以上がないと始められません |
 | Slack | — | リリース結果の通知を受け取る |
 
 > ⚠️ **Salesforce CLI は npm 版**（`npm install -g @salesforce/cli`）を使ってください。Windows で公式インストーラー版を使うと、`sf` が成功しても終了コード 1 を返すことがあり、失敗として扱われます。

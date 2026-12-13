@@ -88,12 +88,12 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
             "main の変更は、staging・develop のブランチへは伝播しません（開発のブランチが、sft push で main を取り込みます）。",
         );
     }
-    if (plan.planRc === METASYNC_EXIT.reserved) {
+    if (plan.planRc === METASYNC_EXIT.held) {
         log(
             "WARNING",
             "削除を保留したものがあります（ファイルは残しています）。原因を確かめてください（手元で --dry-run、必要なら --allow-mass-delete）。",
         );
-        return METASYNC_EXIT.reserved;
+        return METASYNC_EXIT.held;
     }
     return EXIT.ok;
 }

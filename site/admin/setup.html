@@ -204,7 +204,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
 <p>JWT 認証は、パスワードの入力なしで、秘密鍵を使って Salesforce にログインする方法です。GitHub 上のワークフローが、自動でログインするために使います。</p>
-<p>使うのは、<strong>外部クライアントアプリ</strong>（Salesforce の側に作る、「このツールからのログインを許可する」という登録。Salesforce の推奨）です。アプリの作成は、<code>sft project create</code> が自動で行います（アプリの種類は、聞かれません。従来の接続アプリケーションは、Salesforce のサポート終了を前に、使わなくなりました）。</p>
+<p>使うのは、<strong>外部クライアントアプリ</strong>（Salesforce の側に作る、「このツールからのログインを許可する」という登録。Salesforce の推奨）です。アプリの作成は、<code>sft project create</code> が自動で行います（アプリの種類は、聞かれません）。</p>
 <p>はじめに、JWT 認証に使う<strong>秘密鍵と証明書</strong>を、この PC の <code>~/.sf-jwt/force-XXXX/</code>（<code>server.key</code>・<code>server.crt</code>）に作ります。前回の実行で作ったものが残っているときは、使い続けるかを聞かれます（Y/N/q）。</p>
 <ul>
   <li><code>Y</code>: そのまま使います（ふつうは、こちら）。</li>

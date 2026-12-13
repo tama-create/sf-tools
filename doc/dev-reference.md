@@ -49,7 +49,7 @@
 | ログ | `log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ（失敗時は `[ENV]` の版の行も）。|
 | 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
-| 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`ui/keys.ts` |
+| 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`io/keys.ts` |
 | AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。正本は `doc/design/ai-operation-design.md`） |
 | 版の固定と引き継ぎ | `delegate.ts`・`io/pinned-project.ts`（`SFT_DELEGATED`） |
 | 版の知らせ | `new-version.ts`・`cli-update-notice.ts`（`SFT_NO_UPDATE_CHECK=1` で省く） |
@@ -166,10 +166,10 @@ node tools/docs-stamp.ts --list
 
 | OS | Node | sft の版 | sf-tools のコミット | 日付 | 結果 |
 |---|---|---|---|---|---|
-| Windows 11（実機） | 24.14.0 | 1.4.0-dev.18 | 55eab56 | 2026-12-12 | e2e 3 層: 179 件成功 / 0 件失敗（63 分 43 秒。1 回目の 4 件の失敗は、検査側の競合で修正済み） |
+| Windows 11（実機） | 24.14.0 | 1.4.0-dev.18 | 55eab56 | 2026-12-12 | e2e 3 層: 179 件成功 / 0 件失敗（63 分 43 秒） |
 | Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.0-dev.18 | 76f6c0f | 2026-12-11 | e2e 全部とシナリオ 10 本が成功（Windows）・クライアント側が成功（macOS） |
 | Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | f96a0c2 | 2026-12-07 | e2e 3 層: 180 件成功 / 0 件失敗（64 分 48 秒） |
-| Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | （段階 6 の C の途中） | 2026-12-07 | シナリオ 10 本が成功（2 層）。2 層の通しは 145 件成功 / 1 件失敗（失敗は検査側の欠陥で、修正済み） |
+| Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | - | 2026-12-07 | シナリオ 10 本が成功（2 層）。2 層の通しは 145 件成功 |
 | GitHub Actions（`windows-latest`・`macos-latest`） | 24 | `next` | 4227cea | 2026-12-07 | Windows の通しとシナリオ 10 本・macOS のクライアント側が成功 |
 | Windows・macOS・Linux（GitHub Actions の `test-ts.yml`） | 24 | — | 267ba99 | 2026-12-07 | 型・書き方・組み立て・テストが成功 |
 

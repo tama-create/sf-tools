@@ -41,7 +41,7 @@
 <p>段階（main / staging / develop）と、組織の種類は、<strong>結びつけていません</strong>。どの段階にも、Sandbox・Developer Edition などを、自由につなげられます（<code>main</code> に Sandbox や Developer Edition をつないでも構いません）。ただし、本番の組織だけは、次のルールがあります。</p>
 <div class="box warn">
   <div class="title">本番の組織は、main にだけつなげます</div>
-  <p>staging や develop に、本番の組織をつなごうとすると、ログインのあとで組織の種類を確かめて、そこで止まります（既定の方式では、外部クライアントアプリを作る前に止まります）。種類を判定できない組織も、同じように、<code>main</code> 以外にはつなげません。本番を、うっかり、開発用の段階につなげないための仕組みです。最初のセットアップ・段階の追加・付け替えの、どれでも同じです。</p>
+  <p>staging や develop に、本番の組織をつなごうとすると、ログインのあとで組織の種類を確かめて、そこで止まります（外部クライアントアプリを作る前に止まります）。種類を判定できない組織も、同じように、<code>main</code> 以外にはつなげません。本番を、うっかり、開発用の段階につなげないための仕組みです。最初のセットアップ・段階の追加・付け替えの、どれでも同じです。</p>
 </div>
 
 <h3 id="org-login">ログイン先の選び方</h3>
@@ -97,7 +97,7 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
   <div class="title">実行する前に</div>
   <ul>
     <li>未コミットの変更があると、エラーで止まります。先にコミットするか、取り除いてください。</li>
-    <li>JWT の鍵（<code>~/.sf-jwt/force-XXXX/server.key</code>。既定の方式では <code>server.crt</code> も）が、この PC に必要です。<code>sft project create</code> を実行した PC で行ってください。</li>
+    <li>JWT の鍵（<code>~/.sf-jwt/force-XXXX/server.key</code> と <code>server.crt</code>）が、この PC に必要です。<code>sft project create</code> を実行した PC で行ってください。</li>
     <li>新しいブランチ（<code>staging</code> / <code>develop</code> と、<code>branches.txt</code> を更新する作業用のブランチ）は、リモートの最新の <code>main</code>（<code>origin/main</code>）から作ります。手元の <code>main</code> が古くても、古い内容からは派生しません（手元の <code>main</code> は、更新しません）。</li>
   </ul>
 </div>
@@ -145,7 +145,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 
 <h2 id="reconnect">接続先を付け替える（<code>reconnect</code>）</h2>
 <pre><code>sft project reconnect &lt;段階&gt;      # 段階: main / staging / develop</code></pre>
-<p>1 つの段階について、接続先の Salesforce 組織を、別の組織に付け替えます（「お試しで Sandbox につないだが、本番につなぎたい」「組織を作り直した」ときなど）。最初のセットアップと同じ画面の流れで、外部クライアントアプリの自動作成まで行います。ログイン先の選び方と、本番は main にだけつなげるというルールは、<a href="#org">最初の章</a>のとおりです。段階は増やしません（増やすときは <code>add-tier</code>）。鍵やユーザー名の部分的な更新は、<a href="secrets.html#update"><code>sft project update-secret</code></a> で行います。</p>
+<p>1 つの段階について、接続先の Salesforce 組織を、別の組織に付け替えます（「お試しで Sandbox につないだが、本番につなぎたい」「組織を作り直した」ときなど）。最初のセットアップと同じ画面の流れで、外部クライアントアプリの自動作成まで行います。ログイン先の選び方と、本番は main にだけつなげるというルールは、<a href="#org">組織の接続の考え方</a>のとおりです。段階は増やしません（増やすときは <code>add-tier</code>）。鍵やユーザー名の部分的な更新は、<a href="secrets.html#update"><code>sft project update-secret</code></a> で行います。</p>
 <ol>
   <li>いまの接続（ログイン先・組織の種類・ユーザー・組織名・組織の ID）を表示します。</li>
   <li>管理者向けの警告が出て、gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「付け替えますか？」（Y/N/q）と聞かれます（<code>N</code> / <code>q</code> で中止）。</li>

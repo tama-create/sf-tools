@@ -49,21 +49,21 @@ class Stop extends Error {
     }
 }
 
-/** シェルの $(...) と同じく、末尾の改行を除き、CR も除く */
-const shellText = (s: string): string => s.replace(/\r/g, "").replace(/\n+$/, "");
+/** CR を除き、末尾の改行も除く */
+const trimText = (s: string): string => s.replace(/\r/g, "").replace(/\n+$/, "");
 const trimmedLines = (text: string): string[] => text.split("\n").map((l) => l.trim());
 /** text に、name の行（前後の空白を除いて一致）があるか */
-export const tierTextHasLine = (text: string, name: string): boolean => trimmedLines(shellText(text)).includes(name);
+export const tierTextHasLine = (text: string, name: string): boolean => trimmedLines(trimText(text)).includes(name);
 /** text から name の行（前後の空白を除いて一致）だけを除く。ほかの行はそのまま（CR は除く）。各行に改行を付ける */
 export const tierTextWithoutLine = (text: string, name: string): string =>
-    shellText(text)
+    trimText(text)
         .split("\n")
         .filter((l) => l.trim() !== name)
         .map((l) => `${l}\n`)
         .join("");
 /** 末尾に name を足した内容（元が空なら name だけ） */
 export const tierTextWithLine = (text: string, name: string): string => {
-    const t = shellText(text);
+    const t = trimText(text);
     return `${t !== "" ? `${t}\n` : ""}${name}\n`;
 };
 
@@ -137,7 +137,7 @@ async function prepare(
     if (shown === null || shown.code !== 0) throw new Stop(1, `origin/main の ${BRANCHES_REL} を読めません。`);
     const repo = `${origin.owner}/${origin.repo}`;
     return [
-        { box, deps, ask, repo, owner: origin.owner, repoName: origin.repo, t, main: shellText(shown.stdout) },
+        { box, deps, ask, repo, owner: origin.owner, repoName: origin.repo, t, main: trimText(shown.stdout) },
         flags,
     ];
 }

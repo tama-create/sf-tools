@@ -318,7 +318,7 @@
 ## 8. CI/CD
 
 - `test-ts.yml`（Windows・macOS・Linux。ジョブ名 `check`）が、型検査・lint・整形・ビルド・単体テストを動かす。`main` の Ruleset `protect-main` の必須チェックは、この 3 つ（`TypeScript（ubuntu-latest）` など）。
-- `e2e.yml` は、手動の起動（`workflow_dispatch`）。公開済みの sft の版（`sft_version`）を入れて、テスト用の組織に対して動かす。無料枠を使うため、rr の最初の手順として 1 回だけ動かす。
+- `e2e.yml` は、手動の起動（`workflow_dispatch`）と、週 1 回の定期の実行（月曜 03:00 日本時間。`main` に対して）。公開済みの sft の版（`sft_version`）を入れて、テスト用の組織に対して動かす。無料枠を使うため、rr の最初の手順として 1 回だけ動かす。
 - ワークフローの実機での確認（`wf-validate`・`wf-sequence`・`wf-release`・`wf-metasync`）は、e2e の中で、テスト用リポジトリの Actions を実際に動かして行う。
 
 ---

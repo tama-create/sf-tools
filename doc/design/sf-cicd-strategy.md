@@ -37,7 +37,7 @@ main は必須。develop を使う場合は staging も必須（雛形のコメ�
 | **本番層** | Production | `main` | `prod` | **正（Source of Truth）**。本番の最新状態。 |
 | **検証層** | Staging / UAT | `staging` | `staging` | 結合テスト・顧客確認用。 |
 | **開発層** | Development / QA | `develop` | `develop` | 初期検証用。開発のベースライン。 |
-| **作業層** | 各 Sandbox | 作業用ブランチ（ジョブ名。例: `JOB-20260323`） | 任意（`sft start` で入力） | 作業項目ごとのソースの源泉。 |
+| **作業層** | 各 Sandbox | 作業用ブランチ（ジョブ名。例: `JOB-20260323`） | 任意（`sft`（引数なし） で入力） | 作業項目ごとのソースの源泉。 |
 
 - 本書の「feature ブランチ」は、この作業用ブランチを指す。`sft job` が、ジョブ名で、GitHub 上の `main` の最新から作る（ジョブ名は英数字・`-`・`_` だけのため、`feature/xxx` のような `/` を含む名前は作らない。`main` / `staging` / `develop` / `admin` は使えない）
 - エイリアス `prod` / `staging` / `develop` / `main` は予約名（共有環境）。ローカルからは、これらの組織へリリース・検証できない（3.6）
@@ -86,7 +86,7 @@ JOB-xxx ──→ main      （本番組織へリリース）
 
 ### 3.3 sft pr（次の PR 先の自動判定）
 
-`sft pr`（ランチャーの PullRequest）は、現在のブランチの**先端のコミット**が、どの段階まで出たかを確かめ、次に PR を出してよい段階を表示する。Y 入力で PR を作る（ブラウザの作成画面を開く、または `gh` で作る）。保護ブランチ（branches.txt のブランチ）・detached HEAD の上では、エラーで終了する。判定は `sft ci promote-check --plan` に任せる（自分では計算しない）。詳細は `src/core/daily/pr.ts` の冒頭コメント。
+`sft pr`（ランチャーの Push & PR が最後に呼ぶ）は、現在のブランチの**先端のコミット**が、どの段階まで出たかを確かめ、次に PR を出してよい段階を表示する。Y 入力で PR を作る（ブラウザの作成画面を開く、または `gh` で作る）。保護ブランチ（branches.txt のブランチ）・detached HEAD の上では、エラーで終了する。判定は `sft ci promote-check --plan` に任せる（自分では計算しない）。詳細は `src/core/daily/pr.ts` の冒頭コメント。
 
 **判定:** 段階を下から順に見て、先端のコミットに印がない最初の段階を「次の PR 先」にする（全部にあれば完了）。develop に出したあとで変更して push すると、先端のコミットが変わるため、次の PR 先は develop に戻る。次の PR 先で R2 も確かめ、破っていれば PR を勧めない。
 
@@ -130,7 +130,7 @@ JOB-xxx ──→ main      （本番組織へリリース）
 2. ターゲットファイルを検証する（`sft check` と同じ。エラーなら中止）
 3. リモートの最新 `origin/<現在のブランチ>` と `origin/main`（自動更新された本番の状態）に未取り込みのコミットがあれば、merge で取り込む。取り込んだときは、**そのプッシュを中止する**（git はフックの前にプッシュするコミットを決めているため）。もう一度プッシュすると通る
 
-フック（pre-commit / pre-push）は、`sft start` が動かす `sft doctor` が自動でインストールする（`sft hook install` でも入れられる）。pre-commit も、ターゲットファイルを検証する。`sft metasync` の push は、`--no-verify` でフックを通さない。
+フック（pre-commit / pre-push）は、`sft`（引数なし） が動かす `sft doctor` が自動でインストールする（`sft hook install` でも入れられる）。pre-commit も、ターゲットファイルを検証する。`sft metasync` の push は、`--no-verify` でフックを通さない。
 
 ### 3.6 ローカルでの検証と、共有環境へのリリースの禁止
 
@@ -141,9 +141,9 @@ JOB-xxx ──→ main      （本番組織へリリース）
 
 ### 3.7 開発者の日々の流れ（ランチャー）
 
-1. `sft job`: ジョブ名を入力 → GitHub 上の `main` から作業用ブランチを作成 → `./{ジョブ名}/force-XXXX` にクローン → `sft start` を実行
-2. `sft start`: 組織に接続（個人用の Sandbox など）→ VS Code を起動 → `sft doctor`（フック・`sf-tools/release/<ブランチ>/` の準備・LWC の部品）→ デバッグログの取り始め → メニュー（ランチャー）を起動
-3. ランチャー: Check / Dryrun / Deploy / Push / PullRequest / Start / SwitchOrg（VS Code のターミナルでは Start・SwitchOrg は出ない）
+1. `sft job`: ジョブ名を入力 → GitHub 上の `main` から作業用ブランチを作成 → `./{ジョブ名}/force-XXXX` にクローン → `sft`（引数なし） を実行
+2. `sft`（引数なし）: 組織に接続（個人用の Sandbox など）→ VS Code を起動 → `sft doctor`（フック・`sf-tools/release/<ブランチ>/` の準備・LWC の部品）→ デバッグログの取り始め → メニュー（ランチャー）を起動
+3. ランチャー: Check / Dryrun / Deploy / Push & PR / SwitchOrg（VS Code のターミナルでは Start・SwitchOrg は出ない）
 4. `sft push`: `origin/main` を取り込み → カレント配下だけをコミット（検証のあと、VS Code でメッセージを入力）→ プッシュ → 次の PR 先があれば PR を出すか聞く
 5. `sft pr`: 次の PR 先を判定して、PR を作る（3.3）。PR のマージで、wf-release が対応する組織へリリースする
 
@@ -254,7 +254,7 @@ main の変更を staging・develop へ自動でマージするワークフロ�
 
 ### 5.5 wf-metasync（本番組織の自動同期）
 
-**実行スケジュール:** `cron: "0 0 * * 1-5"`（UTC 0:00 = JST 9:00、平日、毎日 1 回。`--full` 付き）と `cron: "0 3-10/3 * * 1-5"`（UTC 3:00 / 6:00 / 9:00 = JST 12:00 / 15:00 / 18:00、平日のみ、3 時間おき）。変更の検知（Variable `SF_METASYNC_DETECT` が shadow・on のとき）が「変更なし」なら、全件取得を省く（`--full` の回と手動の実行は、省かない）。手動の workflow_dispatch もある（`sft project create` のセットアップの最後と、`sft project verify` が起動する）。同時実行は、1 つずつ（concurrency `metasync`）。
+**実行スケジュール:** `cron: "0 0 * * 1-5"`（UTC 0:00 = JST 9:00、平日、毎日 1 回。`--full` 付き）と `cron: "0 3-10/3 * * 1-5"`（UTC 3:00 / 6:00 / 9:00 = JST 12:00 / 15:00 / 18:00、平日のみ、3 時間おき）。変更の検知（Variable `SF_METASYNC_DETECT` が on のとき。shadow は、判定を記録するだけで、取得は省かない）が「変更なし」なら、全件取得を省く（`--full` の回と手動の実行は、省かない）。手動の workflow_dispatch もある（`sft project create` のセットアップの最後と、`sft project verify` が起動する）。同時実行は、1 つずつ（concurrency `metasync`）。
 
 **処理フロー:**
 1. main ブランチを全履歴付きでチェックアウト（直近のマージの確認（削除の守り S5）に、履歴が要るため。`PAT_TOKEN` で checkout することで、後続の push が Ruleset `protect-main` / `protect-staging` をバイパス可能。PAT の持ち主が Admin のとき）
@@ -282,7 +282,7 @@ sf-tools/release/<作業用ブランチ名>/   ← force-* のリポジトリの
 └── remove-target.txt    # 削除対象
 ```
 
-作業用ブランチで `sft doctor`（`sft start` が動かす）が、ディレクトリを作り、ファイルがなければ雛形（`config/install/release/`。`sft project create` が丸ごとコピーする `templates/` には置かない）からコピーする。`main` では作らない。
+作業用ブランチで `sft doctor`（`sft`（引数なし） が動かす）が、ディレクトリを作り、ファイルがなければ雛形（`config/install/release/`。`sft project create` が丸ごとコピーする `templates/` には置かない）からコピーする。`main` では作らない。
 
 `sf-tools/release/branch_name.txt` にブランチ名を書き込むことで、どの release ディレクトリを参照するかを `sft release`・`sft check` に伝える（Git の管理外の手元のファイル。ローカルでは `sft doctor`、GitHub Actions では wf-validate・wf-release が、ソースブランチ名を書く）。
 

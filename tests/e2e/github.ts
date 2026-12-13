@@ -3,7 +3,7 @@
 //   ブランチの作成・ファイルの追加・commit・push は、sft のコマンドで行う（通常の運用と同じ道）。ここが行うのは、PR の作成・マージ
 //   （通常の運用では GitHub の画面）と、Actions の実行の確認だけ。
 // **操作できるのは、テスト用のリポジトリ（{E2E_OWNER}/force-e2e-日時）だけ**。実行前のガード（guards.ts の guardEnv）を通っていなければ動かない。
-//   この安全ガードを緩めないこと（CLAUDE.md 3.1）
+//   この安全ガードを緩めないこと（CLAUDE.md 2.4）
 
 import { VerifyGh, verifyTiming } from "../../src/core/project/verify-gh.ts";
 import type { Toolbox } from "../../src/core/shared/toolbox.ts";

@@ -73,7 +73,7 @@
 | `sft ci <手順>` | Actions | ワークフローの中の処理（4.6）。一方通行の確認 `promote-check` もここ |
 | `sft project create` / `add-tier` / `remove-tier` / `reconnect` / `status` / `verify` / `upgrade` / `update-secret` / `update-workflows` | 管理者 | プロジェクトの作成と保守 |
 | `sft admin test-types` | 管理者（開発者） | メタデータの種類ごとの、リリース・削除の可否の確認 |
-| `sft status` / `version` / `menu` / `launcher` / `index` / `mcp` | 人・AI・画面 | 状況の表示・版・メニュー・ランチャー・コマンドの索引・MCP のサーバー（6.6） |
+| `sft status` / `version` / `menu` / `mcp` | 人・AI・画面 | 状況の表示・版・メニュー・MCP のサーバー（6.6）。ランチャーは、引数なしの `sft` |
 
 ### 2.2 関連する設計書
 
@@ -108,8 +108,8 @@
 
 | 手順 | 中身 |
 |---|---|
-| 1 | sf の確認（npm 版か。警告のみ）・Java 17 以上の確認（警告のみ・成功は 24 時間省略） |
-| 2 | `metadata.txt`・`branches.txt` がなければ中断（プロジェクトの破損。事実を出して止まる。生成はしない） |
+| 1 | `metadata.txt`・`branches.txt` がなければ中断（プロジェクトの破損。事実を出して止まる。生成はしない） |
+| 2 | sf の確認（npm 版か。警告のみ）・Java 17 以上の確認（警告のみ・成功は 24 時間省略） |
 | 3 | フックの設置（入っているものが、この版のフックと違えば入れ直す。固定の版の入口がなければ入れない） |
 | 4 | `release/`・`release/<ブランチ>/`（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）・`branch_name.txt` の準備（main・detached HEAD では作らない） |
 | 5 | LWC の部品（force-* の `package.json`）の `npm install`（`node_modules/.package-lock.json` が `package-lock.json` より古いとき） |
@@ -131,7 +131,7 @@
 sft                         ← 引数なし: 組織に接続して、ランチャーを開く（人は、ほぼこれだけ）
 sft deploy                  ← コマンドでも打てる（ランチャーの項目と、同じもの）
 sft ci release-run          ← GitHub Actions 向け（確認なし）
-sft deploy --ai --answer deploy.force=y   ← AI 向け（5.4）
+SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="deploy.force=y" sft deploy -n   ← AI 向け（5.4）
 sft deploy --events          ← 画面（VS Code の拡張機能）向け（6.5）
 sft mcp                     ← AI エージェント向けの MCP のサーバー（6.6）
 sft --help / sft deploy --help
@@ -146,11 +146,11 @@ sft --help / sft deploy --help
 | 使い手 | 入口 | 確認 | 出力 |
 |---|---|---|---|
 | 人 | ランチャー・コマンド | 画面で聞く | 色つきの文 |
-| AI（Claude など） | コマンド（`--ai`）・MCP | 確認待ちで止まる（終了コード 20）。答えは `--answer` で渡す | 文。最後に、結果の要約 |
+| AI（Claude など） | コマンド（環境変数 `SF_TOOLS_AI=1`）・MCP | 確認待ちで止まる（終了コード 20）。答えは環境変数 `SF_TOOLS_ANSWERS` で渡す | 文。最後に、結果の要約 |
 | GitHub Actions | `sft ci ...`（`GITHUB_ACTIONS=true` でも同じ扱い） | 聞かない（例外は 5.6） | 文 |
 
 - VS Code の拡張機能は、「人」の別の画面。中身は持たず、ランチャーと同じく `sft` を呼ぶ（6.5）。
-- AI は、コマンド（`--ai`）のほかに、MCP からも呼べる（6.6）。どちらも、確認と拒否の決まり（5.4・`doc/design/ai-operation-design.md`）は同じ。
+- AI は、コマンド（`SF_TOOLS_AI=1`）のほかに、MCP からも呼べる（6.6）。どちらも、確認と拒否の決まり（5.4・`doc/design/ai-operation-design.md`）は同じ。
 
 ### 3.3 フォルダの形
 
@@ -294,7 +294,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 |---|---|
 | `sft ci promote-check` | 2 = 判断できない（R0。引数の誤りも、わざと 2 にして止める側に倒す）。wf-sequence がこのコードを読む |
 | `sft metasync` | 3 = 削除を保留した・4 = 秘密情報の疑い・5 = 公開リポジトリ（または確認できない）で止めた |
-| `sft log` | 10 = 取らない |
+| `sft log` | 20 = 確認待ち（AI 操作）。自動の取り始め（ランチャーの裏）の内部では、10 = 取らない判断 |
 | `sft project update-workflows --check` | 1 = 違いがある |
 | 中の関数 | 「変更なし」は、関数の戻り値の型で表す（終了コードにしない） |
 
@@ -314,10 +314,10 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 ### 5.4 確認と AI 操作
 
 - 確認の質問には、名前を付ける（例: `deploy.force`）。名前の一覧は、サブコマンドの定義の表（`questions`）が正本。
-- AI のときは、`--ai`（または環境変数 `SF_TOOLS_AI=1`）。確認に来たら、質問の名前と文を出して、終了コード 20 で止まる。
-- 答えは `--answer deploy.force=y`（何度でも指定できる。環境変数 `SF_TOOLS_ANSWERS` も読む）。使ったら、画面とログに「（AI 経由の回答: deploy.force=y）」と残す。
+- AI のときは、環境変数 `SF_TOOLS_AI=1`。確認に来たら、質問の名前と文を出して、終了コード 20 で止まる。
+- 答えは環境変数 `SF_TOOLS_ANSWERS`（`deploy.force=y` のように、`名前=y` / `名前=n` を空白で区切る）。使ったら、画面とログに「（AI 経由の回答: deploy.force=y）」と残す。
 - **答えは、1 回の実行の中の 1 つの物（実行の文脈）が持つ。** 同じプロセスの中で、別のコマンドを呼ぶとき（deploy → release など）も、同じ文脈を渡す。答えは、**1 回使ったら消す**。子のコマンドが 20 で止まったら、そのまま 20 を返す。
-- **別のプロセスへの受け渡し**: `--ai` を受けたら、`SF_TOOLS_AI=1` を、子のプロセス（`git commit` が起こすフックの `sft hook run` など）に渡す。`--answer` は、子のプロセスに渡さない（フックの中の確認は、答えなしで 20 になる。最後の守り）。どちらも、テストで確かめる。
+- **別のプロセスへの受け渡し**: `SF_TOOLS_AI=1` を、子のプロセス（`git commit` が起こすフックの `sft hook run` など）に渡す。`SF_TOOLS_ANSWERS` は、子のプロセスに渡さない（フックの中の確認は、答えなしで 20 になる。最後の守り）。どちらも、テストで確かめる。
 - テキストの入力（コミットのメッセージなど）も、引数で渡す。
 
 ### 5.5 秘密情報
@@ -339,7 +339,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 - Windows でも、git は自分に付いてくる `sh` でフックを動かすので、利用者が Git Bash を使わなくても動く。
 - **`node` を探す順番**: ① `PATH` の `node` ② フックを入れたとき（`sft hook install`）に記録した `node` の絶対パス。macOS の GUI の Git のアプリ（Dock から起動すると、nvm の `PATH` を読まない）や、nvm-windows で Node を切り替えたときに備える。
 - **見つからないとき・`sf-tools/node_modules` がないとき**: 事実を出して、コミット・プッシュを止める（止める側）。
-- husky が設定されていれば `core.hooksPath` を外す（CLAUDE.md 4 章）。`sft hook remove` は、sf-tools が入れたフックだけを消す。
+- husky が設定されていれば `core.hooksPath` を外す（`hook-install.ts`）。`sft hook remove` は、sf-tools が入れたフックだけを消す。
 
 ## 6. ランチャーと画面
 
@@ -380,7 +380,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 - 画面の主は、VS Code の拡張機能（`vscode/`）にする。サイドバーに、状況（ブランチ・組織・変更の数・デバッグログ）・段階の並び・作業の順のボタン（6.1 と同じ項目。サブコマンドの表から作る）を出す。下の帯に、組織とログの状態を出す。結果は、通知とログの欄に出す。設計: `doc/design/vscode-extension-plan.md`。
 - **拡張機能は、判定の中身を持たない。** その force-* に固定された版の `sft`（`sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js`）を、`node` で起動するだけ。版の固定（4.2）と一方通行（4.3）が、そのまま効く。拡張機能の版は、`sft` と別に上げてよい。
-- **画面とのやり取りの形**: `sft <サブコマンド> --events` で、標準出力に、1 行に 1 つの JSON（`log`・`progress`・`question`・`result`。先頭に形の版 `"v": 1`）を出す。答えは、標準入力で返す。この形は、凍結するもの（4.7）に入れる（`doc/design/events-protocol.md`）。
+- **画面とのやり取りの形**: `sft <サブコマンド> --events` で、標準出力に、1 行に 1 つの JSON（`log`・`question`・`result`。先頭に形の版 `"v": 1`）を出す。答えは、標準入力で返す。この形は、凍結するもの（4.7）に入れる（`doc/design/events-protocol.md`）。
 - 確認の質問は、`sft` が出す（5.4 の名前つき）。拡張機能は、VS Code の確認の画面に写すだけ。画面ごとに確認を作らない（抜けを出さない）。
 - 管理者向けの警告（5.6）は、拡張機能でも、赤の警告と確認の組で出す。拡張機能の中で、警告を省く道を作らない。
 - ターミナル版のランチャー（6.1）は残す（VS Code を使わない人・拡張機能が動かないときの逃げ道。GitHub Actions の `sft ci` と、同じ中身）。

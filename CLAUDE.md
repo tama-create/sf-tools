@@ -23,7 +23,7 @@
 | フェーズ | やること |
 |---|---|
 | 変更前 | 方針・内容を提示 → GO を待つ |
-| 変更後 | **変えた箇所のコメント（冒頭コメント・本体のコメント）を見直す（2.3）。** 手元で `npx tsc -p tsconfig.json`・`npm run lint`・`npm test` を通してから mm を依頼する |
+| 変更後 | **変えた箇所のコメント（冒頭コメント・本体のコメント）を見直す（2.3）。** 手元で `npm run check`（型検査・整形・lint・ビルド・テスト）を通してから mm を依頼する |
 | mm 後 | push で GitHub Actions（`test-ts.yml`。Windows・macOS・Linux）が動く。**Claude が結果を確認して報告する。赤なら直して、もう一度 mm** |
 | 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使う）。rr の最初の手順として、Claude が `development` に対して手動で動かす（対象のパスが `main` との差分にあるときだけ。判定は `node tools/needs-e2e.ts`） |
 | リリース | CI 全緑の報告後に rr を依頼 |
@@ -155,8 +155,8 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 
 ### 2.4 安全ガード（管理者向けの操作）
 
-- **管理者向けのコマンドは、冒頭に警告を表示し、確認（Y/N/q）を取ってから進む。警告だけで流さない**。`GITHUB_ACTIONS=true` で省く処理を足すときは慎重に（`project`・`update-workflows`・`test-types` は省かない／Actions では拒否する）
-- 削除・書き込みは、名前の形式とオーナーの一致を確かめたものだけ。**安全ガードを緩めない**（`sft test-types` の `SfToolsE2eMin` の制限、e2e の `isTarget*`）
+- **管理者向けのコマンドは、冒頭に警告を表示し、確認（Y/N/q）を取ってから進む。警告だけで流さない**。`GITHUB_ACTIONS=true` で省く処理を足すときは慎重に（`sft project`・`sft project update-workflows` は省かない／`sft admin test-types` は Actions では拒否する。表は `site/reference/commands.html`）
+- 削除・書き込みは、名前の形式とオーナーの一致を確かめたものだけ。**安全ガードを緩めない**（`sft admin test-types` の `SfToolsE2eMin` の制限、e2e の `isTarget*`）
 - 本番や共有の段階（予約名）への、ローカルからの強制操作は拒否する
 
 ---

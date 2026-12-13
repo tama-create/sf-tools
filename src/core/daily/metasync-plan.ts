@@ -22,7 +22,7 @@ import type { ExtraResult } from "./metasync-retrieve.ts";
 export type PlanResult = {
     /** 計画の場所（plan.tsv） */
     planFile: string;
-    /** 計画の作成の終了コード（0 または METASYNC_EXIT.reserved = 削除の保留あり） */
+    /** 計画の作成の終了コード（0 または METASYNC_EXIT.held = 削除の保留あり） */
     planRc: number;
     /** 追加・変更・削除・削除の保留の件数の文（コミットの本文にも使う） */
     planCounts: string;
@@ -96,7 +96,7 @@ export async function buildPlan(
     }
     const planned = await c.node("plan", planArgs);
     c.logNode(planned.stdout);
-    if (planned.code !== 0 && planned.code !== METASYNC_EXIT.reserved)
+    if (planned.code !== 0 && planned.code !== METASYNC_EXIT.held)
         throw new Stop(EXIT.failure, "計画の作成に失敗しました。");
     const planRc = planned.code;
     const rows = box.files

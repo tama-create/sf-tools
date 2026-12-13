@@ -16,7 +16,7 @@
  *      SF_INIT_SFT_VERSION）を上書きする（--only のときは書かない）。失敗したら、やり直し方を出して止める
  *   8. 後処理（終わりが Phase 10 のとき）: Token の値の行を消す → 最初のメタデータの同期（wf-metasync を起動して待ち、クローンに pull）→
  *      動作の確認を聞く（通しの実行・端末のときだけ）→ admin ブランチにして push → 完了の印を付けて状態ファイルを消す → 完了画面
- * 【版の固定】 ~/sf-tools の最新化（git pull と、自分の動かし直し）はしない。代わりに、進捗に sft の版を書き、版が違う
+ * 【版の固定】 sft 自身の更新はしない。進捗に sft の版を書き、版が違う
  *   進捗からは再開しない（doc/design/architecture.md 2.4.2）。Ctrl+C は無効にしない
  * 【終了コード】 0 = 成功（完了済みの画面の「見る」「終了」を含む）/ 1 = 止めた / 20 = AI 操作の確認待ち。完了済みの画面の「動作を確かめる」は、
  *   その終了コード
@@ -67,7 +67,7 @@ export type ProjectCreateDeps = CreateDeps & {
 
 const OWNER_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 
-// 利用者に見せるステップ（9 つ）と Phase の対応（doc/design/wizard-ux-design.md 4.1）
+// 利用者に見せるステップ（9 つ）と Phase の対応（doc/design/wizard-ux-design.md 3.1）
 const STEP_TITLES = [
     "",
     "準備の確認",

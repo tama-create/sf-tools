@@ -1,5 +1,5 @@
 // tests/e2e/cleanup.ts - e2e の一括の掃除（GitHub のテスト用リポジトリ・Salesforce のテスト用アプリと Apex クラス・ローカルのテスト用フォルダ）。
-// 一覧と削除は remote.ts、管理用ログインは session.ts を通す。**削除の安全ガードを緩めないこと**（CLAUDE.md 3.1）:
+// 一覧と削除は remote.ts、管理用ログインは session.ts を通す。**削除の安全ガードを緩めないこと**（CLAUDE.md 2.4）:
 //   ・実行前のガード（guards.ts の guardEnv）を通っていなければ、何も動かない（remote.ts の requireGuard）
 //   ・消すのは、タイムスタンプ付きの決まった名前だけ（guards.ts の isTarget*）。ローカルは、名前に加えて、置き場所（親のフォルダ）も照合する
 //   ・一覧の取得に失敗したのを「対象なし」と取り違えない。失敗として記録して、次へ進む（後始末を途中で止めないため）

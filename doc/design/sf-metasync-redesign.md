@@ -57,7 +57,7 @@
 | `config/metasync-detect.txt`・`metasync-fingerprint.txt`・`metasync-extra.txt` | 検知の区分・指紋を取る種類・追加の取得の対象（sf-tools 側に置く。sft の版を上げると、既存の force-* に届く） |
 | force-* の `sf-tools/config/metadata.txt` | 同期する種類 |
 | force-* の `.forceignore` | 残すファイルの判定と、取得の除外（一時プロジェクトへ写す） |
-| force-* の `sf-tools/metasync/state.json`・`fingerprint.json` | 検知・指紋の状態（5.4） |
+| force-* の `sf-tools/metasync/state.json`・`fingerprint.json` | 検知・指紋の状態（4.5） |
 
 ### 2.3 データの流れ
 
@@ -317,7 +317,7 @@ Node の標準 `fetch` で Metadata API（SOAP）の `listMetadata` を直接呼
 
 ## 10. テスト
 
-- 単体: `tests/ts/daily/metasync.test.ts`・`metasync-flows.test.ts`（段階を通した流れ。外との出入りは偽物）。`lib/metasync.js` の `plan`・`apply`・`detect`・`fingerprint`・`fpcompare`・`manifest`・`scan` は、モックの SOAP サーバー（`tests/mock-soap-server.js`）と偽の sf で確かめる。
+- 単体: `tests/ts/daily/metasync.test.ts`・`metasync-flows.test.ts`（段階を通した流れ。外との出入りは偽物）。`lib/metasync.js` の `plan`・`apply`・`detect`・`fingerprint`・`fpcompare`・`manifest`・`scan` の中身は、単体テストでは、読み込みと起動の検査（`tests/ts/lib-js.test.ts`）だけ。動きは、段階の流れのテスト（外は偽物）と、e2e の実環境で確かめる。
 - e2e（`tests/e2e/`）: 実環境で、`wf-metasync` の同期・削除の反映・変更なしの回を確かめる。
 - 実機: 見逃し 0 の確認は、変更を注入して（作成 → 変更 → 削除）、指紋が毎回変わることで行った。実運用では、影の比較の記録（見逃し・空振り）を見る。空振りが多い種類は、表から外す、または降格する。
 

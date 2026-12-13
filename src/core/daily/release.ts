@@ -113,7 +113,7 @@ export async function runRelease(args: readonly string[], box: Toolbox, deps: Re
             log("WARNING", "--force（--ignore-conflicts）が指定されています。コンフリクトは強制上書きされます。");
         if (box.env("SF_TOOLS_AI") === "1") {
             box.output.err(
-                "[ERROR] 確認待ち: リリースを実行します（実際に、組織へ反映されます）。続行しますか？（AI 操作では、答えを渡す仕組みが、まだありません）",
+                "[確認待ち] (名前なし): リリースを実行します（実際に、組織へ反映されます）。続行しますか？（sft release は最後の守りなので、AI 操作では答えを受け付けません。人が実行してください）",
             );
             return EXIT.needAnswer;
         }

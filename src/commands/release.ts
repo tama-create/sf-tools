@@ -24,7 +24,7 @@ export const releaseCommand: Command = {
     ],
     users: ["actions", "human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、リリースの確認が要る）" }],
-    questions: [], // 確認に名前はまだない。AI 操作では、20（確認待ち）で止まる
+    questions: [], // 確認に名前はない（最後の守りなので、AI 操作では答えを受け付けず、20 で止まる）
     run: (args, box) =>
         runRelease(args, box, {
             loadCapability: () => loadCapabilityTable(box.env),

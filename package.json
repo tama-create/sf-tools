@@ -1,7 +1,7 @@
 {
   "name": "@tama-create/sf-tools",
   "version": "0.0.0-dev.0",
-  "description": "Salesforce 開発の環境構築と毎日の作業を自動化する（TypeScript 版・開発中）",
+  "description": "Salesforce 開発の環境構築と毎日の作業を自動化する",
   "license": "Unlicense",
   "repository": {
     "type": "git",

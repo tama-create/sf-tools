@@ -1,5 +1,5 @@
 /**
- * sft update-cli: npm・Salesforce CLI・Git（Windows のみ）を最新にする。人が単独で動かす（設計 1.2 の 5。
+ * sft update-cli: npm・Salesforce CLI・Git（Windows のみ）を最新にする。人が単独で動かす（設計 1.2 の 4。
  * 自動では動かさない）。どの手順が失敗しても続け、最後に、更新できなかったものを一覧する（終了コードは 0）。
  *   0. sf の更新のロック（~/.sf-tools-upgrade.lock。sft log が、あるあいだ sf を呼ばずに待つ）を取る。ほかが動いていれば何もせずに終わる
  *   1. npm: 今の版と最新が違えば npm install -g npm\@latest（--dry-run は使わない: npm/cli#9800）。「Not compatible」は Node の更新の案内だけ

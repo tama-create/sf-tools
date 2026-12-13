@@ -74,13 +74,13 @@ export function maskSecrets(text: string): string {
     return masked.replace(/[A-Za-z0-9_.-]+/g, maskJwtRun);
 }
 
-/** 終わりの行が来ないまま、秘密鍵の本体として伏せ続ける行数の上限（RSA 4096 の鍵でも、約 50 行。これを超えたら、鍵ではないとみなして、通常の出力に戻す） */
-const KEY_BODY_LIMIT = 200;
+/** 終わりの行が来ないまま、秘密鍵の本体として伏せ続ける行数の上限（RSA 4096 の鍵でも、約 50 行・16384 でも約 200 行。これを超えたら、鍵ではないとみなして、通常の出力に戻す） */
+const KEY_BODY_LIMIT = 500;
 
 /**
  * 1 行ずつ出すときの伏せ字。何行にもわたる秘密鍵は、終わりの行まで出さない（null = この行は出さない）。
  * 終わりの行が来ないまま KEY_BODY_LIMIT 行を超えたら、伏せるのをやめて、通常の出力に戻す（以後の出力を、すべて失わないため。
- * それまでの本体は、伏せ終わっている）
+ * それまでの本体は、伏せ終わっている。**上限を超えた分は、伏せられない**（想定する鍵は、上限の半分以下に収まる）
  */
 export function createLineMasker(): (line: string) => string | null {
     let insideKey = false;

@@ -69,8 +69,14 @@ test("中断で、TERM を無視する子の子も止まる", async () => {
     // 子の子の番号が書かれてから中断する（書かれる前に止めると、確かめる相手がいない）。負荷が高くても、20 秒までは待つ
     void (async () => {
         // 番号が書き終わるまで（ファイルができても、中身が空のあいだは）待つ
-        for (let i = 0; i < 200 && !(existsSync(pidFile) && readFileSync(pidFile, "utf8") !== ""); i += 1)
-            await sleep(100);
+        const written = () => {
+            try {
+                return existsSync(pidFile) && readFileSync(pidFile, "utf8") !== "";
+            } catch {
+                return false; // 読めない間は、まだ書き終わっていないものとして待つ
+            }
+        };
+        for (let i = 0; i < 200 && !written(); i += 1) await sleep(100);
         stop.abort();
     })();
     const r = await run(process.execPath, ["-e", parentOf(pidFile)], { signal: stop.signal });

@@ -163,11 +163,11 @@ test("行ごとの伏せ字: PGP の秘密鍵（BLOCK つき）も、本体を�
     assert.equal(mask("おわり"), "おわり");
 });
 
-test("行ごとの伏せ字: 終わりの行が来なくても、200 行を超えたら、通常の出力に戻る（以後の出力を失わない）", () => {
+test("行ごとの伏せ字: 終わりの行が来なくても、500 行を超えたら、通常の出力に戻る（以後の出力を失わない）", () => {
     const body = "Gh78".repeat(10);
     const mask = createLineMasker();
     mask(`-----BEGIN ${"PRIVATE"} KEY-----`);
-    for (let i = 0; i < 200; i += 1) assert.equal(mask(body), null, `${i + 1} 行目は、まだ伏せる`);
+    for (let i = 0; i < 500; i += 1) assert.equal(mask(body), null, `${i + 1} 行目は、まだ伏せる`);
     assert.equal(mask("[ERROR] 失敗しました"), "[ERROR] 失敗しました");
     assert.equal(mask("次"), "次");
     // 戻ったあとも、新しい鍵は伏せる

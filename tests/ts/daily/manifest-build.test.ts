@@ -1,7 +1,12 @@
 // src/core/daily/manifest-build.ts のテスト（偽物の sf が、--output-dir に XML を書いたことにする）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildManifest, parseTargetList } from "../../../src/core/daily/manifest-build.ts";
+import {
+    buildManifest,
+    buildTargetPairs,
+    memberPair,
+    parseTargetList,
+} from "../../../src/core/daily/manifest-build.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const xml = (type: string, members: string[]) =>
@@ -96,4 +101,39 @@ test("作る: メンバーが 1 つもなければ失敗にする（見落とさ
     const r = await buildManifest(t.box, "p", "r", "o");
     assert.equal(r.kind, "error");
     assert.match(r.kind === "error" ? r.message : "", /メンバーが 1 つも/);
+});
+
+test("部品の一覧: [members] は sf を使わずに読み、[files] の分だけ sf を動かす（反映と削除の両方）", async () => {
+    const t = build({
+        "p/r/deploy-target.txt": "force-app/x\n[members]\nApexClass:M\nCustomObject\n",
+        "p/r/remove-target.txt": "[members]\nApexClass:Old\n",
+    });
+    const pairs = await buildTargetPairs(t.box, "p", "r", "o");
+    // 偽物の sf は、[files] に ApexClass の F を作る。種類だけの行は、その種類のすべて（*）
+    assert.deepEqual(pairs, ["ApexClass:F", "ApexClass:M", "ApexClass:Old", "CustomObject:*"]);
+    assert.equal(t.calls.length, 1, "[files] の 1 回だけ");
+    assert.ok(t.calls[0]?.args.includes("--source-dir"));
+    // [members] だけなら、sf を動かさない
+    const only = build({ "p/r/deploy-target.txt": "[members]\nApexClass:M\n", "p/r/remove-target.txt": "# なし\n" });
+    assert.deepEqual(await buildTargetPairs(only.box, "p", "r", "o"), ["ApexClass:M"]);
+    assert.equal(only.calls.length, 0);
+    // ターゲットファイルがない・両方空・sf の失敗は null
+    assert.equal(await buildTargetPairs(build({ "p/r/deploy-target.txt": "x\n" }).box, "p", "r", "o"), null);
+    assert.equal(
+        await buildTargetPairs(
+            build({ "p/r/deploy-target.txt": "#\n", "p/r/remove-target.txt": "#\n" }).box,
+            "p",
+            "r",
+            "o",
+        ),
+        null,
+    );
+    const failed = build({ "p/r/deploy-target.txt": "force-app/x\n", "p/r/remove-target.txt": "#\n" }, true);
+    assert.equal(await buildTargetPairs(failed.box, "p", "r", "o"), null);
+});
+
+test("部品の一覧: memberPair は、種類:名前はそのまま・種類だけは種類:*", () => {
+    assert.equal(memberPair(" ApexClass : A "), "ApexClass:A");
+    assert.equal(memberPair("Report:Folder/Name"), "Report:Folder/Name");
+    assert.equal(memberPair("Layout"), "Layout:*");
 });

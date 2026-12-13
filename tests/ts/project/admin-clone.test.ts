@@ -1,5 +1,4 @@
-// src/core/project/admin-clone.ts のテスト（シェル版の test_project-identity.sh の clone_matches_repo・state_matches_repo・
-// clone_setup_completed と同じ期待値）
+// src/core/project/admin-clone.ts のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

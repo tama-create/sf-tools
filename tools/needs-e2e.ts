@@ -1,6 +1,6 @@
 /**
  * tools/needs-e2e.ts - rr の前に、e2e が必要かを判定する（git の差分だけを見る。読み取りのみ）
- * tests/e2e/needs-e2e.sh の移し先（段階 6・doc/stage6-plan.md）。
+ *
  * e2e（GitHub Actions の e2e.yml。実環境の通し検証）は、1 回で、テスト用の組織の無料枠（月 2,000 分）を約 40 分ぶん使うため、
  * mm（development への push）では動かさず、rr の最初の手順として、1 回だけ動かす（CLAUDE.md 1.2・1.3.2）。
  * 「e2e の対象のパス」の定義は、このファイルが正本（CLAUDE.md・dev-guide.md・dev-reference.md は、ここを指す）。
@@ -9,7 +9,7 @@
  *   配布物（src/ bin/sft.js lib/ templates/ config/）と、e2e 自体（tests/e2e/・.github/workflows/e2e.yml）。
  *   ただし、リリース・削除の流れから呼ばれない次のものは除く（変えても、e2e の結果が変わらないため）:
  *     lib/metasync.js  config/metasync-detect.txt  config/metasync-fingerprint.txt  config/metasync-extra.txt
- *     src/commands/metasync.ts  src/core/daily/metasync.ts  src/io/metasync-deps.ts
+ *     src/commands/metasync.ts  src/core/daily/metasync.ts（と、分けた metasync-*.ts 6 本）  src/io/metasync-deps.ts
  *     src/commands/update-cli.ts  src/core/shared/update-cli.ts  src/io/update-cli-deps.ts
  *   文書（doc/ site/ *.md）・単体テスト（tests/ の tests/e2e/ 以外）・.github/workflows/test-ts.yml だけの変更は、対象外
  *
@@ -52,6 +52,12 @@ export const E2E_EXCLUDE_PATHS: readonly string[] = [
     "config/metasync-extra.txt",
     "src/commands/metasync.ts",
     "src/core/daily/metasync.ts",
+    "src/core/daily/metasync-context.ts",
+    "src/core/daily/metasync-detect.ts",
+    "src/core/daily/metasync-plan.ts",
+    "src/core/daily/metasync-retrieve.ts",
+    "src/core/daily/metasync-source.ts",
+    "src/core/daily/metasync-sync.ts",
     "src/io/metasync-deps.ts",
     "src/commands/update-cli.ts",
     "src/core/shared/update-cli.ts",

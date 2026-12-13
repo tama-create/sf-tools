@@ -1,6 +1,6 @@
 /**
  * sft project add-tier <staging|develop>・remove-tier <staging|develop> [--purge-secrets]: 段階を増やす・外す（管理者向け。
- * phases/init/add_tier.sh・remove_tier.sh の移し先。設計は doc/design/tier-scaling-design.md）。
+ * 設計は doc/design/tier-scaling-design.md）。
  * 共通: 確かめは、書き換える版（origin/main の sf-tools/config/branches.txt）で行う（作業ツリー（admin など）の版は食い違うことがある）。
  * main へは直接 push しない（作業用ブランチ system-<add|remove>-tier-<段階>-<YYYYMMDDHHMMSS> を origin/main から作り、PR にする）。
  * 終わったら、実行前のブランチ（管理者用のクローンでは admin）に戻る。途中の失敗で残ったもの（ブランチ・組織のアプリ・Secrets）は、自動では戻さない。
@@ -49,21 +49,21 @@ class Stop extends Error {
     }
 }
 
-/** シェルの $(...) と同じく、末尾の改行を除き、CR も除く */
-const shellText = (s: string): string => s.replace(/\r/g, "").replace(/\n+$/, "");
+/** CR を除き、末尾の改行も除く */
+const trimText = (s: string): string => s.replace(/\r/g, "").replace(/\n+$/, "");
 const trimmedLines = (text: string): string[] => text.split("\n").map((l) => l.trim());
 /** text に、name の行（前後の空白を除いて一致）があるか */
-export const tierTextHasLine = (text: string, name: string): boolean => trimmedLines(shellText(text)).includes(name);
+export const tierTextHasLine = (text: string, name: string): boolean => trimmedLines(trimText(text)).includes(name);
 /** text から name の行（前後の空白を除いて一致）だけを除く。ほかの行はそのまま（CR は除く）。各行に改行を付ける */
 export const tierTextWithoutLine = (text: string, name: string): string =>
-    shellText(text)
+    trimText(text)
         .split("\n")
         .filter((l) => l.trim() !== name)
         .map((l) => `${l}\n`)
         .join("");
 /** 末尾に name を足した内容（元が空なら name だけ） */
 export const tierTextWithLine = (text: string, name: string): string => {
-    const t = shellText(text);
+    const t = trimText(text);
     return `${t !== "" ? `${t}\n` : ""}${name}\n`;
 };
 
@@ -137,7 +137,7 @@ async function prepare(
     if (shown === null || shown.code !== 0) throw new Stop(1, `origin/main の ${BRANCHES_REL} を読めません。`);
     const repo = `${origin.owner}/${origin.repo}`;
     return [
-        { box, deps, ask, repo, owner: origin.owner, repoName: origin.repo, t, main: shellText(shown.stdout) },
+        { box, deps, ask, repo, owner: origin.owner, repoName: origin.repo, t, main: trimText(shown.stdout) },
         flags,
     ];
 }
@@ -157,7 +157,7 @@ async function branchesPr(c: Ctx, kind: "add" | "remove", text: string, title: s
         ["checkout", "-b", prBranch, "origin/main"],
         `作業用ブランチの作成に失敗しました: ${prBranch}`,
     );
-    // シェル版は一時ファイル + mv。ここは Node で直接書く（Windows でも mv のコマンドに頼らない）
+    // Node で直接書く（Windows でも mv のコマンドに頼らない）
     try {
         box.files.writeText(BRANCHES_REL, text);
     } catch {

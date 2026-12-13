@@ -2,7 +2,7 @@
  * 拡張機能の、VS Code に依存しない部分（`sft menu --json` の読み取り・項目の選び方・端末に打つ命令の組み立て）。
  * 単体テストできるように、`vscode` を読み込まない（tests/ts/vscode-model.test.ts）。
  *
- * 決まり（doc/design/rebuild-design.md 6.5）: 判定の中身を持たない。プロジェクトに固定された版の `sft` を `node` で動かすだけ。
+ * 決まり（doc/design/architecture.md 6.5）: 判定の中身を持たない。プロジェクトに固定された版の `sft` を `node` で動かすだけ。
  * 画面に出すのは、`group` が 2 未満の項目だけ（組織の切り替えなどは、ターミナル版のランチャーで行う）。
  *
  * @packageDocumentation
@@ -83,6 +83,12 @@ export type Status = {
     changes: number;
     logState: string;
     logWarning: string;
+    /** デバッグログの詳細（本数・最後の取得の時刻など）。なければ空（古い sft は出さない） */
+    logText: string;
+    /** ブランチの段階の行（Branch: ✓ develop ⇒ ▸ staging (次のPR) ⇒ × main）。なければ空 */
+    branchLine: string;
+    /** 次の PR 先の判定（sft pr --status）を動かす必要があるか */
+    wantCheck: boolean;
 };
 
 /** `sft status --json` の出力を読む。形が違えば、理由つき */
@@ -104,6 +110,9 @@ export function parseStatus(stdout: string): { status: Status } | { error: strin
             changes: d.changes,
             logState: typeof d.logState === "string" ? d.logState : "",
             logWarning: typeof d.logWarning === "string" ? d.logWarning : "",
+            logText: typeof d.logText === "string" ? d.logText : "",
+            branchLine: typeof d.branchLine === "string" ? d.branchLine : "",
+            wantCheck: d.wantCheck === true,
         },
     };
 }
@@ -113,8 +122,11 @@ export function statusLines(s: Status): string[] {
     const lines = [s.branch === "" ? "（ブランチの上にいません）" : `ブランチ: ${s.branch}`];
     lines.push(`組織: ${s.org === "" ? "（接続していません）" : s.org}`);
     lines.push(`変更: ${s.changes} 件`);
-    if (s.logState !== "") lines.push(`デバッグログ: ${s.logState}`);
+    // ログは、詳細（本数・最後の取得）があればそれを、なければ状態だけ（古い sft）
+    if (s.logText !== "") lines.push(`デバッグログ: ${s.logText}`);
+    else if (s.logState !== "") lines.push(`デバッグログ: ${s.logState}`);
     if (s.logWarning !== "") lines.push(`⚠ ${s.logWarning}`);
+    if (s.branchLine !== "") lines.push(s.branchLine);
     return lines;
 }
 
@@ -185,6 +197,9 @@ export type PendingRequest = {
 
 /** 依頼の置き場（プロジェクトからの相対） */
 export const PENDING_RELATIVE = "sf-tools/logs/mcp-pending.json";
+
+/** デバッグログの取得役の状態ファイル（プロジェクトからの相対）。変わったら、状況の行だけを静かに読み直す */
+export const LOG_STATUS_RELATIVE = "logs/apex/.status";
 
 /** 依頼の有効期限（ミリ秒）。過ぎたものは、通知しない */
 export const PENDING_TTL_MS = 15 * 60_000;

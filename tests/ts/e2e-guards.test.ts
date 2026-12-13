@@ -1,4 +1,4 @@
-// tests/e2e/guards.ts のテスト（削除の安全ガード・名前の判定・秘密の伏せ字）。シェル版 tests/test_e2e.sh の同じ検査の移し先
+// tests/e2e/guards.ts のテスト（削除の安全ガード・名前の判定・秘密の伏せ字）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

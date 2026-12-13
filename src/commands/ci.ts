@@ -1,6 +1,6 @@
 /**
- * sft ci <手順>: GitHub Actions のワークフローから呼ぶ手順（doc/design/rebuild-design.md 4.6）。
- * yml の中のシェルを、ここに移していく。引数と終了コードは、版をまたいで凍結する（4.7）
+ * sft ci <手順>: GitHub Actions のワークフローから呼ぶ手順（doc/design/architecture.md 4.6）。
+ * yml の中の処理は、ここにまとめる。引数と終了コードは、版をまたいで変えない（4.7）
  *
  * @packageDocumentation
  */

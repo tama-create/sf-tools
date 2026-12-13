@@ -1,4 +1,4 @@
-// src/core/shared/org.ts のテスト（シェル版の org.sh・platform.sh のテストと同じ期待値）
+// src/core/shared/org.ts のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

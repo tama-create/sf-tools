@@ -1,6 +1,4 @@
 // tests/e2e/repo-state.ts - e2e の通し検証が、テスト用リポジトリの「いまの状態」を確かめる部品（Secret・Variable・ブランチ・ワークフロー・PR・branches.txt）
-// tests/e2e/run.sh の _has_secret / _has_variable / _var_equals / _no_variable / _has_branch / _has_workflow / _no_workflow /
-// _branch_sha / _branch_unchanged / _main_branches_has / _has_open_pr_titled の移し先（段階 6 の C。doc/stage6-plan.md）。
 //
 // 守るもの: 一覧が取れなかったとき（gh の一時的な失敗）を、「ない」と取り違えない。「ある」の確認は、取れなければ false。
 // 「ない」の確認も、一覧が取れたときだけ true（取れなければ false）

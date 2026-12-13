@@ -12,6 +12,8 @@ test("絞り込み指定: 対象のパスのあとに、除外（:!パス）が�
     );
     assert.ok(E2E_TARGET_PATHS.includes("src") && E2E_TARGET_PATHS.includes("templates"));
     assert.ok(E2E_EXCLUDE_PATHS.includes("src/commands/metasync.ts"));
+    for (const n of ["context", "detect", "plan", "retrieve", "source", "sync"])
+        assert.ok(E2E_EXCLUDE_PATHS.includes(`src/core/daily/metasync-${n}.ts`), n);
 });
 
 test("差分: 変更があれば 0 と一覧・なければ 1・git の失敗は 2。既定は origin/main...origin/development", () => {

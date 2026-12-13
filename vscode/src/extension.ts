@@ -1,12 +1,16 @@
 /**
  * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと端末で `sft <名前>` を動かす。
  *
- * 【決まり】（doc/design/rebuild-design.md 6.5。作るときの 4 つの決まり）
+ * 【決まり】（doc/design/architecture.md 6.5。作るときの 4 つの決まり）
  *   1. 開いただけで、プロジェクトのファイルを書き換えない（設定ファイルにも書かない）
  *   2. 組織・ブランチの表示は、古い保存の情報を使わない（読み直すたびに、今のフォルダから `sft status --json` で読む。確かめている間は「確かめています」だけを出す）
  *   3. 利用状況を、外へ送らない（テレメトリなし）
  *   4. 部品を、勝手に入れたり更新したりしない（固定された sft がなければ、知らせるだけ）
- *   開いたとき・読み直しで動かすのは、読み取りだけの `sft menu --json`・`sft status --json` だけ。ほかの操作は、人がボタンを押したときだけ
+ *   読み直すのは、開いたとき・操作（端末・「画面で実行」）が終わったとき・手動（サイドバーの更新ボタン）だけ。
+ *   ただし、デバッグログの取得役の状態ファイル（logs/apex/.status）が変わったときは、状況の行だけを静かに読み直す
+ *   （「確かめています」は出さず、項目も判定も動かさない。開いた直後の「準備中」が、取得中に変わるため）。
+ *   次の PR 先（ブランチの段階）の判定（sft pr --status）は、使える結果がないときだけ、読み直しの中で 1 回動かす（結果は sf-tools/logs/ に書かれる。追跡されるファイルは書き換えない。ランチャーと同じ）。窓に戻ったときには読み直さない（表示が古くても、sft deploy は実行時に、実際に接続している組織を確かめて聞く）
+ *   開いたとき・読み直しで動かすのは、読み取りだけの `sft menu --json`・`sft status --json` と、上の判定（sft pr --status）だけ。ほかの操作は、人がボタンを押したときだけ
  *
  * @packageDocumentation
  */
@@ -19,6 +23,7 @@ import {
     answerLine,
     CHOICE_LABELS,
     eventsArgs,
+    LOG_STATUS_RELATIVE,
     type MenuItem,
     mcpArgs,
     PENDING_RELATIVE,
@@ -44,9 +49,26 @@ function pinnedSft(): string | null {
 }
 
 /** 読み取りだけのサブコマンド（menu・status）を、同期でなく起動して、標準出力を返す（画面を止めない。プロジェクトのフォルダで動かす） */
-function readOnly(sft: string, cwd: string, sub: "menu" | "status"): Promise<string | null> {
+function readOnly(
+    sft: string,
+    cwd: string,
+    sub: "menu" | "status",
+    extra: readonly string[] = [],
+): Promise<string | null> {
     return new Promise((resolve) => {
-        execFile("node", [sft, sub, "--json"], { cwd, timeout: 15_000 }, (err, stdout) => resolve(err ? null : stdout));
+        execFile("node", [sft, sub, "--json", ...extra], { cwd, timeout: 15_000 }, (err, stdout) =>
+            resolve(err ? null : stdout),
+        );
+    });
+}
+
+/**
+ * 次の PR 先の判定（`sft pr --status`。GitHub に問い合わせる。約 10 秒）を動かして、終わりを待つ。結果は sft がログ置き場（sf-tools/logs/）に書く
+ * （ランチャーも同じものを動かす。追跡されるファイルは書き換えない）。失敗しても、ここでは何も言わない（読み直した状況の側が、理由を出す）
+ */
+function runPrStatus(sft: string, cwd: string): Promise<void> {
+    return new Promise((resolve) => {
+        execFile("node", [sft, "pr", "--status"], { cwd, timeout: 90_000 }, () => resolve());
     });
 }
 
@@ -54,9 +76,28 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
     private readonly changed = new vscode.EventEmitter<void>();
     readonly onDidChangeTreeData = this.changed.event;
     private nodes: Node[] = [{ kind: "note", text: "確かめています…" }];
+    /** 読み直しの通し番号。判定を待つあいだに、別の読み直しが始まったら、古い結果で表示を上書きしない */
+    private generation = 0;
+    /** 最後に読み直したときの項目の行（状況の行だけを読み直すときに使う） */
+    private menuNodes: Node[] = [];
+
+    /** 状況の出力と、項目の行から、表示の並びを作る */
+    private compose(statusOut: string | null, menuNodes: Node[]): { nodes: Node[]; wantCheck: boolean } {
+        const nodes: Node[] = [];
+        const status = statusOut === null ? null : parseStatus(statusOut);
+        if (status === null || "error" in status)
+            nodes.push({
+                kind: "note",
+                text: status === null ? "状況を読めません（node と sft の状態を確かめてください）" : status.error,
+            });
+        else for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
+        nodes.push(...menuNodes);
+        return { nodes, wantCheck: status !== null && !("error" in status) && status.status.wantCheck };
+    }
 
     /** 読み直す。確かめている間は、前の値を出さない（古い情報で、組織やブランチを見せない） */
     async load(): Promise<void> {
+        const gen = ++this.generation;
         this.nodes = [{ kind: "note", text: "確かめています…" }];
         this.changed.fire();
         const sft = pinnedSft();
@@ -72,22 +113,43 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
             return;
         }
         const [statusOut, menuOut] = await Promise.all([readOnly(sft, root, "status"), readOnly(sft, root, "menu")]);
-        const nodes: Node[] = [];
-        const status = statusOut === null ? null : parseStatus(statusOut);
-        if (status === null || "error" in status)
-            nodes.push({
-                kind: "note",
-                text: status === null ? "状況を読めません（node と sft の状態を確かめてください）" : status.error,
-            });
-        else for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
+        if (gen !== this.generation) return; // 待つあいだに、別の読み直しが始まった
+        const menuNodes: Node[] = [];
         const menu = menuOut === null ? null : parseMenu(menuOut);
         if (menu === null || "error" in menu)
-            nodes.push({
+            menuNodes.push({
                 kind: "note",
                 text: menu === null ? "項目を読めません（node と sft の状態を確かめてください）" : menu.error,
             });
-        else for (const item of visibleItems(menu.items)) nodes.push({ kind: "item", item });
-        this.nodes = nodes;
+        else for (const item of visibleItems(menu.items)) menuNodes.push({ kind: "item", item });
+        this.menuNodes = menuNodes;
+        const first = this.compose(statusOut, menuNodes);
+        this.nodes = first.nodes;
+        this.changed.fire();
+        // 次の PR 先の判定が要るときだけ、裏で動かして（1 回だけ）、終わったら読み直した状況に差し替える。ほかの表示は、先に出ている
+        if (!first.wantCheck) return;
+        await runPrStatus(sft, root);
+        if (gen !== this.generation) return;
+        const after = this.compose(await readOnly(sft, root, "status", ["--after-check"]), menuNodes);
+        if (gen !== this.generation) return;
+        this.nodes = after.nodes;
+        this.changed.fire();
+    }
+
+    /**
+     * 状況の行だけを、静かに読み直す（デバッグログの状態ファイルが変わったとき。準備中 → 取得中 など）。
+     * 「確かめています」は出さず、項目も判定（sft pr --status）も動かさない。判定が要る状況・読み直しの最中・変わらないときは、何もしない
+     */
+    async refreshStatus(): Promise<void> {
+        const sft = pinnedSft();
+        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        if (sft === null || root === undefined || this.menuNodes.length === 0) return; // まだ読み込んでいない
+        const gen = this.generation;
+        const out = await readOnly(sft, root, "status");
+        if (gen !== this.generation) return; // 待つあいだに、読み直しが始まった（そちらを優先する）
+        const next = this.compose(out, this.menuNodes);
+        if (next.wantCheck || JSON.stringify(next.nodes) === JSON.stringify(this.nodes)) return;
+        this.nodes = next.nodes;
         this.changed.fire();
     }
 
@@ -169,6 +231,7 @@ function runWithEvents(
     child.on("error", (e) => channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`));
     child.on("close", () => {
         onDone?.();
+        void vscode.commands.executeCommand("sftools.refresh"); // 操作が終わったら、必ず読み直す（組織・ブランチ・変更の件数が変わるため）
         if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
     });
 }
@@ -258,11 +321,24 @@ export function activate(context: vscode.ExtensionContext): void {
             watcher.onDidChange(() => void checkPending(context, channel)),
         );
         void checkPending(context, channel);
+        // デバッグログの取得役の状態ファイルが変わったら、状況の行だけを静かに読み直す（開いた直後の「準備中」が、取得中に変わるため）
+        const logWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(root, LOG_STATUS_RELATIVE),
+        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const soon = () => {
+            if (timer !== undefined) clearTimeout(timer);
+            timer = setTimeout(() => void provider.refreshStatus(), 1500); // 続けて書かれても、1 回にまとめる
+        };
+        context.subscriptions.push(logWatcher, logWatcher.onDidCreate(soon), logWatcher.onDidChange(soon), {
+            dispose: () => timer !== undefined && clearTimeout(timer),
+        });
     }
-    // ウィンドウに戻ったときに、読み直す（別の窓・端末で、ブランチや組織が変わっているため）
+    // 読み直すのは、開いたとき（下の load）・操作が終わったとき・手動（更新ボタン）だけ。窓に戻ったときには読み直さない
     context.subscriptions.push(
-        vscode.window.onDidChangeWindowState((e) => {
-            if (e.focused) void provider.load();
+        // 端末で動かした操作（sft <名前>）が終わったら、必ず読み直す（組織・ブランチ・変更の件数が変わるため）
+        vscode.window.onDidCloseTerminal((t) => {
+            if (t.name.startsWith("sft ")) void provider.load();
         }),
     );
     void provider.load();

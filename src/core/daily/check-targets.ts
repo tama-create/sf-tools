@@ -1,6 +1,6 @@
 /**
- * ターゲットファイル（deploy-target.txt / remove-target.txt）の構文チェック。シェル版の bin/sf-check.sh の移し先
- * （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。release・push・フック・ランチャーが呼ぶ。
+ * ターゲットファイル（deploy-target.txt / remove-target.txt）の構文チェック。
+ * release・push・フック・ランチャーが呼ぶ。
  * 外との出入りは、渡された道具の箱だけ（7.2）。作業ディレクトリは、プロジェクトのルート
  *
  * 【処理】
@@ -12,7 +12,7 @@
  *   2. エラーでない行について、種類の可否を確認する（metadata-capability.txt。deploy は release 列・remove は delete 列。
  *      ng はエラー・limited は警告）。SF_CHECK_IGNORE_CAPABILITY=1 で省略できる
  *   3. テストクラス不足を確認する（警告のみ）
- * 【シェル版との違い】\@isTest を含む .cls の探索（Step B）は、.git と node_modules の中を見ない（速さのため。リリースの対象になる場所ではない）
+ * 【探索の範囲】\@isTest を含む .cls の探索（Step B）は、.git と node_modules の中を見ない（速さのため。リリースの対象になる場所ではない）
  *
  * @packageDocumentation
  */

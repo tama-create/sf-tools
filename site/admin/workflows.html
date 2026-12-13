@@ -59,7 +59,7 @@
 <ul>
   <li>「手動の実行」は、GitHub の Actions の画面の「Run workflow」ボタン（<code>workflow_dispatch</code>）のことです。手動で実行できるのは、<code>wf-metasync</code> だけです。<code>sft project create</code> のセットアップの最後と、<a href="verify.html"><code>sft project verify</code></a> は、<code>wf-metasync</code> を、この方法で起動します。</li>
   <li>どのワークフローも、ブランチへの直接のプッシュでは動きません。<code>wf-validate</code> と <code>wf-sequence</code> は、PR のタイトル・本文の編集でも動きます（マージ先を変えたときに、確かめ直すためです）。</li>
-  <li>以前の <code>wf-propagate.yml</code>（<code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ自動で伝える）は、2026-11-26 に廃止しました（<a href="#no-propagate">下りの伝播はしない</a>）。作成済みのプロジェクトに残っていれば、<code>sft project update-workflows --remove wf-propagate.yml</code> で消します。</li>
+  <li><code>wf-propagate.yml</code>（<code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ自動で伝える）は、使いません（<a href="#no-propagate">下りの伝播はしない</a>）。プロジェクトに残っていれば、<code>sft project update-workflows --remove wf-propagate.yml</code> で消します。</li>
   <li>コンフリクト（同じ場所を、別々に変更した衝突）のある PR では、<code>wf-validate</code> と <code>wf-sequence</code> は動きません（GitHub が、マージした結果を作れないためです）。コンフリクトを解消すると、動きます。</li>
 </ul>
 
@@ -74,7 +74,7 @@
   </tbody>
 </table>
 <ul>
-  <li>必須チェックは、<strong>ジョブの名前だけ</strong>で照合されます。ワークフローの名前を付けた形（以前の <code>sft project create</code> が登録していた「<code>validate / 対象ファイル確認</code>」など）は、<strong>永久に満たされず</strong>、PR をマージできなくなります。以前のバージョンで作ったプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください（<a href="maintenance.html#status"><code>sft project status</code></a> が、食い違いを見つけます）。</li>
+  <li>必須チェックは、<strong>ジョブの名前だけ</strong>で照合されます。ワークフローの名前を付けた形（「<code>validate / 対象ファイル確認</code>」など）は、<strong>永久に満たされず</strong>、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください（<a href="maintenance.html#status"><code>sft project status</code></a> が、食い違いを見つけます）。</li>
   <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、スキップされます（ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、<code>順序チェック</code> を行います）。スキップされたチェックは、GitHub の仕様で、成功として扱われるので、マージは止まりません。</li>
   <li><code>develop</code> などへの PR には、ブランチ保護がないため、検証が失敗しても、マージは止まりません（結果の表示だけです）。</li>
   <li>ブランチ保護が作れなかったプロジェクト（無料プランの非公開リポジトリなど）では、どのチェックが失敗しても、マージは止まりません。また、リポジトリの Admin（管理者の権限を持つ人）は、ブランチ保護を迂回できます。<strong>その場合でも、一方通行の決まりを破った PR は、マージのあとの <code>wf-release</code> が、組織へ出しません</strong>（<a href="#one-way">最後の守り</a>）。</li>
@@ -105,7 +105,7 @@
   </tbody>
 </table>
 <ul>
-  <li>緊急の修正（Hotfix）も、例外にしません。<code>develop</code> → <code>staging</code> → <code>main</code> の順に上げます（2026-11-26 に、以前の「順序外でも止めない」をやめました）。</li>
+  <li>緊急の修正（Hotfix）も、例外にしません。<code>develop</code> → <code>staging</code> → <code>main</code> の順に上げます。</li>
   <li>開発者が <code>sft push</code> / <code>sft pr</code> の案内を使う限り、順序は守られます。このチェックは、GitHub の画面で直接 PR を作ったときの備えです。仕組みの詳細は、<a href="../reference/commands-dev.html#sf-pr"><code>sft pr</code> の説明</a>にあります。</li>
   <li>Salesforce の組織には、接続しません。</li>
 </ul>
@@ -120,7 +120,7 @@
   <li>Slack には、成功なら「リリース成功」、失敗・取り消しなら「リリース失敗」を、リリース先・ブランチ・PR・日時・ログの URL と一緒に送ります。</li>
   <li>続けてマージしても、同じマージ先へのリリースは、1 つずつ順に動きます（待っている実行は、取り消されません。ただし、待ちが 100 を超えると、GitHub の仕様で、それ以降は取り消されます）。マージ先が違うリリースは、並行して動きます。</li>
   <li><code>wf-metasync</code> のプッシュ（PR を通さないプッシュ）では、動きません。<code>staging</code> / <code>develop</code> の組織にリリースするのは、その段階への PR をマージしたときだけです。</li>
-  <li>手動の実行（Run workflow）は、できません（<code>workflow_dispatch</code> を外しました）。失敗したリリースは、その実行の画面の「Re-run jobs」でやり直します（同じ PR・同じコミットなので、一方通行の決まりも同じく確かめます）。</li>
+  <li>手動の実行（Run workflow）は、できません（<code>workflow_dispatch</code> は定義していません）。失敗したリリースは、その実行の画面の「Re-run jobs」でやり直します（同じ PR・同じコミットなので、一方通行の決まりも同じく確かめます）。</li>
 </ul>
 
 <h3 id="one-way">一方通行の決まり（develop → staging → main）</h3>
@@ -141,7 +141,7 @@
 </ul>
 
 <h3 id="no-propagate">下りの伝播はしない</h3>
-<p><code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ、サーバーで自動で伝えることは、しません（以前の <code>wf-propagate</code> と、同期の伝播は、2026-11-26 にやめました）。</p>
+<p><code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ、サーバーで自動で伝えることは、しません（<code>wf-propagate</code> も、同期の伝播も、ありません）。</p>
 <ul>
   <li><code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が、push のたびに、開発のブランチへ取り込みます。サーバーで全員のブランチへ一斉にマージしないのは、作業中の手元と食い違い、コンフリクトを解けないためです。</li>
   <li>環境のブランチ（<code>develop</code>・<code>staging</code>）は、PR で上がってくる開発のブランチだけで更新されます。<code>main</code> とずれてかまいません（組織と中身の一致は、上りの PR の一方通行の決まりで守ります）。</li>

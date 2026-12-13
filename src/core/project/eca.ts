@@ -1,6 +1,5 @@
 /**
- * 外部クライアントアプリ（ECA）を自動で作り、JWT の認証情報を GitHub に登録する（phases/init/init-common.sh の generate_eca_metadata・
- * register_jwt_secret_eca の移し先）。sft project の reconnect・add-tier・create（create-connect.ts の Phase 10）が使う。
+ * 外部クライアントアプリ（ECA）を自動で作り、JWT の認証情報を GitHub に登録する。sft project の reconnect・add-tier・create（create-connect.ts の Phase 10）が使う。
  * 流れ（registerJwtSecretEca）:
  *   1. ログイン先の URL を選ぶ（login-url.ts。SF_INIT_LOGIN_URL_<接尾辞> があれば聞かない）
  *   2. 一時エイリアス sf-tools-<接尾辞> を外してから、sf org login web（ブラウザ。失敗・時間切れは止める）
@@ -55,7 +54,7 @@ export class EcaStop extends Error {
     }
 }
 
-/** sf-project が作るアプリの名前（SF_TOOLS_ + リポジトリ名の英数字以外を _ に） */
+/** sft project create が作るアプリの名前（SF_TOOLS_ + リポジトリ名の英数字以外を _ に） */
 export const ecaName = (repoName: string): string => `SF_TOOLS_${repoName.replace(/[^A-Za-z0-9]/g, "_")}`;
 
 const xmlEscape = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

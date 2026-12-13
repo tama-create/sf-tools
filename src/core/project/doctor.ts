@@ -1,15 +1,14 @@
 /**
- * sft doctor: 手元の準備と確認（bin/sf-refresh.sh の移し先。設計 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
+ * sft doctor: 手元の準備と確認（設計 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
  *   1. sf-tools/config/metadata.txt・branches.txt がなければ止める（プロジェクトの破損。生成はしない）
  *   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
  *      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
- *      （シェル版の sf-refresh.sh の check_java_cli --cache と同じ。失敗は記録せず、毎回確認する）。sf は、シェル版と同じく毎回確かめる
+ *      （失敗は記録せず、毎回確認する）。sf は、毎回確かめる
  *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がなければ、入れない）
  *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
  *      main・detached HEAD では、release/<ブランチ>/ を作らない
  *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
- * なくしたもの（設計 2.4.1）: ~/sf-tools の git pull（版の固定）・24 時間ごとの裏の sf-update-cli.sh（自動の更新はしない）。
- * 未了: コピー元（config/install/release/）を npm の公開物に入れる（公開の直前）
+ * 版は固定: sft 自身の更新・CLI の自動の更新はしない（設計 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation
  */
@@ -92,7 +91,7 @@ function javaGuidance(box: Toolbox, min: number, platform: string, level: "WARNI
 
 async function checkSf(box: Toolbox, deps: DoctorDeps): Promise<void> {
     if (box.files.exists(deps.sfBrokenMark)) {
-        box.output.err("[WARNING] Salesforce CLI の入れ替えが、途中で切れています（sf-update-cli が見つけました）:");
+        box.output.err("[WARNING] Salesforce CLI の入れ替えが、途中で切れています（sft update-cli が見つけました）:");
         for (const line of box.files.readText(deps.sfBrokenMark).split("\n")) {
             // 表示を崩す制御文字を除く
             const clean = [...line].filter((ch) => ch.charCodeAt(0) >= 0x20 && ch.charCodeAt(0) !== 0x7f).join("");
@@ -185,7 +184,7 @@ export async function setupReleaseDir(box: Toolbox, deps: Pick<DoctorDeps, "rele
         return;
     }
     const { files } = box;
-    // 作れなくても、警告にして続ける（シェル版と同じ）
+    // 作れなくても、警告にして続ける
     try {
         files.makeDir("sf-tools/release");
     } catch {

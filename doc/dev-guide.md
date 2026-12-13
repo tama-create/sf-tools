@@ -11,7 +11,7 @@
 
 | 手順 | 内容 |
 |---|---|
-| 1. 修正 | `development` で直し、冒頭コメントと本体のコメントを見直す。手元で `npx tsc -p tsconfig.json`・`npm run lint`・`npm test` を通す |
+| 1. 修正 | `development` で直し、冒頭コメントと本体のコメントを見直す。手元で `npm run check`（型検査・整形・lint・ビルド・テスト）を通す |
 | 2. mm | `development` へ commit・push。GitHub Actions（`test-ts.yml`）が Windows・macOS・Linux で検査する。赤なら直す |
 | 3. e2e | **mm では動かさず、rr の最初に動かす。** 必要かは `node tools/needs-e2e.ts`（0 = 必要 / 1 = 不要） |
 | 4. rr | CI と（必要なら）e2e が緑なら、`development` → `main` の PR を作ってマージする（手順は `CLAUDE.md` 1.3.2） |
@@ -81,7 +81,7 @@ node tests/e2e/run.ts
 | `--cleanup` | 終了時にテスト用のものを削除（既定は残し、次回の最初に削除） |
 | `-y` | 開始の確認を省く |
 
-手元で公開版を使うときは、環境変数 `E2E_SFT` に、その版の `bin/sft.js` のパスを指定します（未指定は、この作業ツリーの `bin/sft.js`）。
+手元で公開版を使うときは、環境変数 `E2E_SFT` に、その版の `bin/sft.js` のパスを指定します（未指定は、この作業ツリーの `bin/sft.js`。未指定のままでは、Actions の wf-metasync は、公開した版を使わず失敗する場合がある）。
 
 ### 4.3 シナリオ
 
@@ -125,3 +125,13 @@ node tests/e2e/cleanup-cli.ts
 | rr の前（`needs-e2e.ts` が 0） | 回す |
 | 版を公開する前（1.0.0 など）・重い変更を早めに確かめたいとき | 回す |
 | mm のたび・文書や単体テストだけの変更 | 回さない |
+
+### 4.6 実機で動かすときの注意（run.ts）
+
+- **公開済みの sft を `E2E_SFT` に指定する**。開発中の `bin/sft.js`（版 0.0.0-dev.0）で作ったリポジトリには、固定する sft の版（`sf-tools/package-lock.json`）が入らず、Actions の wf-metasync が失敗する（Node のセットアップが、ロックファイルを探して止まる）。`e2e.yml` と同じく、`npm install --ignore-scripts @tama-create/sf-tools@next` を一時フォルダに入れて使う
+- **gh は、鍵一式の `E2E_GH_USER`（tamashimon）のアカウントで動かす**（`GH_TOKEN` に `gh auth token --user tamashimon` を渡す）。鍵一式の Classic PAT（`E2E_PAT_TOKEN`）は失効する。`node tests/e2e/bootstrap.ts --refresh-pat` で取り替える（持ち主・Classic・repo と workflow の権限を確かめてから保存）
+- **Windows の PowerShell から動かすときは、PATH に `C:/Git/usr/bin`（openssl・sh）を足す**。足りないと、sft の JWT 用証明書の生成と、`hook-install` のテストが失敗する
+- **`sft job` の入力は 2 段階に分ける**。`sft job` は、固定した版を入れたあと、同じプロセスのまま中の版に引き継ぐ。このとき、先に読み込まれた入力の残りが失われる（人が端末で打つときは起きない）。① `sft job --name <名前>` に `Y`（作成）・`Y`（npm ci）だけを流し（組織のエイリアスの質問で入力が尽きて終わる。終了コードは見ず、固定した版が入ったことを確かめる）、② クローンの中で `sft`（引数なし）に、組織のエイリアス・ログイン先（`2`）を流す
+- sft の出力は、画面にも流す（動いている様子を見せるため）。`sft job` の `npm install` は約 3 分かかる
+- 一時フォルダの削除が、Windows で `EPERM` になることがある（sf の子プロセスが、少しの間、フォルダを掴む）。e2e の部品は、待ってやり直し、失敗しても成否を失わない。sft 本体（`src/io/temp-dir.ts` の `removeTree`）は、すぐの再試行で消せなければ、保留にして、10 秒おき・最大 1 分やり直し、終了時にも最後の 1 回を試す。それでも消せなかったものだけ、終了時に警告する
+- 2 層以上では、`sft`（start）の `sf org logout --target-org e2e-job` が、同じユーザー（main の組織）の別名（`sf-tools-e2e-admin`）まで消す。そのため、後ろの段階の組織を調べる前に、管理用ログインをやり直す（run-hello.ts。しないと `NamedOrgNotFoundError` になる）。

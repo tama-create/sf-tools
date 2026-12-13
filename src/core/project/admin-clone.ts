@@ -1,7 +1,5 @@
 /**
- * 管理者用のクローンの照合と、セットアップ完了の印。シェル版の lib/admin-clone.sh のうち、判定の部分
- * （clone_matches_repo・state_matches_repo・mark_setup_complete・clear_setup_mark・clone_setup_completed）の移し先
- * （doc/design/rebuild-design.md 11.2 の段階 1）。git は、渡された道具の箱だけで呼ぶ（7.2）。
+ * 管理者用のクローンの照合と、セットアップ完了の印（判定の部分）。git は、渡された道具の箱だけで呼ぶ（7.2）。
  * 目的: 別のリポジトリのクローンに、書き込み・push しないための番人（XXXX だけのフォルダ名で扱うため）
  *
  * @packageDocumentation

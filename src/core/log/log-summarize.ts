@@ -1,8 +1,8 @@
 /**
  * sft log summarize: 手元の目録（logs/apex/.index）にあるログから、AI が最初に読む要約（logs/apex/latest.md）を作る。
- * sf-log.sh pull の後半（phases/log/pull.sh の 8 章の「要約のロックから、要約を書くまで」）の移し先。組織には触れない（読み取りのみ）。
- * 要約を書く部分（writeSummary）は、sft log pull（移植中）からも使えるように分けた。組織からの取得・取得役への依頼・要約のロック・拾い直しは、log-pull.ts（sft log pull）。
- * ロックを取らないため、しおり（LAST_READ_LINE・LAST_READ_ID）は進めない（ロックが取れないときのシェル版と同じ。同じ範囲を、もう一度要約できる）
+ * sft log pull の後半（要約のロックから、要約を書くまで）。組織には触れない（読み取りのみ）。
+ * 要約を書く部分（writeSummary）は、sft log pull からも使えるように分けてある。組織からの取得・取得役への依頼・要約のロック・拾い直しは、log-pull.ts（sft log pull）。
+ * ロックを取らないため、しおり（LAST_READ_LINE・LAST_READ_ID）は進めない（ロックが取れないときの動き。同じ範囲を、もう一度要約できる）
  *
  * @packageDocumentation
  */
@@ -73,7 +73,7 @@ export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: S
     let lastReadId = kvGet(state, "LAST_READ_ID");
     let lastReadLine = kvGet(state, "LAST_READ_LINE");
     if (opts.since === null && lastReadLine === "") {
-        // 古い .state（シェル版の前の形）からの移し替え。進めるときに、新しい形で書く
+        // 古い形の .state からの読み替え。進めるときに、新しい形で書く
         const old = migrateOldMark(lines, kvGet(state, "LAST_READ"), kvGet(state, "LAST_READ_IDS"));
         if (old !== null) {
             lastReadLine = String(old.line);

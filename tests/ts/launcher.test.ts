@@ -15,7 +15,7 @@ import {
     targetOrg,
     uncommittedTargets,
 } from "../../src/core/shared/launcher-status.ts";
-import { type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
+import { comparable, displayWidth, type LauncherItem, runLauncher } from "../../src/ui/launcher.ts";
 import { type Call, fakeToolbox, result } from "./fake-toolbox.ts";
 
 const plain = makePaint(false);
@@ -172,6 +172,44 @@ test("番号で動かし、結果を 1 行で出し、メニューに戻る。�
     assert.equal(t.prompts.filter((p) => p.includes("番号を入力 (1-3 / Enter で再表示 / q で終了)")).length, 5); // Ctrl+C など文字でないものは、プロンプトを重ねない
 });
 
+test("描き直し: 端末なら、前のメニューの一番上までカーソルを戻して消し、同じ場所に描く。収まらない・項目を動かしたあとは流す", async () => {
+    const ESC = String.fromCharCode(27);
+    const rawOut: string[] = [];
+    const screen = (columns: number, rows = 40) => ({
+        columns: () => columns,
+        rows: () => rows,
+        raw: (s: string) => rawOut.push(s),
+    });
+    const base = { items: items([]), folderName: "force-x", color: false, tick: never, startPrStatus: null };
+    // メニュー 10 行 + Enter が出す改行 1 つ = 11 行戻る
+    await runLauncher([], gitBox(["\r", "q"]).box, { ...base, screen: screen(120) });
+    assert.deepEqual(rawOut, [`${ESC}[11A\r${ESC}[J`]);
+    // 聞き直しで増えた行も数える: x（打った文字と改行で +1。次の入力はプロンプトを出す）・Ctrl+C（プロンプトを出した入力なので +1。次の入力はプロンプトなし）・Enter（プロンプトなしなので、改行は出ない +0）
+    rawOut.length = 0;
+    await runLauncher([], gitBox(["x", String.fromCharCode(3), "\r", "q"]).box, { ...base, screen: screen(120) });
+    assert.deepEqual(rawOut, [`${ESC}[12A\r${ESC}[J`]); // 10 + 1 + 1 + 0
+    // 端末の幅が足りない・端末でない（screen なし）: 戻らず、流す
+    rawOut.length = 0;
+    await runLauncher([], gitBox(["\r", "q"]).box, { ...base, screen: screen(40) });
+    await runLauncher([], gitBox(["\r", "q"]).box, base);
+    assert.deepEqual(rawOut, []);
+    // 項目を動かすときは、今のメニューを消して（メニュー 10 行 + 打った番号の改行 1 つ = 11 行戻る）、その場所から出力を始める。
+    // 動かしたあとの最初のメニューは、出力の下に流す（出力が入って位置が分からない）。その次の Enter からは、戻る
+    rawOut.length = 0;
+    await runLauncher([], gitBox(["1", "\r", "q"]).box, { ...base, screen: screen(120) });
+    assert.deepEqual(rawOut, [`${ESC}[11A\r${ESC}[J`, `${ESC}[11A\r${ESC}[J`]);
+    // 端末の幅が足りないときは、項目のときも消さない
+    rawOut.length = 0;
+    await runLauncher([], gitBox(["1", "q"]).box, { ...base, screen: screen(40) });
+    assert.deepEqual(rawOut, []);
+});
+
+test("表示の幅: 全角は 2、色の指定は数えない", () => {
+    assert.equal(displayWidth("abc"), 3);
+    assert.equal(displayWidth("日本語"), 6);
+    assert.equal(displayWidth(`${String.fromCharCode(27)}[1mA${String.fromCharCode(27)}[0m・B`), 4);
+});
+
 test("入力の終わりで 0。引数・force-* の外は 1", async () => {
     const deps = { items: items([]), folderName: "force-x", color: false, tick: never, startPrStatus: null };
     assert.equal(await runLauncher([], gitBox([]).box, deps), 0);
@@ -222,6 +260,16 @@ test("裏の判定: 先端ごとに 1 回だけ頼み、終わったら、入力
     const text = t.err.join("\n");
     assert.match(text, /確かめています/);
     assert.equal(t.prompts.length, 1); // 描き直しても、入力は待ったまま
+});
+
+test("描き直すかの比べ: Log の括弧（期限・本数・最後の取得）と「更新中」の違いは除く。段階・状態の違いは残す", () => {
+    const a = "  TSUTAO-TEST @ tama-dev ／ Log: 取得中 (00:06/26本・最後の取得 22:06)\n  Branch: ✓ develop ⇒ ▸ staging";
+    const b =
+        "  TSUTAO-TEST @ tama-dev ／ Log: 取得中 (00:06/27本・最後の取得 22:09)  \n  Branch: ✓ develop ⇒ ▸ staging";
+    assert.equal(comparable(a), comparable(b.replace("  \n", "\n")));
+    assert.equal(comparable(`${a}  （更新中…）`), comparable(a));
+    assert.notEqual(comparable(a), comparable(a.replace("取得中", "準備中")));
+    assert.notEqual(comparable(a), comparable(a.replace("▸ staging", "▸ main")));
 });
 
 test("Enter だけ: メニューを描き直し、保存した結果があっても判定し直す。項目は動かさない", async () => {

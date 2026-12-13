@@ -1,5 +1,5 @@
 /**
- * ログの 1 行の形（今のシェル版と同じ。AI がログを読むため: doc/design/rebuild-design.md 5.3・4.7）と、画面の表示の形
+ * ログの 1 行の形（AI がログを読むため: doc/design/architecture.md 5.3・4.7）と、画面の表示の形
  *
  * @packageDocumentation
  */

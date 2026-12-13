@@ -1,5 +1,5 @@
 // sft が子プロセスとして起動する lib/ の .js（CommonJS）が、直下の package.json の "type": "module" の影響を受けずに読み込めることの検査。
-// 2026-12-01 に、require を使う .js が起動できなくなった（その再発を防ぐ）。
+// require を使う .js が起動できなくなることを防ぐ（lib/ の CommonJS の検査）。
 // いちばん近い package.json が "commonjs" であることと、lib/ の .js を本物の Node で起動できることを確かめる
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";

@@ -20,7 +20,7 @@ test("伏せ字: GitHub・Slack・Salesforce のトークンを伏せる。ほ�
     assert.equal(maskSecrets("git push origin development"), "git push origin development");
 });
 
-test("ログの 1 行は、シェル版と同じ形", () => {
+test("ログの 1 行の形", () => {
     const ts = timestamp(new Date(2026, 0, 2, 3, 4, 5));
     assert.equal(ts, "2026-01-02 03:04:05");
     assert.equal(fileLine(ts, "INFO", "開始"), "[2026-01-02 03:04:05] [INFO] 開始\n");
@@ -50,7 +50,7 @@ test("行の接頭辞: 空行には付けない。最後の改行を補う。CRL
 });
 
 test("npm の起動ファイル: Node への旗と、中の JavaScript の場所を読む", () => {
-    // Salesforce CLI の sf.cmd の、起動の行（2026-12-01 に手元で確認した形）
+    // Salesforce CLI の sf.cmd の、起動の行（手元で確認した形）
     const sf = [
         "@ECHO off",
         "CALL :find_dp0",

@@ -1,6 +1,5 @@
 /**
- * 組織の特定と種類の確認。シェル版の lib/org.sh（org_parse_info・org_read_info・org_kind・org_local_release_check）・
- * lib/project.sh の get_target_org・lib/platform.sh の is_real_github_actions の移し先（doc/design/rebuild-design.md 11.2 の段階 2）。
+ * 組織の特定と種類の確認。
  * sf は、渡された道具の箱だけで呼ぶ（7.2）。共有環境・本番へのローカルからのリリースを止める番人なので、
  * 「確かめられないときは、止める側に倒す」（種類を確認できない組織は、本番と同じく、ローカルからは実行させない）
  *
@@ -39,7 +38,7 @@ export function parseOrgInfo(json: string): OrgInfo | null {
     return info.id !== "" && info.isSandbox !== "" ? info : null;
 }
 
-/** 種類を決める（lib/org.sh の org_kind と同じ順）。情報がなければ unknown */
+/** 種類を決める。情報がなければ unknown */
 export function orgKind(info: OrgInfo | null): OrgKind {
     if (!info || info.id === "" || info.isSandbox === "") return "unknown";
     if (info.isSandbox === "true") return "sandbox";
@@ -76,7 +75,7 @@ export async function orgLocalReleaseCheck(box: Toolbox, alias: string): Promise
 
 /**
  * 本物の GitHub Actions 上か。GITHUB_ACTIONS=true は、手元で 1 つ設定すれば誰でも通れる。本番・共有環境の拒否と確認の省略が、
- * その 1 つだけで外れると、手元の誤操作や、AI が確認を迂回する手段になる（2026-12-01 に見つけて直した）。
+ * その 1 つだけで外れると、手元の誤操作や、AI が確認を迂回する手段になる。
  * そのため、ランナーが一緒に必ず設定する値（GITHUB_RUN_ID・GITHUB_REPOSITORY・GITHUB_WORKFLOW・RUNNER_OS）もそろっているときだけ、
  * Actions 上とみなす。守れるのは、手元の誤操作と、うっかりの迂回まで（意図した偽装は防げない。本当の守りは、本番・共有環境の認証情報が
  * GitHub Secrets にだけあること）

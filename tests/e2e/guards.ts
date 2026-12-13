@@ -1,4 +1,4 @@
-// tests/e2e/guards.ts - e2e（実環境の通し検証）の、削除の安全ガードと、名前・秘密の判定。tests/e2e/lib.sh の前半の移し先（段階 6 の C。doc/stage6-plan.md）。
+// tests/e2e/guards.ts - e2e（実環境の通し検証）の、削除の安全ガードと、名前・秘密の判定。
 // 純粋な関数だけ（外のコマンドを動かさない）。削除・作成を行う部品（GitHub・Salesforce に触れるもの）は、ここを通って判定する。
 //
 // 【削除の安全ガード】
@@ -10,7 +10,7 @@
 //   2. オーナーは、鍵一式のファイルで明示した E2E_OWNER だけ。gh のログインユーザーも E2E_GH_USER と一致が必須
 //   3. GitHub Actions 上では、専用のワークフロー（tama-create/sf-tools の .github/workflows/e2e.yml が、development または main のブランチ上で、
 //      手動（workflow_dispatch）か定期（schedule）で動くもの。E2E_ALLOW_ACTIONS=1 が必要）以外からは動かない
-//   上の 1・2 は、Actions 上でも同じ。**この安全ガードを緩めないこと**（CLAUDE.md 3.1）
+//   上の 1・2 は、Actions 上でも同じ。**この安全ガードを緩めないこと**（CLAUDE.md 2.4）
 import { maskSecrets } from "../../src/core/shared/mask.ts";
 
 const TIME = "[0-9]{8}-[0-9]{6}";

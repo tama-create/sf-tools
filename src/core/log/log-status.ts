@@ -1,6 +1,6 @@
 /**
- * sft log status: デバッグログの状態を表示する（読み取りのみ）。sf-log.sh status（phases/log/status.sh 10 章）の移し先。
- * 取得役の行（5.6）: 別の環境が扱っているか・記録が読めるかで、言い切らない（シェル版の status_collector_line と同じ判断。自分の環境は node）
+ * sft log status: デバッグログの状態を表示する（読み取りのみ）。
+ * 取得役の行（5.6）: 別の環境が扱っているか・記録が読めるかで、言い切らない（自分の環境は node）
  *
  * @packageDocumentation
  */
@@ -102,7 +102,7 @@ const MIX_STALE = 1800;
 const MAX_RUN = 43200;
 const agoText = (sec: number | null) => (sec === null ? "時刻が分からない" : `${sec} 秒前`);
 
-/** 別の環境が、このプロジェクトのログを扱っているか（シェル版の other_runtime_active と同じ順）。扱っていれば、環境の名前と出どころ */
+/** 別の環境が、このプロジェクトのログを扱っているか。扱っていれば、環境の名前と出どころ */
 export function otherRuntime(
     collector: string,
     claim: string,
@@ -126,7 +126,7 @@ export function otherRuntime(
 /** 表示用の環境の名前 */
 export const runtimeLabel = (rt: string) => (rt === "" ? "不明（古い形の記録）" : rt);
 
-/** status の取得役の行（シェル版の status_collector_line と同じ） */
+/** status の取得役の行 */
 export function collectorLine(
     collector: string,
     claim: string,

@@ -1,5 +1,5 @@
 /**
- * リリースの仕組みの確認用サンプル（パターン別のコンポーネント）。lib/verify-samples.sh の移し先。
+ * リリースの仕組みの確認用サンプル（パターン別のコンポーネント）。
  * sft project verify --components が、develop の組織に、リリースして、削除する。名前は、すべて SfToolsE2eHello 系（誰も使わない）。
  * 目的は「種類ごとに書き方（ターゲットファイルの書式・パス・メンバー名）が違っても、リリースの仕組みが動く」ことの確認。
  *   段階 1（先に削除する）: ApexClass（SfToolsE2eHello・SfToolsE2eHelloTest・SfToolsE2eHelloTriggerTest）・ApexTrigger・LWC（バンドル。

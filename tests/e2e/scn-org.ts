@@ -1,5 +1,4 @@
 // tests/e2e/scn-org.ts - e2e のシナリオ（sf の差し替えと、手元のクローンを使うもの）: cross-os・restart-org
-// tests/e2e/scenario.sh の scn_cross_os・scn_restart_org の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 書き込むものは、書き込む前に、元に戻す処理を登録する（scenario-core.ts の Restorer）。
 import { statSync } from "node:fs";
 import { join } from "node:path";

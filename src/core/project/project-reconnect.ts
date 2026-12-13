@@ -1,5 +1,5 @@
 /**
- * sft project reconnect <main|staging|develop>: 1 つの段階の接続先（Salesforce 組織）を付け替える（管理者向け。phases/init/reconnect.sh の移し先）。
+ * sft project reconnect <main|staging|develop>: 1 つの段階の接続先（Salesforce 組織）を付け替える（管理者向け）。
  * 「お試しで Sandbox に入れた → 本番に入れる」「組織を作り直した」ときなどに、1 つの段階の接続先だけを、外部クライアントアプリの
  * 自動作成まで含めて、やり直す。段階（ブランチ）は増やさない（増やすのは add-tier。鍵・ユーザー名だけの更新は update-secret）。
  * 流れ:

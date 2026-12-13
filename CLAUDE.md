@@ -1,6 +1,6 @@
 # sf-tools — Claude Code 向けプロジェクトガイド
 
-> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照**（2026-12-07 に、シェル版を削除して TypeScript 版に一本化した。dev-reference と食い違うときは、コードと本書が正）。
+> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照**（dev-reference と食い違うときは、コードと本書が正）。
 
 ---
 
@@ -12,7 +12,7 @@
 - **sf-tools の `main` へのマージは「rr」のときだけ。「mm」では `main` に触れない**
 - `force-*` 側の `main` へのマージは、明示的な指示なしで行わないこと
 - **npm への公開（`npm publish`・`npm stage publish`・`npm dist-tag`・`npm unpublish`）と、公開のワークフローの起動は、その回の明示的な指示なしで行わないこと**（公開は取り消しにくく、同じ版の番号は二度と使えない。「mm」や GO を任されていても含まない。npm へのログインと 2 段階認証の承認はユーザーの操作）。`package.json` の `private` を外すのも、公開の直前に指示を受けてから
-- **公開するときの手順（Windows）**: 作業ツリーだけで `version` と `private` を変え（コミットしない）、**Git Bash から** `npm publish --tag next`（PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。認証はブラウザで TAMAさんが承認する。公開後、`.tgz` が 200 になり `dist-tags.next` が変わるまで待ってから e2e を動かす。終わったら `package.json` を元に戻す
+- **公開するときの手順の正本は、1.3.3。** 手元からの手順（Windows）: 作業ツリーだけで `version` と `private` を変え（コミットしない）、**Git Bash から** `npm publish --tag next`（PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。認証はブラウザで TAMAさんが承認する。公開後、`.tgz` が 200 になり `dist-tags.next` が変わるまで待ってから e2e を動かす。終わったら `package.json` を元に戻す
 - 思い込みで実行しないこと。必ずコード・文脈・既存仕様を確認してから実行すること
 - **ファイル変更は、ユーザーが「GO」を出してから始めること。変更前に方針・内容を提示して確認を取ること**
 - ユーザーの指示は疑うこと。確定的な指示でも、まずコードや文脈を調べて本当に正しいか確認してから実行すること
@@ -23,7 +23,7 @@
 | フェーズ | やること |
 |---|---|
 | 変更前 | 方針・内容を提示 → GO を待つ |
-| 変更後 | **変えた箇所のコメント（冒頭コメント・本体のコメント）を見直す（2.3）。** 手元で `npx tsc -p tsconfig.json`・`npm run lint`・`npm test` を通してから mm を依頼する |
+| 変更後 | **変えた箇所のコメント（冒頭コメント・本体のコメント）を見直す（2.3）。** 手元で `npm run check`（型検査・整形・lint・ビルド・テスト）を通してから mm を依頼する |
 | mm 後 | push で GitHub Actions（`test-ts.yml`。Windows・macOS・Linux）が動く。**Claude が結果を確認して報告する。赤なら直して、もう一度 mm** |
 | 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使う）。rr の最初の手順として、Claude が `development` に対して手動で動かす（対象のパスが `main` との差分にあるときだけ。判定は `node tools/needs-e2e.ts`） |
 | リリース | CI 全緑の報告後に rr を依頼 |
@@ -36,7 +36,7 @@
 
 ### 1.3 mm / rr 実行手順
 
-> **gh のアカウント**: push・PR・マージは、sf-tools のオーナーの認証で自動で行う（利用者に切り替えを頼まない）。gh のアクティブなアカウントは書き換えず、コマンドごとにトークンを指定する（`GH_TOKEN="$(gh auth token --user <オーナー>)"`、push は `http.extraheader`）。e2e の実機の実行は、テスト用の gh ユーザーのトークンを使う（`doc/stage6-plan.md` 4.1）。
+> **gh のアカウント**: push・PR・マージは、sf-tools のオーナーの認証で自動で行う（利用者に切り替えを頼まない）。gh のアクティブなアカウントは書き換えず、コマンドごとにトークンを指定する（`GH_TOKEN="$(gh auth token --user <オーナー>)"`、push は `http.extraheader`）。e2e の実機の実行は、テスト用の gh ユーザーのトークンを使う（`doc/dev-guide.md` 4.6）。
 
 #### 1.3.1 mm（開発反映）
 
@@ -66,7 +66,24 @@ git checkout development && git pull origin main
 
 - e2e が赤なら PR を作らず、原因を直してから（再実行は枠を使う）
 - PR の CI が全緑（`mergeStateStatus` が `CLEAN`）なら、確認を待たずにマージし、すぐ「rr 完了」と報告する。赤・`BLOCKED` はマージしない
-- `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（2026-12-12 に、シェル版の名前から変更済み）。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
+- `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
+
+#### 1.3.3 公開（npm）
+
+rr（`main` へのマージ）では公開されない。**公開は、TAMAさんが「リリースして」と指示した回だけ、Claude が Git Bash から `npm publish` して行う**（TAMAさんは、コマンドを打たない。ブラウザで、npm の承認を 1 回行うだけ）。
+
+「リリースして」と言われたら、次の順に進める（どれかが満たされなければ、止めて理由を報告する）:
+
+1. 公開する版の番号を決める（TAMAさんが言った版。言われなければ、`npm view @tama-create/sf-tools dist-tags` を見て、次の番号を提案し、確認を取る。**同じ版の番号は、二度と使えない**）
+2. **安定版（印なし。`latest`）の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI（`test-ts.yml`）が緑・`node tools/needs-e2e.ts` が 0 なら、e2e が `--last-change` 以降の成功した実行で済んでいる。**試験版（印あり。`next`）**は、`development` のコミットでもよい（e2e は、この試験版で動かす）。`main`（安定版）か `development`（試験版）の最新を取り込み、作業ツリーに未コミットの変更がないことを確かめる
+3. 作業ツリーだけで `package.json` の `version`（公開する版）と `private`（false）を書き換える（コミットしない）。**Git Bash から** `npm publish --tag <next または latest>`（`publishConfig.tag` の既定は `next` なので、安定版は `--tag latest` を明示する。PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。ターミナルのタブに流し、検査（約 15 分）のあと、npm の承認の画面（ブラウザ）が出たら、TAMAさんに知らせる
+4. 公開後、`.tgz` が 200 になり `npm view @tama-create/sf-tools dist-tags` が変わるのを待ち、`package.json` を元に戻し（`git checkout package.json`）、結果を報告する
+
+- 印のある版（`1.4.0-dev.20`）は `next`、印のない版（`1.4.0`）は `latest`。**`latest` に載るのは、安定版の正式公開だけ**（使う人が増える。慎重に）
+- npm にログインしていないと、公開は 404 で失敗する。その場合は `npm login --auth-type=web` を、ターミナルのタブで始め、TAMAさんにブラウザでの承認を頼む
+- 公開に失敗したときは、原因を直す。npm に載っていない版の番号は、使い直せる（`npm view` で確かめてから）
+- VS Code の拡張機能の配布は、別（`.vsix`・Marketplace）
+- **`.github/workflows/publish.yml`（版のタグで公開する仕組み）は、今は使わない**。npm の Trusted Publisher の登録に、物理のセキュリティキーが要る（TAMAさんは持っていない）。キーかパスキーを npm に登録できたら、`npm trust github @tama-create/sf-tools --file publish.yml --repo tama-create/sf-tools --env npm-publish`（登録のとき、`npm publish` の許可が要る）で登録して、タグで公開できる（タグを打つ = 公開のワークフローの起動。1.1）。それまでタグ `v*` は打たない（打つと、失敗するだけ）
 
 ### 1.4 メモリ・ドキュメント管理
 
@@ -91,8 +108,7 @@ git checkout development && git pull origin main
 | `site/` | 人間向けの詳細（使い方・管理者・リファレンス） |
 | `doc/doc-style.md` | 文書の 3 階層の決まり（コードの冒頭コメント → 技術者向け → 一般向け。情報は上から下へ） |
 | `doc/ai-dev-loop.md` | force-* で開発を手伝う AI 向けの手順書 |
-| `doc/design/` | 設計書（作った時点の考え方と理由。実際の仕様の正本は `src/` の冒頭コメント。一方通行・段階の増減・AI 操作・再構築の設計など） |
-| `doc/stage6-plan.md` | TS 版への切り替えの記録と残り |
+| `doc/design/` | 設計書（作った時点の考え方と理由。実際の仕様の正本は `src/` の冒頭コメント。一方通行・段階の増減・AI 操作などの設計） |
 | `doc/final-test-plan.md` | 公開前の最終テストの計画（順序・許可が要る手順・macOS の確認） |
 
 ### 1.7 Mac と Windows を切り替えて開発する
@@ -139,8 +155,8 @@ git checkout development && git pull origin main
 
 ### 2.4 安全ガード（管理者向けの操作）
 
-- **管理者向けのコマンドは、冒頭に警告を表示し、確認（Y/N/q）を取ってから進む。警告だけで流さない**。`GITHUB_ACTIONS=true` で省く処理を足すときは慎重に（`project`・`update-workflows`・`test-types` は省かない／Actions では拒否する）
-- 削除・書き込みは、名前の形式とオーナーの一致を確かめたものだけ。**安全ガードを緩めない**（`sft test-types` の `SfToolsE2eMin` の制限、e2e の `isTarget*`）
+- **管理者向けのコマンドは、冒頭に警告を表示し、確認（Y/N/q）を取ってから進む。警告だけで流さない**。`GITHUB_ACTIONS=true` で省く処理を足すときは慎重に（`sft project`・`sft project update-workflows` は省かない／`sft admin test-types` は Actions では拒否する。表は `site/reference/commands.html`）
+- 削除・書き込みは、名前の形式とオーナーの一致を確かめたものだけ。**安全ガードを緩めない**（`sft admin test-types` の `SfToolsE2eMin` の制限、e2e の `isTarget*`）
 - 本番や共有の段階（予約名）への、ローカルからの強制操作は拒否する
 
 ---

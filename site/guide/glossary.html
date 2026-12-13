@@ -101,7 +101,7 @@
     <tr><td><strong>Token</strong>（トークン）</td><td>長い英数字の文字列で、「合言葉」のように使います。パスワードの代わりに、ツールどうしが、おたがいを確かめます</td></tr>
     <tr><td><strong>PAT</strong></td><td>GitHub の Personal Access Token のことで、GitHub の「合鍵」のようなものです。ワークフローが、リポジトリを更新するために使います。管理者が、セットアップのときに、<code>force-XXXX</code> のリポジトリのオーナー（組織のリポジトリなら、その組織の管理者）のアカウントで作り、Secret <code>PAT_TOKEN</code> に登録します（<a href="../admin/setup.html#in-pat">セットアップ</a>）</td></tr>
     <tr><td><strong>JWT 認証</strong></td><td>パスワードの入力なしで、秘密鍵を使って、Salesforce にログインする方法です。GitHub 上のワークフローが、自動でログインするために使います</td></tr>
-    <tr><td><strong>外部クライアントアプリ</strong></td><td>Salesforce の側に作る、「このツールからのログインを許可する」という登録です（Salesforce が推奨する方式です）。JWT 認証で、ワークフローがログインするために使います。既定の方式では、セットアップのときに、<code>sft project create</code> が、段階の組織ごとに自動で作ります（名前は <code>SF_TOOLS_</code> で始まります。<a href="../admin/setup.html#in-sf">セットアップ</a>）</td></tr>
+    <tr><td><strong>外部クライアントアプリ</strong></td><td>Salesforce の側に作る、「このツールからのログインを許可する」という登録です（Salesforce が推奨する方式です）。JWT 認証で、ワークフローがログインするために使います。セットアップのときに、<code>sft project create</code> が、段階の組織ごとに自動で作ります（名前は <code>SF_TOOLS_</code> で始まります。<a href="../admin/setup.html#in-sf">セットアップ</a>）</td></tr>
   </tbody>
 </table>
 

@@ -1,9 +1,8 @@
 /**
- * ターゲットファイル（deploy-target.txt / remove-target.txt）から、マニフェストを作る。シェル版の lib/manifest.sh
- * （manifest_parse_list・manifest_generate・manifest_build）の移し先（doc/design/rebuild-design.md 11.2 の段階 2）。
+ * ターゲットファイル（deploy-target.txt / remove-target.txt）から、マニフェストを作る。
  * release（組織へ出す）と promote-check（一方通行の確認の R2）が共有する。sf は、渡された道具の箱だけで呼ぶ（7.2）。
  *
- * 【決まり】（シェル版から移したもの。動きは変えない）
+ * 【決まり】
  *   - リストの行: [files] セクション（既定）は --source-dir、[members] セクションは --metadata。# で始まる行・空行は無視。
  *     行末の CR と前後の空白は除く
  *   - [files] と [members] は、別々に sf project generate manifest で作り、統合する
@@ -11,12 +10,14 @@
  *   - 作ったものにメンバーが 1 つもなければ、失敗にする（NothingToDeploy の成功扱いで、見落とさないため）
  *   - deploy-target.txt が空で remove-target.txt にだけ対象があるときは、メンバーのない package.xml（version 60.0）を作る
  *   - 反映と削除の重なりの確認・組織にない削除の対象を外す処理は、組織に出すときの処理なので、ここではしない
+ *   - buildTargetPairs は、一方通行の R2 の比べ用に、部品の一覧（種類:メンバー）だけを作る（[members] は sf を使わずに読む。速い）
  *
  * @packageDocumentation
  */
 
-import { mergePackageXml } from "../shared/package-xml.ts";
+import { compareBytes, mergePackageXml } from "../shared/package-xml.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { pairsAll } from "./promote.ts";
 
 /** ターゲットファイルの 1 行を、sf の引数にしたもの（--source-dir か --metadata と、その値） */
 export type TargetArg = { kind: "source-dir" | "metadata"; value: string };
@@ -89,6 +90,55 @@ async function generate(
     }
     box.files.writeText(`${out}/${name}`, merged);
     return merged;
+}
+
+/**
+ * [members] の 1 行を、マニフェストの「種類:メンバー」にする（sf を使わない）。
+ * 「種類:名前」はそのまま・種類だけの行は、その種類のすべて（種類:*）。sf project generate manifest --metadata が作るものと同じ
+ */
+export function memberPair(value: string): string {
+    const i = value.indexOf(":");
+    return i < 0 ? `${value.trim()}:*` : `${value.slice(0, i).trim()}:${value.slice(i + 1).trim()}`;
+}
+
+/**
+ * リリースのフォルダ reldir のターゲットファイルから、宣言した部品の一覧（種類:メンバー）だけを作る（一方通行の R2 の比べ用）。
+ * buildManifest と同じ結果になるが、速い: [members] の行は、sf を使わずに読み（sf の起動は、1 回に 10 秒以上かかることがある）、
+ * [files] の行だけ、sf で部品に直す（反映の側と削除の側は、同時に動かす）。作れない・空なら null
+ */
+export async function buildTargetPairs(
+    box: Toolbox,
+    dir: string,
+    reldir: string,
+    out: string,
+): Promise<string[] | null> {
+    const read = (rel: string): string | null => {
+        const path = dir === "." ? rel : `${dir}/${rel}`;
+        return box.files.exists(path) ? box.files.readText(path) : null;
+    };
+    const deployText = read(`${reldir}/deploy-target.txt`);
+    const removeText = read(`${reldir}/remove-target.txt`);
+    if (deployText === null || removeText === null) return null;
+    box.files.makeDir(out);
+    const label = { deploy: `${reldir}/deploy-target.txt`, remove: `${reldir}/remove-target.txt` };
+    const one = async (name: string, text: string): Promise<string[] | null> => {
+        const args = parseTargetList(text);
+        const pairs = args.filter((a) => a.kind === "metadata").map((a) => memberPair(a.value));
+        const files = args.filter((a) => a.kind === "source-dir");
+        if (files.length > 0) {
+            const made = await generate(box, dir, out, name, files, label, []);
+            if (typeof made !== "string") return null;
+            pairs.push(...pairsAll(made));
+        }
+        return pairs;
+    };
+    const [deploy, remove] = await Promise.all([
+        one("package.xml", deployText),
+        one("destructiveChanges.xml", removeText),
+    ]);
+    if (deploy === null || remove === null) return null;
+    const all = [...new Set([...deploy, ...remove])];
+    return all.length > 0 ? all.sort(compareBytes) : null;
 }
 
 /**

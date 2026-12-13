@@ -1,6 +1,5 @@
 // tests/e2e/report.ts - e2e の、検査・記録・表示の部品（秘密の検査・検証の記録の 1 行・前回残したフォルダ探し・失敗したログの整形）。
-// tests/e2e/lib.sh の e2e_scan_secrets / e2e_os_label / e2e_openssl_label / e2e_record_line / e2e_find_latest_project / e2e_tools_branch /
-// e2e_show_run_failure / e2e_show_file_tail の移し先（段階 6 の C。doc/stage6-plan.md）。外との出入りは、呼び出し側が渡す関数だけを通す。
+// 外との出入りは、呼び出し側が渡す関数だけを通す。
 import { type Env, isTargetProject, maskLine } from "./guards.ts";
 
 /** 色の指定（ESC [ ... m） */

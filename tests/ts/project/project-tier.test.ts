@@ -87,7 +87,7 @@ const always =
 const cmds = (calls: Call[], command: string) =>
     calls.filter((c) => c.command === command).map((c) => c.args.join(" "));
 
-test("branches.txt の行の足し引き: シェル版と同じ（前後の空白を無視・CR を除く・末尾に足す）", () => {
+test("branches.txt の行の足し引き: （前後の空白を無視・CR を除く・末尾に足す）", () => {
     assert.equal(tierTextHasLine("main\r\n  staging \n", "staging"), true);
     assert.equal(tierTextHasLine("main\n# staging\n", "staging"), false);
     assert.equal(tierTextWithLine("# c\r\nmain\n\n", "staging"), "# c\nmain\nstaging\n");

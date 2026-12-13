@@ -1,5 +1,5 @@
 // tests/e2e/run.ts - sft の通し検証（e2e）。実際の GitHub / Salesforce にテスト用のものを作って確かめる
-// tests/e2e/run.sh の移し先（段階 6 の C。doc/stage6-plan.md）。部品: run-context.ts（鍵一式・ガード・本物の ctx）・run-project.ts（作成と確認）・
+// 部品: run-context.ts（鍵一式・ガード・本物の ctx）・run-project.ts（作成と確認）・
 // run-hello.ts（Hello World のリリースと削除）・run-tier.ts（add-tier の確認）・cleanup.ts（掃除）。使い方の説明は doc/dev-guide.md の 4 章。
 //
 // 【使い方】 node tests/e2e/run.ts [--cleanup] [--with-args] [--layout 1|2|3] [--resume] [--interrupt] [--no-actions] [--no-add-tier] [-y]
@@ -344,7 +344,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         }),
     );
     if (chk.fail === 0 && cleanRc === 0) {
-        err("[SUCCESS] e2e: すべて成功しました（移植済みの範囲）。");
+        err("[SUCCESS] e2e: すべて成功しました。");
         return 0;
     }
     err("[ERROR] e2e: 失敗がありました。");

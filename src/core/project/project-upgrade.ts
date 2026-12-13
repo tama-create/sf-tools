@@ -1,18 +1,20 @@
 /**
- * sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。設計 4.3。新設）。
+ * sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。設計 4.3）。
  *   1. 警告と確認（Actions の上でも省かない。環境ブランチの上では動かさない。追跡しているファイルに未コミットの変更があれば止める）
  *   2. その版が npm にあるか確かめる（npm view <名前>\@<版> version。読み取りのみ。確認の質問の前）。ない版には書き換えない。今より古い版へは、警告に書く
  *   3. sf-tools/package.json の依存の版を書き換え、sf-tools/package-lock.json を作り直す（npm install --package-lock-only --ignore-scripts）。
  *      失敗・中断なら、package.json とロックを元に戻して止める（ロックが元からなければ、作りかけを消す）
  * コミット・プッシュはしない（update-workflows と同じ）。**ワークフローは、ここでは書き換えない**: 新しい版の雛形を知っているのは新しい版だけのため
- *   （設計 4.3 の「古い版から新しい版への受け渡し --finish」は、まだ作らない）。続きの手順を表示する:
+ *   （設計 4.3 の「古い版から新しい版への受け渡し --finish」は、ない）。続きの手順を表示する:
  *   npm ci --prefix sf-tools --ignore-scripts → sft project update-workflows → 同じ作業ブランチで sft push → PR（develop → staging → main の順。一方通行の規則）
+ * 終わりに、CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
  * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし）
  *
  * @packageDocumentation
  */
 
 import type { Ask } from "../shared/ai-answers.ts";
+import { AI_GUIDE_TEMPLATES, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import { isNewer, npmJson } from "../shared/new-version.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
@@ -154,6 +156,16 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     err("[INFO]   1. npm ci --prefix sf-tools --ignore-scripts");
     err("[INFO]   2. sft project update-workflows（新しい版の雛形と合わせる）");
     err("[INFO]   3. sft push → PR（develop → staging → main の順に、同じコミットを出す。一方通行の規則）");
+    // 古い形のままだと、AI が sf-tools の手順書を読めない（書き換えない。新しい版の雛形は、npm ci のあとで、固定した版の中に入る）
+    const stale = aiGuidanceMissing(box);
+    if (stale.length > 0) {
+        err(
+            `[WARNING] ${stale.join("・")} の「sf-tools の案内」の行が、古い形です（AI が sf-tools の手順書を読めません）。`,
+        );
+        err(
+            `[INFO]   4. npm ci のあと、${AI_GUIDE_TEMPLATES.join(" ・ ")} の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換える（その外に書いたプロジェクト独自の決まりは、そのまま）`,
+        );
+    }
     return 0;
 }
 

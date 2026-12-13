@@ -62,7 +62,7 @@ function setup(w: World, alive: (pid: number) => boolean = () => false) {
     return { ...t, deps };
 }
 
-test("名乗り: 印と名乗りを書く。.state がない・生きている node の取得役・シェル版の取得役なら動かない", async () => {
+test("名乗り: 印と名乗りを書く。.state がない・生きている node の取得役・別の環境の取得役なら動かない", async () => {
     let s = setup({ flags: [] });
     const c = await claimCollector(s.box, s.deps);
     assert.equal(typeof c, "object");

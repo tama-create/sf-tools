@@ -31,7 +31,7 @@ test("呼ぶ sft ci の手順は、すべて実在する", () => {
     }
 });
 
-test("シェル版の道具（sf-tools の clone・sf-*.sh・SF_TOOLS_BRANCH）を使わない", () => {
+test("古い道具（sf-tools の clone・sf-*.sh・SF_TOOLS_BRANCH）を使わない", () => {
     for (const f of files) {
         const b = body(f);
         assert.doesNotMatch(b, /git clone/, f);

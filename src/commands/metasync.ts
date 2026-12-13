@@ -22,7 +22,11 @@ export const metasyncCommand: Command = {
     ],
     users: ["actions", "human"],
     exitCodes: [
-        { code: 3, summary: "同期したが、削除の保留（S2・S3・S4）がある" },
+        {
+            code: 3,
+            summary:
+                "同期したが、削除の保留（取得結果に問題がある・フォルダの中身が全部消える・削除の件数が多い）がある",
+        },
         { code: 4, summary: "秘密の疑いで止めた（何もコミット・push していない）" },
         { code: 5, summary: "公開リポジトリ、または公開・非公開を確認できず、取得せずに止めた" },
     ],

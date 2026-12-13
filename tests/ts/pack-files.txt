@@ -37,6 +37,7 @@ dist/commands/update-cli.js
 dist/commands/version.js
 dist/core/project/admin-clone.js
 dist/core/shared/ai-answers.js
+dist/core/shared/ai-guide.js
 dist/core/shared/branches.js
 dist/core/daily/check-targets.js
 dist/core/daily/check.js
@@ -79,6 +80,12 @@ dist/core/daily/manifest-build.js
 dist/core/shared/mask.js
 dist/core/shared/mcp.js
 dist/core/daily/metadata-types.js
+dist/core/daily/metasync-context.js
+dist/core/daily/metasync-detect.js
+dist/core/daily/metasync-plan.js
+dist/core/daily/metasync-retrieve.js
+dist/core/daily/metasync-source.js
+dist/core/daily/metasync-sync.js
 dist/core/daily/metasync.js
 dist/core/shared/new-version.js
 dist/core/shared/org.js

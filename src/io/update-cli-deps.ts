@@ -1,5 +1,5 @@
 /**
- * sft update-cli の外の部品の本物（sf の更新のロック・書き込みの確かめ）。ロックの場所と形は、シェル版（sf-update-cli.sh・sf-log.sh）と同じ:
+ * sft update-cli の外の部品の本物（sf の更新のロック・書き込みの確かめ）。ロックの場所と形:
  *   ~/.sf-tools-upgrade.lock（SF_TOOLS_UPGRADE_LOCK で差し替え可）に PID=<数字> の 1 行。ないときだけ作る（O_EXCL）。
  *   持ち主が動いている = PID が生きていて、ロックが 2 時間より新しい。動いていなければ、途中で切れたものとして消し、もう一度だけ作る
  *
@@ -46,7 +46,7 @@ function tryCreate(path: string): boolean {
     }
 }
 
-/** sf の更新のロックの場所（sf-update-cli.sh と同じ） */
+/** sf の更新のロックの場所 */
 export const upgradeLockPath = (box: Toolbox): string =>
     box.env("SF_TOOLS_UPGRADE_LOCK") || join(homedir(), ".sf-tools-upgrade.lock");
 

@@ -20,6 +20,9 @@ test("状況: ブランチ・変更の数・組織・デバッグログの状態
         changes: 2,
         logState: "on",
         logWarning: "もうすぐ切れます",
+        logText: "",
+        branchLine: "",
+        wantCheck: false,
     });
 });
 
@@ -29,7 +32,17 @@ test("状況: 読めないものは空。detached は、ブランチが空。画
         sfConfig: '{"target-org":"a\\u202eb"}',
         apexStatus: null,
     });
-    assert.deepEqual(s, { v: 1, branch: "", org: "ab", changes: 0, logState: "", logWarning: "" });
+    assert.deepEqual(s, {
+        v: 1,
+        branch: "",
+        org: "ab",
+        changes: 0,
+        logState: "",
+        logWarning: "",
+        logText: "",
+        branchLine: "",
+        wantCheck: false,
+    });
     assert.equal(buildStatus({ gitStatus: "", sfConfig: "壊れた", apexStatus: null }).org, "");
 });
 
@@ -48,4 +61,72 @@ test("sft status --json: git が失敗しても、落ちない（ブランチな
     const t = fakeToolbox((call) => (call.command === "git" ? result({ code: 128 }) : result()));
     assert.equal(await statusCommand.run(["--json"], t.box), 0);
     assert.equal(JSON.parse(t.out.join("\n")).branch, "");
+});
+
+const NOW = 1_800_000_000_000;
+const HEAD = "abc1234def5678";
+const GIT_HEAD = `# branch.oid ${HEAD}\n# branch.head feature/x\n`;
+const nextStatus = (extra = "") =>
+    `HEAD=${HEAD}\nBRANCH=feature/x\nAT=${NOW - 60_000}\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n${extra}`;
+const base = { gitStatus: GIT_HEAD, sfConfig: null, apexStatus: null, envBranches: ["develop", "staging"], nowMs: NOW };
+
+test("状況: ログの詳細は、ランチャーの Log: と同じ（色なし）", () => {
+    const s = buildStatus({
+        ...base,
+        apexStatus: "STATE=collecting\nEXPIRES_AT=20:37\nCOUNT_TODAY=13\nLAST_FETCH=18:38\n",
+    });
+    assert.equal(s.logText, "取得中 (20:37/13本・最後の取得 18:38)");
+    assert.equal(buildStatus({ ...base, apexStatus: "STATE=starting\n" }).logText, "準備中");
+    assert.equal(buildStatus({ ...base, apexStatus: null }).logText, "");
+});
+
+test("状況: ブランチの段階は、next-status.txt から作る（使える結果があれば、判定は要らない・「更新中」と出さない）", () => {
+    const s = buildStatus({ ...base, nextStatus: nextStatus() });
+    assert.equal(s.wantCheck, false);
+    assert.match(s.branchLine, /^Branch: ✓ develop ⇒ ▸ staging \(次のPR/);
+    assert.match(s.branchLine, /× main/);
+    assert.ok(!/更新中|確かめています/.test(s.branchLine));
+    assert.ok(!s.branchLine.includes(String.fromCharCode(27)), "色の制御文字を含まない");
+});
+
+test("状況: 使える結果がなければ、判定が要る（確かめています）。判定のあと（afterCheck）も使えなければ、理由を出す", () => {
+    const none = buildStatus({ ...base, nextStatus: null });
+    assert.equal(none.wantCheck, true);
+    assert.match(none.branchLine, /確かめています/);
+    const failed = buildStatus({ ...base, nextStatus: null, afterCheck: true });
+    assert.equal(failed.wantCheck, true);
+    assert.match(failed.branchLine, /確認できません: 判定の結果を取れませんでした/);
+    // 先端のコミットが違う結果は使わない（前回の結果として出しつつ、判定をやり直す）
+    const stale = buildStatus({ ...base, nextStatus: nextStatus().replace(HEAD, "1111111aaaaaaa") });
+    assert.equal(stale.wantCheck, true);
+});
+
+test("状況: 環境ブランチの上は、注意を出して判定を頼まない。ブランチの上にいなければ、何も出さない。段階の入力がなければ、段階は出さない", () => {
+    const env = buildStatus({ ...base, gitStatus: "# branch.oid a\n# branch.head develop\n", nextStatus: null });
+    assert.match(env.branchLine, /環境ブランチの上です/);
+    assert.equal(env.wantCheck, false);
+    const detached = buildStatus({ ...base, gitStatus: "# branch.head (detached)\n", nextStatus: null });
+    assert.equal(detached.branchLine, "");
+    assert.equal(detached.wantCheck, false);
+    const old = buildStatus({ gitStatus: GIT_HEAD, sfConfig: null, apexStatus: null });
+    assert.equal(old.branchLine, "");
+    assert.equal(old.wantCheck, false);
+});
+
+test("sft status --json: 段階の行は next-status.txt から読むだけ（通信しない）。--after-check を受け付け、ほかの引数は拒否する", async () => {
+    const t = fakeToolbox((call) => (call.command === "git" ? result({ stdout: GIT_HEAD }) : result()));
+    t.files.set("sf-tools/config/branches.txt", "develop\nstaging\n");
+    assert.equal(await statusCommand.run(["--json"], t.box), 0);
+    const first = JSON.parse(t.out.join("\n"));
+    assert.equal(first.wantCheck, true);
+    assert.match(first.branchLine, /確かめています/);
+    assert.ok(
+        t.calls.every((c) => c.command === "git"),
+        "git 以外（gh など）は呼ばない",
+    );
+    t.out.length = 0;
+    assert.equal(await statusCommand.run(["--json", "--after-check"], t.box), 0);
+    assert.match(JSON.parse(t.out.join("\n")).branchLine, /確認できません/);
+    assert.equal(await statusCommand.run(["--json", "--x"], t.box), 1);
+    assert.equal(await statusCommand.run(["--after-check"], t.box), 1);
 });

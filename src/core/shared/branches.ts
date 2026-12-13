@@ -1,5 +1,5 @@
 /**
- * ブランチと段階（branches.txt）の判定。シェル版の lib/branches.sh の移し先（doc/design/rebuild-design.md 11.2 の段階 1）。
+ * ブランチと段階（branches.txt）の判定。
  * core は Node 専用の機能を使わない（3.4）ので、ファイルは読まず、中身の文字列を受け取る。
  * 画面に出す警告は、戻り値の warnings に入れて返す（出すかどうかは、呼ぶ側が決める）
  *
@@ -9,7 +9,7 @@
 /** 段階の名前。並びは、常にこの順（branches.txt の並びには頼らない） */
 export type Tier = "main" | "staging" | "develop";
 
-/** 共有環境の組織エイリアス（予約名）。ローカルからのリリースを禁止する（lib/common.sh の SF_RESERVED_ORG_ALIASES と同じ） */
+/** 共有環境の組織エイリアス（予約名）。ローカルからのリリースを禁止する */
 export const RESERVED_ORG_ALIASES = ["prod", "staging", "develop", "main"] as const;
 
 /** 行末の CR を除き、空の行と # で始まる行（前に空白があってもよい）を除いた行（行の中身は、トリムしない） */
@@ -45,7 +45,7 @@ export function branchList(text: string | null, fileName = "sf-tools/config/bran
 export type TierResult = { ok: true; tiers: Tier[]; warnings: string[] } | { ok: false; error: string };
 
 /**
- * 有効な段階（main / staging / develop）を、決まった順で返す。規則の正本は doc/design/tier-scaling-design.md の 3.1。
+ * 有効な段階（main / staging / develop）を、決まった順で返す。規則の正本は doc/design/tier-scaling-design.md の 2.1。
  * - 前後の空白を除く。段階の名前でない行は無視（strict でない場合は警告）。同じ名前が 2 行あっても 1 つ。main の行がなくても main は有効
  * - develop は、staging も有効なときだけ有効
  * - strict（一方通行の確認）: ファイルがない・main の行がない・develop があって staging がない、は失敗にする

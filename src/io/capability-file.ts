@@ -1,6 +1,6 @@
 /**
  * 可否の表（config/metadata-capability.txt）を読む。場所は、環境変数 SF_CHECK_CAPABILITY_FILE か、パッケージの config/。
- * 表のファイルがなければ null（可否の確認をしない。シェル版の sf-check.sh と同じ）
+ * 表のファイルがなければ null（可否の確認をしない）
  *
  * @packageDocumentation
  */

@@ -1,5 +1,4 @@
 // tests/e2e/run-core.ts - e2e の通し検証（run.ts）の土台: 確認の記録（chk）・sft のコマンドの実行（出力のファイル・経過の表示・上限時間）・経過時間
-// tests/e2e/run.sh の chk / _elapsed と、lib.sh の e2e_run_sf_cmd・e2e_run_sf_cmd_refused・e2e_wait_sf_install の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 外との出入りは、ctx で受け取る（テストで偽物にするため）。
 //
 // 守るもの:

@@ -1,5 +1,4 @@
 // tests/e2e/run-hello.ts - e2e の通し検証の第 2 段: Hello World の Apex を、PR 経由でリリースし、続けて削除する（sft の本来の機能の通し）
-// tests/e2e/run.sh の _hello_flow・_hello_local_job・_hello_pr_flow・_sequence_pr_check・_run_ok などの移し先（段階 6 の C。doc/stage6-plan.md）。
 // 開発者の作業を、sft のコマンドで再現する（通常の運用と同じ道）:
 //   sft job（ブランチ作成・clone・接続・準備）→ ファイルを書く → sft dryrun（ローカルの検証）→ sft push（commit・push）→ gh で PR → wf-validate → マージ → wf-release
 // 段階（develop → staging → main）の数だけ、同じブランチから、段階ごとの PR を出す。各段階の組織にだけ、クラスができることを確かめる。
@@ -322,7 +321,7 @@ export async function sequencePrCheck(
     await chk.chk(`${label}: PR を、マージせずに閉じた`, () => repo.prClose(prn));
     await repo.cancelPrRuns(head); // 走り出した検証（wf-validate）を止める（取り消せなくても、続ける）
     // PR を閉じても wf-release が起動する（対象なしで、すぐ終わる）。一覧に出るのが遅れると、同じブランチの次の PR の実行の基準（latestPrRun）に
-    // 入らず、次の PR の wf-release と取り違える（実機 2026-12-12: 印・ログイン・Slack・クラスの 4 件が、誤って失敗した）。ここで待ち切る
+    // 入らず、次の PR の wf-release と取り違える（実機で確認: 印・ログイン・Slack・クラスの 4 件が、誤って失敗した）。ここで待ち切る
     await repo.gh.waitPrRun("wf-release.yml", head, bRel);
 }
 

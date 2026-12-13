@@ -1,11 +1,11 @@
 /**
  * sft ci check-branch: wf-validate の「対象ファイル確認」ジョブの中身。templates/.github/workflows/wf-validate.yml の
- * 該当ステップ（tier-switch v1 と、デプロイ対象ファイルの確認）の移し先（doc/design/rebuild-design.md 4.6・11.2 の段階 2）。
+ * 段階の切り替え（有効な段階だけ動かす）と、デプロイ対象ファイルの確認（doc/design/architecture.md 4.6）。
  * 入力は環境変数 HEAD_REF（PR の元のブランチ）・BASE_REF（マージ先）。結果は GITHUB_OUTPUT に skip=true|false で書く。
  * wf-release の「リリース対象確認」も、同じ手順を使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
  * （と GH_TOKEN）があれば、対象が空で skip=true のとき、PR が変えるファイルに版・ワークフロー（sf-tools/package.json・
  * package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の「印だけ付ける」ジョブが使う。設計 4.3）。
- * 終了コード: 0 = 判定できた（skip の値を見る）／ 1 = main を取得できない（段階が分からないまま進めない）
+ * 終了コード: 0 = 判定できた（skip の値を見る）／ 1 = main を取得できない・HEAD_REF が空（段階が分からないまま進めない）。版・ワークフローの変更の確認で gh が失敗したときは、印を付けず、警告して続ける
  *
  * @packageDocumentation
  */
@@ -51,7 +51,7 @@ export async function toolingChange(box: Toolbox): Promise<ToolingChange> {
 export type TierSwitch = { known: boolean; tiers: string[]; warnings: string[] };
 
 /**
- * origin/main の branches.txt から、有効な段階を読む（tier-switch v1 の load_tiers）。
+ * origin/main の branches.txt から、有効な段階を読む。
  * 行の前後の空白と CR を除き、# の行・空行を除く。main を取得できなければ null（呼ぶ側が、ジョブを失敗にする）。
  * branches.txt がなければ、known=false（tierEnabled は、今までの動きのため、常に有効を返す）
  */
@@ -115,7 +115,7 @@ export async function runCheckBranch(box: Toolbox): Promise<number> {
         box.output.err("[ERROR] HEAD_REF（PR の元のブランチ）が空です。");
         return 1;
     }
-    // 段階の判定（doc/design/tier-scaling-design.md 3.4）: マージ先から、検証に使う段階を決める。
+    // 段階の判定（doc/design/tier-scaling-design.md 2.2）: マージ先から、検証に使う段階を決める。
     //   main → 判定しない（main を取得する通信の失敗で、main への PR の必須チェックを止めないため）
     //   staging → staging の段階 / それ以外 → develop の段階。段階として無効なら skip=true
     if (base !== "main") {

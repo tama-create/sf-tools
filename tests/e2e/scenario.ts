@@ -1,5 +1,5 @@
 // tests/e2e/scenario.ts - e2e のシナリオ方式（実環境の L2。シナリオを 1 つずつ、短く動かす）
-// tests/e2e/scenario.sh の移し先（段階 6 の C。doc/stage6-plan.md）。部品: scenario-core.ts（元に戻す仕組み・状態の記録）・scn-*.ts（シナリオ）・
+// 部品: scenario-core.ts（元に戻す仕組み・状態の記録）・scn-*.ts（シナリオ）・
 // run-context.ts（鍵一式・ガード・本物の ctx）。
 // run.ts（sft の通し検証）が前回残したテスト用リポジトリを使い、名前で選んだシナリオだけを実行する。通常のテスト（npm test）には含まれない。
 //

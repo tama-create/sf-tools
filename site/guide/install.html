@@ -216,7 +216,6 @@ $LASTEXITCODE</code></pre>
   <li>動作の確認は、<strong>Developer Edition</strong>（Sales・Service の標準機能つき）の組織で行いました。Sales Cloud・Service Cloud・Experience Cloud など、特定の製品を前提にした確認は、していません。ほかのエディション（Enterprise など）や Sandbox でも、確認していません。</li>
   <li>本番から取り込むメタデータの種類は、各プロジェクトの設定ファイル（<code>sf-tools/config/metadata.txt</code>）に、書き足せます。書き足した種類は、確認していません。ただ、リリースは、内部で Salesforce CLI を使って行うので、CLI が対応している種類なら、原則としてリリースできる見込みです。</li>
   <li>メタデータの種類ごとの確認の表（sf-tools の <code>config/metadata-capability.txt</code>）は、Developer Edition（API 64.0）で確かめた結果です。表で「できない（ng）」の種類を、ターゲットファイルに書くと、<code>sft check</code> がエラーにします。表にない種類は、止めません。</li>
-  <li>組織や権限によって、結果が変わることもあります。本番に使う前に、自分用の組織で確かめることをお勧めします。</li>
 </ul>
 
 <div class="box next">

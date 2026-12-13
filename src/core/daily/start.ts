@@ -1,6 +1,6 @@
 /**
- * sft（引数なし・force-* の中）の起動の準備。bin/sf-start.sh の移し先（doc/design/rebuild-design.md 2 章: 「組織に接続し、手元の準備をして、ランチャーを開く」）。
- *   1. 接続の確認: .sf/config.json があり、やり直しの指定（forceRelogin）がなければ、sf org display --json。エイリアスが取れ、組織 ID が
+ * sft（引数なし・force-* の中）の起動の準備（doc/design/architecture.md 2.1: 「組織に接続し、手元の準備をして、ランチャーを開く」）。
+ *   1. 接続の確認: .sf/config.json があれば、sf org display --json。エイリアスが取れ、組織 ID が
  *      00D で始まれば接続済み（ログインを省く）。connectedStatus が認証の期限切れ・取り消しなら、WARNING でログインし直す。
  *      sf の失敗・JSON でないときは、未接続として扱う。通信の失敗など、ほかの connectedStatus は接続済みとして進む
  *   2. 未接続（またはやり直し）のログイン（loginOrg）: エイリアスの入力（空は聞き直し・q と入力の終わりで中断）→
@@ -9,13 +9,13 @@
  *   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く。
  *      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「\@<手順書>」・AGENTS.md の
  *      「<手順書>」。手順書は sf-tools/node_modules/\@tama-create/sf-tools/doc/ai-dev-loop.md）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
- *   4. 手元の準備（sft doctor。今の sf-refresh.sh の代わり。裏ではなく、ランチャーの前に動かす。失敗しても WARNING で進む）
+ *   4. 手元の準備（sft doctor。裏ではなく、ランチャーの前に動かす。失敗しても WARNING で進む）
  *   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
  *   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
  *      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
- * なくしたもの: sf-tools の git pull と、24 時間ごとの CLI の自動の更新（版の固定・人が sft update-cli を動かす: 設計 1.2 の 5・2.4）。更新の「知らせ」だけは、src/commands/start.ts が起動時に出す。
- *   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 4.1）。
- * sf の確認は、シェル版の sf-refresh.sh と同じく、doctor が毎回確かめる（Java は 24 時間省く）
+ * 版は固定: sft 自身の更新と、CLI の自動の更新はしない（更新は人が sft update-cli で行う: 設計 1.2 の 4・2.4）。更新の「知らせ」だけは、src/commands/start.ts が起動時に出す。
+ *   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 1.7）。
+ * sf の確認は、doctor が毎回確かめる（Java は 24 時間省く）
  *
  * @packageDocumentation
  */
@@ -23,6 +23,7 @@
 import type { LogSession } from "../log/log-session.ts";
 import type { LoginUrlPrompts } from "../project/login-url.ts";
 import { chooseLoginUrl } from "../project/login-url.ts";
+import { AI_GUIDE, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** 起動の準備が使う部品（フォルダ名・ログイン先の質問・手元の準備・ランチャー・デバッグログの自動の取り始め） */
@@ -37,7 +38,7 @@ export type StartDeps = {
     log?: (org: string) => Promise<LogSession | null>;
 };
 
-/** sf の出力が、保存した認証の期限切れ・取り消しを示すか（lib/org.sh の org_is_auth_expired と同じ） */
+/** sf の出力が、保存した認証の期限切れ・取り消しを示すか */
 export function isAuthExpired(text: string): boolean {
     return /expired access\/refresh token|invalid_grant|RefreshTokenAuthError/.test(text);
 }
@@ -111,23 +112,6 @@ export function writeOrgConfig(box: Toolbox, alias: string): void {
     box.files.writeText(".sfdx/sfdx-config.json", `${JSON.stringify({ defaultusername: alias })}\n`);
 }
 
-/** AI 向けの手順書（固定した版と一緒に入る） */
-const AI_GUIDE = "sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md";
-
-function aiGuidanceMissing(box: Toolbox): string[] {
-    const has = (path: string, needle: string) => {
-        try {
-            return box.files.exists(path) && box.files.readText(path).includes(needle);
-        } catch {
-            return false;
-        }
-    };
-    const missing: string[] = [];
-    if (!has("CLAUDE.md", `@${AI_GUIDE}`)) missing.push("CLAUDE.md");
-    if (!has("AGENTS.md", AI_GUIDE)) missing.push("AGENTS.md");
-    return missing;
-}
-
 /** 起動の準備（組織への接続の確認・手元の準備）を行う。終了コードを返す */
 export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
     const err = (l: string) => box.output.err(l);
@@ -164,7 +148,6 @@ export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
     // デバッグログ（自動の取り始め）: 取るなら、ランチャーの裏で取り続け、閉じたら後始末する
     let session = deps.log ? await deps.log(alias).catch(() => null) : null;
     // ランチャーの中で組織を切り替えたら、前の組織の取得を後始末して（TraceFlag を消す）、新しい組織で取り始める
-    // （シェル版は、sf-switch-org.sh が sf-start.sh を動かし直して、同じことになる）
     const orgSwitched = async () => {
         const next = await connectedAlias(box);
         if (next === null || next === alias || !deps.log) return;

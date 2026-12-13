@@ -1,5 +1,4 @@
 // tests/e2e/context.ts - e2e の「実行の土台」: 鍵一式の読み込み・実行前のガード・本物のファイル操作の部品・本物の ctx の組み立て。
-// tests/e2e/lib.sh の e2e_load_fixture / e2e_guard_env の移し先（段階 6 の C。doc/stage6-plan.md）。
 // ここより下の部品（guards.ts・remote.ts・session.ts・cleanup.ts・github.ts）は、外との出入りを ctx で受け取る。この土台が、本物を渡す。
 // **ガードを通る前は、何も操作しない**。ガードの判定は guards.ts の guardEnv（GitHub Actions 上は専用のワークフローだけ・オーナーの形式・gh のユーザーの一致）
 import { randomBytes } from "node:crypto";

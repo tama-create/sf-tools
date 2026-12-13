@@ -1,4 +1,4 @@
-// src/core/daily/check-targets.ts のテスト（シェル版の test_sf-check.sh と同じ期待値）
+// src/core/daily/check-targets.ts のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkTargets } from "../../../src/core/daily/check-targets.ts";

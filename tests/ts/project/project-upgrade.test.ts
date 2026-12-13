@@ -157,3 +157,31 @@ test("upgrade: --check で npm が失敗したら 2", async () => {
     t.files.set("sf-tools/package.json", PKG);
     assert.equal(await runProjectUpgrade(["--check"], t.box, deps, always("yes")), 2);
 });
+
+test("upgrade: CLAUDE.md・AGENTS.md が古い形（~/sf-tools を指す）なら、警告と置き換えの手順を出す。新しい形なら出さない（書き換えはしない）", async () => {
+    const oldClaude =
+        "<!-- ここから sf-tools の案内 -->\n@~/sf-tools/doc/ai-dev-loop.md\n<!-- ここまで sf-tools の案内 -->\n";
+    const guide = "sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md";
+    const t = setup();
+    t.files.set("CLAUDE.md", oldClaude);
+    t.files.set("AGENTS.md", "~/sf-tools/doc/ai-dev-loop.md を読む");
+    assert.equal(await runProjectUpgrade(["1.4.0-dev.6"], t.box, deps, always("yes")), 0);
+    const err = t.err.join("\n");
+    assert.match(err, /\[WARNING\] CLAUDE\.md・AGENTS\.md の「sf-tools の案内」の行が、古い形です/);
+    assert.match(err, /templates\/CLAUDE\.md/);
+    assert.equal(t.files.get("CLAUDE.md"), oldClaude, "CLAUDE.md は書き換えない");
+
+    // 新しい形（固定した版の中の手順書を指す）なら、警告しない
+    const ok = setup();
+    ok.files.set("CLAUDE.md", `@${guide}\n`);
+    ok.files.set("AGENTS.md", `最初に ${guide} を読む\n`);
+    assert.equal(await runProjectUpgrade(["1.4.0-dev.6"], ok.box, deps, always("yes")), 0);
+    assert.ok(!/古い形です/.test(ok.err.join("\n")));
+
+    // 片方だけ古いときは、その 1 つだけ
+    const one = setup();
+    one.files.set("CLAUDE.md", `@${guide}\n`);
+    one.files.set("AGENTS.md", "~/sf-tools/doc/ai-dev-loop.md\n");
+    await runProjectUpgrade(["1.4.0-dev.6"], one.box, deps, always("yes"));
+    assert.match(one.err.join("\n"), /\[WARNING\] AGENTS\.md の「sf-tools の案内」/);
+});

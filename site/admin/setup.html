@@ -195,7 +195,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li><strong>ブランチ保護（Ruleset）:</strong> <code>main</code> と <code>staging</code> に、ルール（<code>protect-main</code>・<code>protect-staging</code>）を設定します。ブランチの構成に関係なく、両方を作ります。中身は、次のとおりです。
     <ul>
       <li>ブランチの削除と、強制プッシュ（履歴の書き換え）を禁止します。</li>
-      <li>PR をマージする前に、3 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。以前の版で作ったプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
+      <li>PR をマージする前に、3 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>
@@ -204,7 +204,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
 <p>JWT 認証は、パスワードの入力なしで、秘密鍵を使って Salesforce にログインする方法です。GitHub 上のワークフローが、自動でログインするために使います。</p>
-<p>使うのは、<strong>外部クライアントアプリ</strong>（Salesforce の側に作る、「このツールからのログインを許可する」という登録。Salesforce の推奨）です。アプリの作成は、<code>sft project create</code> が自動で行います（アプリの種類は、聞かれません。従来の接続アプリケーションは、Salesforce のサポート終了を前に、使わなくなりました）。</p>
+<p>使うのは、<strong>外部クライアントアプリ</strong>（Salesforce の側に作る、「このツールからのログインを許可する」という登録。Salesforce の推奨）です。アプリの作成は、<code>sft project create</code> が自動で行います（アプリの種類は、聞かれません）。</p>
 <p>はじめに、JWT 認証に使う<strong>秘密鍵と証明書</strong>を、この PC の <code>~/.sf-jwt/force-XXXX/</code>（<code>server.key</code>・<code>server.crt</code>）に作ります。前回の実行で作ったものが残っているときは、使い続けるかを聞かれます（Y/N/q）。</p>
 <ul>
   <li><code>Y</code>: そのまま使います（ふつうは、こちら）。</li>

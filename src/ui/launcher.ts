@@ -1,19 +1,24 @@
 /**
- * ランチャー（sft を引数なしで、force-* の中で打ったときのメニュー）。phases/start/launcher.sh の移し先（doc/design/rebuild-design.md 6.1）。
+ * ランチャー（sft を引数なしで、force-* の中で打ったときのメニュー）（doc/design/architecture.md 6.1）。
  * 項目は、サブコマンドの表（menu を持つもの）から作る。番号のキーを押すとすぐ動き（Enter は要らない）、終わるとメニューに戻る。
  * q と入力の終わりで終了（0）。範囲外の文字は聞き直す。矢印・端末からの通知・Ctrl+C など文字でないものは、黙って読み捨てる（プロンプトを重ねない。Ctrl+C は、メニューの中では無効: 誤って閉じない: 6.3）。
  * 何も打たずに Enter: メニューを描き直し、裏の判定をやり直す（PR のマージは先端のコミットを変えないため、保存した結果では次の段階に変わらない）。
  * 判定が動いているあいだの Enter は、描き直すだけ（2 つ同時には動かさない）。
  * 見出し（core/launcher-status.ts）は、メニューを描くたびに作る。入力を 5 秒ずつ待ち、デバッグログの状態（準備中・取得中）が
  * 変わった・裏の判定（sft pr --status）が終わったら、コマンドを動かさずに描き直す（待っている入力は、そのまま続ける）。
+ * ただし、描く内容が前回と同じなら、何も出さない（comparable: Log の括弧の中の期限・本数・最後の取得の時刻や、「更新中」の点灯・消灯だけの違いでは、同じメニューを流さない）。
+ * 描き直すときは、端末（deps.screen）なら、前のメニューの一番上までカーソルを戻し（ESC [ n A）、下を消して（ESC [ J）から、同じ場所に描く（下へ流さない）。
+ * 戻る行数は、描いたメニューの行数と、入力の行（キーの読み取りが出す改行・聞き直し）から数える。
+ * 項目を動かすときも、端末なら、今のメニューを消してから、その場所に項目の出力を始める（メニューが、出力の上と下に 2 つ並ばない）。終わったあとのメニューは、出力の下に描く。
+ * 端末でない・メニューが画面に収まらない（行が端末の幅を超えると折り返して行数がずれる・画面より高い）・項目を動かして出力が入ったあとは、戻らずに、下へ流す。
  * 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
- * なくしたもの: 自分のファイルの書き換わりを見て読み込み直す動き（版を固定するため: 設計 2.4.2）。
+ * 版は固定: 自分のファイルの書き換わりを見て読み込み直すことはしない（設計 2.4.2）。
  * 組織への接続・doctor・デバッグログの取得は、開く前に src/core/daily/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
  *
  * @packageDocumentation
  */
 
-import { countTargets } from "../core/daily/promote-check.ts";
+import { targetsAllEmpty } from "../core/daily/promote-check.ts";
 import {
     apexlogState,
     makePaint,
@@ -50,18 +55,55 @@ export type LauncherDeps = {
     checkTimeout?: () => Promise<void>;
     /** ランチャーを開く前に始めた判定（あれば、最初の描画で、これを待つ。同じ判定を、もう一度始めない） */
     earlyCheck?: { promise: Promise<unknown>; done: () => boolean };
+    /**
+     * 端末の画面（端末のときだけ渡す）。あれば、メニューを描き直すとき、カーソルを戻して同じ場所に描く（下へ流さない）。
+     * なければ・メニューが画面に収まらないとき（幅が足りない・行が多い）は、下へ流す。raw は、改行を足さずに文字を出す
+     */
+    screen?: { columns: () => number; rows: () => number; raw: (text: string) => void };
 };
 
 /** 裏の判定を、この時間ごとにやり直す（60 秒） */
 const RECHECK_MS = 60_000;
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+const ESC = String.fromCharCode(27);
+const ANSI = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
 
-/** 描いた内容の比べ用: 色を除き、「更新中」の点灯・消灯の違いを除く（結果が変わらないなら、描き直さない） */
+/** 東アジアの全角（幅 2）か。曖昧な幅の記号（⇒ ▸ ✓ × ─ など）は 1 として数える */
+function isWide(c: number): boolean {
+    return (
+        (c >= 0x1100 && c <= 0x115f) ||
+        (c >= 0x2e80 && c <= 0x303e) ||
+        (c >= 0x3041 && c <= 0x33ff) ||
+        (c >= 0x3400 && c <= 0x4dbf) ||
+        (c >= 0x4e00 && c <= 0x9fff) ||
+        (c >= 0xa000 && c <= 0xa4cf) ||
+        (c >= 0xac00 && c <= 0xd7a3) ||
+        (c >= 0xf900 && c <= 0xfaff) ||
+        (c >= 0xfe30 && c <= 0xfe6f) ||
+        (c >= 0xff00 && c <= 0xff60) ||
+        (c >= 0xffe0 && c <= 0xffe6) ||
+        (c >= 0x1f300 && c <= 0x1f64f) ||
+        (c >= 0x1f900 && c <= 0x1f9ff) ||
+        (c >= 0x20000 && c <= 0x3fffd)
+    );
+}
+
+/** 端末での表示の幅（色の指定は除く。全角は 2） */
+export function displayWidth(text: string): number {
+    let width = 0;
+    for (const ch of text.replace(ANSI, "")) width += isWide(ch.codePointAt(0) ?? 0) ? 2 : 1;
+    return width;
+}
+
+/**
+ * 描いた内容の比べ用: 色を除き、「更新中」の点灯・消灯の違いと、Log の括弧の中（期限・本数・最後の取得の時刻）の違いを除く
+ * （結果が変わらないなら、描き直さない。括弧の中は、取得のたびに変わるため、含めると、同じメニューが何度も流れる）
+ */
 export function comparable(text: string): string {
     return text
         .replace(ANSI, "")
         .replace(/（前回の結果。更新中…）/g, "（前回の結果）")
-        .replace(/ {2}（更新中…）/g, "");
+        .replace(/ {2}（更新中…）/g, "")
+        .replace(/\([^()\n]*本[^()\n]*\)/g, "(…)");
 }
 
 /** 「更新中」の表示（Branch の行） */
@@ -103,16 +145,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     let lastCheckAt = box.clock.now().getTime();
 
     const wantCheckFor = (head: string, key: string) => head !== "" && key !== checkedKey;
-    const targetsEmpty = (branch: string): boolean | null => {
-        try {
-            const counts = ["deploy-target.txt", "remove-target.txt"].map((f) =>
-                countTargets(box, `sf-tools/release/${branch}/${f}`),
-            );
-            return counts.every((n) => n === null) ? null : counts.every((n) => !n);
-        } catch {
-            return null;
-        }
-    };
+    const targetsEmpty = (branch: string): boolean | null => targetsAllEmpty(box, branch);
     const envBranches = (): string[] => {
         const text = readOrNull(box, "sf-tools/config/branches.txt") ?? "";
         return text
@@ -126,8 +159,27 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
     /** 最後に描いた内容（色つき）。「更新中」が画面に残っているかを見る */
     let lastRaw = "";
 
-    /** onlyIfChanged: 描く内容が前回と同じなら、何も出さない（判定は動かす）。描いたかどうかを返す */
-    const draw = async (onlyIfChanged = false): Promise<boolean> => {
+    /**
+     * 描いたメニューの一番上の行から、今のカーソルがある行までの行数（カーソルを戻して描き直すための印）。
+     * -1 は、位置が分からない（まだ描いていない・項目を動かして出力が入った・画面に収まらなかった）→ 戻らずに下へ流す
+     */
+    let cursorRow = -1;
+    /** メニューが画面に収まるか（どの行も端末の幅に収まり、入力の行まで入る高さがある）。収まらないと、折り返しで行数がずれる */
+    const fitsScreen = (block: readonly string[]): boolean => {
+        const screen = deps.screen;
+        if (screen === undefined) return false;
+        const columns = screen.columns();
+        const rows = screen.rows();
+        if (columns <= 0 || rows <= 0) return false;
+        const widest = Math.max(displayWidth(prompt), ...block.map((l) => displayWidth(l)));
+        return widest + 2 < columns && block.length + 3 < rows;
+    };
+
+    /**
+     * onlyIfChanged: 描く内容が前回と同じなら、何も出さない（判定は動かす）。
+     * 戻り値: "none" 描かなかった / "flow" 下へ流した / "place" 前のメニューを消して、同じ場所に描いた（カーソルは、メニューの下）
+     */
+    const draw = async (onlyIfChanged = false): Promise<"none" | "flow" | "place"> => {
         const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
         const statusText = st !== null && st.code === 0 ? st.stdout : "";
         const git = parseGitStatus(statusText);
@@ -212,16 +264,24 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         const same = comparable(raw);
         // 画面が変わらないのに、メニューを流さない。ただし、画面に「更新中」が残っているときは、消すために描き直す（残すと、終わったあとも更新中に見える）
         if (onlyIfChanged && same === lastDrawn && (raw === lastRaw || UPDATING.test(raw) || !UPDATING.test(lastRaw)))
-            return false;
+            return "none";
         lastDrawn = same;
         lastRaw = raw;
+        const fits = fitsScreen(block);
+        const screen = deps.screen;
+        // 前のメニューが画面に残っていて、位置が分かるときは、その一番上まで戻って、下を消してから描く（同じメニューを流さない）
+        const inPlace = fits && screen !== undefined && cursorRow >= 0 && cursorRow + 1 < screen.rows();
+        if (inPlace) screen.raw(`${cursorRow > 0 ? `${ESC}[${cursorRow}A` : ""}\r${ESC}[J`);
         for (const l of block) err(l);
-        return true;
+        cursorRow = fits ? block.length : -1; // 描き終えたカーソルは、メニューの下の行（そこに入力の行が出る）
+        return inPlace ? "place" : "flow";
     };
     for (;;) {
         await draw();
         let shown = apexlogState(readOrNull(box, "logs/apex/.status"));
         let pending = box.input.readKey(prompt);
+        /** 待っている入力が、プロンプトを出したか（出していれば、文字でないキーを読み捨てるとき、改行が 1 つ入る） */
+        let prompted = true;
         let chosen: LauncherItem | null = null;
         while (chosen === null && !recheck) {
             const got = await Promise.race([pending.then((key) => ({ key })), deps.tick().then(() => null)]);
@@ -240,7 +300,10 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
                     checkDone = false;
                     const printed = await draw(true); // 表示が変わらなければ、何も出さない（判定の更新中の点灯・消灯だけでは、描き直さない）
                     shown = now;
-                    if (printed) err(prompt);
+                    // 同じ場所に描いたときは、入力の行を、改行なしで出す（待っている入力の行と同じ形。カーソルが、その行の末尾に来る）
+                    if (printed === "place") deps.screen?.raw(prompt);
+                    else if (printed === "flow") err(prompt);
+                    prompted = true;
                 }
                 continue;
             }
@@ -255,17 +318,30 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
                 return 0;
             }
             if (key === "" || key === "\r" || key === "\n") {
+                if (cursorRow >= 0 && prompted) cursorRow++; // プロンプトを出した入力は、Enter で改行を 1 つ出す
                 recheck = true;
                 continue;
             }
             const n = /^[1-9]$/.test(key) ? Number(key) : 0;
             const item = n >= 1 && n <= items.length ? items[n - 1] : undefined;
             if (item) chosen = item;
-            else if (/^[ -~]$/.test(key))
+            else if (/^[ -~]$/.test(key)) {
+                if (cursorRow >= 0) cursorRow++; // 打った文字と改行が、入力の行に出る
                 pending = box.input.readKey(prompt); // 範囲外の文字は、打った文字を出して、聞き直す
-            else pending = box.input.readKey(""); // 矢印・端末からの通知・Ctrl+C など、文字でないものは、黙って読み捨てる（プロンプトを重ねない）
+                prompted = true;
+            } else {
+                if (cursorRow >= 0 && prompted) cursorRow++; // プロンプトを出した入力は、文字でないキーでも、改行を 1 つ出す
+                pending = box.input.readKey(""); // 矢印・端末からの通知・Ctrl+C など、文字でないものは、黙って読み捨てる（プロンプトを重ねない）
+                prompted = false;
+            }
         }
         if (chosen === null) continue; // Enter: 描き直す
+        // 項目の出力は、今のメニューを消した場所から始める（メニューが、出力の上と下に 2 つ並ばないように。メニューは、終わったあとに、出力の下へ 1 つだけ描く）
+        const screen = deps.screen;
+        if (screen !== undefined && cursorRow >= 0 && cursorRow + 2 < screen.rows()) {
+            screen.raw(`${ESC}[${cursorRow + 1}A\r${ESC}[J`); // 打った番号と改行（+1）の分も戻る
+        }
+        cursorRow = -1; // 項目の出力が入るので、メニューの位置は分からなくなる（次のメニューは、出力の下に描く）
         err("");
         err(paint.green(`  ▶ sft ${chosen.name}`));
         err("");

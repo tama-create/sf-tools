@@ -1,5 +1,5 @@
 // tests/e2e/shims.ts - e2e が PATH の先頭に置く「差し替え用のコマンド」（sf・code・git・ブラウザ）と、その置き場の用意
-// tests/e2e/shims/{sf,code,git,browser,win-shim.js} の移し先（段階 6 の C。doc/stage6-plan.md）。シェルを使わず、Node だけで動く。
+// シェルを使わず、Node だけで動く。
 //
 //   sf      : 「sf org login web」だけを、認証 URL でのログイン（sf org login sfdx-url）に置き換える（ブラウザでのログインを自動化するため。
 //             ログイン後の deploy / retrieve / JWT ログインは本物の sf が動く）。それ以外は、本物の sf に、そのまま渡す。

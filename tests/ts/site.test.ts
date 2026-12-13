@@ -1,7 +1,7 @@
 // 文書サイト（site/）の検査:
 //   1. 目次（assets/site.js の NAV）と、HTML のページが一致する（登録漏れ・消し忘れがない）
 //   2. ページの間のリンクと #（見出しの ID）が、実在する
-//   3. 削除したシェル版の呼び方（sf-xxx.sh・~/sf-tools）が残っていない（README.md も同じ）
+//   3. 古い呼び方（sf-xxx.sh・~/sf-tools）が残っていない（README.md も同じ）
 //   4. 「sft <名前>」と書いたサブコマンドが、実在する
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -43,7 +43,7 @@ test("ページの間のリンクと # が、実在する", () => {
     assert.deepEqual(broken, []);
 });
 
-test("削除したシェル版の呼び方が、残っていない", () => {
+test("古い呼び方が、残っていない", () => {
     const found: string[] = [];
     for (const file of [...pages.map((p) => `site/${p}`), "site/assets/site.js", "README.md"]) {
         for (const m of read(file).matchAll(/sf-[a-z-]+\.sh|~\/sf-tools/g)) found.push(`${file}: ${m[0]}`);

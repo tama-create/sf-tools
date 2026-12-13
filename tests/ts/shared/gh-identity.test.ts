@@ -1,4 +1,4 @@
-// src/core/shared/gh-identity.ts のテスト（シェル版の test_gh_owner_candidates と同じ期待値）
+// src/core/shared/gh-identity.ts のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ghExistingProjects, ghOwnerCandidates } from "../../../src/core/shared/gh-identity.ts";

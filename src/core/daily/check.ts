@@ -1,5 +1,5 @@
 /**
- * sft check の中身: 引数から、確かめるターゲットファイルを決めて、検証する（シェル版の sf-check.sh の入口。検証の本体は check-targets.ts）。
+ * sft check の中身: 引数から、確かめるターゲットファイルを決めて、検証する（検証の本体は check-targets.ts）。
  * sft push からも、同じ中身を呼ぶ
  *
  * @packageDocumentation

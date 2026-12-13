@@ -22,9 +22,10 @@
         "commands": [
             { "command": "sftools.run", "title": "sf-tools: 操作を実行する" },
             { "command": "sftools.runHere", "title": "画面で実行する（出力の欄と入力画面）", "icon": "$(output)" },
-            { "command": "sftools.refresh", "title": "sf-tools: 項目を読み直す" }
+            { "command": "sftools.refresh", "title": "sf-tools: 項目を読み直す", "icon": "$(refresh)" }
         ],
         "menus": {
+            "view/title": [{ "command": "sftools.refresh", "when": "view == sftools.menu", "group": "navigation" }],
             "view/item/context": [{ "command": "sftools.runHere", "when": "viewItem == sftItem", "group": "inline" }]
         }
     },

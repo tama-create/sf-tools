@@ -11,7 +11,7 @@
  *   VS Code の画面は 2 以上を出さない）。`v` は形の版（凍結。項目の追加はよいが、意味の変更・削除はしない）。
  *
  * 【補足】
- *   - `readOnly` が true のサブコマンドだけが、拡張機能が「開いたとき・表示の更新」で呼んでよいもの（設計: doc/design/rebuild-design.md 6.5）
+ *   - `readOnly` が true のサブコマンドだけが、拡張機能が「開いたとき・表示の更新」で呼んでよいもの（設計: doc/design/architecture.md 6.5）
  *   - 引数は `--json` だけ。ほかは、エラー（終了コード 1）
  *
  * @packageDocumentation

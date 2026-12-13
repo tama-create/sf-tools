@@ -1,7 +1,6 @@
 # sf-tools 開発リファレンス
 
 > **本書の位置づけ:** `CLAUDE.md` のルールを補う「地図」と「記録」です。**仕様の正本は各ファイルの冒頭コメント**で、ここには写しません（食い違ったらコードが正）。
-> シェル版の詳しい説明は、git の履歴（コミット 8b9f24b の本書）にあります。
 
 ---
 
@@ -30,7 +29,7 @@
 | `dryrun` / `release` / `deploy` | `release.ts` / `release.ts` / `deploy.ts` |
 | `doctor` / `hook` | `doctor.ts` / `hook.ts`・`hook-install.ts` |
 | `log` | `log-*.ts` |
-| `metasync` | `metasync.ts`（部品は `lib/metasync.js`） |
+| `metasync` | `metasync.ts`（段階を順に呼ぶだけ）・`metasync-context.ts`（共有の状態・後始末）・`-source.ts`・`-detect.ts`・`-retrieve.ts`・`-plan.ts`・`-sync.ts`（部品は `lib/metasync.js`） |
 | `project create` | `project-create.ts`・`create-setup.ts`（Phase 1〜5）・`create-connect.ts`（6〜10）・`create-state.ts`・`eca.ts` |
 | `project status` / `verify` / `reconnect` | `project-status.ts`・`diag.ts` / `project-verify.ts`・`verify-*.ts` / `project-reconnect.ts` |
 | `project add-tier`・`remove-tier` / `upgrade` | `project-tier.ts` / `project-upgrade.ts` |
@@ -39,7 +38,7 @@
 | `update-cli` | `update-cli.ts` |
 | `ci <手順>`（ワークフロー専用） | `ci-*.ts`・`promote-check.ts`・`promote.ts` |
 
-`ci` の引数と終了コードは、版をまたいで変えません（古い雛形のワークフローが呼ぶため。`doc/design/rebuild-design.md` 4.7）。
+`ci` の引数と終了コードは、版をまたいで変えません（古い雛形のワークフローが呼ぶため）。
 
 ## 3. 共通の仕組み
 
@@ -50,7 +49,7 @@
 | ログ | `log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ（失敗時は `[ENV]` の版の行も）。|
 | 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
-| 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`ui/keys.ts` |
+| 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`io/keys.ts` |
 | AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。正本は `doc/design/ai-operation-design.md`） |
 | 版の固定と引き継ぎ | `delegate.ts`・`io/pinned-project.ts`（`SFT_DELEGATED`） |
 | 版の知らせ | `new-version.ts`・`cli-update-notice.ts`（`SFT_NO_UPDATE_CHECK=1` で省く） |
@@ -153,7 +152,7 @@ node tools/docs-stamp.ts --list
 ### 9.5 ガードレール
 
 - sf-tools の `main` は Ruleset `protect-main`（削除禁止・強制プッシュ禁止・PR 必須・必須チェック）。
-- **シェル版を削除したあとの最初の rr の前に、必須チェックを `TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）` に変える**（今はシェル版のジョブ名のままで、PR が通らない）。変える前にユーザーに確認する。変えたら本項を直す。
+- 必須チェックは `TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（`test-ts.yml` の `check`）。ジョブ名を変えるときは、Ruleset も合わせる（変える前にユーザーに確認する）。
 - e2e は必須チェックにしない（動かない PR が永久に止まるため）。
 - `force-*` の Ruleset の必須チェックは**ジョブ名だけ**（`対象ファイル確認`・`デプロイ検証`・`順序チェック`）。`ワークフロー名 / ジョブ名` で登録すると PR が永久に止まる。
 
@@ -167,19 +166,19 @@ node tools/docs-stamp.ts --list
 
 | OS | Node | sft の版 | sf-tools のコミット | 日付 | 結果 |
 |---|---|---|---|---|---|
-| Windows 11（実機） | 24.14.0 | 1.4.0-dev.18 | 55eab56 | 2026-12-12 | e2e 3 層: 179 件成功 / 0 件失敗（63 分 43 秒。1 回目の 4 件の失敗は、検査側の競合で修正済み） |
+| Windows 11（実機） | 24.14.0 | 1.4.0-dev.18 | 55eab56 | 2026-12-12 | e2e 3 層: 179 件成功 / 0 件失敗（63 分 43 秒） |
 | Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.0-dev.18 | 76f6c0f | 2026-12-11 | e2e 全部とシナリオ 10 本が成功（Windows）・クライアント側が成功（macOS） |
 | Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | f96a0c2 | 2026-12-07 | e2e 3 層: 180 件成功 / 0 件失敗（64 分 48 秒） |
-| Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | （段階 6 の C の途中） | 2026-12-07 | シナリオ 10 本が成功（2 層）。2 層の通しは 145 件成功 / 1 件失敗（失敗は検査側の欠陥で、修正済み） |
+| Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | - | 2026-12-07 | シナリオ 10 本が成功（2 層）。2 層の通しは 145 件成功 |
 | GitHub Actions（`windows-latest`・`macos-latest`） | 24 | `next` | 4227cea | 2026-12-07 | Windows の通しとシナリオ 10 本・macOS のクライアント側が成功 |
 | Windows・macOS・Linux（GitHub Actions の `test-ts.yml`） | 24 | — | 267ba99 | 2026-12-07 | 型・書き方・組み立て・テストが成功 |
 
-Mac の実機と、Linux をクライアントとして使うことは、TypeScript 版では未検証。
+Linux をクライアントとして使うことは、未検証。
 
 ### 9.8 文書サイト（`site/`）
 
 - 手書きの静的な HTML（ビルドなし）。ページの一覧の正本は `site/assets/site.js` の `NAV`。
 - 見出しの番号は `site.js` が付けるので、手で書かない。階層を飛ばさない。
 - `main` に `site/` の変更が入ると、`pages.yml` が公開する（`https://tama-create.github.io/sf-tools/`）。
-- `tests/ts/site.test.ts` が、目次の登録漏れ・リンク切れ・シェル版の呼び方の残り・実在しない `sft` のサブコマンドを検査する。表示の崩れは、ブラウザで開いて確かめる。
+- `tests/ts/site.test.ts` が、目次の登録漏れ・リンク切れ・古い呼び方の残り・実在しない `sft` のサブコマンドを検査する。表示の崩れは、ブラウザで開いて確かめる。
 - 文書の階層の決まりは `doc/doc-style.md`。

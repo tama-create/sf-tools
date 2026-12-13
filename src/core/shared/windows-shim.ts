@@ -1,5 +1,5 @@
 /**
- * Windows の .cmd の扱いの判定（doc/design/rebuild-design.md 7.1）。文字を読むだけで、起動は src/io/ がする
+ * Windows の .cmd の扱いの判定（doc/design/architecture.md 7.1）。文字を読むだけで、起動は src/io/ がする
  *
  * @packageDocumentation
  */

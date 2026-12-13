@@ -8,6 +8,7 @@ import {
     answerLine,
     eventsArgs,
     isSafeName,
+    LOG_STATUS_RELATIVE,
     mcpArgs,
     PENDING_RELATIVE,
     PENDING_TTL_MS,
@@ -79,6 +80,20 @@ test("sft status の出力を読んで、表示の行にする: 正しい形・�
         "組織: （接続していません）",
         "変更: 0 件",
     ]);
+    // ログの詳細とブランチの段階の行（新しい sft）。ログは詳細があれば状態の代わりに出し、段階の行は最後に足す
+    const rich = parseStatus(
+        '{"v":1,"branch":"b","org":"o","changes":0,"logState":"collecting","logText":"取得中 (20:37/13本)","branchLine":"Branch: ✓ develop ⇒ ▸ staging (次のPR)","wantCheck":true}',
+    );
+    assert.ok("status" in rich);
+    assert.deepEqual("status" in rich ? statusLines(rich.status) : [], [
+        "ブランチ: b",
+        "組織: o",
+        "変更: 0 件",
+        "デバッグログ: 取得中 (20:37/13本)",
+        "Branch: ✓ develop ⇒ ▸ staging (次のPR)",
+    ]);
+    assert.equal("status" in rich && rich.status.wantCheck, true);
+    assert.equal("status" in ok && ok.status.wantCheck, false, "古い sft（項目なし）は、判定を頼まない");
     assert.ok("error" in parseStatus('{"v":2}'));
     assert.ok("error" in parseStatus("x"));
     assert.ok("error" in parseStatus('{"v":1,"branch":1}'));
@@ -171,6 +186,7 @@ test("依頼の読み取り: 正しい deploy・push。メッセージの形・�
     assert.ok("ignore" in parsePending("[]", NOW));
     assert.equal(PENDING_TTL_MS, 15 * 60_000);
     assert.equal(PENDING_RELATIVE, "sf-tools/logs/mcp-pending.json");
+    assert.equal(LOG_STATUS_RELATIVE, "logs/apex/.status"); // 取得役が書く状態ファイル（ランチャーが読むものと同じ）
 });
 
 test("通知の文: 何を頼まれたかを全部出す（push はメッセージの全文）。eventsArgs の追加の引数は -m <ファイル> だけ", () => {

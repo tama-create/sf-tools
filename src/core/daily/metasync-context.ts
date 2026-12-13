@@ -125,6 +125,8 @@ export function extraTablePath(c: Ctx): string {
 
 /** 取得先の一時フォルダの中の場所 */
 export function inWork(c: Ctx, name: string): string {
+    if (c.workDir === "")
+        throw new Error("取得先の一時フォルダの準備の前に、inWork を呼びました（段階の順序の誤り）。");
     return `${c.workDir}/${name}`;
 }
 

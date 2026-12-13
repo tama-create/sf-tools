@@ -30,7 +30,7 @@
 | `dryrun` / `release` / `deploy` | `release.ts` / `release.ts` / `deploy.ts` |
 | `doctor` / `hook` | `doctor.ts` / `hook.ts`・`hook-install.ts` |
 | `log` | `log-*.ts` |
-| `metasync` | `metasync.ts`（部品は `lib/metasync.js`） |
+| `metasync` | `metasync.ts`（段階を順に呼ぶだけ）・`metasync-context.ts`（共有の状態・後始末）・`-source.ts`・`-detect.ts`・`-retrieve.ts`・`-plan.ts`・`-sync.ts`（部品は `lib/metasync.js`） |
 | `project create` | `project-create.ts`・`create-setup.ts`（Phase 1〜5）・`create-connect.ts`（6〜10）・`create-state.ts`・`eca.ts` |
 | `project status` / `verify` / `reconnect` | `project-status.ts`・`diag.ts` / `project-verify.ts`・`verify-*.ts` / `project-reconnect.ts` |
 | `project add-tier`・`remove-tier` / `upgrade` | `project-tier.ts` / `project-upgrade.ts` |

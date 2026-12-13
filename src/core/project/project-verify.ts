@@ -337,7 +337,6 @@ type Flags = {
     noMetasync: boolean;
     components: boolean;
     validateOnly: boolean;
-    withObjects: boolean;
     /** オブジェクト系を含める（検証のみは常に含める＝何も作らない。通しは --with-objects のときだけ。削除した名前が 15 日間予約されるため） */
     objects: boolean;
     /** Flow を含める（API で削除できない場合があるため、通しには含めない。検証のみと --cleanup（リポジトリのファイルの削除）では含める） */
@@ -382,7 +381,6 @@ function parseFlags(args: readonly string[]): Flags {
         noMetasync,
         components,
         validateOnly,
-        withObjects,
         objects,
         flow,
         delPrs: objects ? 2 : 1,

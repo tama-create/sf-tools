@@ -330,7 +330,28 @@ function stamp(box: Toolbox): string {
     return `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerifyDeps, ask: Ask): Promise<number> {
+/** 引数と、そこから決まる指定（オブジェクト系・Flow・削除の PR の本数・表示名など） */
+type Flags = {
+    plan: boolean;
+    cleanup: boolean;
+    noMetasync: boolean;
+    components: boolean;
+    validateOnly: boolean;
+    withObjects: boolean;
+    /** オブジェクト系を含める（検証のみは常に含める＝何も作らない。通しは --with-objects のときだけ。削除した名前が 15 日間予約されるため） */
+    objects: boolean;
+    /** Flow を含める（API で削除できない場合があるため、通しには含めない。検証のみと --cleanup（リポジトリのファイルの削除）では含める） */
+    flow: boolean;
+    /** 削除の PR の本数 */
+    delPrs: number;
+    /** 表示名 */
+    what: string;
+    /** --cleanup のやり直しの案内（コマンド） */
+    cleanupCmd: string;
+};
+
+/** 引数を読む。不明なオプション・組み合わせの誤りは止める */
+function parseFlags(args: readonly string[]): Flags {
     let plan = false;
     let cleanup = false;
     let noMetasync = false;
@@ -353,16 +374,30 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
             "--validate-only と --cleanup は、一緒に指定できません（検証だけのときは、組織に、何も残りません）。",
         );
     if (withObjects && !components) throw new Stop(1, "--with-objects は、--components と一緒に指定してください。");
-    // オブジェクト系: 検証のみは常に含める（何も作らない）。通しは --with-objects のときだけ（削除した名前が 15 日間予約されるため）
     const objects = components && (validateOnly || withObjects);
-    // Flow: API で削除できない場合があるため、通しには含めない。検証のみと --cleanup（リポジトリのファイルの削除）では含める
     const flow = components && (validateOnly || cleanup);
-    const delPrs = objects ? 2 : 1;
-    const what = components ? "サンプル（パターン別のコンポーネント）" : "Hello World";
-    const cleanupCmd = components
-        ? `sft project verify --components${objects ? " --with-objects" : ""} --cleanup`
-        : "sft project verify --cleanup";
+    return {
+        plan,
+        cleanup,
+        noMetasync,
+        components,
+        validateOnly,
+        withObjects,
+        objects,
+        flow,
+        delPrs: objects ? 2 : 1,
+        what: components ? "サンプル（パターン別のコンポーネント）" : "Hello World",
+        cleanupCmd: components
+            ? `sft project verify --components${objects ? " --with-objects" : ""} --cleanup`
+            : "sft project verify --cleanup",
+    };
+}
 
+/** 検証の対象（リポジトリ・段階・サンプルに labels を含めるか） */
+type Target = { repo: string; g: VerifyGh; tiers: string[]; labels: boolean };
+
+/** 0. 実行できる場所か確かめ、リポジトリ・段階を決める。--components は、サンプルを develop の組織だけに入れる（本番・staging には入れない） */
+async function resolveTarget(box: Toolbox, deps: ProjectVerifyDeps, f: Flags): Promise<Target> {
     if (box.env("GITHUB_ACTIONS") === "true") throw new Stop(1, "GitHub Actions 上では、実行できません。");
     if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* フォルダで実行してください。");
     const origin = await originRepo(box);
@@ -379,9 +414,8 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
     let tiers = verifyTiers(list);
     if (tiers === null) throw new Stop(1, "ブランチ main が見つかりません。");
 
-    // --components: サンプルは develop の組織だけに入れる（本番・staging には入れない）
     let labels = true;
-    if (components) {
+    if (f.components) {
         if (!tiers.includes("develop"))
             throw new Stop(
                 1,
@@ -402,45 +436,51 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
             }
         }
     }
-    const set = components ? sampleSet({ objects, flow, labels }) : HELLO_SET;
-    const r: Run = { box, g, set, what, cleanup, cleanupCmd, ok: 0, ng: 0, flaky: 0, left: [], vars: new Map() };
+    return { repo, g, tiers, labels };
+}
 
-    // 1. 診断
-    if ((await (deps.diag ?? runDiag)(box, repo, tiers)) > 0)
+/** 1. 診断。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める */
+async function diagnose(r: Run, deps: ProjectVerifyDeps, f: Flags, t: Target): Promise<void> {
+    const out = (l: string) => err(r, l);
+    if ((await (deps.diag ?? runDiag)(r.box, t.repo, t.tiers)) > 0)
         throw new Stop(1, "セットアップに不足があるため、検証を始められません（上の「直し方」を実行してください）。");
-    if (!cleanup) {
-        for (const t of tiers) {
-            for (const p of set.paths("all")) {
-                if ((await g.fileSha(t, p)) !== null) {
-                    out(`[ERROR]   ${t} ブランチに、検証用と同じ名前のファイルが、すでにあります: ${p}`);
-                    out(
-                        `[WARNING]   このまま実行すると、そのファイルを、上書きして、削除します。前回の検証の残りであれば、${cleanupCmd} を実行してください。`,
-                    );
-                    throw new Stop(1, `検証用と同名のファイルが、すでにあります（${t}: ${p}）。`);
-                }
+    if (f.cleanup) return;
+    for (const tier of t.tiers) {
+        for (const p of r.set.paths("all")) {
+            if ((await t.g.fileSha(tier, p)) !== null) {
+                out(`[ERROR]   ${tier} ブランチに、検証用と同じ名前のファイルが、すでにあります: ${p}`);
+                out(
+                    `[WARNING]   このまま実行すると、そのファイルを、上書きして、削除します。前回の検証の残りであれば、${f.cleanupCmd} を実行してください。`,
+                );
+                throw new Stop(1, `検証用と同名のファイルが、すでにあります（${tier}: ${p}）。`);
             }
         }
     }
+}
 
-    // 2. 実行内容の表示
+/** 2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー）。本番（または、種類を判定できない）組織を含むかを返す */
+async function showPlan(r: Run, f: Flags, t: Target): Promise<boolean> {
+    const out = (l: string) => err(r, l);
+    const { tiers, repo, g, labels } = t;
+    const { components, cleanup, validateOnly, objects, delPrs, noMetasync } = f;
     let needProd = false;
     out("");
     out("  【これから行うこと】");
     out(`    リポジトリ : ${repo}`);
     out("    段階（リリースの順）:");
-    for (const t of tiers) {
-        const sfx = tierSuffix(t);
+    for (const tier of tiers) {
+        const sfx = tierSuffix(tier);
         for (const n of ["SF_ORG_KIND", "SF_ORG_NAME", "SF_USERNAME"])
             r.vars.set(`${n}_${sfx}`, await g.variable(`${n}_${sfx}`));
         const kind = r.vars.get(`SF_ORG_KIND_${sfx}`) ?? "";
         const prod = !["developer", "sandbox", "trial"].includes(kind);
         if (prod) needProd = true;
         out(
-            `      ${t} → ${r.vars.get(`SF_ORG_NAME_${sfx}`) || "（名前なし）"} / ${orgKindLabel(kind || "unknown")} / ${r.vars.get(`SF_USERNAME_${sfx}`) || "（ユーザー未設定）"}${prod ? "  ← 本番（または、種類を判定できない）組織" : ""}`,
+            `      ${tier} → ${r.vars.get(`SF_ORG_NAME_${sfx}`) || "（名前なし）"} / ${orgKindLabel(kind || "unknown")} / ${r.vars.get(`SF_USERNAME_${sfx}`) || "（ユーザー未設定）"}${prod ? "  ← 本番（または、種類を判定できない）組織" : ""}`,
         );
     }
     const n = tiers.length;
-    const files = set.paths("all").length;
+    const files = r.set.paths("all").length;
     const lbl = labels ? "・表示ラベル" : "";
     if (components && validateOnly) {
         out(
@@ -499,169 +539,167 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
     out(
         "    残るもの   : リポジトリに、PR・コミットの履歴（作業用ブランチは、最後に削除します）。Slack に、通知（段階ごとに数通）",
     );
-    if (plan) {
-        out("[INFO] --plan のため、ここで終了します（何も変更していません）。");
-        return 0;
-    }
+    return needProd;
+}
 
-    // 3. 確認（本番を含むときは、文面で明示する。sf-project から呼ばれたとき（SF_VERIFY_CONFIRMED=1）は、二重に聞かない）
-    if (box.env("SF_VERIFY_CONFIRMED") !== "1") {
-        const doing = validateOnly
-            ? "サンプルを、検証します（反映はしません）"
-            : components
-              ? "サンプルを、リリースして、削除します"
-              : "Hello World を、リリースして、削除します";
+/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sf-project から呼ばれたとき（SF_VERIFY_CONFIRMED=1）は、二重に聞かない） */
+async function confirmStart(r: Run, f: Flags, repo: string, needProd: boolean, ask: Ask): Promise<void> {
+    if (r.box.env("SF_VERIFY_CONFIRMED") === "1") return;
+    const out = (l: string) => err(r, l);
+    const doing = f.validateOnly
+        ? "サンプルを、検証します（反映はしません）"
+        : f.components
+          ? "サンプルを、リリースして、削除します"
+          : "Hello World を、リリースして、削除します";
+    out("");
+    for (const l of [
+        "!!  実際のリポジトリと組織に、リリースします",
+        `    ${doing}`,
+        "    管理者以外は、実行しないでください",
+    ])
+        out(l);
+    out("");
+    if (needProd) out(`  本番（または、種類を判定できない）組織に、${f.what} を、リリースして、削除します。`);
+    const a = await ask("", `${needProd ? "本番の組織を含みます。" : ""}${repo} の検証を始めますか？`);
+    if (a === "need") throw new Stop(20, "");
+    if (a !== "yes") throw new Stop(1, "中断しました。");
+}
+
+/** 作業用ブランチの名前（同じ時刻の印で揃える） */
+type Jobs = { release: string; delete: string; delete2: string };
+
+/** 3b・4. 環境の確認とリリース（検証のみは、PR をマージせずに閉じる）。途中で止めたら、案内を出して false */
+async function releasePhase(r: Run, f: Flags, t: Target, jobs: Jobs): Promise<boolean> {
+    const out = (l: string) => err(r, l);
+    const { tiers } = t;
+    const { what, validateOnly, noMetasync } = f;
+    out("=== 環境の確認 ===");
+    const stopIfNg = () => {
+        if (r.ng === 0) return;
         out("");
-        for (const l of [
-            "!!  実際のリポジトリと組織に、リリースします",
-            `    ${doing}`,
-            "    管理者以外は、実行しないでください",
-        ])
-            out(l);
-        out("");
-        if (needProd) out(`  本番（または、種類を判定できない）組織に、${what} を、リリースして、削除します。`);
-        const a = await ask("", `${needProd ? "本番の組織を含みます。" : ""}${repo} の検証を始めますか？`);
-        if (a === "need") throw new Stop(20, "");
-        if (a !== "yes") throw new Stop(1, "中断しました。");
-    }
-
-    const st = stamp(box);
-    const kindName = components ? "comp" : "hello";
-    const jobRelease = `verify-${kindName}-${st}`;
-    const jobDelete = `verify-${kindName}-delete-${st}`;
-    const jobDelete2 = `verify-comp-delete2-${st}`;
-    let madeDelete2 = false;
-
-    // 3b・4. 環境の確認とリリース（検証のみは、PR をマージせずに閉じる）
-    if (!cleanup) {
-        out("=== 環境の確認 ===");
-        const stopIfNg = () => {
-            if (r.ng === 0) return;
-            out("");
-            out(
-                "[ERROR] 環境の確認で、NG があります。これ以上は、進みません（リリースも、wf-metasync も、行っていません）。",
-            );
-            out("[WARNING]   上の [NG] を直してから、もう一度、実行してください。");
-            throw new Stop(1, "");
-        };
-        check(r, "環境: ローカルのログに、Token・認証 URL が残っていない", logsClean(r));
-        stopIfNg();
-        if (!noMetasync) await metasyncCheck(r);
-        else out("[INFO]   wf-metasync の実行は、省略しました（--no-metasync）。");
-        stopIfNg();
         out(
-            validateOnly
-                ? `=== 検証のみ（${tiers.join(" ")}。マージしない） ===`
-                : `=== リリース（${tiers.join(" ")}） ===`,
+            "[ERROR] 環境の確認で、NG があります。これ以上は、進みません（リリースも、wf-metasync も、行っていません）。",
         );
-        let stopped = !check(
-            r,
-            `リリース用のブランチ ${jobRelease} を作成した（${what}のファイルとリリース対象）`,
-            await makeReleaseBranch(r, jobRelease),
-        );
-        for (const t of stopped ? [] : tiers) {
-            if (validateOnly) {
-                if (
-                    (await prFlow(
-                        r,
-                        `検証（${t}）`,
-                        jobRelease,
-                        `verify: ${what} を検証（マージしない）`,
-                        t,
-                        "validate",
-                    )) === null
-                )
-                    stopped = true;
-                if (stopped) break;
-                continue;
-            }
-            const id = await prFlow(r, `リリース（${t}）`, jobRelease, `verify: ${what} をリリース`, t, "release");
-            if (id === null) {
+        out("[WARNING]   上の [NG] を直してから、もう一度、実行してください。");
+        throw new Stop(1, "");
+    };
+    check(r, "環境: ローカルのログに、Token・認証 URL が残っていない", logsClean(r));
+    stopIfNg();
+    if (!noMetasync) await metasyncCheck(r);
+    else out("[INFO]   wf-metasync の実行は、省略しました（--no-metasync）。");
+    stopIfNg();
+    out(
+        validateOnly
+            ? `=== 検証のみ（${tiers.join(" ")}。マージしない） ===`
+            : `=== リリース（${tiers.join(" ")}） ===`,
+    );
+    let stopped = !check(
+        r,
+        `リリース用のブランチ ${jobs.release} を作成した（${what}のファイルとリリース対象）`,
+        await makeReleaseBranch(r, jobs.release),
+    );
+    for (const tier of stopped ? [] : tiers) {
+        if (validateOnly) {
+            if (
+                (await prFlow(
+                    r,
+                    `検証（${tier}）`,
+                    jobs.release,
+                    `verify: ${what} を検証（マージしない）`,
+                    tier,
+                    "validate",
+                )) === null
+            )
                 stopped = true;
-                break;
-            }
-            await evidence(r, t, id, "リリース"); // 確認の失敗は記録して続ける（削除まで行って、組織を元に戻すため）
+            if (stopped) break;
+            continue;
         }
-        if (stopped) {
-            guidance(r, repo);
-            return 1;
+        const id = await prFlow(r, `リリース（${tier}）`, jobs.release, `verify: ${what} をリリース`, tier, "release");
+        if (id === null) {
+            stopped = true;
+            break;
         }
+        await evidence(r, tier, id, "リリース"); // 確認の失敗は記録して続ける（削除まで行って、組織を元に戻すため）
     }
+    return !stopped;
+}
 
-    if (!validateOnly) {
-        // 5. 削除（--cleanup は、どの段階に残っているか分からないため、すべての段階を対象にする）。--components は develop の先頭から作る
-        out(`=== 削除（${tiers.join(" ")}） ===`);
-        if (cleanup) r.left.push(...tiers);
-        const delBase = components ? (tiers[0] as string) : "main";
-        let stopped = !check(
-            r,
-            `削除用のブランチ ${jobDelete} を作成した（${what}のファイルの削除と削除対象）`,
-            await makeDeleteBranch(r, jobDelete, "stage1", delBase),
-        );
-        for (const t of stopped ? [] : tiers) {
-            const id = await prFlow(r, `削除（${t}）`, jobDelete, `verify: ${what} を削除`, t, "delete");
-            if (id === null) {
-                stopped = true;
-                break;
-            }
-            await evidence(r, t, id, "削除");
-            if (!objects) r.left = r.left.filter((x) => x !== t); // オブジェクト系を含めるときは、段階 2 のあとで消えたとみなす
+/**
+ * 5. 削除（--cleanup は、どの段階に残っているか分からないため、すべての段階を対象にする）。--components は develop の先頭から作る。
+ * --with-objects は続けて段階 2（項目・オブジェクト）。途中で止めたら false。段階 2 のブランチを作ったかは madeDelete2 に返す
+ */
+async function deletePhase(r: Run, f: Flags, t: Target, jobs: Jobs): Promise<{ ok: boolean; madeDelete2: boolean }> {
+    const out = (l: string) => err(r, l);
+    const { tiers, g } = t;
+    const { what, cleanup, components, objects } = f;
+    out(`=== 削除（${tiers.join(" ")}） ===`);
+    if (cleanup) r.left.push(...tiers);
+    const delBase = components ? (tiers[0] as string) : "main";
+    let madeDelete2 = false;
+    let stopped = !check(
+        r,
+        `削除用のブランチ ${jobs.delete} を作成した（${what}のファイルの削除と削除対象）`,
+        await makeDeleteBranch(r, jobs.delete, "stage1", delBase),
+    );
+    for (const tier of stopped ? [] : tiers) {
+        const id = await prFlow(r, `削除（${tier}）`, jobs.delete, `verify: ${what} を削除`, tier, "delete");
+        if (id === null) {
+            stopped = true;
+            break;
         }
-        // --with-objects: 段階 2（項目・オブジェクト）。段階 1 で、参照するもの（トリガー・テストクラスなど）を消したあとに消す
-        if (!stopped && objects) {
-            out(`=== 削除（項目・オブジェクト。${tiers.join(" ")}） ===`);
-            madeDelete2 = true;
-            stopped = !check(
+        await evidence(r, tier, id, "削除");
+        if (!objects) r.left = r.left.filter((x) => x !== tier); // オブジェクト系を含めるときは、段階 2 のあとで消えたとみなす
+    }
+    // --with-objects: 段階 2（項目・オブジェクト）。段階 1 で、参照するもの（トリガー・テストクラスなど）を消したあとに消す
+    if (!stopped && objects) {
+        out(`=== 削除（項目・オブジェクト。${tiers.join(" ")}） ===`);
+        madeDelete2 = true;
+        stopped = !check(
+            r,
+            `削除用のブランチ ${jobs.delete2} を作成した（項目・オブジェクトの削除と削除対象）`,
+            await makeDeleteBranch(r, jobs.delete2, "stage2", delBase),
+        );
+        for (const tier of stopped ? [] : tiers) {
+            const id = await prFlow(
                 r,
-                `削除用のブランチ ${jobDelete2} を作成した（項目・オブジェクトの削除と削除対象）`,
-                await makeDeleteBranch(r, jobDelete2, "stage2", delBase),
+                `削除・項目とオブジェクト（${tier}）`,
+                jobs.delete2,
+                `verify: ${what}（項目・オブジェクト）を削除`,
+                tier,
+                "delete",
             );
-            for (const t of stopped ? [] : tiers) {
-                const id = await prFlow(
-                    r,
-                    `削除・項目とオブジェクト（${t}）`,
-                    jobDelete2,
-                    `verify: ${what}（項目・オブジェクト）を削除`,
-                    t,
-                    "delete",
-                );
-                if (id === null) {
-                    stopped = true;
-                    break;
-                }
-                check(
-                    r,
-                    `削除・項目とオブジェクト（${t}）: ログに、${SAMPLE_OBJ} が出ている`,
-                    await g.logHas(id, SAMPLE_OBJ),
-                );
-                r.left = r.left.filter((x) => x !== t);
+            if (id === null) {
+                stopped = true;
+                break;
             }
-        }
-        if (stopped) {
-            guidance(r, repo);
-            return 1;
+            check(
+                r,
+                `削除・項目とオブジェクト（${tier}）: ログに、${SAMPLE_OBJ} が出ている`,
+                await g.logHas(id, SAMPLE_OBJ),
+            );
+            r.left = r.left.filter((x) => x !== tier);
         }
     }
+    return { ok: !stopped, madeDelete2 };
+}
 
-    // 5b・6. 後始末と結果（--cleanup はリリース用、--validate-only は削除用のブランチを作っていない）
-    const jobs = validateOnly
-        ? [jobRelease]
-        : [...(cleanup ? [] : [jobRelease]), jobDelete, ...(madeDelete2 ? [jobDelete2] : [])];
-    await deleteJobBranches(r, jobs, repo);
+/** 6. 確認の成功・失敗の件数と、結果の文。終了コードを返す */
+function report(r: Run, f: Flags, repo: string): number {
+    const out = (l: string) => err(r, l);
     out("");
     out("=== 結果 ===");
     out(`[INFO]   確認: ${r.ok} 件成功 / ${r.ng} 件失敗`);
     if (r.flaky > 0) out(`[WARNING]   再実行で成功したワークフローが ${r.flaky} 件あります（一時的な失敗の可能性）。`);
     if (r.ng === 0) {
-        if (validateOnly)
+        if (f.validateOnly)
             out(
                 "[SUCCESS] 検証: すべて成功しました。サンプル（パターン別のコンポーネント）の検証（dry-run）が、develop の組織に対して通りました（反映はしていません）。",
             );
-        else if (components) {
+        else if (f.components) {
             out(
                 "[SUCCESS] 検証: すべて成功しました。サンプル（パターン別のコンポーネント）の、リリースと削除が、develop の組織に対して動いています。",
             );
-            if (!objects)
+            if (!f.objects)
                 out(
                     "[INFO]   オブジェクト系（トリガー・Layout・オブジェクト・項目）と Flow は、通しには含めていません（--validate-only で検証できます）。",
                 );
@@ -673,6 +711,62 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
     }
     out("[ERROR] 検証: 失敗した確認があります（上の [NG] を確認してください）。");
     return 1;
+}
+
+async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerifyDeps, ask: Ask): Promise<number> {
+    const f = parseFlags(args);
+    const t = await resolveTarget(box, deps, f);
+    const set = f.components ? sampleSet({ objects: f.objects, flow: f.flow, labels: t.labels }) : HELLO_SET;
+    const r: Run = {
+        box,
+        g: t.g,
+        set,
+        what: f.what,
+        cleanup: f.cleanup,
+        cleanupCmd: f.cleanupCmd,
+        ok: 0,
+        ng: 0,
+        flaky: 0,
+        left: [],
+        vars: new Map(),
+    };
+
+    await diagnose(r, deps, f, t);
+    const needProd = await showPlan(r, f, t);
+    if (f.plan) {
+        err(r, "[INFO] --plan のため、ここで終了します（何も変更していません）。");
+        return 0;
+    }
+    await confirmStart(r, f, t.repo, needProd, ask);
+
+    const st = stamp(box);
+    const kindName = f.components ? "comp" : "hello";
+    const jobs: Jobs = {
+        release: `verify-${kindName}-${st}`,
+        delete: `verify-${kindName}-delete-${st}`,
+        delete2: `verify-comp-delete2-${st}`,
+    };
+    let madeDelete2 = false;
+
+    if (!f.cleanup && !(await releasePhase(r, f, t, jobs))) {
+        guidance(r, t.repo);
+        return 1;
+    }
+    if (!f.validateOnly) {
+        const d = await deletePhase(r, f, t, jobs);
+        madeDelete2 = d.madeDelete2;
+        if (!d.ok) {
+            guidance(r, t.repo);
+            return 1;
+        }
+    }
+
+    // 5b. 後始末（--cleanup はリリース用、--validate-only は削除用のブランチを作っていない）
+    const made = f.validateOnly
+        ? [jobs.release]
+        : [...(f.cleanup ? [] : [jobs.release]), jobs.delete, ...(madeDelete2 ? [jobs.delete2] : [])];
+    await deleteJobBranches(r, made, t.repo);
+    return report(r, f, t.repo);
 }
 
 /** sft project verify の本体。実際のリポジトリと組織で、リリース・削除が動くことを検証する。終了コードを返す */

@@ -83,7 +83,7 @@ site/reference/commands-dev.html | src/core/shared/delegate.ts | 4e345225c69a | 
 site/reference/commands-auto.html | src/core/project/doctor.ts | 40a8c4e032b3 | 5ad1032
 site/reference/commands-auto.html | src/core/daily/hook.ts | 4e520232cf9b | 5ad1032
 site/reference/commands-auto.html | src/core/shared/update-cli.ts | 1754dfb4c8e8 | 5ad1032
-site/reference/commands-auto.html | src/core/daily/metasync.ts | c25462902345 | 5ad1032
+site/reference/commands-auto.html | src/core/daily/metasync.ts | d0848610b2de | 66ca6bd
 site/admin/setup.html | src/core/project/project-create.ts | 2a7963a67aa4 | 5ad1032
 site/admin/setup.html | src/core/project/create-setup.ts | ea48f58f718c | f2231d9
 site/admin/setup.html | src/core/project/create-connect.ts | f38642156ef7 | f2231d9

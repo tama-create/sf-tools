@@ -66,7 +66,7 @@ const simple = (sub: string, argv: string[], timeoutMs: number) => (args: Args) 
     return bad === null ? { ok: true as const, plan: { sub, argv, timeoutMs } } : { ok: false as const, error: bad };
 };
 
-/** 出す道具（設計 3 章） */
+/** 出す道具（mcp-design.md 3 章） */
 export const TOOLS: readonly ToolSpec[] = [
     {
         name: "sft_status",

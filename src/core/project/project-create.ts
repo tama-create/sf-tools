@@ -548,7 +548,7 @@ async function afterLock(
         const hasBoth = admin.files.exists(ctx.envFile) && admin.files.exists(ctx.progressFile);
         if (hasBoth && done >= 2 && done < 10 && stateMatchesRepo(admin, ctx.envFile, ctx.owner, repoName)) {
             const ver = p.SF_INIT_SFT_VERSION ?? "";
-            // 版が違う進捗からは、続けない（設計 2.4.2）。「最初から」は選べる（[1] を出さない）
+            // 版が違う進捗からは、続けない（architecture.md 2.4.2）。「最初から」は選べる（[1] を出さない）
             const stale = ver !== "" && ver !== deps.version;
             if (stale)
                 err(

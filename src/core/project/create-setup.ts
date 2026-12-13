@@ -235,7 +235,7 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
 }
 
 /**
- * force-* に、この sft の版を固定する（設計 4.2）: sf-tools/package.json に依存を書き、package-lock.json を作る。
+ * force-* に、この sft の版を固定する（architecture.md 4.2）: sf-tools/package.json に依存を書き、package-lock.json を作る。
  * GitHub Actions は `npm ci --prefix sf-tools` で、この版を入れる。すでに package.json があれば、上書きしない（版の更新は project upgrade）。
  * 開発中の版（0.0.0-dev.*。ソースから動かしたとき）は、npm にないため、固定しない（警告）
  */

@@ -1,5 +1,5 @@
 # ==============================================================================
-# config/metasync-fingerprint.txt - 一覧（listMetadata）の指紋を取る種類の表（設計 4.2）
+# config/metasync-fingerprint.txt - 一覧（listMetadata）の指紋を取る種類の表（architecture.md 4.2）
 # ==============================================================================
 # lib/metasync.js の fingerprint（sft metasync の SF_METASYNC_FINGERPRINT=shadow）が読む。種類ごとに、組織の一覧
 # （Node 直接の SOAP の listMetadata）から、件数・最新の更新日時・名前と更新日時のハッシュ（指紋）を作り、前回と比べる。
@@ -10,10 +10,10 @@
 #   folder=<種類>       : フォルダ型の種類（Report・Dashboard・EmailTemplate）。先に、この種類（例: ReportFolder）を一覧し、
 #                         フォルダごとに、部品を一覧する
 #   unfiled=<フォルダ>  : フォルダに入っていない部品の置き場所（例: unfiled$public）。folder= と一緒に使う
-# 方針（設計 4.2・5.1）:
+# 方針（architecture.md 4.2・5.1）:
 #   ・一覧に出るが、この組織では使えない種類（INVALID_TYPE）は、失敗ではなく「使えない」として記録する
 #   ・管理パッケージ本体の部品（manageableState = installed）は、指紋から除く
-#   ・Document・DocumentFolder は、取得の対象から外した（設計 5.1）ので、ここにも入れない
+#   ・Document・DocumentFolder は、取得の対象から外した（architecture.md 5.1）ので、ここにも入れない
 #   ・子の種類（CustomField・ValidationRule など）は、親（CustomObject）の一覧では動かないため、別に一覧にする（実測）
 #   ・確認が済んだ種類だけでなく、影の比較（取得は従来どおり行い、指紋と食い違いを記録する）のため、広めに入れている。
 #     一覧の更新日時が変更に追従しない種類・常に動く種類は、影の比較の記録で見つけて、減らす

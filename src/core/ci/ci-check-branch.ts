@@ -4,7 +4,7 @@
  * 入力は環境変数 HEAD_REF（PR の元のブランチ）・BASE_REF（マージ先）。結果は GITHUB_OUTPUT に skip=true|false で書く。
  * wf-release の「リリース対象確認」も、同じ手順を使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
  * （と GH_TOKEN）があれば、対象が空で skip=true のとき、PR が変えるファイルに版・ワークフロー（sf-tools/package.json・
- * package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の「印だけ付ける」ジョブが使う。設計 4.3）。
+ * package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の「印だけ付ける」ジョブが使う。architecture.md 4.3）。
  * 終了コード: 0 = 判定できた（skip の値を見る）／ 1 = main を取得できない・HEAD_REF が空（段階が分からないまま進めない）。版・ワークフローの変更の確認で gh が失敗したときは、印を付けず、警告して続ける
  *
  * @packageDocumentation
@@ -20,7 +20,7 @@ const GITHUB_FILES_LIMIT = 3000;
 export type ToolingChange = { state: "yes" | "no" | "unknown"; path: string };
 
 /**
- * PR が変えるファイルに、版・ワークフローのもの（isToolingPath。設計 4.3）があるか。入力は環境変数 REPOSITORY・PR_NUMBER
+ * PR が変えるファイルに、版・ワークフローのもの（isToolingPath。architecture.md 4.3）があるか。入力は環境変数 REPOSITORY・PR_NUMBER
  * （どちらかが空なら、判定せず "no" = これまでの動き）。gh が失敗したら "unknown"（呼ぶ側が、素通りも・印も出さない側に倒す）
  */
 export async function toolingChange(box: Toolbox): Promise<ToolingChange> {

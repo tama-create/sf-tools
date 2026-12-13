@@ -34,3 +34,23 @@ test("保存: 壊れている・形が違う・空・コミットやブランチ
         assert.equal(readPairsCache(t.box, OID, "feat"), null, text);
     }
 });
+
+test("本物の部品: GitHub Actions の上では、保存があっても読まない（PR の作者が置いた偽の保存で、R2 を素通りさせない）", async () => {
+    const { realPromoteDeps } = await import("../../src/io/promote-deps.ts");
+    const idle = () => ({ code: 0, stdout: "", stderr: "", output: "", timedOut: false, aborted: false });
+    const actionsEnv = {
+        GITHUB_ACTIONS: "true",
+        GITHUB_RUN_ID: "123",
+        GITHUB_REPOSITORY: "o/force-x",
+        GITHUB_WORKFLOW: "wf-release",
+        RUNNER_OS: "Linux",
+    };
+    const onActions = fakeToolbox(idle, [], actionsEnv);
+    writePairsCache(onActions.box, OID, "feat", ["ApexClass:A"]);
+    assert.deepEqual(readPairsCache(onActions.box, OID, "feat"), ["ApexClass:A"]); // 保存そのものは読める形
+    assert.equal(realPromoteDeps(onActions.box).cachedPairs?.(OID, "feat"), null);
+
+    const local = fakeToolbox(idle);
+    writePairsCache(local.box, OID, "feat", ["ApexClass:A"]);
+    assert.deepEqual(realPromoteDeps(local.box).cachedPairs?.(OID, "feat"), ["ApexClass:A"]);
+});

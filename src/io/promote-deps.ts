@@ -2,7 +2,9 @@
  * promote-check の外の部品の本物（一時フォルダ・部品の一覧の作成と保存）。テストは、偽物を渡す（src/core/daily/promote-check.ts）
  *
  * 前のリリースのコミットの部品は、sf-tools/logs/promote-cache/（git 管理外）に、コミットとブランチごとに保存する。
- * コミットは変わらないので、一度作れば、作り直さない（sf の起動が遅く、1 回に十数秒かかるため）。保存が読めない・形が違うときは、ないものとして作り直す
+ * コミットは変わらないので、一度作れば、作り直さない（sf の起動が遅く、1 回に十数秒かかるため）。保存が読めない・形が違うときは、ないものとして作り直す。
+ * **GitHub Actions の上では、保存を読まない・書かない**: Actions で動く作業ツリーは PR の先端（作者が中身を決められる）なので、`git add -f` で入れた偽の保存で R2 を素通りさせられる。
+ * Actions は、毎回新しく取得するので、保存がなくても損はない（doc/design/one-way-promotion-design.md 2.2）
  *
  * @packageDocumentation
  */
@@ -11,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildTargetPairs } from "../core/daily/manifest-build.ts";
 import type { PromoteDeps } from "../core/daily/promote-check.ts";
+import { isRealGithubActions } from "../core/shared/org.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { removeTree } from "./temp-dir.ts";
 
@@ -67,12 +70,13 @@ export function realPromoteDeps(box: Toolbox): PromoteDeps {
             removeTree(path);
             if (base) removeTree(base);
         },
-        cachedPairs: (oid, branch) => readPairsCache(box, oid, branch),
+        cachedPairs: (oid, branch) => (isRealGithubActions(box) ? null : readPairsCache(box, oid, branch)),
         buildPairs: async (dir, branch, cacheKey) => {
             base ??= mkdtempSync(join(tmpdir(), "sf-promote-manifest-"));
             const out = join(base, `m-${count++}`);
             const pairs = await buildTargetPairs(box, dir, `sf-tools/release/${branch}`, out);
-            if (pairs !== null && cacheKey !== undefined) writePairsCache(box, cacheKey, branch, pairs);
+            if (pairs !== null && cacheKey !== undefined && !isRealGithubActions(box))
+                writePairsCache(box, cacheKey, branch, pairs);
             return pairs;
         },
     };

@@ -99,11 +99,14 @@ export function displayWidth(text: string): number {
  * （結果が変わらないなら、描き直さない。括弧の中は、取得のたびに変わるため、含めると、同じメニューが何度も流れる）
  */
 export function comparable(text: string): string {
-    return text
-        .replace(ANSI, "")
-        .replace(/（前回の結果。更新中…）/g, "（前回の結果）")
-        .replace(/ {2}（更新中…）/g, "")
-        .replace(/\([^()\n]*本[^()\n]*\)/g, "(…)");
+    return (
+        text
+            .replace(ANSI, "")
+            .replace(/（前回の結果。更新中…）/g, "（前回の結果）")
+            .replace(/ {2}（更新中…）/g, "")
+            // 括弧を除くのは、見出しの Log の状態の括弧だけ（ほかの行の括弧や、「⚠ Log:」の警告の文は、変わったら描き直す）
+            .replace(/((?<!⚠ )Log: [^()\n]*)\([^()\n]*\)/g, "$1(…)")
+    );
 }
 
 /** 「更新中」の表示（Branch の行） */

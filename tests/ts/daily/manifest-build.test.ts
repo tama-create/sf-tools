@@ -7,6 +7,7 @@ import {
     memberPair,
     parseTargetList,
 } from "../../../src/core/daily/manifest-build.ts";
+import { pairsAll } from "../../../src/core/daily/promote.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const xml = (type: string, members: string[]) =>
@@ -136,4 +137,58 @@ test("部品の一覧: memberPair は、種類:名前はそのまま・種類だ
     assert.equal(memberPair(" ApexClass : A "), "ApexClass:A");
     assert.equal(memberPair("Report:Folder/Name"), "Report:Folder/Name");
     assert.equal(memberPair("Layout"), "Layout:*");
+});
+
+/**
+ * 本物の sf に近い偽物: --metadata は、「種類:名前」なら名前、種類だけなら * を、その種類のメンバーにする。
+ * --source-dir は、フォルダの名前ごとに ApexClass:<名前>・CustomObject:<名前> を作ったことにする（部品ごとに 1 つの XML）
+ */
+function realisticSf(files: Record<string, string>) {
+    const t = fakeToolbox((c: Call) => {
+        const name = c.args[c.args.indexOf("--name") + 1] as string;
+        const out = c.args[c.args.indexOf("--output-dir") + 1] as string;
+        const byType = new Map<string, string[]>();
+        for (let i = 0; i < c.args.length; i += 1) {
+            if (c.args[i] === "--metadata") {
+                const v = c.args[i + 1] as string;
+                const [type, ...rest] = v.split(":");
+                const list = byType.get((type as string).trim()) ?? [];
+                list.push(rest.length > 0 ? rest.join(":").trim() : "*");
+                byType.set((type as string).trim(), list);
+            }
+            if (c.args[i] === "--source-dir") {
+                const dir = (c.args[i + 1] as string).split("/").pop() as string;
+                byType.set("ApexClass", [...(byType.get("ApexClass") ?? []), dir]);
+            }
+        }
+        const body = [...byType]
+            .map(
+                ([type, members]) =>
+                    `<types>${members.map((m) => `<members>${m}</members>`).join("")}<name>${type}</name></types>`,
+            )
+            .join("");
+        t.files.set(`${out}/${name}`, `<Package>${body}<version>64.0</version></Package>\n`);
+        return result();
+    });
+    for (const [k, v] of Object.entries(files)) t.files.set(k, v);
+    return t;
+}
+
+test("部品の一覧: buildTargetPairs は、本物のマニフェスト（buildManifest）の反映と削除の部品を合わせたものと同じ", async () => {
+    const files = {
+        "p/r/deploy-target.txt":
+            "force-app/main/default/classes/A\n# コメント\n[members]\nApexClass:M\nCustomObject\nReport: Folder/Name \nApexClass:M\n",
+        "p/r/remove-target.txt": "[files]\nforce-app/old/classes/Gone\n[members]\nApexClass:Old\nLayout\n",
+    };
+    const pairs = await buildTargetPairs(realisticSf(files).box, "p", "r", "o");
+    const real = realisticSf(files);
+    const built = await buildManifest(real.box, "p", "r", "o");
+    assert.equal(built.kind, "ok");
+    if (built.kind !== "ok") return;
+    const expected = [...new Set([...pairsAll(built.packageXml), ...pairsAll(built.destructiveXml ?? "")])].sort(
+        (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)),
+    );
+    assert.deepEqual(pairs, expected);
+    assert.ok(pairs?.includes("CustomObject:*") && pairs.includes("Layout:*"), "種類だけの行は、種類:*");
+    assert.ok(pairs?.includes("Report:Folder/Name"), "前後の空白は除く");
 });

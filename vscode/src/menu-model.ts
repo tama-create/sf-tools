@@ -69,6 +69,11 @@ export function isSafeName(name: string): boolean {
     return /^[a-z][a-z0-9-]*$/.test(name);
 }
 
+/** 項目を押したときの実行の場所の設定（`sftools.runMode`）。`terminal` のときだけ端末で動かし、ほかは（既定も）画面（出力の欄と、確認の選択・入力の画面）で動かす */
+export function runsOnScreen(mode: unknown): boolean {
+    return mode !== "terminal";
+}
+
 /** 端末に打つ命令: node "<固定された sft>" <名前>（PowerShell・bash・cmd のどれでも、先頭が node なら通る） */
 export function terminalCommand(sftPath: string, name: string): string {
     if (!isSafeName(name)) throw new Error(`使えない名前です: ${name}`);

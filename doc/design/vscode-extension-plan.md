@@ -25,7 +25,7 @@
 
 | 機能 | 内容 |
 |---|---|
-| 項目と端末での実行 | サイドバーに項目（Check・Dryrun・Deploy・Push & PR）を出し、押すと端末で `sft <名前>` を動かす。固定された sft がなければ、知らせるだけ |
+| 項目と端末での実行 | サイドバーに項目（Check・Dryrun・Deploy・Push & PR）を出し、押すと、設定 `sftools.runMode`（既定は `screen`）に従い、画面（出力の欄と、確認の選択・入力のダイアログ。下の `--events`）か、端末で `sft <名前>` を動かす。固定された sft がなければ、知らせるだけ |
 | 状況の表示 | ブランチ・組織・変更の数・デバッグログ。`sft status --json`（読み取りだけ。`git --no-optional-locks`）を、読み直すたびに今のフォルダから読む。確かめている間は「確かめています」だけを出す（決まり ②）。ログの詳細（本数・最後の取得）とブランチの段階の行（ランチャーと同じ。`logText`・`branchLine`・`wantCheck`）も出す。使える判定の結果がないときだけ、読み直しの中で `sft pr --status` を 1 回動かして差し替える。読み直すのは、開いたとき・操作が終わったとき・手動（サイドバーの更新ボタン）だけ（窓に戻ったときには読み直さない。表示が古くても、`sft deploy` は実行時に実際の接続を確かめて聞く） |
 | 画面での実行（`--events`） | 項目の横の「画面で実行」ボタン（端末のボタンと並べる）。1 行に 1 つの JSON（`log`・`question`・`result`。形の版 1。`doc/design/events-protocol.md`）を、出力の欄と、確認の選択画面（はい・いいえ・中止）に写す。管理者向けのコマンドは拒否（端末で行う） |
 | MCP の登録 | `lm.registerMcpServerDefinitionProvider` で、`sft mcp` を VS Code に登録する（固定された sft があるときだけ）。設計: `doc/design/mcp-design.md` |

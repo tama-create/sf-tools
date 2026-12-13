@@ -1,5 +1,5 @@
 /**
- * sft admin test-types: メタデータの種類ごとに、リリースと削除ができるかを、実際の組織で確かめる（管理者向け。bin/sf-test-types.sh の移し先）。
+ * sft admin test-types: メタデータの種類ごとに、リリースと削除ができるかを、実際の組織で確かめる（管理者向け）。
  * 種類ごとの最小のサンプル・作成・削除の本体は、これまでどおり Node の lib/typecheck.js を node で動かす（名前に SfToolsE2eMin を
  * 含むものだけを作って消す判定も、そちらにある）。ここでは、その前の安全の確認と、--coverage の突き合わせをする。
  * 安全の確認（緩めないこと: CLAUDE.md 2.4）: GitHub Actions の上・--org がない・予約名（prod・staging・develop・main）・
@@ -35,7 +35,7 @@ class Stop extends Error {
 
 const KIND_LABEL = { sandbox: "Sandbox", developer: "Developer Edition", trial: "Trial" } as const;
 
-/** 長い行を、空白のところで 110 文字までに折る（シェル版の fold -s -w 110 と同じ考え） */
+/** 長い行を、空白のところで 110 文字までに折る */
 export function foldLine(line: string, width = 110): string[] {
     const out: string[] = [];
     let rest = line;

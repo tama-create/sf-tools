@@ -1,5 +1,5 @@
 /**
- * sft check: ターゲットファイル（deploy-target.txt・remove-target.txt）の構文を確かめる（シェル版の sf-check.sh の移し先）。
+ * sft check: ターゲットファイル（deploy-target.txt・remove-target.txt）の構文を確かめる。
  * 本体は src/core/daily/check.ts（検証は check-targets.ts）
  *
  * @packageDocumentation

@@ -1,5 +1,5 @@
 /**
- * ログイン先（URL）を選ぶ。lib/org.sh の org_choose_login_url の移し先（sft project update-secret・sft のログインが使う）。
+ * ログイン先（URL）を選ぶ（sft project update-secret・sft のログインが使う）。
  * 組織の種類ではなく、ログイン先の URL を選ぶ（エイリアスの名前では決めない。Developer Edition や別名の本番もあるため）。
  *   [1] https://login.salesforce.com / [2] https://test.salesforce.com（Enter = 2。安全なおすすめ）/ [3] 組織の URL を入力（https で、
  *   salesforce.com または force.com 配下）。q・入力の終わりで中断。

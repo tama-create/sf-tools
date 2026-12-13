@@ -1,5 +1,4 @@
 // tests/e2e/cleanup.ts - e2e の一括の掃除（GitHub のテスト用リポジトリ・Salesforce のテスト用アプリと Apex クラス・ローカルのテスト用フォルダ）。
-// tests/e2e/lib.sh の e2e_list_target_local / e2e_delete_local / _e2e_cleanup_salesforce / e2e_cleanup_all の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 一覧と削除は remote.ts、管理用ログインは session.ts を通す。**削除の安全ガードを緩めないこと**（CLAUDE.md 3.1）:
 //   ・実行前のガード（guards.ts の guardEnv）を通っていなければ、何も動かない（remote.ts の requireGuard）
 //   ・消すのは、タイムスタンプ付きの決まった名前だけ（guards.ts の isTarget*）。ローカルは、名前に加えて、置き場所（親のフォルダ）も照合する
@@ -93,7 +92,7 @@ export function listTargetLocal(ctx: CleanupCtx): string[] {
 
 /**
  * ローカルのテスト用フォルダを 1 つ消す。名前が対象の形でなく、または、置き場所が決まった場所でなければ、消さずに例外。
- * JWT 用の証明書フォルダは、sf-project が作る中身（server.key / server.crt）だけのときに限り、消す。
+ * JWT 用の証明書フォルダは、sft project create が作る中身（server.key / server.crt）だけのときに限り、消す。
  * ほかのファイルが入っているとき（e2e が作ったものではない可能性）は、消さずに false
  */
 export async function deleteLocal(ctx: CleanupCtx, path: string): Promise<boolean> {
@@ -235,7 +234,7 @@ export async function cleanupAll(
     }
 
     // Salesforce（管理用ログインに失敗しても、ほかの掃除（ローカル）は止めずに続ける）。
-    //   main の組織と、鍵一式にある staging・develop の組織を、順に掃除する（sf-project が、段階ごとにアプリを作るため）
+    //   main の組織と、鍵一式にある staging・develop の組織を、順に掃除する（sft project create が、段階ごとにアプリを作るため）
     for (const tier of ["main", "staging", "develop"]) {
         if (!isTier(tier) || (tier !== "main" && !tierAvailable(ctx.env, tier))) continue;
         if (tier !== "main") ctx.log("INFO", `  Salesforce（${tier} の組織）:`);

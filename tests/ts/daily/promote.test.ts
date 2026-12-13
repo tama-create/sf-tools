@@ -1,4 +1,4 @@
-// src/core/daily/promote.ts のテスト（doc/design/one-way-promotion-design.md 3.2 の規則と、シェル版の sf-promote-check.sh の判定）
+// src/core/daily/promote.ts のテスト（doc/design/one-way-promotion-design.md 2.2 の規則）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -112,7 +112,7 @@ test("次に出してよい段階: 印のない最初の段階。飛ばした印
     assert.deepEqual(nextTier(["main"], [false], "aaaaaaa"), { ok: true, next: "main" });
 });
 
-test("JSON: キーの名前と並びは、シェル版と同じ", () => {
+test("JSON: キーの名前と並び", () => {
     const json = promoteJson({
         mode: "pr",
         ok: false,

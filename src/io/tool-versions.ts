@@ -1,5 +1,5 @@
 /**
- * 失敗したときにログへ書く、道具の版の 1 行（今の _log_env_tools に、sf-tools の版を足したもの: doc/design/rebuild-design.md 5.3）
+ * 失敗したときにログへ書く、道具の版の 1 行（doc/design/architecture.md 5.3）
  *
  * @packageDocumentation
  */

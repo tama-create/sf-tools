@@ -2,7 +2,7 @@
  * 拡張機能の、VS Code に依存しない部分（`sft menu --json` の読み取り・項目の選び方・端末に打つ命令の組み立て）。
  * 単体テストできるように、`vscode` を読み込まない（tests/ts/vscode-model.test.ts）。
  *
- * 決まり（doc/design/rebuild-design.md 6.5）: 判定の中身を持たない。プロジェクトに固定された版の `sft` を `node` で動かすだけ。
+ * 決まり（doc/design/architecture.md 6.5）: 判定の中身を持たない。プロジェクトに固定された版の `sft` を `node` で動かすだけ。
  * 画面に出すのは、`group` が 2 未満の項目だけ（組織の切り替えなどは、ターミナル版のランチャーで行う）。
  *
  * @packageDocumentation

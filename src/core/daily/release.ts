@@ -1,6 +1,5 @@
 /**
- * sft ci release / sft release: ターゲットファイルから、組織へ検証（既定）またはリリースする。シェル版の bin/sf-release.sh の移し先
- * （doc/design/rebuild-design.md 11.2 の段階 2。仕様の正本は、移し元の冒頭コメント）。
+ * sft ci release / sft release: ターゲットファイルから、組織へ検証（既定）またはリリースする。
  *
  * 【使い方】 release [--validate|--dry-run] [-r|--release] [-n|--no-open] [-f|--force] [-t|--target ALIAS] [-j|--json] [-v]
  *   既定は検証モード（sf project deploy start --dry-run）。-r で、実際に組織へ反映する。
@@ -139,7 +138,7 @@ export async function runRelease(args: readonly string[], box: Toolbox, deps: Re
         if (!box.files.exists(f)) return die(`ターゲットファイルが見つかりません: ${f}`);
     }
     if (checkTargets(box, deployList, removeList, deps.loadCapability()) > 0)
-        return die("ターゲットファイルの検証（sf-check）でエラーがありました。");
+        return die("ターゲットファイルの検証（sft check）でエラーがありました。");
     log("SUCCESS", "対象リストの確認完了");
 
     // --- MANIFEST ---

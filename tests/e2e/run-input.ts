@@ -1,5 +1,5 @@
 // tests/e2e/run-input.ts - e2e の通し検証が、sft の質問に流す標準入力（質問の順番に依存する。質問を変えたら、ここも直すこと）
-// tests/e2e/lib.sh の e2e_make_input / e2e_make_identity_input の移し先（段階 6 の C。doc/stage6-plan.md）。純粋な関数だけ（外との出入りなし）。
+// 純粋な関数だけ（外との出入りなし）。
 //
 // sft project create に流す入力（質問の順番）:
 //   Phase 1 続行 Y → Phase 2 確認 Y（sf-tools の版は聞かない）→ Phase 5 ブランチの番号

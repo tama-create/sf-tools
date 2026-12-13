@@ -1,5 +1,5 @@
 // .github/workflows/e2e.yml のテスト（実環境の通し検証を動かす専用のワークフロー。段階 6 の D: TypeScript の道具を呼ぶ形）
-// 起動の条件・Secrets の扱い・順序・TS の道具の呼び出しを、ファイルの内容で確かめる（シェルの tests/test_e2e.sh の 32 の移し先）
+// 起動の条件・Secrets の扱い・順序・TS の道具の呼び出しを、ファイルの内容で確かめる
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -20,7 +20,7 @@ test("e2e.yml: 安全の前提（専用の Environment・実行を一列に・pu
         assert.ok(has(`secrets.${n} }}`), `${n} は Secrets から`);
 });
 
-test("e2e.yml: TypeScript の道具を呼ぶ（シェルの道具・Bash 3.2 の前提が残っていない）", () => {
+test("e2e.yml: TypeScript の道具を呼ぶ（古い道具・Bash 3.2 の前提が残っていない）", () => {
     assert.ok(!/tests\/e2e\/[a-z-]+\.sh/.test(wf.replace(/needs-e2e\.sh/g, "")), "e2e の道具は .sh を呼ばない");
     assert.ok(!has("printf 'Y"), "対話の入力を、パイプで流さない（-y を使う）");
     assert.ok(!has("--with-args") && !has(".sf-tools-last-update"));

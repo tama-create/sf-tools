@@ -1,4 +1,4 @@
-// src/core/daily/hook.ts のテスト（phases/hook/precommit.sh・prepush.sh と同じ動き）
+// src/core/daily/hook.ts のテスト（pre-commit・pre-push）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hookCommand } from "../../../src/commands/hook.ts";

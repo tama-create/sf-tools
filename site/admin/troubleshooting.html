@@ -37,9 +37,9 @@
     <tr><td><code>wf-validate</code> / <code>wf-sequence</code> が動かない・失敗する</td><td><a href="#wf-missing">検証のワークフロー</a></td></tr>
     <tr><td>手元の <code>sft metasync</code> が「組織が、ログインされていません」「SF_ORG_ID_PROD を読み取れませんでした」と止まる</td><td><a href="#metasync-org">接続先の組織が決まらない</a></td></tr>
     <tr><td>マージしたのに、組織にリリースされない</td><td><a href="#release-skip">リリースされない</a></td></tr>
-    <tr><td><code>sft project update-workflows</code> が止まる</td><td><a href="#sync-wf">sf-update-workflows が止まる</a></td></tr>
-    <tr><td><code>sft job</code> が動かない</td><td><a href="#dev-job">sf-job が動かない</a></td></tr>
-    <tr><td><code>sft push</code>・<code>git push</code> が止まる</td><td><a href="#dev-push">sf-push</a>・<a href="#dev-prepush">git push</a></td></tr>
+    <tr><td><code>sft project update-workflows</code> が止まる</td><td><a href="#sync-wf">sft project update-workflows が止まる</a></td></tr>
+    <tr><td><code>sft job</code> が動かない</td><td><a href="#dev-job">sft job が動かない</a></td></tr>
+    <tr><td><code>sft push</code>・<code>git push</code> が止まる</td><td><a href="#dev-push">sft push</a>・<a href="#dev-prepush">git push</a></td></tr>
     <tr><td>Dryrun・Deploy が、実行の前に断られる</td><td><a href="#dev-refused">手元から実行できない組織</a></td></tr>
     <tr><td>VS Code の Apex 拡張に「telemetry handler is null」と出る・起動のときに Java の警告が出る</td><td><a href="#dev-java">Java が古い（17 未満）</a></td></tr>
     <tr><td><code>sft project create</code> が、最初の確認で、「Java が…」「Salesforce の拡張機能が入っていません」と出て止まる</td><td><a href="#dev-java">Java</a>・<a href="#dev-vscode-ext">拡張機能</a></td></tr>
@@ -68,7 +68,7 @@
 
 <h3 id="required-checks"><code>main</code> / <code>staging</code> への PR が、マージできない（必須のチェックが「待機中」のまま）</h3>
 <p>PR の画面で、「Expected — Waiting for status to be reported」のような表示のまま、マージのボタンが押せないときの原因です。ブランチ保護（Ruleset）の<strong>必須チェックの名前が、ワークフローの実際のチェック名と合っていない</strong>ためです。名前が合わないと、条件は、永久に満たされません。</p>
-<p>以前のバージョン（シェル版）は、必須チェックの名前を <code>validate / 対象ファイル確認</code> のように、ワークフロー名つきで登録していました。正しい名前は、<strong>ジョブ名だけ</strong>の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（いまの版は、この 3 つで登録します）。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
+<p>必須チェックの名前を <code>validate / 対象ファイル確認</code> のように、ワークフロー名つきで登録していると、PR をマージできなくなります。正しい名前は、<strong>ジョブ名だけ</strong>の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（<code>sft project create</code> は、この 3 つで登録します）。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
 <p>確かめ方と直し方は、次のとおりです。</p>
 <ol class="steps">
   <li><p>管理者用のフォルダ（<code>admin/force-XXXX</code>）で、<a href="maintenance.html#status"><code>sft project status</code></a> を実行します。「Ruleset protect-main: 必須チェックの名前が、ワークフローのジョブ名と合っていません」と出たら、これが原因です（余分な名前と、足りない名前も表示されます。何も変更しません）。</p></li>
@@ -248,7 +248,7 @@
   <li><strong>ターミナルと VS Code を、開き直す。</strong>設定は、開き直したものから有効になります。そのあと <code>sft doctor</code> を <code>force-*</code> の中で実行して、警告が出ないことを確かめます。</li>
 </ol>
 <p><strong>注意:</strong> Windows では、<code>PATH</code> の先頭に、古い Java（システム側）が残っていることがあり、<code>java -version</code> は、古い版のままかもしれません。sft と Apex 拡張は、<code>JAVA_HOME</code> を先に見るので、動作には影響しません。</p>
-<p><strong>以前の案内（VS Code の設定で指定）を使っているとき:</strong> VS Code の設定 <code>salesforcedx-vscode-apex.java.home</code> で Java を指していると、<code>sft</code> は、その設定を読めないため、システムの Java が古いままなら、警告が出ます。上の方法で <code>JAVA_HOME</code> を設定するのが、いちばん分かりやすい解決です。設定を残したままで、確認だけを省くときは、環境変数 <code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> を設定します。なお、下限のバージョンは、環境変数 <code>SF_TOOLS_JAVA_MIN_MAJOR</code>（既定 17）で変えられます。</p>
+<p><strong>VS Code の設定で Java を指定しているとき:</strong> VS Code の設定 <code>salesforcedx-vscode-apex.java.home</code> で Java を指していると、<code>sft</code> は、その設定を読めないため、システムの Java が古いままなら、警告が出ます。上の方法で <code>JAVA_HOME</code> を設定するのが、いちばん分かりやすい解決です。設定を残したままで、確認だけを省くときは、環境変数 <code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> を設定します。なお、下限のバージョンは、環境変数 <code>SF_TOOLS_JAVA_MIN_MAJOR</code>（既定 17）で変えられます。</p>
 <h4 id="dev-vscode-ext">拡張機能がないと止まるとき（<code>sft project create</code>）</h4>
 <p>管理者が使う <code>sft project create</code> は、最初の確認で、VS Code に Salesforce の拡張機能（Salesforce Extension Pack。ID <code>salesforce.salesforcedx-vscode</code>）が入っているかを確かめ、なければ止まります。案内に出るコマンドで、入れてください（入れたあと、VS Code を開き直します）。自動では入れません。</p>
 <pre><code>code --install-extension salesforce.salesforcedx-vscode</code></pre>
@@ -270,7 +270,7 @@
 </ul>
 
 <h3 id="dev-log-runtime">デバッグログが「別の環境で…」と出る</h3>
-<p>デバッグログ（<code>logs/apex/</code>）は、<strong>同時には 1 つの場所だけ</strong>が扱います。以前のシェル版や、WSL など別の環境から同じプロジェクトのログを扱っていると、この表示になります。扱っている側のランチャーを終えてください。ウィンドウを × で閉じた・PC が止まったときは、<strong>30 分</strong>待つと始められます。いまの状態は <code>sft log status</code> で確かめられます。</p>
+<p>デバッグログ（<code>logs/apex/</code>）は、<strong>同時には 1 つの場所だけ</strong>が扱います。WSL など別の環境から同じプロジェクトのログを扱っていると、この表示になります。扱っている側のランチャーを終えてください。ウィンドウを × で閉じた・PC が止まったときは、<strong>30 分</strong>待つと始められます。いまの状態は <code>sft log status</code> で確かめられます。</p>
 
 <h3 id="dev-log-lock"><code>sft log</code> が、ロックを取れずに止まる</h3>
 <p><code>sft log</code> は、手元の状態を書き換えるあいだ、<code>logs/apex/</code> の中にロックのフォルダ（<code>.lock</code>・<code>.fetch.lock</code>・<code>.read.lock</code>）を作り、持ち主がいなくなったロックは自動で片付けます。持ち主が分からないロックは、自動では片付けません。何度やっても止まるときは、<strong>どこでもランチャーと <code>sft log</code> が動いていないことを確かめてから</strong>、表示されたロックのフォルダ（例: <code>logs/apex/.lock</code>）を消します。</p>

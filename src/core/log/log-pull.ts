@@ -1,9 +1,9 @@
 /**
  * sft log pull: 新しいデバッグログを組織から取り、AI が最初に読む要約（logs/apex/latest.md）を作る。
- * sf-log.sh pull（phases/log/pull.sh の 8 章・phases/log/fetch.sh の 7 章）の、取得役がいないときの道の移し先。組織には書き込まない。
+ * sft log pull の、取得役がいないときの道。組織には書き込まない。
  *   1. 接続先（-o > SF_TARGET_ORG > sf org display）。予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID
  *   2. 取得役（node。log-collector.ts）が生きていれば、自分では取らず、依頼（requests/pull.<ID>）を置いて、応答（done.<ID>）を最大 90 秒待つ。
- *      別の環境（シェル版の sf-log.sh）が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が
+ *      別の環境が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が
  *      node 以外・.collector の STARTED が 12 時間以内で HEARTBEAT が 30 分以内）
  *   3. しおり（.state）が別の組織・ユーザーのものなら、今から取り直す（LAST_FETCH = 30 分前・要約のしおり = 今の目録の最後）
  *   4. 取得のロック（.fetch.lock。最大 90 秒）を持ち、しおり（LAST_FETCH・LAST_FETCH_ID）から古い順に取る（1 回 50 本・最大 4 回）。
@@ -13,9 +13,9 @@
  *   5. 保存: logs/apex/<日付>/<時刻>_<ID>_<操作>.log（PC のタイムゾーン）と、目録 logs/apex/.index
  *   6. 要約のロック（.read.lock。最大 90 秒）を持って要約し（log-summarize.ts の writeSummary）、しおりを進める
  *      （--since・ロックが取れないときは進めない）
- * ロックは「PID 環境 時刻」の印のフォルダ（シェル版と同じ形。環境は node。シェル版からは別の環境に見えるので、10 分で古いとみなされる）。
+ * ロックは「PID 環境 時刻」の印のフォルダ（環境は node。別の環境からは、10 分で古いとみなされる）。
  * 古い .state（LAST_READ・LAST_READ_IDS）からの移し替えは、要約（log-summarize.ts の writeSummary）が行う。
- * sf の更新は待たない（シェル版の pull と同じ。待つのは取得役と自動の取り始め）
+ * sf の更新は待たない（待つのは取得役と自動の取り始め）
  *
  * @packageDocumentation
  */
@@ -404,7 +404,7 @@ export async function lateRecheck(ctx: Ctx): Promise<string> {
     return warn;
 }
 
-/** 別の環境（シェル版の sf-log.sh など）や別の取得役が、このプロジェクトのログを扱っているか。扱っていれば、その説明 */
+/** 別の環境や別の取得役が、このプロジェクトのログを扱っているか。扱っていれば、その説明 */
 export function otherHandler(box: Toolbox): string | null {
     const now = Math.floor(box.clock.now().getTime() / 1000);
     const recent = (at: string, sec: number) => !/^[0-9]+$/.test(at) || Number(at) > now || now - Number(at) <= sec;
@@ -419,7 +419,7 @@ export function otherHandler(box: Toolbox): string | null {
     const started = kvGet(col, "STARTED");
     if (!/^[0-9]+$/.test(started) || (Number(started) <= now && now - Number(started) >= MAX_RUN)) return null;
     if (recent(kvGet(col, "HEARTBEAT"), MIX_STALE))
-        return `取得役（${kvGet(col, "RUNTIME") || "シェル版"}）が動いています`;
+        return `取得役（${kvGet(col, "RUNTIME") || "別の環境"}）が動いています`;
     return null;
 }
 

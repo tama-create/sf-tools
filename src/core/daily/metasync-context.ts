@@ -30,7 +30,7 @@ export type MetasyncDeps = {
 /** 仕組みの動かし方（off = 動かさない・shadow = 動かすが、止めない・on = 動かして、結果で止める） */
 export type Mode = "off" | "shadow" | "on";
 
-/** 止める（シェル版の die・exit に当たる）。いちばん外で受けて、後始末のあとに、終了コードにする */
+/** 止める。いちばん外で受けて、後始末のあとに、終了コードにする */
 export class Stop extends Error {
     readonly code: number;
     constructor(code: number, message: string) {

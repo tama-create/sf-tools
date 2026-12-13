@@ -35,7 +35,7 @@ test("on/off 以外・ユーザーを読めないときは 1 で、書かない"
     assert.match(bad.err.join("\n"), /NoAuth/);
 });
 
-test("別の環境（シェル版など）が扱っていれば止める。ロックが取れなければ書かない", async () => {
+test("別の環境が扱っていれば止める。ロックが取れなければ書かない", async () => {
     const NOW = Math.floor(new Date(2026, 11, 1, 9, 5, 7).getTime() / 1000);
     const t = ok();
     t.files.set("logs/apex/.claim", `RUNTIME=gitbash\nAT=${NOW - 60}\n`);

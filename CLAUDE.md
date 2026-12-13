@@ -1,6 +1,6 @@
 # sf-tools — Claude Code 向けプロジェクトガイド
 
-> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照**（2026-12-07 に、シェル版を削除して TypeScript 版に一本化した。dev-reference と食い違うときは、コードと本書が正）。
+> **AI 向け作業ルール・実装規約・判断基準の正本。詳細リファレンスは `doc/dev-reference.md` を参照**（dev-reference と食い違うときは、コードと本書が正）。
 
 ---
 
@@ -36,7 +36,7 @@
 
 ### 1.3 mm / rr 実行手順
 
-> **gh のアカウント**: push・PR・マージは、sf-tools のオーナーの認証で自動で行う（利用者に切り替えを頼まない）。gh のアクティブなアカウントは書き換えず、コマンドごとにトークンを指定する（`GH_TOKEN="$(gh auth token --user <オーナー>)"`、push は `http.extraheader`）。e2e の実機の実行は、テスト用の gh ユーザーのトークンを使う（`doc/stage6-plan.md` 4.1）。
+> **gh のアカウント**: push・PR・マージは、sf-tools のオーナーの認証で自動で行う（利用者に切り替えを頼まない）。gh のアクティブなアカウントは書き換えず、コマンドごとにトークンを指定する（`GH_TOKEN="$(gh auth token --user <オーナー>)"`、push は `http.extraheader`）。e2e の実機の実行は、テスト用の gh ユーザーのトークンを使う（`doc/dev-guide.md` 4.6）。
 
 #### 1.3.1 mm（開発反映）
 
@@ -66,7 +66,7 @@ git checkout development && git pull origin main
 
 - e2e が赤なら PR を作らず、原因を直してから（再実行は枠を使う）
 - PR の CI が全緑（`mergeStateStatus` が `CLEAN`）なら、確認を待たずにマージし、すぐ「rr 完了」と報告する。赤・`BLOCKED` はマージしない
-- `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（2026-12-12 に、シェル版の名前から変更済み）。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
+- `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
 
 #### 1.3.3 公開（npm）
 
@@ -83,7 +83,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 - npm にログインしていないと、公開は 404 で失敗する。その場合は `npm login --auth-type=web` を、ターミナルのタブで始め、TAMAさんにブラウザでの承認を頼む
 - 公開に失敗したときは、原因を直す。npm に載っていない版の番号は、使い直せる（`npm view` で確かめてから）
 - VS Code の拡張機能の配布は、別（`.vsix`・Marketplace）
-- **`.github/workflows/publish.yml`（版のタグで公開する仕組み）は、今は使わない**。npm の Trusted Publisher の登録に、物理のセキュリティキーが要る（TAMAさんは持っていない。2026-12-12）。キーかパスキーを npm に登録できたら、`npm trust github @tama-create/sf-tools --file publish.yml --repo tama-create/sf-tools --env npm-publish`（登録のとき、`npm publish` の許可が要る）で登録して、タグで公開できる（タグを打つ = 公開のワークフローの起動。1.1）。それまでタグ `v*` は打たない（打つと、失敗するだけ）
+- **`.github/workflows/publish.yml`（版のタグで公開する仕組み）は、今は使わない**。npm の Trusted Publisher の登録に、物理のセキュリティキーが要る（TAMAさんは持っていない）。キーかパスキーを npm に登録できたら、`npm trust github @tama-create/sf-tools --file publish.yml --repo tama-create/sf-tools --env npm-publish`（登録のとき、`npm publish` の許可が要る）で登録して、タグで公開できる（タグを打つ = 公開のワークフローの起動。1.1）。それまでタグ `v*` は打たない（打つと、失敗するだけ）
 
 ### 1.4 メモリ・ドキュメント管理
 
@@ -108,8 +108,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 | `site/` | 人間向けの詳細（使い方・管理者・リファレンス） |
 | `doc/doc-style.md` | 文書の 3 階層の決まり（コードの冒頭コメント → 技術者向け → 一般向け。情報は上から下へ） |
 | `doc/ai-dev-loop.md` | force-* で開発を手伝う AI 向けの手順書 |
-| `doc/design/` | 設計書（作った時点の考え方と理由。実際の仕様の正本は `src/` の冒頭コメント。一方通行・段階の増減・AI 操作・再構築の設計など） |
-| `doc/stage6-plan.md` | TS 版への切り替えの記録と残り |
+| `doc/design/` | 設計書（作った時点の考え方と理由。実際の仕様の正本は `src/` の冒頭コメント。一方通行・段階の増減・AI 操作などの設計） |
 | `doc/final-test-plan.md` | 公開前の最終テストの計画（順序・許可が要る手順・macOS の確認） |
 
 ### 1.7 Mac と Windows を切り替えて開発する

@@ -1,4 +1,4 @@
-// src/commands/check.ts のテスト（sf-check.sh の引数の扱い）
+// src/commands/check.ts のテスト（引数の扱い）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkCommand } from "../../src/commands/check.ts";

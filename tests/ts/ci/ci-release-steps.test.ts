@@ -1,4 +1,4 @@
-// src/core/ci/ci-release-steps.ts のテスト（wf-release.yml の中のシェルと同じ動き）
+// src/core/ci/ci-release-steps.ts のテスト（wf-release.yml から呼ぶ手順）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

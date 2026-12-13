@@ -1,7 +1,6 @@
 # sf-tools 開発リファレンス
 
 > **本書の位置づけ:** `CLAUDE.md` のルールを補う「地図」と「記録」です。**仕様の正本は各ファイルの冒頭コメント**で、ここには写しません（食い違ったらコードが正）。
-> シェル版の詳しい説明は、git の履歴（コミット 8b9f24b の本書）にあります。
 
 ---
 
@@ -39,7 +38,7 @@
 | `update-cli` | `update-cli.ts` |
 | `ci <手順>`（ワークフロー専用） | `ci-*.ts`・`promote-check.ts`・`promote.ts` |
 
-`ci` の引数と終了コードは、版をまたいで変えません（古い雛形のワークフローが呼ぶため。`doc/design/rebuild-design.md` 4.7）。
+`ci` の引数と終了コードは、版をまたいで変えません（古い雛形のワークフローが呼ぶため）。
 
 ## 3. 共通の仕組み
 
@@ -153,7 +152,7 @@ node tools/docs-stamp.ts --list
 ### 9.5 ガードレール
 
 - sf-tools の `main` は Ruleset `protect-main`（削除禁止・強制プッシュ禁止・PR 必須・必須チェック）。
-- **シェル版を削除したあとの最初の rr の前に、必須チェックを `TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）` に変える**（今はシェル版のジョブ名のままで、PR が通らない）。変える前にユーザーに確認する。変えたら本項を直す。
+- 必須チェックは `TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（`test-ts.yml` の `check`）。ジョブ名を変えるときは、Ruleset も合わせる（変える前にユーザーに確認する）。
 - e2e は必須チェックにしない（動かない PR が永久に止まるため）。
 - `force-*` の Ruleset の必須チェックは**ジョブ名だけ**（`対象ファイル確認`・`デプロイ検証`・`順序チェック`）。`ワークフロー名 / ジョブ名` で登録すると PR が永久に止まる。
 
@@ -174,12 +173,12 @@ node tools/docs-stamp.ts --list
 | GitHub Actions（`windows-latest`・`macos-latest`） | 24 | `next` | 4227cea | 2026-12-07 | Windows の通しとシナリオ 10 本・macOS のクライアント側が成功 |
 | Windows・macOS・Linux（GitHub Actions の `test-ts.yml`） | 24 | — | 267ba99 | 2026-12-07 | 型・書き方・組み立て・テストが成功 |
 
-Mac の実機と、Linux をクライアントとして使うことは、TypeScript 版では未検証。
+Linux をクライアントとして使うことは、未検証。
 
 ### 9.8 文書サイト（`site/`）
 
 - 手書きの静的な HTML（ビルドなし）。ページの一覧の正本は `site/assets/site.js` の `NAV`。
 - 見出しの番号は `site.js` が付けるので、手で書かない。階層を飛ばさない。
 - `main` に `site/` の変更が入ると、`pages.yml` が公開する（`https://tama-create.github.io/sf-tools/`）。
-- `tests/ts/site.test.ts` が、目次の登録漏れ・リンク切れ・シェル版の呼び方の残り・実在しない `sft` のサブコマンドを検査する。表示の崩れは、ブラウザで開いて確かめる。
+- `tests/ts/site.test.ts` が、目次の登録漏れ・リンク切れ・古い呼び方の残り・実在しない `sft` のサブコマンドを検査する。表示の崩れは、ブラウザで開いて確かめる。
 - 文書の階層の決まりは `doc/doc-style.md`。

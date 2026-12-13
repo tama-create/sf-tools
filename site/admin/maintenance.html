@@ -151,7 +151,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
   <li>管理者向けの警告が出て、gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「付け替えますか？」（Y/N/q）と聞かれます（<code>N</code> / <code>q</code> で中止）。</li>
   <li>ログイン先を選んで、ブラウザで、新しい組織にログインします。組織の種類を確かめて、外部クライアントアプリを作り、接続をテストします。</li>
   <li>Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を、新しい組織の値に更新します。</li>
-  <li>以前の組織と新しい組織が違うときは、以前の組織に、sft が作った外部クライアントアプリ（<code>SF_TOOLS_</code> で始まる名前）が残っていることと、削除する場所（外部クライアントアプリ マネージャ）を表示します。<strong>自動では削除しません。</strong>以前の組織の ID が記録されていなかったときは、確かめるよう案内が出ます。</li>
+  <li>接続し直す前の組織と新しい組織が違うときは、前の組織に、sft が作った外部クライアントアプリ（<code>SF_TOOLS_</code> で始まる名前）が残っていることと、削除する場所（外部クライアントアプリ マネージャ）を表示します。<strong>自動では削除しません。</strong>前の組織の ID が記録されていなかったときは、確かめるよう案内が出ます。</li>
 </ol>
 <ul>
   <li>段階は、<code>main</code>（<code>prod</code> も <code>main</code> として受け付けます）・<code>staging</code>・<code>develop</code> のいずれかです。<code>staging</code> と <code>develop</code> は、<code>branches.txt</code> にその段階があるときだけ指定できます。</li>
@@ -162,7 +162,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
   <ul>
     <li>外部クライアントアプリは、接続のテストの前に、新しい組織に作ります。そのあとで止まると、新しい組織にアプリが残ります（自動では消えません）。</li>
     <li>接続のテストに失敗しても、テストを飛ばして登録する（<code>Y</code>）と答えると、登録されます。</li>
-    <li>登録は、<code>SF_CONSUMER_KEY_*</code> → <code>SF_USERNAME_*</code> → <code>SF_INSTANCE_URL_*</code> の順に 1 つずつ行います。途中で止まると、新しい組織の値と、以前の組織の値が混ざった状態になります。<strong>もう一度 <code>reconnect</code> を実行して、そろえてください。</strong></li>
+    <li>登録は、<code>SF_CONSUMER_KEY_*</code> → <code>SF_USERNAME_*</code> → <code>SF_INSTANCE_URL_*</code> の順に 1 つずつ行います。途中で止まると、新しい組織の値と、前の組織の値が混ざった状態になります。<strong>もう一度 <code>reconnect</code> を実行して、そろえてください。</strong></li>
   </ul>
 </div>
 
@@ -177,7 +177,7 @@ sft push                                   # コミットして、PR を出す</
   <li><code>upgrade</code> は、ファイルを書き換えるだけです（コミット・プッシュはしません）。環境ブランチの上では動かず、未コミットの変更があると止まります。公開されていない版には、書き換えません。</li>
   <li>版とワークフローの変更も、ふつうの変更と同じく、<code>develop</code> → <code>staging</code> → <code>main</code> の順に上げます（<a href="workflows.html#one-way">一方通行の決まり</a>）。</li>
   <li>各パソコンでは、次に <code>sft</code> を打ったときに、固定された版を入れるかを聞かれます。</li>
-  <li>プロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> にある「sf-tools の案内」の行が古い形（シェル版のころの、パソコンの中の場所を指すもの）だと、<code>upgrade</code> が警告します。AI が sf-tools の手順書を読めないためです。<code>npm ci</code> のあと、固定した版の中の <code>templates/CLAUDE.md</code>・<code>templates/AGENTS.md</code> の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください（その外に書いたプロジェクト独自の決まりは、そのままです）。<code>upgrade</code> は、これらのファイルを書き換えません。</li>
+  <li>プロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> にある「sf-tools の案内」の行が、パソコンの中の場所を指す形だと、<code>upgrade</code> が警告します。AI が sf-tools の手順書を読めないためです。<code>npm ci</code> のあと、固定した版の中の <code>templates/CLAUDE.md</code>・<code>templates/AGENTS.md</code> の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください（その外に書いたプロジェクト独自の決まりは、そのままです）。<code>upgrade</code> は、これらのファイルを書き換えません。</li>
 </ul>
 
 <h2 id="status">セットアップを診断する（<code>status</code>）</h2>
@@ -199,7 +199,7 @@ sft push                                   # コミットして、PR を出す</
   <tbody>
     <tr><td>リポジトリ</td><td>GitHub にリポジトリがあるか。段階のブランチがあるか（なければ、直し方は <code>add-tier</code>）。ワークフロー 4 本（<code>wf-metasync</code>・<code>wf-release</code>・<code>wf-sequence</code>・<code>wf-validate</code>）があるか（なければ、<a href="workflows.html#sync"><code>sft project update-workflows</code></a>）。廃止した <code>wf-propagate.yml</code> が残っていれば「！」（<code>sft project update-workflows --remove wf-propagate.yml</code> で消します。不足には数えません）</td></tr>
     <tr><td>Secrets</td><td><code>PAT_TOKEN</code>・<code>SLACK_BOT_TOKEN</code>・<code>SF_PRIVATE_KEY</code>・段階ごとの <code>SF_CONSUMER_KEY_*</code> があるか（名前だけを調べます。値は、だれにも読めません）</td></tr>
-    <tr><td>Variables</td><td><code>SLACK_CHANNEL_ID</code>・段階ごとの <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code> があるか。組織の種類の記録（<code>SF_ORG_ID_*</code>）がないときは「！」（以前のバージョンで作ったプロジェクト。<code>reconnect</code> で記録できます）</td></tr>
+    <tr><td>Variables</td><td><code>SLACK_CHANNEL_ID</code>・段階ごとの <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code> があるか。組織の種類の記録（<code>SF_ORG_ID_*</code>）がないときは「！」（<code>reconnect</code> で記録できます）</td></tr>
     <tr><td>ブランチ保護</td><td>Ruleset（<code>protect-main</code>・<code>protect-staging</code>）の<strong>必須チェックの名前</strong>が、ワークフローのジョブの名前（<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code>）と、過不足なく合っているか（<a href="troubleshooting.html#required-checks">合っていないと、PR をマージできません</a>）。Ruleset が無い（無料プランの非公開リポジトリなど）・読めないときは、「？」と表示するだけで、不足には数えません</td></tr>
     <tr><td>直近の実行（参考）</td><td><code>wf-metasync</code>・<code>wf-release</code>・<code>wf-validate</code> の、直近の 1 回の結果。成功は ✓、成功以外で終わったものは「！」、まだ実行されていない・実行中のものは「？」です（時刻は UTC）</td></tr>
   </tbody>
@@ -210,7 +210,7 @@ sft push                                   # コミットして、PR を出す</
   <li>段階ごとに、ログイン先（URL）・組織の種類・接続ユーザー・組織名・組織の ID・最後に確かめた日時を表示します。接続の情報がない段階は「（未接続）」と表示します。</li>
   <li>同じ組織が、複数の段階につながっているときは、警告が出ます（段階を進めても、同じ組織にリリースすることになり、段階で確かめる意味がなくなります）。</li>
   <li>本番の組織が、<code>main</code> 以外につながっているときは、エラーが出ます。</li>
-  <li>表示する接続先は、GitHub に保存された値です（いま実際にログインして確かめた値ではありません）。以前のバージョンで作ったプロジェクトなど、保存されていないものは、組織が「未確認」、種類が「種類を判定できません」と表示されます。</li>
+  <li>表示する接続先は、GitHub に保存された値です（いま実際にログインして確かめた値ではありません）。保存されていないものは、組織が「未確認」、種類が「種類を判定できません」と表示されます。</li>
   <li>Salesforce 側（外部クライアントアプリ・JWT 接続）は、ログインが必要なので、調べません。直近の <code>wf-metasync</code> や <code>wf-release</code> が成功していれば、接続はできています。</li>
 </ul>
 <h3 id="status-tiers">段階の切り替え</h3>

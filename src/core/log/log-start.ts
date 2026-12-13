@@ -1,8 +1,8 @@
 /**
  * sft log start・stop: 自分のユーザーのデバッグログを取り始める（TraceFlag を作る・延ばす）・止める（消す）。
- * sf-log.sh start（手動の道。phases/log/start.sh の 6 章）・stop（phases/log/stop.sh の 9 章・common.sh の do_cleanup）の移し先。
+ * sft log start（手動の道）・stop。
  * start:
- *   1. 接続先・予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID。別の環境（シェル版の取得役など）が扱っていれば止める
+ *   1. 接続先・予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID。別の環境の取得役などが扱っていれば止める
  *   2. AI への送信の注意を表示して確認（log.start。-y で省く）
  *   3. DebugLevel「sf_tools_log_<level>」を名前で探し、あれば上書き・なければ作る（2 つ以上なら止める）
  *   4. 自分のユーザーの TraceFlag: 手元の .state の TRACE_FLAG_ID で、ほかに有効な USER_DEBUG がなければ、延ばす（開始 = 今・期限 = 今から
@@ -12,7 +12,7 @@
  *   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
  *      組織のログの量を表示し、700MB を超えていれば WARNING
  * stop:
- *   取得役（シェル版）が動いていれば止める（止めない。別の環境のプロセスには触れない）。.state の TRACE_FLAG_ID の TraceFlag を消す
+ *   別の環境の取得役が動いていれば止める（止めない。別の環境のプロセスには触れない）。.state の TRACE_FLAG_ID の TraceFlag を消す
  *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.owners と .claim（自分の環境のもの）を消す。
  *   DebugLevel・手元のログは消さない
  * 自動の取り始め（sft の起動から）は log-session.ts が、ここの ensureTraceFlag（auto）・recordStart を使う
@@ -74,7 +74,7 @@ export async function sf(box: Toolbox, args: string[]): Promise<{ ok: boolean; j
 
 /** sf の失敗の応答から、エラーの名前を取り出す（なければ「不明」） */
 export const errName = (j: SfJson): string => (typeof j.name === "string" && j.name !== "" ? j.name : "不明");
-/** 消そうとしたものが、すでにない（sf-log.sh の sf_err_is_gone と同じ） */
+/** 消そうとしたものが、すでにない */
 export const isGone = (name: string): boolean => /NOT_FOUND|ENTITY_IS_DELETED|INVALID_CROSS_REFERENCE_KEY/.test(name);
 
 async function confirm(ask: Ask, name: string, question: string): Promise<void> {

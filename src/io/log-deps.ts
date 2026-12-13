@@ -15,7 +15,7 @@ import type { Toolbox } from "../core/shared/toolbox.ts";
 import { removeTree } from "./temp-dir.ts";
 import { upgradeRunning } from "./update-cli-deps.ts";
 
-/** 別の環境のロックは、10 分で古いとみなす（シェル版の FOREIGN_LOCK_AGE と同じ） */
+/** 別の環境のロックは、10 分で古いとみなす */
 const FOREIGN_LOCK_AGE = 600;
 
 /** 要約が使う部品の本物（lib/apexlog.js の場所。環境変数 SF_APEXLOG_JS で差し替えられる） */
@@ -42,7 +42,7 @@ export function lockIsStale(line: string, nowSec: number, alive: (pid: number) =
     return Number(at) <= nowSec && nowSec - Number(at) > FOREIGN_LOCK_AGE;
 }
 
-/** 印のフォルダのロック（シェル版の lock_take・lock_drop と同じ形） */
+/** 印のフォルダのロック */
 export function folderLock(): LogPullDeps["lock"] {
     return {
         take: async (dir, tries) => {

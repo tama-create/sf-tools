@@ -1,5 +1,5 @@
 /**
- * 本物の道具の箱（doc/design/rebuild-design.md 7.2）
+ * 本物の道具の箱（doc/design/architecture.md 7.2）
  *
  * @packageDocumentation
  */

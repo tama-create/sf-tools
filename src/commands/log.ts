@@ -1,7 +1,7 @@
 /**
  * sft log: AI の開発サイクル用のデバッグログ（doc/design/sf-log-design.md）。いまは pull（組織から取って要約）・summarize（手元の目録からの要約）・
  * status（読み取りのみ）・auto on|off（このプロジェクトの答え）・start・stop（手動）。取得役（ランチャーの裏）と自動の取り始めは、
- * sft の起動（src/core/log/log-session.ts）が動かす（doc/design/rebuild-coverage.md）
+ * sft の起動（src/core/log/log-session.ts）が動かす
  *
  * @packageDocumentation
  */

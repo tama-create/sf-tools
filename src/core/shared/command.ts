@@ -1,5 +1,5 @@
 /**
- * サブコマンドの定義の形と、--help の文を作る関数（doc/design/rebuild-design.md 3.1・3.3）。
+ * サブコマンドの定義の形と、--help の文を作る関数（doc/design/architecture.md 3.1・3.3）。
  * 定義は 1 つの表にまとめ、--help・ランチャーのメニュー・文書のコマンド一覧を、そこから作る。
  * core は Node 専用の機能を使わない（3.4）
  *
@@ -35,7 +35,7 @@ export type Command = {
     exitCodes: readonly ExitCodeNote[];
     /**
      * 読み取りだけ（組織・Git・ファイルを何も変えず、確認も取らない）か。
-     * true のものだけが、VS Code の拡張機能が「開いたとき・表示の更新」で呼んでよい（設計: doc/design/rebuild-design.md 6.5）
+     * true のものだけが、VS Code の拡張機能が「開いたとき・表示の更新」で呼んでよい（設計: doc/design/architecture.md 6.5）
      */
     readOnly?: boolean;
     /** AI 操作で答える、確認の質問の名前 */

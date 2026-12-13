@@ -1,5 +1,5 @@
 // tests/e2e/scenario-core.ts - e2e のシナリオ方式（実環境の L2）の土台: 元に戻す仕組み・状態の記録と比較・シナリオに渡すもの
-// tests/e2e/scenario.sh の _scn_restore・_scn_state・_chk の移し先（段階 6 の C。doc/stage6-plan.md）。外との出入りは、ctx（RunCtx）を通す。
+// 外との出入りは、ctx（RunCtx）を通す。
 //
 // 守るもの:
 //   ・書き込んだものは、終了時（中断・異常終了を含む）に、必ず元に戻す。戻す処理は、書き込む前に登録する（途中で止まっても、戻せるように）

@@ -162,5 +162,5 @@ TypeScript の標準の書式（**TSDoc**。Javadoc に相当する）に従う�
 | 文書サイトの形式・リンク・NAV・`sft <名前>` の実在 | `tests/ts/site.test.ts`（見出しの番号は `site/assets/site.js` が自動で付けるため、手で書かない） |
 | 元の冒頭コメントが変わったのに、対応する文書が見直されていないか | `node tools/docs-stamp.ts --check`（`tests/ts/docs-stamp.test.ts` が、実際の文書の印も確かめる）。`doc/doc-stamps.txt` に、「文書 ↔ 基になるコード」と、見直した時点の冒頭コメントのチェックサムを記録し、変わると失敗する（検出だけ。文書は自動で書き換えない）。`src/commands/` のコマンドが、どの文書の基にもなっていなくても失敗する |
 | API リファレンスが作れるか | `npm run docs:api`（TypeDoc。`typedoc/out/` に出る。git には入れない。TypeDoc は TypeScript 7 に未対応のため、`typedoc/` に、TypeScript 6 とあわせて分けてある） |
-| Markdown の見出しの番号・文書に書いた事実（コマンド名・オプション名）がコードにあるか | **今は自動の確認がない**（シェル版の `test_docs.sh`・`test_docs_facts.sh` は削除済み）。事実の確認は、生成の仕組み（`doc/design/docs-generation-design.md` 7 章）で置き換える予定 |
+| Markdown の見出しの番号・文書に書いた事実（コマンド名・オプション名）がコードにあるか | **自動の確認はない**（事実の確認は、生成の仕組み `doc/design/docs-generation-design.md` 7 章を使う） |
 | 分かりやすさ | 人が読んで確かめる。必要に応じて、別の AI にレビューを依頼する |

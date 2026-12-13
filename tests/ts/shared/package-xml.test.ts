@@ -1,4 +1,4 @@
-// src/core/shared/package-xml.ts のテスト（シェル版の test_common.sh の merge_package_xml・manifest_overlap などと同じ期待値）
+// src/core/shared/package-xml.ts のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -33,7 +33,7 @@ test("統合: メンバーがなければ空のマニフェスト・version が�
     assert.equal(out, `${empty.replace("</Package>", "    <version>64.0</version>\n</Package>")}`);
 });
 
-test("統合: 日本語の名前は、UTF-8 のバイト順（シェル版の LC_ALL=C と同じ）", () => {
+test("統合: 日本語の名前は、UTF-8 のバイト順", () => {
     // UTF-16 順では U+FF21（全角 A。EF BC A1）が U+1F600（絵文字。F0…）より後ろだが、バイト順では前
     const merged = mergePackageXml([xml({ T: ["\u{1F600}", "Ａ", "a"] })]);
     assert.deepEqual(

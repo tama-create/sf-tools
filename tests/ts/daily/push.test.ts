@@ -1,4 +1,4 @@
-// src/core/daily/push.ts のテスト（sf-push.sh と同じ動き）
+// src/core/daily/push.ts のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanCommitMessage, runPush } from "../../../src/core/daily/push.ts";

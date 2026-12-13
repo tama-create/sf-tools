@@ -1,4 +1,4 @@
-// src/core/shared/branches.ts・identity.ts のテスト（シェル版の test_common.sh・test_project-identity.sh の、同じ期待値）
+// src/core/shared/branches.ts・identity.ts のテスト
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

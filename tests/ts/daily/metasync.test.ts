@@ -1,4 +1,4 @@
-// src/core/daily/metasync.ts のテスト（bin/sf-metasync.sh と同じ動き。Node の部品 lib/metasync.js は、偽の応答で置き換える）
+// src/core/daily/metasync.ts のテスト（Node の部品 lib/metasync.js は、偽の応答で置き換える）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findUsernameByOrgId, type MetasyncDeps, runMetasync } from "../../../src/core/daily/metasync.ts";

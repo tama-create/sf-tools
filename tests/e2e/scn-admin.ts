@@ -1,5 +1,4 @@
 // tests/e2e/scn-admin.ts - e2e のシナリオ（管理者用のクローンで、sft project の管理コマンドを動かすもの）: update-secret・sync-wf
-// tests/e2e/scenario.sh の scn_update_secret・scn_sync_wf の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 書き込むものは、書き込む前に、元に戻す処理を登録する（scenario-core.ts の Restorer）。
 import { join } from "node:path";
 import { nativePath } from "./guards.ts";

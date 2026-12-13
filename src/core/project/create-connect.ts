@@ -1,5 +1,5 @@
 /**
- * sft project create の Phase 6〜10（phases/init/06〜10 の移し先）。
+ * sft project create の Phase 6〜10。
  *   6. GitHub の Token: Classic の PAT（repo・workflow）を作るページを開き、貼り付けてもらって確かめる（ログイン名・X-OAuth-Scopes・
  *      リポジトリの管理者）。3 回まで。Secret PAT_TOKEN に標準入力で登録し、Phase 8 の push のため、状態ファイルに PAT_TOKEN_VALUE を追記する
  *   7. Slack: App の作り方を出してページを開く → Bot Token（xoxb-。* で表示）→ Secret SLACK_BOT_TOKEN。チャンネル ID（C… / G…）→

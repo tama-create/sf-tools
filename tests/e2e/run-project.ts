@@ -1,6 +1,5 @@
 // tests/e2e/run-project.ts - e2e の通し検証の第 1 段: プロジェクトの作成（sft project create）と、できたものの確認
-// tests/e2e/run.sh の _set_project・_fresh_start・「確認」の前半（Secret・Variable・ブランチ・ワークフロー・管理者用フォルダ・Token の漏れ）の移し先
-// （段階 6 の C。doc/stage6-plan.md）。外との出入りは、RunCtx で受け取る（テストで偽物にするため）。
+// 外との出入りは、RunCtx で受け取る（テストで偽物にするため）。
 //
 // 質問への答えは、標準入力に流す（run-input.ts）。ブラウザは開かない（差し替え: shims.ts）。
 

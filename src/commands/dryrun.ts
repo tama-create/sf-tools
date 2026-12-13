@@ -1,5 +1,5 @@
 /**
- * sft dryrun: 組織への検証（dry-run）を動かす（シェル版の sf-dryrun.sh の移し先。release に、引数をそのまま渡す。release の既定が検証モード）
+ * sft dryrun: 組織への検証（dry-run）を動かす（release に、引数をそのまま渡す。release の既定が検証モード）
  *
  * @packageDocumentation
  */

@@ -1,8 +1,8 @@
 /**
  * 取得役: ランチャーが開いているあいだ、同じプロセスの中で、デバッグログを組織から取り続ける（設計 6.3。別のプロセスを起こさない）。
- * sf-log.sh collect（phases/log/collect.sh の 9c 章）の移し先。
+ * ログの取得役（sft log collect）。
  *   1. 印（logs/apex/.collector: PID・STARTED・ORG・RUNTIME=node・HEARTBEAT）と名乗り（.claim）を、手元の状態のロックの中で書く。
- *      別の環境（シェル版）が扱っていれば・同じ組織の node の取得役が生きていれば、動かない
+ *      別の環境が扱っていれば・同じ組織の node の取得役が生きていれば、動かない
  *   2. 5 秒ごとに目を覚まし、次を繰り返す（collectorStep）:
  *      a. 生きている合図（30 秒ごとに HEARTBEAT・.claim の AT）
  *      b. 止まる: 停止の依頼（requests/stop）・印の入れ替わり（PID が自分でない）・12 時間
@@ -13,7 +13,7 @@
  *         残りが 60 分未満なら、今から 2 時間に延ばす
  *      e. 5 分より古い依頼・応答（AT で判断）を消す
  *   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（TraceFlag は消さない。消すのは、ランチャーの終わり（leave））
- * sf の更新（sft update-cli・sf-update-cli.sh）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない。シェル版と同じ）。
+ * sf の更新（sft update-cli）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない）。
  * 持ち主の一覧（.owners）の見張りはしない（sft と同じプロセスの中で動き、sft が終われば一緒に終わる。持ち主の出入りは log-session.ts）
  *
  * @packageDocumentation
@@ -39,7 +39,7 @@ import { parseTraceFlags } from "./log-status.ts";
 export type CollectorDeps = LogPullDeps & {
     pid: number;
     pidAlive: (pid: number) => boolean;
-    /** sf の更新（sft update-cli・sf-update-cli.sh。~/.sf-tools-upgrade.lock の PID が生きている）が動いているか。省くと、動いていないとみなす */
+    /** sf の更新（sft update-cli。~/.sf-tools-upgrade.lock の PID が生きている）が動いているか。省くと、動いていないとみなす */
     upgradeRunning?: () => boolean;
 };
 
@@ -109,7 +109,7 @@ export async function claimCollector(box: Toolbox, deps: CollectorDeps): Promise
                 if (/^[0-9]+$/.test(pid) && Number(pid) !== deps.pid && deps.pidAlive(Number(pid)))
                     return `取得役が、すでに動いています（PID ${pid}・組織 ${kvGet(col, "ORG")}）`;
             } else if (!/^[0-9]+$/.test(hb) || started - Number(hb) <= MIX_STALE) {
-                return `取得役（${rt || "シェル版"}）が動いています`;
+                return `取得役（${rt || "別の環境"}）が動いています`;
             }
         }
         box.files.makeDir(REQ_DIR);

@@ -1,5 +1,4 @@
 // tests/e2e/session.ts - e2e の、sf の「ログインの状態」に触れる部品（認証 URL の取得・sf のエイリアスの保存と復元・管理用ログイン）。
-// tests/e2e/lib.sh の e2e_get_sfdx_auth_url / e2e_alias_dump・snapshot・restore / e2e_sf_admin_login の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 外のコマンドは、呼び出し側が渡す Runner（src/core/shared/toolbox.ts）だけを通す。ファイルの出入りも ctx を通す（テストで偽物にするため）。
 //
 // 守るもの:

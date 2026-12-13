@@ -1,5 +1,4 @@
 // tests/e2e/run-tier.ts - e2e の通し検証の第 3 段: --add-tier（管理者用のクローン = admin ブランチから、staging を追加する）の確認
-// tests/e2e/run.sh の _add_tier_check・_main_branches_has の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 新しく作った 1 層のリポジトリに、staging の段階を足す。確認すること: 実行できる（組織への接続・Secret / Variable・ブランチ・PR）、
 // 終わったあとも admin ブランチにいる（main に居座らない）、main へ直接 push していない。そのあと、管理者と同じく PR をマージし、
 // staging が段階として有効になる（main の branches.txt に入る。staging のブランチは、そのマージで変わらない = 伝播しない）ことを確かめる

@@ -1,5 +1,4 @@
 // tests/e2e/remote.ts - e2e が GitHub・Salesforce に触れる部品（テスト用のリポジトリ・外部クライアントアプリ・Apex の一覧と削除）。
-// tests/e2e/lib.sh の e2e_list_target_* / e2e_delete_* の移し先（段階 6 の C。doc/stage6-plan.md）。
 // 外のコマンドは、呼び出し側が渡す Runner（src/core/shared/toolbox.ts）だけを通す。削除は、guards.ts の名前の形式を必ず通り、
 // 実行前のガード（guardOk）を通っていないと動かない。**この安全ガードを緩めないこと**（CLAUDE.md 3.1）。
 //

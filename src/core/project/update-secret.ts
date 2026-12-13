@@ -1,5 +1,5 @@
 /**
- * sft project update-secret: GitHub Actions の JWT 認証に使う Secrets・Variables を、対話で更新する（管理者向け。bin/sf-update-secret.sh の移し先）。
+ * sft project update-secret: GitHub Actions の JWT 認証に使う Secrets・Variables を、対話で更新する（管理者向け）。
  *   1. 管理者向けの警告と確認（Actions の上では省く）・origin からリポジトリ・gh の認証ユーザーがオーナー（または組織の管理者）か・sf の確認
  *   2. メニュー: 1) 秘密鍵 2) コンシューマーキー 3) ユーザー名 4) すべて
  *   3. 2〜4 は、一時的なホームの中で JWT の接続テストをし（ユーザーの sf の認証・エイリアスは変わらない）、組織の種類を確かめてから登録する。
@@ -349,7 +349,7 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
     return 0;
 }
 
-/** folderName: 今いるフォルダの名前（force-* でなければ止める。別のリポジトリに Secrets を書かないため。シェル版は common.sh が確かめていた） */
+/** folderName: 今いるフォルダの名前（force-* でなければ止める。別のリポジトリに Secrets を書かないため） */
 export async function runUpdateSecret(
     args: readonly string[],
     box: Toolbox,

@@ -1,4 +1,4 @@
-// src/core/daily/pr.ts のテスト（sf-pr.sh と同じ動き。判断は promote-check --plan の結果を、偽物の gh・git で作る）
+// src/core/daily/pr.ts のテスト（判断は promote-check --plan の結果を、偽物の gh・git で作る）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { normalizeOriginUrl, repoSlug, runPr } from "../../../src/core/daily/pr.ts";

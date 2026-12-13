@@ -40,7 +40,7 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
                         return "quit";
                     }
                     if (r.kind !== "secret") return "quit";
-                    if (/^[qQ]$/.test(r.value)) return "quit"; // 「q で中断」（シェル版の read_secret と同じ）
+                    if (/^[qQ]$/.test(r.value)) return "quit"; // 「q で中断」
                     return r.value;
                 }
             },
@@ -59,7 +59,7 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
         pidAlive,
         interactive: process.stdin.isTTY === true,
         version: readVersion(),
-        // フォルダは 0700（検索の権限が要る）、ファイルは 0600。効かない場所でも止めない（シェル版の chmod ... || true と同じ）
+        // フォルダは 0700（検索の権限が要る）、ファイルは 0600。効かない場所でも止めない
         restrict: (path) => {
             if (process.platform === "win32") return;
             try {

@@ -124,7 +124,7 @@
 <h3 id="order">マージの順序（一方通行）</h3>
 <p>開発したものは、<code>branches.txt</code> の逆順（下位 → 上位）に、<strong>同じコミットのまま</strong>上げます。3 階層なら <code>develop → staging → main</code> の順です。<code>staging</code> で問題が出たら、<code>staging</code> では直さず、開発の環境で直して、<code>develop</code> から出し直します。これは、おすすめではなく、<strong>仕組みで強制する決まり</strong>です（2026-11-26 から。設計: <code>doc/design/one-way-promotion-design.md</code>）。</p>
 <ul>
-  <li><strong>開発者が <code>sft pr</code> を使う限り、順序は守られます</strong>（<a href="../reference/commands-dev.html#sf-pr">sf-pr の説明</a>）。<code>sft pr</code> は、今のコミットがどの段階まで出たかを確かめて、次の出し先を案内します。</li>
+  <li><strong>開発者が <code>sft pr</code> を使う限り、順序は守られます</strong>（<a href="../reference/commands-dev.html#sf-pr">sft pr の説明</a>）。<code>sft pr</code> は、今のコミットがどの段階まで出たかを確かめて、次の出し先を案内します。</li>
   <li>リリースが成功すると、<code>wf-release</code> が、PR の先端のコミットに「リリースの印」（commit status <code>sf-tools/released-&lt;段階&gt;</code>）を付けます。</li>
   <li>前の段階の印がないコミットを、次の段階へ出すと、<code>wf-sequence</code> の必須チェック「順序チェック」が<strong>失敗します</strong>（R1。PR へのコメントと Slack の通知も行います）。前の段階に出したあとで変更したコミットも、同じです。</li>
   <li>同じブランチから、前に同じ段階へ出した部品を、ターゲットファイルから外すと、<code>wf-validate</code> の「デプロイ検証」が失敗します（R2。上の段階へ、前の部品が届かなくなるため）。</li>
@@ -134,7 +134,7 @@
 <p>実際にマージを止めるのは、ブランチ保護（GitHub の Ruleset。<code>main</code> と <code>staging</code> に設定）の<strong>必須チェック</strong>です。「これが成功しないと、PR をマージできない」チェックのことで、<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> の 3 つを登録します。無料プランの非公開リポジトリなどで、ブランチ保護を設定できなかったとき・リポジトリの管理者がブランチ保護を越えたときは、マージは止まりません。<strong>そのときも、マージのあとの <code>wf-release</code> が、同じ決まりを確かめ直し、破っていれば組織へ出しません</strong>（最後の守り。Slack に「リリースを止めました」）。</p>
 <div class="box">
   <div class="title">下りの伝播はしません</div>
-  <p><code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ、サーバーで自動で伝えることは、しません（以前の <code>wf-propagate</code> と、同期の伝播は、2026-11-26 にやめました）。<code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が、push のたびに、開発のブランチへ取り込みます。環境のブランチは、PR で上がってくる開発のブランチだけで更新され、<code>main</code> とずれてかまいません。</p>
+  <p><code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ、サーバーで自動で伝えることは、しません（<code>wf-propagate</code> も、同期の伝播も、ありません）。<code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が、push のたびに、開発のブランチへ取り込みます。環境のブランチは、PR で上がってくる開発のブランチだけで更新され、<code>main</code> とずれてかまいません。</p>
 </div>
 
 <h3 id="prepush">手元での、プッシュの前のチェック</h3>
@@ -216,7 +216,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
 <ul>
   <li>マージ元が環境ブランチ → <strong>エラーでブロック</strong>（PR へのコメントと、Slack の通知も行う）</li>
   <li>順序外（PR の先端のコミットに、前の段階のリリースの印がない）→ <strong>エラーでブロック</strong>。PR に「⛔ 一方通行の決まりにより、この PR はマージできません」のコメント（同じ PR では、既存のコメントを更新）と、Slack の通知</li>
-  <li>順序が正しい → 正常に終了（以前の ⛔ のコメントがあれば「✅ 問題ありません」に更新）</li>
+  <li>順序が正しい → 正常に終了（⛔ のコメントが残っていれば「✅ 問題ありません」に更新）</li>
   <li><code>branches.txt</code> が見つからない・並びが正しくない → <strong>エラーでブロック</strong>（判断できないときは止める。R0）</li>
 </ul>
 
@@ -252,9 +252,9 @@ templates/.github/workflows/  ─ create →       .github/workflows/
   <thead><tr><th>判断</th><th>理由</th></tr></thead>
   <tbody>
     <tr><td>本番の同期を、PR なしの直接 push にした</td><td>数時間おき（平日の日本時間 9・12・15・18 時）の同期に、承認は要らないため。ボットのコミットで、手動のコミットと区別できる。管理者の負担を減らす。ブランチ保護（必須チェック）は、<code>PAT_TOKEN</code> で越える（Token の持ち主が、リポジトリの管理者のとき）</td></tr>
-    <tr><td>下りの伝播（<code>main</code> → staging・develop）をしない（2026-11-26 に廃止）</td><td>サーバーで全員のブランチへ一斉にマージすると、作業中の手元と食い違い、コンフリクトを解けないため。<code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が取り込む。組織と中身の一致は、上りの PR の一方通行の決まりで守る</td></tr>
+    <tr><td>下りの伝播（<code>main</code> → staging・develop）をしない</td><td>サーバーで全員のブランチへ一斉にマージすると、作業中の手元と食い違い、コンフリクトを解けないため。<code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が取り込む。組織と中身の一致は、上りの PR の一方通行の決まりで守る</td></tr>
     <tr><td>手元から、共有の環境（予約名の組織・本番の組織）へは、dry-run も含めて実行させない</td><td>共有の環境への反映は、GitHub にコミットし、PR のレビューを通して、ワークフローだけで行うため。名前を付け替えた本番の組織も、組織の種類の確認で止める（誤操作の防止。共有の環境の接続の情報は GitHub にあり、手元にはない）</td></tr>
-    <tr><td>一方通行の決まりを、仕組みで強制する（警告だけをやめた。Hotfix の例外も、手動のリリースもなくした。2026-11-26）</td><td>前の段階を飛ばしたリリースで、本番だけが失敗した事故があったため（前の段階に出していないコミットは、どこでも検証されていない）。ブランチ保護が効かない組織でも、<code>wf-release</code> が組織を守る</td></tr>
+    <tr><td>一方通行の決まりを、仕組みで強制する（警告だけにしない。Hotfix の例外も、手動のリリースもない）</td><td>前の段階を飛ばしたリリースで、本番だけが失敗した事故があったため（前の段階に出していないコミットは、どこでも検証されていない）。ブランチ保護が効かない組織でも、<code>wf-release</code> が組織を守る</td></tr>
     <tr><td>環境ブランチどうしの直接マージは、ブロックする</td><td>意図しない変更の混入を防ぐ。作業用のブランチ経由を強制して、各環境のデプロイ内容を追えるようにする</td></tr>
     <tr><td>ターゲットファイル（<code>deploy-target.txt</code> と <code>remove-target.txt</code>）が両方とも空なら、正常に終わる</td><td>CI で、リリースの定義だけ、先に準備する運用を許すため</td></tr>
     <tr><td>自己完結のワークフローと、雛形の一元管理</td><td>ワークフローの定義が、sf-tools の定義を呼び出さずに、各プロジェクトの中だけで動くようにするため。処理の中身は固定した版の <code>sft</code> で、管理者が版を上げたときに変わる。ワークフローの定義の変更は、<code>sft project update-workflows</code> で、管理者が反映する</td></tr>

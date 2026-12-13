@@ -1,5 +1,5 @@
 /**
- * sft project verify: 実際のリポジトリと組織で、リリース・削除が動くことを検証する（管理者向け）。phases/init/verify.sh の移し先。
+ * sft project verify: 実際のリポジトリと組織で、リリース・削除が動くことを検証する（管理者向け）。
  * 既定は、誰も使わない Hello World の Apex（SfToolsE2eHello / SfToolsE2eHelloTest）を、各段階にリリースして、削除する。
  * オプション:
  *   --plan（診断と実行内容の表示だけ）・--no-metasync（環境の確認の wf-metasync を省く）・--cleanup（削除だけ。# \@ignore-missing を付ける）
@@ -12,7 +12,7 @@
  *      段階はリモートのブランチから（main は必須。staging があれば staging、develop と staging の両方があれば develop も。develop → staging → main）
  *   1. 診断（diag.ts の runDiag。不足があれば止める）。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める
  *   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
- *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。SF_VERIFY_CONFIRMED=1 なら省く（sf-project から呼ばれたとき）
+ *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。SF_VERIFY_CONFIRMED=1 なら省く（sft project create から呼ばれたとき）
  *   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
  *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sf-tools の取得のステップも。--no-metasync で省く）。NG があれば止める
  *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
@@ -240,14 +240,14 @@ async function makeDeleteBranch(r: Run, branch: string, stage: "stage1" | "stage
         ))
     )
         return false;
-    // --cleanup: どこまで消えているか分からないため、存在しない削除対象をエラーにしない（sf-release が解釈する）
+    // --cleanup: どこまで消えているか分からないため、存在しない削除対象をエラーにしない（sft release が解釈する）
     const target = `${r.cleanup ? "# @ignore-missing\n" : ""}${r.set.removeTarget(stage)}`;
     return r.g.filePut(branch, `sf-tools/release/${branch}/remove-target.txt`, target, "verify: 削除対象");
 }
 
 function logsClean(r: Run): boolean {
     const home = r.box.env("HOME") || r.box.env("USERPROFILE") || "";
-    // シェル版の記録（~/sf-tools/logs）と、sft の記録（この force-* の sf-tools/logs。project-*.log もここに入る）の両方を見る
+    // ~/sf-tools/logs と、この force-* の sf-tools/logs（project-*.log もここに入る）の両方を見る
     const dirs = [`${home}/sf-tools/logs`, "sf-tools/logs"];
     let found = false;
     for (const dir of dirs) {
@@ -540,7 +540,7 @@ async function showPlan(r: Run, f: Flags, t: Target): Promise<boolean> {
     return needProd;
 }
 
-/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sf-project から呼ばれたとき（SF_VERIFY_CONFIRMED=1）は、二重に聞かない） */
+/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sft project create から呼ばれたとき（SF_VERIFY_CONFIRMED=1）は、二重に聞かない） */
 async function confirmStart(r: Run, f: Flags, repo: string, needProd: boolean, ask: Ask): Promise<void> {
     if (r.box.env("SF_VERIFY_CONFIRMED") === "1") return;
     const out = (l: string) => err(r, l);

@@ -1,6 +1,5 @@
 /**
- * sft ci promote-check: 一方通行のリリース（develop → staging → main）の確認。シェル版の bin/sf-promote-check.sh の移し先
- * （doc/design/rebuild-design.md 11.2 の段階 2。規則の正本は doc/design/one-way-promotion-design.md 3.2）。読み取りのみ（組織・GitHub を変えない）。
+ * sft ci promote-check: 一方通行のリリース（develop → staging → main）の確認（規則の正本は doc/design/one-way-promotion-design.md 2.2）。読み取りのみ（組織・GitHub を変えない）。
  * 判定は promote.ts。ここは、gh・git から事実を集めて、判定に渡す（外との出入りは、道具の箱だけを通す: 7.2）。
  * 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json] [--quick]
  * --quick: 表示用。R2（積み重ね。マージ済みの PR ごとに gh・git を呼ぶため遅い）を省く。直近 60 秒以内に取得していれば、git fetch も省く（sf-tools/logs/last-fetch.txt）。次の段階・PR の有無・対象が空かだけを求める
@@ -9,7 +8,7 @@
  *   印の確認と部品の作成は、数を絞って同時に動かし、[members] の行は sf を使わずに読む（manifest-build.ts の buildTargetPairs）。判定の中身は変えない
  * --tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印（R1）を求める（R2 は、対象が空のため見ない）。
  *   マージ後の「印だけ付ける」ジョブ用: マージ後は PR の先端が出し先の祖先になり、差分で変更を読めないため、呼ぶ側が API で確かめた結果として受け取る。確認は増える側にだけ働く
- * 終了コード: 0 = すべて満たす（またはスキップ）／ 1 = 破った／ 2 = 判断できない（R0）。--json の形は、シェル版と同じ（凍結: 4.7）
+ * 終了コード: 0 = すべて満たす（またはスキップ）／ 1 = 破った／ 2 = 判断できない（R0）。--json の形は変えない（凍結: 4.7）
  *
  * @packageDocumentation
  */
@@ -39,7 +38,7 @@ export type PromoteDeps = {
     removeDir: (path: string) => void;
     /**
      * 作業ツリー dir で、ブランチ branch のリリースのフォルダから、宣言した部品（種類:メンバー。* を含む）を作る。
-     * 作れない・空なら null（lib/manifest.sh の manifest_build と pairsAll）
+     * 作れない・空なら null（pairsAll）
      */
     buildPairs: (dir: string, branch: string, cacheKey?: string) => Promise<string[] | null>;
     /**

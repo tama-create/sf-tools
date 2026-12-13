@@ -1,7 +1,7 @@
 /**
- * sft log auto on|off: sf-start のときにデバッグログを自動で取るか（このプロジェクトの答え）を変える。
- * sf-log.sh auto（phases/log/status.sh 10 章の cmd_auto）の移し先。logs/apex/.consent だけを書く（組織には書き込まない）。
- * 別の環境（シェル版の sf-log.sh など）が、このプロジェクトのログを扱っていれば止める（5.6。シェル版と同じ）。.consent は、手元の状態のロックの中で書く
+ * sft log auto on|off: sft（引数なし）の起動のときにデバッグログを自動で取るか（このプロジェクトの答え）を変える。
+ * sft log auto: logs/apex/.consent だけを書く（組織には書き込まない）。
+ * 別の環境が、このプロジェクトのログを扱っていれば止める（5.6）。.consent は、手元の状態のロックの中で書く
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@ import type { Toolbox } from "../shared/toolbox.ts";
 import { type LogPullDeps, read, stateSet } from "./log-pull.ts";
 import { otherRuntime, readOrgUser, runtimeLabel } from "./log-status.ts";
 
-/** AI への送信の注意の文面の版（bin/sf-log.sh の CONSENT_VERSION と同じにする。変えたら、両方を上げる） */
+/** AI への送信の注意の文面の版（変えたら、版を上げる） */
 export const CONSENT_VERSION = "1";
 const CONSENT_F = "logs/apex/.consent";
 

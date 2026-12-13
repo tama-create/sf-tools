@@ -1,5 +1,4 @@
 // tests/e2e/ci-fixture.ts - GitHub Actions 上で、e2e の鍵一式（~/.sf-tools-e2e/fixture.env）を、環境変数から作る
-// tests/e2e/ci-fixture.sh の移し先（段階 6 の C。doc/stage6-plan.md）。
 // .github/workflows/e2e.yml が、Secrets / Variables を環境変数に渡して、これを実行する。
 // 必須の値が 1 つでも空なら、値は出さずに、変数名だけを表示して終了する（Secret の登録漏れを、すぐ分かるようにする）。
 // GitHub Actions 上だけで動く（手元の鍵一式は、bootstrap.ts が作る。上書きしないため）。

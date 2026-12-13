@@ -1,5 +1,5 @@
 // tests/e2e/cleanup-cli.ts - e2e テストで作ったテスト用のものを削除する（GitHub / Salesforce / ローカル）
-// tests/e2e/cleanup.sh の移し先（段階 6 の C。doc/stage6-plan.md）。部品は cleanup.ts（一括の掃除）・context.ts（実行の土台）。
+// 部品は cleanup.ts（一括の掃除）・context.ts（実行の土台）。
 // 既定では、削除対象の一覧を表示するだけで、何も削除しない。--yes を付けたときだけ削除する。
 //
 // 【削除の対象】（名前の形式とオーナーが一致するものだけ。他のものは絶対に消えない）

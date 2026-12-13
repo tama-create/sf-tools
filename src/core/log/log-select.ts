@@ -1,5 +1,5 @@
 /**
- * sft log: 手元の目録（logs/apex/.index）から、要約に入れるログを選ぶ部分（phases/log/pull.sh の 8 章の「選び方」・phases/log/fetch.sh の index_* の移し先）。
+ * sft log: 手元の目録（logs/apex/.index）から、要約に入れるログを選ぶ部分。
  * 外との出入りはしない（純粋な関数だけ）。目録は 1 行 1 ログのタブ区切りで、2 列目が ID、3 列目が開始時刻（UTC）
  *
  * @packageDocumentation
@@ -100,7 +100,7 @@ const OLD_ISO_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/;
 
 /**
  * 古い .state（LAST_READ = 最後に読んだログの開始時刻・LAST_READ_IDS = その秒に読んだ ID の並び）を、新しいしおり（目録の行）に移す
- * （シェル版の phases/log/pull.sh の 9.2 と同じ）。開始が LAST_READ より前の行と、同じ秒で LAST_READ_IDS にある行を「見た」とし、
+ * 開始が LAST_READ より前の行と、同じ秒で LAST_READ_IDS にある行を「見た」とし、
  * 最初の見ていない行の手前までを読んだとする。LAST_READ の形が違えば null
  */
 export function migrateOldMark(

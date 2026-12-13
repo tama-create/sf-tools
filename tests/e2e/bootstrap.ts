@@ -1,5 +1,5 @@
 // tests/e2e/bootstrap.ts - e2e テストの鍵一式（~/.sf-tools-e2e/fixture.env）を作る（最初の 1 回だけ）
-// tests/e2e/bootstrap.sh の移し先（段階 6 の C。doc/stage6-plan.md）。部品は session.ts（認証 URL の取得）・context.ts（鍵一式の読み込み・ガード）。
+// 部品は session.ts（認証 URL の取得）・context.ts（鍵一式の読み込み・ガード）。
 // e2e テストが使う Token などを、対話で入力して、リポジトリの外のファイルに保存する。
 // Token の作成そのものは自動化できないため、ここで 1 回だけ、手動で用意したものを入力する。
 //

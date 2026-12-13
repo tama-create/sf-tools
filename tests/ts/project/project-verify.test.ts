@@ -205,7 +205,7 @@ test("--plan は表示だけ。--cleanup は削除だけ（# @ignore-missing）�
     assert.match(s.err.join("\n"), /同名のファイルが、すでにあります（main:/);
 });
 
-test("止める: 環境の NG・マージの失敗（残った段階の案内）・中断・オーナー違い・Actions・未移植のオプション", async () => {
+test("止める: 環境の NG・マージの失敗（残った段階の案内）・中断・オーナー違い・Actions・未対応のオプション", async () => {
     let s = setup({ branches: ["main"], vars: VARS, files: new Set() });
     s.files.set("sf-tools/logs/push.log", "ghp_abcdefghijklmnopqrstuvwxyz0123456789\n");
     assert.equal(await runProjectVerify(["--no-metasync"], s.box, s.deps, s.ask), 1);

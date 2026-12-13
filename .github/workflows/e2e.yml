@@ -4,7 +4,7 @@ name: e2e（実環境の通し検証）
 # オーナーが一致するものだけを削除する（tests/e2e/guards.ts の安全ガード。Actions 上でも、同じ）。
 #
 # 【動かし方】
-#   ・Windows（Git Bash）で、全部（sf-project・wf-metasync・Hello World のリリースと削除・--add-tier）を確認する。
+#   ・Windows（Git Bash）で、全部（sft project create・wf-metasync・Hello World のリリースと削除・--add-tier）を確認する。
 #     サーバー側（Actions のワークフロー）は、クライアントの OS に関係なく、いつも GitHub の Linux 上で動くため、この 1 回で足りる。
 #     Windows の最後に、残ったテスト用リポジトリに対して、実環境のシナリオ（tests/e2e/scenario.ts。dist-main を除く）も動かす。
 #   ・続けて、macOS（標準の Bash 3.2）で、まず、Windows が作ったテスト用リポジトリを clone して、OS 混在の確認（シナリオ cross-os: 改行・フック・
@@ -20,7 +20,7 @@ name: e2e（実環境の通し検証）
 #     動かさない理由: e2e は、1 回で、テスト用の組織（tamashimon-org。非公開のリポジトリ）の Actions の無料枠（月 2,000 分）を、約 40 分ぶん使う。
 #     先月は、e2e の回数が多く、10/23 に枠を使い切った。mm のたびに動かすと、枠を使い切るうえ、結果を待つ時間も長い。
 #     main に入れる前（rr）に、1 回、緑になっていれば、壊れたものを配布しない、という目的は、果たせる。
-#     重い変更（リリース・削除の流れ・sf-project）を、rr の前に早めに確かめたいときも、同じ手動の実行を使う。
+#     重い変更（リリース・削除の流れ・sft project create）を、rr の前に早めに確かめたいときも、同じ手動の実行を使う。
 #   ・週 1 回（月曜 03:00 日本時間。schedule。main に対して）。公開済みの sft（既定 next）で、利用者が受け取るものを見張る。
 #   ・動かす版は、--ref で指定したブランチの e2e.yml（手動の実行は、既定のブランチ（main）に e2e.yml があれば、どのブランチでも起動できる）。
 #

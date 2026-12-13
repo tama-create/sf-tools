@@ -1,5 +1,4 @@
 // tests/e2e/ci-notify.ts - e2e（GitHub Actions）が失敗したとき、Slack に通知する
-// tests/e2e/ci-notify.sh の移し先（段階 6 の C。doc/stage6-plan.md）。
 // .github/workflows/e2e.yml の notify ジョブが、これを実行する。通知する内容は、実行の URL・イベント・ブランチ・コミットだけ
 // （ログの内容・組織の情報は、含めない）。入力は、形式を確認する（不正なら、通知せずに失敗する）。GitHub Actions 上だけで動く。
 //

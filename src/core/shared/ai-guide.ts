@@ -1,7 +1,7 @@
 /**
  * AI 向けの手順書（`ai-dev-loop.md`）を、force-* の CLAUDE.md・AGENTS.md が指しているかを調べる。
  * 手順書は、プロジェクトに固定した版の中にある（sf-tools/node_modules/\@tama-create/sf-tools/doc/ai-dev-loop.md）。
- * 古い形（`~/sf-tools/doc/ai-dev-loop.md` を指す。シェル版の名残）のままだと、AI は手順書を読めない。
+ * 古い形（`~/sf-tools/doc/ai-dev-loop.md` を指す）のままだと、AI は手順書を読めない。
  * 読むだけで、ファイルは書き換えない（未コミットの変更を作らないため）。使い手: 起動の準備（daily/start.ts）・版の引き上げ（project/project-upgrade.ts）
  *
  * @packageDocumentation

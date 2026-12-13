@@ -1,7 +1,7 @@
-# 画面とのやり取りの形 `--events`（設計の下書き）
+# 画面とのやり取りの形 `--events`
 
-> **状態: 確認済み・実装済み（2026-12-11。第 9 章の 4 つは、すべて推奨どおり）。** 実装: `src/core/shared/events.ts`・`src/io/events-box.ts`・`src/launch.ts`・`tests/ts/events.test.ts`。拡張機能側: `vscode/src/`（実際の VS Code では未検証）。 この形は**凍結するもの**（`doc/design/rebuild-design.md` 4.7）。一度出したら、意味を変えない・削除しない（追加だけ）。だから、実装の前に確認を取る。
-> 元の設計: `rebuild-design.md` 6.5。VS Code の拡張機能の段階は `doc/design/vscode-extension-plan.md`（本書は 7-4）。
+> 実装: `src/core/shared/events.ts`・`src/io/events-box.ts`・`src/launch.ts`・`tests/ts/events.test.ts`。拡張機能側: `vscode/src/`。この形は**凍結するもの**（`doc/design/architecture.md` 4.7）。一度出したら、意味を変えない・削除しない（追加だけ）。
+> 元の設計: `doc/design/architecture.md` 6.5。VS Code の拡張機能は `doc/design/vscode-extension-plan.md`。
 
 ---
 
@@ -61,19 +61,19 @@ sft <サブコマンド> [引数] --events
 ## 7. AI 操作との関係
 
 - AI 操作（`SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`。`doc/design/ai-operation-design.md`）は、別の道。`--events` と一緒には使わない（`SF_TOOLS_AI=1` のときは、`--events` を拒否する）。AI は、確認待ち（終了コード 20）のまま。
-- 組織を変える操作の「はい」を、人の画面だけで押せるようにする話（D20）は、`sft mcp`（7-5）で扱う。
+- 組織を変える操作の「はい」を、人の画面だけで押せるようにする話は、`doc/design/d20-human-confirmation.md`（`sft mcp` と拡張機能）で扱う。
 
-## 8. 実装の進め方（確認後）
+## 8. 実装
 
-1. `src/core/shared/events.ts`（形・出す行の組み立て・受ける行の読み取り。純粋な部分。VS Code と同じ形を `vscode/src/` でも使うため、変換の関数はテストで固定する）。
+1. `src/core/shared/events.ts`: 形・出す行の組み立て・受ける行の読み取り（純粋な部分。VS Code と同じ形を `vscode/src/` でも使うため、変換の関数はテストで固定する）。
 2. `src/io/events-box.ts`: `box.output` と `box.input` を、`--events` 用に入れ替えた Toolbox を作る。
-3. `cli.ts`: `--events` を取り除いて、箱を入れ替える。拒否の条件（第 6 章 3・4・7 章）。
+3. `src/launch.ts`: `--events` を取り除いて、箱を入れ替える。拒否の条件（6 章の 3・4、7 章）。
 4. テスト: 出す行の形（`log`・`question`・`result`）・答えの往復・不正な行・秘密が出ないこと・拒否の条件・**全サブコマンドが、`--events` の箱で、画面に直接書かない**（`process.stdout` への書き込みがないことの検査）。
-5. 拡張機能: 端末ではなく、出力の欄（`OutputChannel`）に `log` を写し、`question` を `showInputBox`・`showQuickPick` に写す。ボタンは、端末版と並べる（逃げ道を残す）。
+5. 拡張機能: 端末ではなく、出力の欄（`OutputChannel`）に `log` を写し、`question` を `showInputBox`・`showQuickPick` に写す。ボタンは、端末版と並べる（端末で動かす道を残す）。
 
-## 9. 確認してほしいこと（推奨つき）
+## 9. 設計の判断
 
-1. **第 1 版は `log`・`question`・`result` の 3 種類だけ**でよいか（`progress` は、あとで追加）。**推奨: はい。**
-2. **管理者向けのコマンドは、第 1 版では `--events` を拒否**でよいか。**推奨: はい。**
-3. 入力の `kind` を `key`・`line`・`secret` の 3 つにする（今の `Input` と同じ）でよいか。**推奨: はい。**
-4. 拡張機能の出力は、**端末のボタンと並べる**（端末で動かす道を残す）でよいか。**推奨: はい。**
+- **第 1 版は `log`・`question`・`result` の 3 種類だけ**。`progress` は、要るようになったら追加する。
+- **管理者向けのコマンドは、`--events` を拒否**する（秘密の入力が多く、確認の漏れの危険が大きいため）。
+- 入力の `kind` は `key`・`line`・`secret` の 3 つ（`Input` の部品と同じ）。
+- 拡張機能の出力は、**端末のボタンと並べる**（端末で動かす道を残す）。

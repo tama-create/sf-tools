@@ -1,4 +1,4 @@
-// src/core/daily/deploy.ts・ai-answers.ts のテスト（sf-deploy.sh と、AI 操作の答えの受け取り）
+// src/core/daily/deploy.ts・ai-answers.ts のテスト（deploy と、AI 操作の答えの受け取り）
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runDeploy } from "../../../src/core/daily/deploy.ts";

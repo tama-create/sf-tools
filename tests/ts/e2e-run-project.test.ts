@@ -42,7 +42,7 @@ test("オプション: 既定は残す・確認あり。--cleanup・--with-args�
     assert.equal(parseRunArgs(["-h"]).kind, "help");
 });
 
-test("オプションの誤り: 不明・--layout の値・移植前のオプション", () => {
+test("オプションの誤り: 不明・--layout の値・未対応のオプション", () => {
     const msg = (a: string[]): string => {
         const r = parseRunArgs(a);
         return r.kind === "error" ? r.message : "";

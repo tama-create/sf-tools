@@ -126,7 +126,7 @@ test("引数: 足りない・不正・--only の誤りは、判断できない�
     }
 });
 
-test("PR: develop の印があれば、staging へ出せる（0）。JSON は、シェル版と同じ形", async () => {
+test("PR: develop の印があれば、staging へ出せる（0）。JSON の形", async () => {
     const s = setup({ pr: { branch: "feat", target: "staging" }, marks: { [HEAD]: ["develop"] } }, TARGETS);
     const r = await run(["--pr", "7", "--json"], s);
     assert.equal(r.code, 0);

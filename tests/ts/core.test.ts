@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLineWriter } from "../../src/core/shared/lines.ts";
 import { fileLine, prefixLines, screenLines, stripTermCodes, timestamp } from "../../src/core/shared/log-format.ts";
-import { hasSecret, maskSecrets } from "../../src/core/shared/mask.ts";
+import { createLineMasker, hasSecret, maskSecrets } from "../../src/core/shared/mask.ts";
 import { isUnsafeForCmd, parseNodeShim } from "../../src/core/shared/windows-shim.ts";
 
 test("伏せ字: GitHub・Slack・Salesforce のトークンを伏せる。ほかの文は変えない", () => {
@@ -149,6 +149,30 @@ test("行ごとの出力: 分かれて届いた秘密も伏せる。何行もあ
     writer.push(`${body}\n-----END ${"PRIVATE"} KEY-----\nおわり`);
     writer.flush();
     assert.deepEqual(lines, ["token ghp_***masked***", "***masked***", "おわり"]);
+});
+
+test("行ごとの伏せ字: PGP の秘密鍵（BLOCK つき）も、本体を出さない", () => {
+    const body = "Ef56".repeat(10);
+    const head = `-----BEGIN ${"PGP PRIVATE"} KEY BLOCK-----`;
+    const tail = `-----END ${"PGP PRIVATE"} KEY BLOCK-----`;
+    assert.ok(!maskSecrets(`${head}\n${body}\n${tail}`).includes(body));
+    const mask = createLineMasker();
+    assert.equal(mask(head), "***masked***");
+    assert.equal(mask(body), null);
+    assert.equal(mask(tail), null);
+    assert.equal(mask("おわり"), "おわり");
+});
+
+test("行ごとの伏せ字: 終わりの行が来なくても、200 行を超えたら、通常の出力に戻る（以後の出力を失わない）", () => {
+    const body = "Gh78".repeat(10);
+    const mask = createLineMasker();
+    mask(`-----BEGIN ${"PRIVATE"} KEY-----`);
+    for (let i = 0; i < 200; i += 1) assert.equal(mask(body), null, `${i + 1} 行目は、まだ伏せる`);
+    assert.equal(mask("[ERROR] 失敗しました"), "[ERROR] 失敗しました");
+    assert.equal(mask("次"), "次");
+    // 戻ったあとも、新しい鍵は伏せる
+    assert.equal(mask(`-----BEGIN ${"PRIVATE"} KEY-----`), "***masked***");
+    assert.equal(mask(body), null);
 });
 
 test("hasSecret: 伏せる対象の秘密が残っていれば true。すでに伏せた文・ふつうの文は false（gh CLI・Actions のトークンも対象）", () => {

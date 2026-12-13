@@ -434,7 +434,7 @@ test("sft mcp: 版が入っていなくても、質問しない（標準入力�
     assert.deepEqual(c.loaded, []);
     const shown = c.fake.err.join("\n");
     assert.match(shown, /入っていません/);
-    assert.match(shown, /npm ci を実行/);
+    assert.match(shown, /npm ci --ignore-scripts を実行/);
     assert.ok(!shown.includes("入れますか"), "質問は出さない");
 });
 

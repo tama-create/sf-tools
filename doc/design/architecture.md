@@ -337,7 +337,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 - force-* の `.git/hooks/pre-commit` などは、`node` で、凍結した入口 `sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js hook run pre-commit "$@"` を呼ぶだけの数行にする（`npx` は使わない）。
 - **入っている版の確認**: フックは、全体の `sft` を通らないので、4.2 の 1 の比べ方を通らない。`hook run` の最初に、`sf-tools/package-lock.json` の版と、入っている版（その版の `package.json`）の 2 つのファイルを読んで比べる（軽い）。違えば、事実を出して止める（`git pull` で固定の版が変わったあとに、古い版で動き続けないため）。
 - Windows でも、git は自分に付いてくる `sh` でフックを動かすので、利用者が Git Bash を使わなくても動く。
-- **`node` を探す順番**: ① `PATH` の `node` ② フックを入れたとき（`sft hook install`）に記録した `node` の絶対パス。macOS の GUI の Git のアプリ（Dock から起動すると、nvm の `PATH` を読まない）や、nvm-windows で Node を切り替えたときに備える。
+- **`node` を探す順番**: ① `PATH` の `node` ② フックを入れたとき（`sft hook install`）に記録した `node` の絶対パス。macOS の GUI の Git のアプリ（Dock から起動すると、nvm の `PATH` を読まない）や、nvm-windows で Node を切り替えたときに備える。記録する場所が Homebrew の版つきの場所（`<接頭辞>/Cellar/node/<版>/bin/node`）なら、Node の更新で消えるので、同じ実体を指す版を含まない場所（`<接頭辞>/bin/node`）に直して記録する（`src/io/hook-install-deps.ts`。nvm の場所は、版を外せないので、そのまま）。
 - **見つからないとき・`sf-tools/node_modules` がないとき**: 事実を出して、コミット・プッシュを止める（止める側）。
 - husky が設定されていれば `core.hooksPath` を外す（`hook-install.ts`）。`sft hook remove` は、sf-tools が入れたフックだけを消す。
 

@@ -122,7 +122,7 @@ async function install(
     if (context.argv.find((a) => !a.startsWith("-")) === "mcp") {
         // MCP サーバーは、標準入力が通信路。質問を読むと通信を壊す（または、答えを待って止まる）ので、聞かずに止める
         output.err(`[ERROR] ${fact}`);
-        output.err(`${plan.folder} で npm ci を実行してから、もう一度起動してください`);
+        output.err(`${plan.folder} で npm ci --ignore-scripts を実行してから、もう一度起動してください`);
         return EXIT.failure;
     }
     output.err(`[WARNING] ${fact}`);

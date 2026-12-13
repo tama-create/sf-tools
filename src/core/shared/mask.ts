@@ -6,12 +6,15 @@
  */
 
 const MASK = "***masked***";
-const keyBegin = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
-const keyEnd = /-----END [A-Z0-9 ]*PRIVATE KEY-----/;
+const keyBegin = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/;
+const keyEnd = /-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/;
 
 const rules: readonly [RegExp, string][] = [
     // 秘密鍵の本体（終わりの行がなければ、最後まで）
-    [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, MASK],
+    [
+        /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)/g,
+        MASK,
+    ],
     // GitHub・Slack・npm のトークン
     [/(gh[pousr]_)[A-Za-z0-9]+/g, `$1${MASK}`],
     [/github_pat_[A-Za-z0-9_]+/g, `github_pat_${MASK}`],
@@ -71,15 +74,28 @@ export function maskSecrets(text: string): string {
     return masked.replace(/[A-Za-z0-9_.-]+/g, maskJwtRun);
 }
 
-/** 1 行ずつ出すときの伏せ字。何行にもわたる秘密鍵は、終わりの行まで出さない（null = この行は出さない） */
+/** 終わりの行が来ないまま、秘密鍵の本体として伏せ続ける行数の上限（RSA 4096 の鍵でも、約 50 行。これを超えたら、鍵ではないとみなして、通常の出力に戻す） */
+const KEY_BODY_LIMIT = 200;
+
+/**
+ * 1 行ずつ出すときの伏せ字。何行にもわたる秘密鍵は、終わりの行まで出さない（null = この行は出さない）。
+ * 終わりの行が来ないまま KEY_BODY_LIMIT 行を超えたら、伏せるのをやめて、通常の出力に戻す（以後の出力を、すべて失わないため。
+ * それまでの本体は、伏せ終わっている）
+ */
 export function createLineMasker(): (line: string) => string | null {
     let insideKey = false;
+    let hidden = 0;
     return (line) => {
         if (insideKey) {
-            insideKey = !keyEnd.test(line);
-            return null;
+            hidden += 1;
+            if (hidden <= KEY_BODY_LIMIT) {
+                insideKey = !keyEnd.test(line);
+                return null;
+            }
+            insideKey = false;
         }
         insideKey = keyBegin.test(line) && !keyEnd.test(line);
+        hidden = 0;
         return maskSecrets(line);
     };
 }

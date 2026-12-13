@@ -63,13 +63,13 @@
   <li><strong>Claude Code:</strong> <code>force-*</code> フォルダで、次のように登録します（版を固定した <code>sft</code> が、先に入っている必要があります）。
     <pre><code>claude mcp add sft -- node sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js mcp</code></pre>
     ほかの AI も、「コマンド <code>node</code>、引数 <code>sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js mcp</code>、作業フォルダ <code>force-*</code>」で登録できます（設定の書き方は、それぞれの AI の説明を見てください）。</li>
-  <li>固定した版が入っていないと、起動は止まります（質問はしません）。<code>sf-tools</code> フォルダで <code>npm ci</code> を実行してから、もう一度起動してください。</li>
+  <li>固定した版が入っていないと、起動は止まります（質問はしません）。<code>sf-tools</code> フォルダで <code>npm ci --ignore-scripts</code> を実行してから、もう一度起動してください。</li>
 </ul>
 <div class="box warn">
   <div class="title">Salesforce の DX MCP Server を使っているとき</div>
   <p>Salesforce の DX MCP Server（<code>@salesforce/mcp</code>。Agentforce Vibes には、初めから入っています）は、組織を直接変えられます。<strong>sf-tools の守り（一方通行・共有の組織の拒否）を通りません。</strong>触れられる組織の許可を、自分の組織だけに絞ってください（設定の方法は、Salesforce の説明を見てください）。sf-tools の MCP は、sf-tools にしかない流れ（ターゲットファイル・チェックから反映まで・ログの取得・PR）に使い、一般的な作業は DX MCP Server に任せる、という分け方がおすすめです。</p>
 </div>
-<p>確かめた範囲: Windows で、Claude Code と VS Code（拡張機能による自動登録・Copilot）から、読み取りの道具と、確認の質問で止まることまで確かめています。Mac では、<code>sft mcp</code> の読み取りの道具と、確認で止まることは確かめましたが、Claude Code からの登録と VS Code の Copilot は、まだ確かめていません。</p>
+<p>確かめた範囲: Claude Code から、読むだけの道具が動き、書き込みの道具が確認の質問で止まることは、Windows と Mac で確かめました。VS Code の拡張機能による自動登録と、確認待ちの通知（Copilot）は、Windows で確かめました。Mac の VS Code の Copilot からは、まだ確かめていません。</p>
 
 <h2 id="launcher">ランチャーで進める（おすすめ）</h2>
 <p>毎日の操作は、ランチャーのメニューから、<strong>番号を 1 つ押すだけ</strong>で実行できます。コマンドの名前を覚える必要は、ありません。コマンドを直接打つこともできます（慣れている方は、そちらでも構いません）。便利なので、ランチャーをおすすめしています。</p>

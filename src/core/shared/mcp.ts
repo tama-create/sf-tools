@@ -3,7 +3,7 @@
  * （設計: doc/design/mcp-design.md）。子のプロセスの起動は、呼ぶ側（src/io/mcp-server.ts）が渡す関数で行う。
  *
  * 【プロトコル（第 1 版）】標準入出力・1 行に 1 つの JSON。`initialize`・`notifications/initialized`・`ping`・`tools/list`・`tools/call`・
- *   `notifications/cancelled` に答える。ほかのメソッドは -32601。
+ *   `notifications/cancelled` に答える。ほかのメソッドは -32601。`id` のない `tools/call`（通知の形）は、動かさず、返答もしない。
  *
  * 【道具】`sft` の毎日の操作のうち、AI に許した区分（読むだけ・自分の組織や Git へ書く）だけ。
  *   書く道具は、確認の質問で止まる（終了コード 20）。**答えを渡す引数は、持たない**（人が、拡張機能か端末で答える）。

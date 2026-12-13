@@ -11,7 +11,7 @@ test("node の場所: Homebrew の版つきの場所は、同じ実体なら、�
         "/opt/homebrew/bin/node",
     );
     assert.equal(
-        stableNodePath("/usr/local/Cellar/node@22/22.4.1/bin/node", () => true),
+        stableNodePath("/usr/local/Cellar/node/25.1.0/bin/node", () => true),
         "/usr/local/bin/node",
         "Intel Mac の接頭辞",
     );
@@ -21,6 +21,11 @@ test("node の場所: 版を含まない場所がない・別の実体なら、�
     assert.equal(
         stableNodePath(cellar, () => false),
         cellar,
+    );
+    // keg-only の版（node@22 など）は、接頭辞の bin/node に結ばれない（別の実体か、ない）ので、そのまま
+    assert.equal(
+        stableNodePath("/usr/local/Cellar/node@22/22.4.1/bin/node", () => false),
+        "/usr/local/Cellar/node@22/22.4.1/bin/node",
     );
     for (const p of [
         "/Users/a/.nvm/versions/node/v24.0.0/bin/node",

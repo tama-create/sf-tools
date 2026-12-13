@@ -35,6 +35,10 @@
 
 VS Code の Marketplace と、.vsix のファイル（拡張機能の入れ方が制限された会社向け）。公開は、最後に行う。公開者のアカウントは、公開の直前に作る。
 
+- 版は npm の `@tama-create/sf-tools` に合わせる（`vscode/package.json` の `version`）。ライセンスはリポジトリと同じ Unlicense（`vscode/LICENSE`）。
+- .vsix の作り方: `npm run vscode:build` のあと、`cd vscode && npx @vscode/vsce package --no-dependencies`（含まれるのは、`out/`・`media/`・`package.json`・`README.md`・`LICENSE` だけ）。
+- Marketplace に出すには、公開者（publisher。`vscode/package.json` の `publisher`＝`tama-create`）の登録と、その公開者への権限をもつトークンが要る。作成は TAMAさんが行う。
+
 ## 5. 試し方
 
 1. 試す `force-*` に、固定された `sft` を置く。開発中の `sft`（`menu`・`status` を持つ版）を使うときは、手元の `sf-tools` へのジャンクション（`sf-tools/node_modules/@tama-create/sf-tools`）と、中身が空の `sf-tools/package.json`（版を固定しない印）を置く。**ランチャーが入れた git フックが、そのリンクの先の `sft.js` を呼ぶので、後片付けでリンクを外すときは、フックも外す（`sft hook remove`）。**

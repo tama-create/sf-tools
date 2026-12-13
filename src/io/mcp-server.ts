@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { randomUUID } from "node:crypto";
 import type { McpServer, PendingRecord, Plan } from "../core/shared/mcp.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 
@@ -23,14 +24,30 @@ export function makeCall(box: Toolbox, entry: string) {
 /** 確認待ちの依頼の置き場（プロジェクトの logs/。git 管理外）。書く・消すだけ（読むのは、拡張機能） */
 export const PENDING_FILE = "sf-tools/logs/mcp-pending.json";
 
-/** 確認待ちの依頼を、書く・消す（`sft mcp` の本体に渡す） */
-export function makePending(box: Toolbox): { save: (record: PendingRecord) => void; clear: () => void } {
+/**
+ * 確認待ちの依頼を、書く・消す（`sft mcp` の本体に渡す）。
+ * 同じ force-* で複数の `sft mcp` が動くことがあるので、書くときに印（owner）を付け、消すのは、自分の印の記録だけにする
+ * （ほかの `sft mcp` の依頼を消さない。印のない古い記録は、拡張機能が 15 分で無視するので、消さない）
+ */
+export function makePending(
+    box: Toolbox,
+    owner: string = randomUUID(),
+): { save: (record: PendingRecord) => void; clear: () => void } {
     return {
         save: (record) => {
             box.files.makeDir("sf-tools/logs");
-            box.files.writeText(PENDING_FILE, `${JSON.stringify(record)}\n`);
+            box.files.writeText(PENDING_FILE, `${JSON.stringify({ ...record, owner })}\n`);
         },
-        clear: () => box.files.removeFile(PENDING_FILE),
+        clear: () => {
+            if (!box.files.exists(PENDING_FILE)) return;
+            let mine = false;
+            try {
+                mine = (JSON.parse(box.files.readText(PENDING_FILE)) as { owner?: unknown }).owner === owner;
+            } catch {
+                // 読めない記録は、自分のものと分からないので、消さない
+            }
+            if (mine) box.files.removeFile(PENDING_FILE);
+        },
     };
 }
 

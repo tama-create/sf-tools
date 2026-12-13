@@ -338,3 +338,44 @@ test("依頼の置き場: sf-tools/logs/mcp-pending.json に 1 件書き、消�
     assert.equal(t.files.has(PENDING_FILE), false);
     assert.equal(PENDING_FILE, "sf-tools/logs/mcp-pending.json");
 });
+
+test("id のない tools/call は、通知の形なので、道具を動かさず、返答もしない", async () => {
+    const t = server();
+    const { id: _id, ...notification } = call(1, "sft_status");
+    assert.equal(await t.send(notification), null);
+    assert.equal(t.calls.length, 0);
+    // id があれば、これまでどおり動く
+    assert.ok((await t.send(call(2, "sft_status"))).result);
+    assert.equal(t.calls.length, 1);
+});
+
+test("依頼の置き場: 消すのは、自分が書いた記録だけ（同じ force-* の、ほかの sft mcp の依頼を消さない）", () => {
+    const t = fakeToolbox();
+    const mine = makePending(t.box, "自分");
+    const other = makePending(t.box, "ほか");
+    const record = {
+        v: 1 as const,
+        tool: "sft_deploy",
+        sub: "deploy",
+        question: "deploy.force",
+        at: NOW.toISOString(),
+    };
+    // ほかが書いた記録は、自分の clear で消えない
+    other.save(record);
+    mine.clear();
+    assert.equal(t.files.has(PENDING_FILE), true);
+    assert.equal(JSON.parse(t.files.get(PENDING_FILE) ?? "{}").owner, "ほか");
+    // 自分が書き直したら、自分の clear で消える
+    mine.save(record);
+    other.clear();
+    assert.equal(t.files.has(PENDING_FILE), true);
+    mine.clear();
+    assert.equal(t.files.has(PENDING_FILE), false);
+    // 印のない古い記録・読めない記録は、消さない（拡張機能が、期限で無視する）
+    t.files.set(PENDING_FILE, JSON.stringify(record));
+    mine.clear();
+    assert.equal(t.files.has(PENDING_FILE), true);
+    t.files.set(PENDING_FILE, "壊れた");
+    mine.clear();
+    assert.equal(t.files.has(PENDING_FILE), true);
+});

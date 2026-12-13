@@ -40,7 +40,7 @@
 #   このほか、自動の GITHUB_TOKEN を使う（permissions: pull-requests: write・contents: read・statuses: read・actions: read）
 #
 # 【補足】
-#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: 設計 4.7）
+#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: architecture.md 4.7）
 #   - 一方通行の確認のうち、順序（R1）と環境ブランチ（R3）は wf-sequence.yml、すべて（R0〜R3）は wf-release.yml が確かめる
 #   - Slack への通知はしない
 #   - フォークからの PR では、Secrets が渡されないため、ログインで失敗する

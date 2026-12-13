@@ -1,5 +1,5 @@
 /**
- * sft doctor: 手元の準備と確認（設計 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
+ * sft doctor: 手元の準備と確認（architecture.md 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
  *   1. sf-tools/config/metadata.txt・branches.txt がなければ止める（プロジェクトの破損。生成はしない）
  *   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
  *      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
@@ -8,7 +8,7 @@
  *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
  *      main・detached HEAD では、release/<ブランチ>/ を作らない
  *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
- * 版は固定: sft 自身の更新・CLI の自動の更新はしない（設計 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
+ * 版は固定: sft 自身の更新・CLI の自動の更新はしない（architecture.md 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation
  */

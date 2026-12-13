@@ -178,3 +178,32 @@ test("本物の起動（先に npm run build が要る）: 標準出力は、1 �
     assert.deepEqual(JSON.parse(rows.at(-1) as string), { v: 1, type: "result", code: 0 });
     assert.equal(JSON.parse(rows[0] as string).type, "log");
 });
+
+test("log: 何行にもわたる秘密鍵は、終わりの行まで 1 行も出さない（鍵の本体の行は、記号を含まないので、1 行ずつの伏せ字では残る）", () => {
+    const body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7".repeat(2);
+    const lines = logEvents(
+        `[INFO] 鍵:\n-----BEGIN PRIVATE KEY-----\n${body}\n${body}\n-----END PRIVATE KEY-----\n[INFO] 次`,
+    );
+    const texts = lines.map((l) => (l.type === "log" ? l.text : ""));
+    assert.ok(!texts.join("\n").includes("MIIEvQ"), "鍵の本体は出さない");
+    assert.ok(
+        texts.some((t) => t.includes("***masked***")),
+        "始めの行は、伏せ字にして出す",
+    );
+    assert.equal(texts.at(-1), "次", "終わりの行のあとは、普通に出す");
+});
+
+test("箱: 秘密鍵が何回かの出力にまたがっても、終わりの行まで出さない", () => {
+    const t = fakeToolbox();
+    const f = fakeIo();
+    const box = eventsToolbox(t.box, f.io);
+    const body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
+    box.output.err("-----BEGIN RSA PRIVATE KEY-----");
+    box.output.err(body);
+    box.output.out(body);
+    box.output.err("-----END RSA PRIVATE KEY-----");
+    box.output.err("あと");
+    const texts = f.events().map((e) => String(e.text));
+    assert.ok(!texts.join("\n").includes("MIIEvQ"), "鍵の本体は出さない");
+    assert.equal(texts.at(-1), "あと");
+});

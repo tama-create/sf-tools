@@ -281,7 +281,7 @@ export async function verifyBasics(rc: RunCtx, chk: Checker, repo: RepoState, ti
     );
 }
 
-/** 管理者用のクローンに、固定した版が入っていないと、最初の sft の実行が「npm ci で入れますか？」と聞く（受け渡し: 設計 4.2）。その答え（Y）の入力 */
+/** 管理者用のクローンに、固定した版が入っていないと、最初の sft の実行が「npm ci で入れますか？」と聞く（受け渡し: architecture.md 4.2）。その答え（Y）の入力 */
 export function delegInput(rc: Pick<RunCtx, "isDir">, clone: string): string {
     return rc.isDir(`${clone}/sf-tools/node_modules/@tama-create/sf-tools`) ? "" : "Y\n";
 }

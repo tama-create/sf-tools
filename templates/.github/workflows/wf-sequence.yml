@@ -9,7 +9,7 @@
 #   順序外・環境ブランチのときは、PR の会話欄にコメントを投稿し（同じ PR では、既存のコメントを更新する）、Slack に通知する。
 # 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。
 # 対象が空でも、sft の版（sf-tools/package.json・package-lock.json）と .github/workflows/ を変える PR は、順序チェックを
-# 実行する（設計 4.3 の R1。変更の一覧は gh api で読み、読めなければ素通りさせない）。
+# 実行する（architecture.md 4.3 の R1。変更の一覧は gh api で読み、読めなければ素通りさせない）。
 # Actions の画面での名前は「[sequence] マージ順序チェック」（最上位の name:）。
 #
 # 【起動の条件】
@@ -39,8 +39,8 @@
 #   自動の GITHUB_TOKEN（permissions: contents: read・pull-requests: write・statuses: read・actions: read）
 #
 # 【補足】
-#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: 設計 4.7）
-#   - 一方通行の印（commit status の context・path）の形は、版をまたいで凍結（設計 4.7）。前の段階の別の版の wf-release が付けた印を読む
+#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: architecture.md 4.7）
+#   - 一方通行の印（commit status の context・path）の形は、版をまたいで凍結（architecture.md 4.7）。前の段階の別の版の wf-release が付けた印を読む
 # ==============================================================================
 name: "[sequence] マージ順序チェック"
 on:

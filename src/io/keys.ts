@@ -3,7 +3,7 @@
  *   - 端末のとき: キー 1 つ（Enter は要らない）。↑ などは、まとまった 1 回分の文字になる
  *   - 端末でないとき（Node から端末に見えない端末・パイプ）: 打って Enter の 1 行を、1 回分にする
  *   - 1 行の入力（readLine）: 端末でも、Enter までの 1 行
- *   - 秘密の入力（readSecret）: 端末のときだけ（SFT_SECRET_STDIN=1 なら、標準入力の 1 行も受け取る）。Enter まで raw モードのまま読み、打った文字の代わりに * を出す（設計 5.5）
+ *   - 秘密の入力（readSecret）: 端末のときだけ（SFT_SECRET_STDIN=1 なら、標準入力の 1 行も受け取る）。Enter まで raw モードのまま読み、打った文字の代わりに * を出す（architecture.md 5.5）
  * 読むときだけ標準入力を開き、読み終えたら閉じる（プロセスが終われるように。子のプロセスに入力が渡るように）
  *
  * @packageDocumentation
@@ -25,7 +25,7 @@ type Sink = { write: (text: string) => unknown; isTTY?: boolean };
 export const CTRL_C = String.fromCharCode(3);
 
 /**
- * stdinSecret: 端末でなくても、標準入力の 1 行を、秘密の値として受け取る（SFT_SECRET_STDIN=1 のときだけ。e2e・自動化用。設計 5.5）。
+ * stdinSecret: 端末でなくても、標準入力の 1 行を、秘密の値として受け取る（SFT_SECRET_STDIN=1 のときだけ。e2e・自動化用。architecture.md 5.5）。
  * 打った文字は、端末にも出ない（パイプには表示がない）が、Node から端末に見えない端末（mintty など）では、画面に出るおそれがあるため、
  * 印がないときは、受け付けない
  */

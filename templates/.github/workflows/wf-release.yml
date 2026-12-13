@@ -6,7 +6,7 @@
 # Actions の画面での名前は「[release] デプロイ」（最上位の name:）。
 # 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。
 # デプロイ対象が空で、sft の版（sf-tools/package.json・package-lock.json）か .github/workflows/ だけを変える PR は、
-# 組織へは何も出さずに、リリースの印だけを付ける（ジョブ「印だけ付ける」。設計 4.3。付けないと、次の段階の PR が R1 で止まる）。
+# 組織へは何も出さずに、リリースの印だけを付ける（ジョブ「印だけ付ける」。architecture.md 4.3。付けないと、次の段階の PR が R1 で止まる）。
 #
 # 【起動の条件】
 #   - pull_request の closed で、マージ先が main / staging / develop のとき（マージせずに閉じた PR でも起動するが、
@@ -40,8 +40,8 @@
 #   Variables: SF_USERNAME_*・SF_INSTANCE_URL_*・SLACK_CHANNEL_ID（任意）
 #
 # 【補足】
-#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: 設計 4.7）
-#   - リリースの印の context（sf-tools/released-<段階>）は、版をまたいで凍結（設計 4.7）
+#   - sft の呼び出しは、環境変数 SFT に 1 か所で書く（凍結した入口 bin/sft.js の場所: architecture.md 4.7）
+#   - リリースの印の context（sf-tools/released-<段階>）は、版をまたいで凍結（architecture.md 4.7）
 #   - check-branch の判定は、validate と同じ手順を使う（マージ先は main・staging・develop のどれかなので、段階の判定も同じ）
 # ==============================================================================
 name: "[release] デプロイ"

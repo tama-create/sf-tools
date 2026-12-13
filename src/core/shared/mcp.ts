@@ -3,7 +3,7 @@
  * （設計: doc/design/mcp-design.md）。子のプロセスの起動は、呼ぶ側（src/io/mcp-server.ts）が渡す関数で行う。
  *
  * 【プロトコル（第 1 版）】標準入出力・1 行に 1 つの JSON。`initialize`・`notifications/initialized`・`ping`・`tools/list`・`tools/call`・
- *   `notifications/cancelled` に答える。ほかのメソッドは -32601。
+ *   `notifications/cancelled` に答える。ほかのメソッドは -32601。`id` のない `tools/call`（通知の形）は、動かさず、返答もしない。
  *
  * 【道具】`sft` の毎日の操作のうち、AI に許した区分（読むだけ・自分の組織や Git へ書く）だけ。
  *   書く道具は、確認の質問で止まる（終了コード 20）。**答えを渡す引数は、持たない**（人が、拡張機能か端末で答える）。
@@ -66,7 +66,7 @@ const simple = (sub: string, argv: string[], timeoutMs: number) => (args: Args) 
     return bad === null ? { ok: true as const, plan: { sub, argv, timeoutMs } } : { ok: false as const, error: bad };
 };
 
-/** 出す道具（設計 3 章） */
+/** 出す道具（mcp-design.md 3 章） */
 export const TOOLS: readonly ToolSpec[] = [
     {
         name: "sft_status",
@@ -160,6 +160,8 @@ export type PendingRecord = {
     question: string;
     /** 依頼した時刻（ISO 8601）。拡張機能は、15 分で無視する */
     at: string;
+    /** 書いた `sft mcp` の印（io の makePending が付ける）。同じ force-* で複数の `sft mcp` が動くとき、自分の記録だけを消すため */
+    owner?: string;
 };
 
 /** 確認待ちで止まった書き込みの道具から、依頼の記録を作る（質問の名前は、`[確認待ち] 名前: …` の行から。秘密は伏せる） */
@@ -262,7 +264,8 @@ export class McpServer {
                     tools: TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
                 });
             case "tools/call":
-                return this.callTool(id, params);
+                // id のない呼び出しは通知の形（返答しない決まり）。道具を動かさずに捨てる
+                return isRequest ? this.callTool(id, params) : null;
             default:
                 return isRequest ? fail(id, -32601, `知らないメソッドです: ${m.method}`) : null;
         }

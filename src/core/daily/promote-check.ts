@@ -53,15 +53,25 @@ const MARK_CONCURRENCY = 4;
 /** 前のリリースの部品を作る（sf を動かす）のを、同時に動かす数 */
 const BUILD_CONCURRENCY = 3;
 
-/** items を、最大 limit 個ずつ同時に処理して、結果を並びの順に返す。1 つでも失敗したら、その失敗を投げる */
-async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+/**
+ * items を、最大 limit 個ずつ同時に処理して、結果を並びの順に返す。
+ * 1 つでも失敗したら、その失敗を投げ、まだ始めていない item は始めない（動いている最中のものは、終わるまで待たない）
+ */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
     const results: R[] = new Array(items.length);
     let next = 0;
+    let failed = false;
     const worker = async (): Promise<void> => {
         for (;;) {
+            if (failed) return;
             const i = next++;
             if (i >= items.length) return;
-            results[i] = await fn(items[i] as T);
+            try {
+                results[i] = await fn(items[i] as T);
+            } catch (e) {
+                failed = true;
+                throw e;
+            }
         }
     };
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

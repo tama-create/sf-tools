@@ -12,14 +12,14 @@
  *
  * 【補足】
  *   - 形の追加はよい（知らない `type`・知らない項目は、受ける側が無視する）。意味の変更・削除はしない
- *   - 秘密は、`log` の `text` にも `question` の `prompt` にも出さない（maskSecrets を通す）
+ *   - 秘密は、`log` の `text` にも `question` の `prompt` にも出さない（maskSecrets を通す。何行にもわたる秘密鍵は、終わりの行まで 1 行も出さない）
  *
  * @packageDocumentation
  */
 
 import { cleanText } from "./launcher-status.ts";
 import { stripTermCodes } from "./log-format.ts";
-import { maskSecrets } from "./mask.ts";
+import { createLineMasker, maskSecrets } from "./mask.ts";
 
 /** 出す行 */
 export type EventLine =
@@ -36,15 +36,19 @@ const RULE_RE = /^[\s─═━╔╗╚╝║|=-]*$/;
 /** 1 行の JSON にする */
 export const encodeEvent = (event: EventLine): string => JSON.stringify(event);
 
-/** 画面に出す行（複数行も可）を、`log` の行にする。空の行と罫線だけの行は出さない */
-export function logEvents(text: string): EventLine[] {
+/**
+ * 画面に出す行（複数行も可）を、`log` の行にする。空の行と罫線だけの行は出さない。
+ * 何行にもわたる秘密鍵は、終わりの行まで出さない。その状態は maskLine が持つので、続けて出す呼び出しの間では、同じ maskLine を渡す
+ * （渡さなければ、この呼び出しの中だけ）
+ */
+export function logEvents(text: string, maskLine: (line: string) => string | null = createLineMasker()): EventLine[] {
     const out: EventLine[] = [];
     for (const raw of text.split("\n")) {
-        const clean = stripTermCodes(raw.replace(/\r$/, ""));
-        if (RULE_RE.test(clean)) continue;
-        const m = LEVEL_RE.exec(clean);
+        const safe = maskLine(stripTermCodes(raw.replace(/\r$/, "")));
+        if (safe === null || RULE_RE.test(safe)) continue;
+        const m = LEVEL_RE.exec(safe);
         const level = m?.[1] ?? "INFO";
-        const body = cleanText(maskSecrets(m ? (m[2] ?? "") : clean.trim()));
+        const body = cleanText(m ? (m[2] ?? "") : safe.trim());
         out.push({ v: 1, type: "log", level, text: level === "HEADER" ? body.trim() : body });
     }
     return out;

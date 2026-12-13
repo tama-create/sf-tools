@@ -37,7 +37,7 @@ AI エージェント（Claude Code・Copilot など、MCP を話せるもの）
 - 通信: 標準入出力のみ（HTTP は作らない）。改行区切りの JSON-RPC 2.0。
 - 受けるメソッド: `initialize`（`protocolVersion` は、対応する版を返す。知らない版には、対応する最新を返す）・`notifications/initialized`・`ping`・`tools/list`・`tools/call`・`notifications/cancelled`（動いている子を止める）。ほかは、`-32601`（Method not found）。
 - `tools/list`: 第 3 章の道具。`inputSchema` は JSON Schema（`additionalProperties: false`）。
-- `tools/call`: 引数を **道具ごとの許可リストで検査**してから、子を動かす（自由な文字列を、そのまま渡さない。`message` は、先頭が `-` なら拒否・長さの上限・改行なし）。
+- `tools/call`: **`id` のない呼び出し（通知の形）は、動かさず、返答もしない。** 引数を **道具ごとの許可リストで検査**してから、子を動かす（自由な文字列を、そのまま渡さない。`message` は、先頭が `-` なら拒否・長さの上限・改行なし）。
 - 結果: `content: [{type: "text", text: ...}]` に、子の標準出力・標準エラー（`maskSecrets` を通し、上限 20,000 文字で切る）と終了コード。**終了コードが 0 以外なら `isError: true`**。終了コード 20 は、「確認待ち」の文を先頭に付ける。
 - 時間の上限: `check`・`status`・`pr_status` 60 秒、`log_pull` 120 秒、`dryrun`・`deploy`・`push` 30 分。超えたら子を止めて、`isError`。
 - 起動した場所（カレントフォルダ）で子を動かす。`force-*` の外では、`sft_*` の道具は、「force-* の中で動かしてください」を返す。

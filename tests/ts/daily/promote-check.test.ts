@@ -1,7 +1,7 @@
 // src/core/daily/promote-check.ts のテスト（偽物の gh・git で、R0〜R3 の流れを通す）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type PromoteDeps, runPromoteCheck } from "../../../src/core/daily/promote-check.ts";
+import { mapLimit, type PromoteDeps, runPromoteCheck } from "../../../src/core/daily/promote-check.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const HEAD = "a".repeat(40);
@@ -437,4 +437,35 @@ test("--plan --quick: 直近 60 秒以内に取得していたら、git fetch �
     s.files.set("./sf-tools/logs/last-fetch.txt", "1\nfeat\n");
     assert.equal((await run(["--plan", "--json", "--quick"], s)).code, 0);
     assert.equal(fetches(), 6);
+});
+
+test("mapLimit: 並びの順に返す。同時に動く数は limit まで", async () => {
+    let running = 0;
+    let peak = 0;
+    const out = await mapLimit([1, 2, 3, 4, 5, 6], 2, async (n) => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((r) => setTimeout(r, 5));
+        running -= 1;
+        return n * 10;
+    });
+    assert.deepEqual(out, [10, 20, 30, 40, 50, 60]);
+    assert.equal(peak, 2);
+});
+
+test("mapLimit: 1 つ失敗したら、その失敗を投げ、まだ始めていない item は始めない", async () => {
+    const started: number[] = [];
+    await assert.rejects(
+        mapLimit([1, 2, 3, 4, 5, 6, 7, 8], 2, async (n) => {
+            started.push(n);
+            await new Promise((r) => setTimeout(r, 5));
+            if (n === 2) throw new Error("失敗しました");
+            return n;
+        }),
+        /失敗しました/,
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    // 始めたのは、最初の同時の 2 つと、片方が終わって次を取った分だけ（8 個全部は始めない）
+    assert.ok(started.length < 8, `始めた数: ${started.length}`);
+    assert.ok(!started.includes(8));
 });

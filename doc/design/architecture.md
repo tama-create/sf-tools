@@ -207,7 +207,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 **全体の `sft` から、force-* の中の版に処理を渡す**
 1. 今いる場所から、**Git の作業ツリーの一番上まで**で、`sf-tools/package.json` の依存に sf-tools があるフォルダを探す。それより上の固定は使わない（上の階層に置かれたプログラムを、確認なしで動かさないため）。一番上は git に聞く（`git rev-parse --show-toplevel`。`.git` という名前があるだけでは信じない）。git の中でなければ固定なし。**git に聞けない・ほかの理由で失敗する・返った一番上が今の場所の上にないときは止まる**。git の指定の環境変数（`GIT_DIR`・`GIT_WORK_TREE`・`GIT_COMMON_DIR`・`GIT_CEILING_DIRECTORIES`）は、消して聞く。場所は、ジャンクションやリンクをたどった実際の場所で比べる。固定は、`dependencies`（か `devDependencies`）に `1.2.3` の形で書き、`package-lock.json` の版が同じで、入手元（`resolved`）が npm の公式の置き場のその版の包み（完全一致）で、`integrity` があること。入っているパッケージの名前も確かめる。**どれか 1 つでも違えば、自分の版で動かずに止まる**。
-2. 固定した版が入っていない・違う・npm が入れ終えていない（`node_modules/.package-lock.json` にない）ときは、事実を出して、`npm ci --prefix sf-tools --ignore-scripts` を動かす（確認つき。AI と Actions のときは止まる）。**中の版を直接起動して違うとき（Actions・フックの呼び方: 4.6・5.7）は、聞かず・入れずに止まる**（入れ直しても、読み込み済みの古いコードが動き続けるため）。どの呼び方でも、入れ直した回に、入った版の入口が動いている自分と同じなら、動かさずに止まる。
+2. 固定した版が入っていない・違う・npm が入れ終えていない（`node_modules/.package-lock.json` にない）ときは、事実を出して、`npm ci --prefix sf-tools --ignore-scripts` を動かす（確認つき。AI と Actions のときは止まる。`sft mcp` は、標準入力が通信路なので、聞かずに止まる）。**中の版を直接起動して違うとき（Actions・フックの呼び方: 4.6・5.7）は、聞かず・入れずに止まる**（入れ直しても、読み込み済みの古いコードが動き続けるため）。どの呼び方でも、入れ直した回に、入った版の入口が動いている自分と同じなら、動かさずに止まる。
 3. そろったら、**同じプロセスの中で**、入っている版の入口を `import(pathToFileURL(...))` で読み込んで渡す（Windows で Node を 2 回起こさない。`C:\` のパスは、そのままでは `import()` に渡せないため、file URL にする）。
 4. **force-* の中で、固定した版と違う版のまま動くことはない。** 全体の `sft` が自分で動くのは、固定のない場所（`project create`・`--help`・`--version`）だけ。
 5. 全体の `sft` と、中の版との受け渡しの約束（入口の名前・引数の形）は、凍結する（4.7）。
@@ -337,7 +337,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 - force-* の `.git/hooks/pre-commit` などは、`node` で、凍結した入口 `sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js hook run pre-commit "$@"` を呼ぶだけの数行にする（`npx` は使わない）。
 - **入っている版の確認**: フックは、全体の `sft` を通らないので、4.2 の 1 の比べ方を通らない。`hook run` の最初に、`sf-tools/package-lock.json` の版と、入っている版（その版の `package.json`）の 2 つのファイルを読んで比べる（軽い）。違えば、事実を出して止める（`git pull` で固定の版が変わったあとに、古い版で動き続けないため）。
 - Windows でも、git は自分に付いてくる `sh` でフックを動かすので、利用者が Git Bash を使わなくても動く。
-- **`node` を探す順番**: ① `PATH` の `node` ② フックを入れたとき（`sft hook install`）に記録した `node` の絶対パス。macOS の GUI の Git のアプリ（Dock から起動すると、nvm の `PATH` を読まない）や、nvm-windows で Node を切り替えたときに備える。
+- **`node` を探す順番**: ① `PATH` の `node` ② フックを入れたとき（`sft hook install`）に記録した `node` の絶対パス。macOS の GUI の Git のアプリ（Dock から起動すると、nvm の `PATH` を読まない）や、nvm-windows で Node を切り替えたときに備える。記録する場所が Homebrew の版つきの場所（`<接頭辞>/Cellar/node/<版>/bin/node`）なら、Node の更新で消えるので、同じ実体を指す版を含まない場所（`<接頭辞>/bin/node`）に直して記録する（`src/io/hook-install-deps.ts`。nvm の場所は、版を外せないので、そのまま）。
 - **見つからないとき・`sf-tools/node_modules` がないとき**: 事実を出して、コミット・プッシュを止める（止める側）。
 - husky が設定されていれば `core.hooksPath` を外す（`hook-install.ts`）。`sft hook remove` は、sf-tools が入れたフックだけを消す。
 

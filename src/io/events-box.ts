@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import { encodeEvent, logEvents, parseAnswerLine, questionEvent } from "../core/shared/events.ts";
+import { createLineMasker } from "../core/shared/mask.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 
 /** 行の出入り口（本物は標準出力・標準入力。テストは偽物） */
@@ -24,8 +25,10 @@ export class EventsProtocolError extends Error {}
 /** 出力と入力を `--events` の行の出入りに入れ替えた、道具の箱（ほかの部品は、もとの箱のまま） */
 export function eventsToolbox(base: Toolbox, io: EventsIo): Toolbox {
     let nextId = 0;
+    // 秘密鍵が何回かの出力にまたがっても伏せられるよう、状態は、箱の中で 1 つだけ持つ
+    const maskLine = createLineMasker();
     const emitLog = (text: string) => {
-        for (const e of logEvents(text)) io.write(encodeEvent(e));
+        for (const e of logEvents(text, maskLine)) io.write(encodeEvent(e));
     };
     const ask = async (kind: "key" | "line" | "secret", prompt: string): Promise<string | null> => {
         const id = ++nextId;

@@ -45,7 +45,7 @@ export const hookCommand: Command = {
             return EXIT.failure;
         }
         if (which === "pre-commit" || which === "pre-push") {
-            // 版の確認（設計 5.7）: 固定の版と入っている版が違えば、事実を出して止める
+            // 版の確認（architecture.md 5.7）: 固定の版と入っている版が違えば、事実を出して止める
             const problem = hookVersionProblem(box);
             if (problem !== null) {
                 box.output.err(`[ERROR] ${problem} ${which === "pre-commit" ? "コミット" : "プッシュ"}を中止します。`);

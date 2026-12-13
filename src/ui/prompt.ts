@@ -27,7 +27,7 @@ export async function readOrQuit(input: Input, prompt: string): Promise<Text> {
 export type Secret =
     { kind: "secret"; value: string } | { kind: "quit" } | { kind: "interrupted" } | { kind: "no-tty" };
 
-/** 表示しない入力（空の Enter は聞き直す）。端末でなければ受け付けない（設計 5.5）。値は、画面にもログにも出さない */
+/** 表示しない入力（空の Enter は聞き直す）。端末でなければ受け付けない（architecture.md 5.5）。値は、画面にもログにも出さない */
 export async function readSecretValue(input: Input, prompt: string): Promise<Secret> {
     for (;;) {
         const value = await input.readSecret(prompt);

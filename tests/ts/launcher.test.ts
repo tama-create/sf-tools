@@ -270,6 +270,11 @@ test("描き直すかの比べ: Log の括弧（期限・本数・最後の取�
     assert.equal(comparable(`${a}  （更新中…）`), comparable(a));
     assert.notEqual(comparable(a), comparable(a.replace("取得中", "準備中")));
     assert.notEqual(comparable(a), comparable(a.replace("▸ staging", "▸ main")));
+    // Log の見出し以外の括弧（「本」を含んでいても）や、「⚠ Log:」の警告の文の括弧の違いは、除かない（変わったら描き直す）
+    const other = (n: string) => `${a}\n  Branch: ✓ develop (本番の組織 ${n})`;
+    assert.notEqual(comparable(other("a")), comparable(other("b")));
+    const warn = (n: string) => `${a}\n  ⚠ Log: 取得に失敗 (${n}本)`;
+    assert.notEqual(comparable(warn("1")), comparable(warn("2")));
 });
 
 test("Enter だけ: メニューを描き直し、保存した結果があっても判定し直す。項目は動かさない", async () => {

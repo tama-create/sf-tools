@@ -10,7 +10,8 @@
  *     宛先が自分でなければ、止まる（同じ所へ、何度も渡さないように）
  *
  * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
- * 入れ直しても、読み込み済みの古いコードが動き続けるため
+ * 入れ直しても、読み込み済みの古いコードが動き続けるため。
+ * `sft mcp` も、聞かずに止まる（標準入力が MCP の通信路で、質問を読むと通信を壊すため）
  *
  * @packageDocumentation
  */
@@ -118,6 +119,12 @@ async function install(
         output.err(`[ERROR] ${fact}`);
         return EXIT.failure;
     }
+    if (context.argv.find((a) => !a.startsWith("-")) === "mcp") {
+        // MCP サーバーは、標準入力が通信路。質問を読むと通信を壊す（または、答えを待って止まる）ので、聞かずに止める
+        output.err(`[ERROR] ${fact}`);
+        output.err(`${plan.folder} で npm ci --ignore-scripts を実行してから、もう一度起動してください`);
+        return EXIT.failure;
+    }
     output.err(`[WARNING] ${fact}`);
     if (context.argv.includes("--ai") || context.env.SF_TOOLS_AI === "1") {
         // 名前のない質問は、AI からは答えられない（人に頼む合図）
@@ -197,6 +204,8 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
 /** 起動の最初の手順。固定した版があれば中の版へ渡し、なければ自分で動く。終了コードを返す */
 export async function launch(context: LaunchContext): Promise<number> {
     const events = context.argv.includes(EVENTS);
+    // 中の版へ渡すと、中の版の launch も、自分の出入り口を作る（標準入力の受け口が 2 つになる）。外側のは、問いが来ても使われない
+    // （標準入力は、問われるまで止めてあり、読むのは、問う側だけ）ので、害はない
     const io = events ? (context.events ?? stdioEventsIo()) : null;
     let box = context.box ?? realToolbox();
     if (events && io !== null) box = eventsToolbox(box, io);

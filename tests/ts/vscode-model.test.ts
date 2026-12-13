@@ -17,6 +17,7 @@ import {
     parsePending,
     parseStatus,
     pendingText,
+    runsOnScreen,
     statusLines,
     terminalCommand,
     visibleItems,
@@ -204,4 +205,11 @@ test("通知の文: 何を頼まれたかを全部出す（push はメッセー�
     ]);
     for (const extra of [["-m"], ["--force"], ["-m", "--x"], ["-m", ""], ["-m", "a", "b"], ["-x", "a"]])
         assert.throws(() => eventsArgs("/p/sft.js", "push", extra), /-m <ファイル>/, JSON.stringify(extra));
+});
+
+test("項目を押したときの実行の場所: terminal のときだけ端末。既定（未設定）やほかの値は、画面（ダイアログ）", () => {
+    assert.equal(runsOnScreen(undefined), true);
+    assert.equal(runsOnScreen("screen"), true);
+    assert.equal(runsOnScreen("知らない値"), true);
+    assert.equal(runsOnScreen("terminal"), false);
 });

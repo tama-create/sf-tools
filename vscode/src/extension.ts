@@ -1,5 +1,6 @@
 /**
- * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと端末で `sft <名前>` を動かす。
+ * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと画面（出力の欄と、確認の選択・入力のダイアログ）で `sft <名前>` を動かす。
+ * 設定 `sftools.runMode` を `terminal` にすると、端末で動かす（確認の質問は、端末に出る）。
  *
  * 【決まり】（doc/design/architecture.md 6.5。作るときの 4 つの決まり）
  *   1. 開いただけで、プロジェクトのファイルを書き換えない（設定ファイルにも書かない）
@@ -33,6 +34,7 @@ import {
     parsePending,
     parseStatus,
     pendingText,
+    runsOnScreen,
     statusLines,
     terminalCommand,
     visibleItems,
@@ -291,6 +293,12 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand("sftools.run", (name: unknown) => {
             const sft = pinnedSft();
             if (sft === null || typeof name !== "string") return;
+            // 設定 sftools.runMode が terminal 以外（既定）なら、画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
+            if (runsOnScreen(vscode.workspace.getConfiguration("sftools").get("runMode"))) {
+                const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+                if (root !== undefined) runWithEvents(sft, root, name, channel);
+                return;
+            }
             // 確認の質問・管理者向けの警告は、sft が端末に出す（拡張機能では省かない）
             const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
             terminal.show();

@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { commands } from "../../src/commands/index.ts";
 import { menuItems } from "../../src/commands/menu.ts";
+import { loginOrg } from "../../src/core/daily/start.ts";
 import { encodeEvent, parseAnswerLine, questionEvent } from "../../src/core/shared/events.ts";
 import {
     answerLine,
+    cancelledMessage,
     cancelPattern,
     confirmMessage,
+    confirmTarget,
     descendantsOf,
     eventsArgs,
     formAnswers,
@@ -28,6 +31,7 @@ import {
     validateOrgForm,
     visibleItems,
 } from "../../vscode/src/menu-model.ts";
+import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 const item = (name: string, order: number, group: number) => ({
     name,
@@ -358,4 +362,65 @@ test("中断: プロセス一覧を読み（Windows の JSON・ps の行）、�
     assert.deepEqual(parseProcessList('{"ProcessId":5,"ParentProcessId":1,"CommandLine":"x"}', true), [
         { pid: 5, ppid: 1, command: "x" },
     ]);
+});
+
+test("中断: 親が一覧にないもの・親より先に作られたもの（番号の使い回し）は、子にしない", () => {
+    const win = parseProcessList(
+        JSON.stringify([
+            { ProcessId: 10, ParentProcessId: 1, CommandLine: "node sft.js deploy", Started: 100 },
+            { ProcessId: 11, ParentProcessId: 10, CommandLine: "node sf.js", Started: 101 },
+            { ProcessId: 12, ParentProcessId: 10, CommandLine: "editor.exe", Started: 50 },
+            { ProcessId: 13, ParentProcessId: 12, CommandLine: "editor child", Started: 60 },
+        ]),
+        true,
+    );
+    assert.deepEqual(descendantsOf(win, 10), [11]);
+    assert.deepEqual(descendantsOf(win, 99), []);
+});
+
+test("中断の知らせ: Deploy は、組織側の反映が続くことがあると添える。ほかは、中断だけ", () => {
+    assert.match(cancelledMessage("deploy"), /中断しました。組織への反映は、続いている場合があります/);
+    assert.equal(cancelledMessage("check"), "sft check: 中断しました");
+});
+
+test("実行前の確認は、読み込んだ項目で決める。読み込んでいない・知らない名前は、確かめる", () => {
+    const item = {
+        name: "check",
+        label: "Check",
+        description: "d",
+        order: 1,
+        group: 0,
+        confirm: false,
+        events: true,
+        readOnly: false,
+    };
+    assert.equal(confirmTarget([item], "check"), null);
+    assert.deepEqual(confirmTarget([{ ...item, confirm: true }], "check"), { label: "Check", description: "d" });
+    assert.deepEqual(confirmTarget([], "deploy"), { label: "deploy", description: "" });
+});
+
+test("SwitchOrg の入力画面: 本物の loginOrg の質問の文に、フォームの内容で答えられる（文言を変えたら、ここが落ちる）", async () => {
+    const answer = formAnswers({ alias: "dev", login: "3", url: "https://a.my.salesforce.com" });
+    const asked: string[] = [];
+    const t = fakeToolbox(() => result(), [], {});
+    const alias = await loginOrg(t.box, {
+        prompts: {
+            text: async (q) => {
+                asked.push(q);
+                return answer(q) ?? "quit";
+            },
+            line: async (q) => {
+                asked.push(q);
+                return answer(q) ?? null;
+            },
+        },
+    });
+    assert.equal(alias, "dev");
+    const login = t.calls.find((c) => c.args[1] === "login");
+    assert.equal(login?.args.at(-1), "https://a.my.salesforce.com");
+    assert.equal(asked.length, 3);
+    assert.deepEqual(
+        numberedOptions(asked[1] ?? "")?.options.map((o) => o.value),
+        ["1", "2", "3"],
+    );
 });

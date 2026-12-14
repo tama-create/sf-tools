@@ -57,7 +57,7 @@ const EVENTS = "--events";
 
 /**
  * `--events`（画面とのやり取りの形。doc/design/events-protocol.md）を使ってよいか。使えないときは、その理由
- * 使えるのは、画面に出す毎日のコマンド（メニューの組が 2 未満）と、読み取りだけのコマンドだけ。
+ * 使えるのは、画面に出す毎日のコマンド（メニューの組が 2 未満と、switch-org）と、読み取りだけのコマンドだけ。
  * GitHub Actions と AI 操作では使えない。管理者向けのコマンドは、秘密の入力・確認が多いので、端末で行う
  */
 export function eventsRefusal(argv: readonly string[], env: NodeJS.ProcessEnv): string | null {

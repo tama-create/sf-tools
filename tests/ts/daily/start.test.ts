@@ -81,7 +81,7 @@ test("設定がない → エイリアスとログイン先を聞いてログイ
         TEST_URL,
     ]);
     assert.ok(s.calls.some((c) => c.args.join(" ") === "alias unset vscodeOrg --json"));
-    assert.ok(s.calls.some((c) => c.args.join(" ") === "org logout --target-org dev2 --no-prompt"));
+    assert.ok(!s.calls.some((c) => c.args[1] === "logout"), "ログインの前に logout しない（元の認証を消さない）");
     assert.equal(s.files.get(".sf/config.json"), '{"target-org":"dev2"}\n');
     assert.match(s.err.join("\n"), /AI 向けの案内（CLAUDE\.md・AGENTS\.md/);
 });

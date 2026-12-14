@@ -25,12 +25,12 @@
 | 変更前 | 方針・内容を提示 → GO を待つ |
 | 変更後 | **変えた箇所のコメント（冒頭コメント・本体のコメント）を見直す（2.3）。** 手元で `npm run check`（型検査・整形・lint・ビルド・テスト）を通してから mm を依頼する |
 | mm 後 | push で GitHub Actions（`test-ts.yml`。Windows・macOS・Linux）が動く。**Claude が結果を確認して報告する。赤なら直して、もう一度 mm** |
-| 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。mm では動かさない**（1 回で、テスト用の組織の無料枠を約 40 分ぶん使う）。rr の最初の手順として、Claude が `development` に対して手動で動かす（対象のパスが `main` との差分にあるときだけ。判定は `node tools/needs-e2e.ts`） |
+| 検証 | **e2e は GitHub Actions（`e2e.yml`）の結果が正。動かすのは、安定版（`latest`）を公開する前だけ**（mm・rr では動かさない。1 回で約 55 分かかり、テスト用の組織の無料枠を約 40 分ぶん使う）。要否と手順は 1.3.3 |
 | リリース | CI 全緑の報告後に rr を依頼 |
 
-- **e2e は、無料枠（月 2,000 分）を使うので、コードを凍結したあと、公開する版で 1 回だけ動かす。失敗したら、全部を動かし直さず、失敗した場面だけを `scenario.ts` で確かめる。動かす前に、e2e の部品の検査（実物の雛形・設定を読むもの）を、手元の単体テストで済ませる。Actions の e2e と実機の通しを重ねて動かさない**（方針の詳細: `doc/final-test-plan.md` 2.3）
+- **e2e は、無料枠（月 2,000 分）を使うので、安定版を公開する前に、公開する中身の試験版で 1 回だけ動かす。失敗したら、全部を動かし直さず、失敗した場面だけを `scenario.ts` で確かめる。動かす前に、e2e の部品の検査（実物の雛形・設定を読むもの）を、手元の単体テストで済ませる。Actions の e2e と実機の通しを重ねて動かさない**（方針の詳細: `doc/final-test-plan.md` 2.3）
 - **手元の検査の PASS なしの mm 依頼は禁止。CI が赤のまま、PR・rr を進めない。**
-- **rr の前の条件**: CI が緑（`development` の最新のコミット）。`node tools/needs-e2e.ts` が 0（対象のパスの変更あり）なら、e2e が `node tools/needs-e2e.ts --last-change` の SHA 以降で成功していること。対象のパスの定義の正本は `tools/needs-e2e.ts`。1（文書・単体テストなどだけの変更）なら e2e は不要。変更に e2e の確認が足りないときは、e2e のほうを広げる（手動の検証をユーザーに頼まない）
+- **rr の前の条件**: CI が緑（`development` の最新のコミット）。**e2e は要らない**（安定版を公開する前に動かす。1.3.3）。変更に e2e の確認が足りないときは、e2e のほうを広げる（手動の検証をユーザーに頼まない）
 - **レビューは、全指摘に「修正した」か「修正しない理由の申告」を行い、レビュアー（独立したエージェントかユーザー）が承認して、はじめて「通った」とする。さらに、直したものを同じレビュアーに再レビューしてもらい、新しい指摘が出たら直してまた再レビューする、を、指摘が 0 になるまで繰り返す（絶対のルール。途中で止めない）**
 - **無言の時間を作らない（止まって見えるのはサボりとみなす）。** 開始時・調査や待ちに入る前に、今していること・待っていること・次にすることを 1〜2 行で書く。30 秒以上の処理はターミナルのタブでログの流れを見せる。返答の最後に「いま動かしているもの／何も動かしていない」と、次にすること（推奨）を書く。判断を求めているときは「指示待ち」とはっきり書き、完了したらすぐ結果を伝える
 
@@ -54,17 +54,12 @@ git push origin development
 ```bash
 git checkout development
 git fetch origin                                  # origin/development・origin/main が手元より進んでいないか
-node tools/needs-e2e.ts                           # 0 = e2e が必要 / 1 = 不要
-# 必要で、last=$(node tools/needs-e2e.ts --last-change) 以降の成功した実行がなければ:
-GH_TOKEN="$(gh auth token --user <オーナー>)" gh workflow run e2e.yml --ref development
-GH_TOKEN="$(gh auth token --user <オーナー>)" gh run watch <実行ID> --exit-status   # 赤ならここで中止
 gh pr create --base main
 gh pr checks <PR番号> --watch                      # 必須チェックの完了を待つ
 gh pr merge <PR番号> --merge                      # --delete-branch は付けない
 git checkout development && git pull origin main
 ```
 
-- e2e が赤なら PR を作らず、原因を直してから（再実行は枠を使う）
 - PR の CI が全緑（`mergeStateStatus` が `CLEAN`）なら、確認を待たずにマージし、すぐ「rr 完了」と報告する。赤・`BLOCKED` はマージしない
 - `main` の Ruleset `protect-main` の必須チェックは、`TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`。ジョブ名（`test-ts.yml` の `check`）を変えるときは、Ruleset も合わせる（GitHub の設定の変更なので、変える前にユーザーに確認する）
 
@@ -75,9 +70,14 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 「リリースして」と言われたら、次の順に進める（どれかが満たされなければ、止めて理由を報告する）:
 
 1. 公開する版の番号を決める（TAMAさんが言った版。言われなければ、`npm view @tama-create/sf-tools dist-tags` を見て、次の番号を提案し、確認を取る。**同じ版の番号は、二度と使えない**）
-2. **安定版（印なし。`latest`）の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI（`test-ts.yml`）が緑・`node tools/needs-e2e.ts` が 0 なら、e2e が `--last-change` 以降の成功した実行で済んでいる。**試験版（印あり。`next`）**は、`development` のコミットでもよい（e2e は、この試験版で動かす）。`main`（安定版）か `development`（試験版）の最新を取り込み、作業ツリーに未コミットの変更がないことを確かめる
-3. 作業ツリーだけで `package.json` の `version`（公開する版）と `private`（false）を書き換える（コミットしない）。**Git Bash から** `npm publish --tag <next または latest>`（`publishConfig.tag` の既定は `next` なので、安定版は `--tag latest` を明示する。PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。ターミナルのタブに流し、検査（約 15 分）のあと、npm の承認の画面（ブラウザ）が出たら、TAMAさんに知らせる
-4. 公開後、`.tgz` が 200 になり `npm view @tama-create/sf-tools dist-tags` が変わるのを待ち、`package.json` を元に戻し（`git checkout package.json`）、結果を報告する
+2. **安定版（印なし。`latest`）の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI（`test-ts.yml`）が緑・下の 3 の e2e。**試験版（印あり。`next`）**は、`development` のコミットでもよく、e2e は要らない。`main`（安定版）か `development`（試験版）の最新を取り込み、作業ツリーに未コミットの変更がないことを確かめる
+3. **安定版の e2e**（試験版の公開では動かさない）。`gitHead` は、公開した版の元のコミット（`npm view @tama-create/sf-tools@<版> gitHead`）
+    1. 要否: `node tools/needs-e2e.ts <latest の gitHead> origin/main`。1（前の安定版から、対象のパスの変更なし）なら不要。対象のパスの定義の正本は `tools/needs-e2e.ts`
+    2. 試す版: `node tools/needs-e2e.ts <next の gitHead> origin/main` が 1（出るファイルが `tests/e2e/`・`e2e.yml` だけの 0 も可）なら、今の `next`。それ以外は、`main` から試験版を公開する（番号は、安定版の番号と一緒に確認を取る）
+    3. `gh workflow run e2e.yml --ref main -f sft_version=<試す版の番号>` を動かし、`gh run watch <実行ID> --exit-status` で待つ。**版は番号で指定する**（実行の名前が `e2e <版>` になり、何を試したかが残る）
+    4. 公開してよいのは、名前が `e2e <その版>` の成功した実行があり、`node tools/needs-e2e.ts <その実行の headSha> origin/main` が 1 のとき。赤なら、直して mm・rr からやり直す
+4. 作業ツリーだけで `package.json` の `version`（公開する版）と `private`（false）を書き換える（コミットしない）。**Git Bash から** `npm publish --tag <next または latest>`（`publishConfig.tag` の既定は `next` なので、安定版は `--tag latest` を明示する。PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。ターミナルのタブに流し、検査（約 15 分）のあと、npm の承認の画面（ブラウザ）が出たら、TAMAさんに知らせる
+5. 公開後、`.tgz` が 200 になり `npm view @tama-create/sf-tools dist-tags` が変わるのを待ち、`package.json` を元に戻し（`git checkout package.json`）、結果を報告する
 
 - 印のある版（`1.4.0-dev.20`）は `next`、印のない版（`1.4.0`）は `latest`。**`latest` に載るのは、安定版の正式公開だけ**（使う人が増える。慎重に）
 - npm にログインしていないと、公開は 404（`PUT` の `E404`）で失敗する。その場合は `npm login --auth-type=web` を、ターミナルのタブで始め、TAMAさんにブラウザでの承認を頼む。**ログインは `npm whoami` の監視で自動で検知し、確認を待たずに公開をやり直す**（TAMAさんに「ログインした」と言わせない）
@@ -169,7 +169,7 @@ node --test tests/ts/<名前>.test.ts
 npm run lint                      # biome（CI は --error-on-warnings）
 npm run format                    # 整形（Prettier。.prettierrc.json が正本）。手で直したあとは VS Code の保存時の整形（Prettier 拡張）でよい
 npx tsc -p tsconfig.json
-node tests/e2e/run.ts             # 実環境の通し検証（通常のテストには含まれない。rr の中は Actions の e2e.yml）
+node tests/e2e/run.ts             # 実環境の通し検証（通常のテストには含まれない。安定版の公開の前は Actions の e2e.yml）
 node tests/e2e/scenario.ts --list # 残したリポジトリに、シナリオを名前で選んで実行
 ```
 

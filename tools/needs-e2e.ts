@@ -1,8 +1,8 @@
 /**
- * tools/needs-e2e.ts - rr の前に、e2e が必要かを判定する（git の差分だけを見る。読み取りのみ）
+ * tools/needs-e2e.ts - 安定版の公開の前に、e2e が必要かを判定する（git の差分だけを見る。読み取りのみ）
  *
- * e2e（GitHub Actions の e2e.yml。実環境の通し検証）は、1 回で、テスト用の組織の無料枠（月 2,000 分）を約 40 分ぶん使うため、
- * mm（development への push）では動かさず、rr の最初の手順として、1 回だけ動かす（CLAUDE.md 1.2・1.3.2）。
+ * e2e（GitHub Actions の e2e.yml。実環境の通し検証）は、時間と、テスト用の組織の無料枠を使うため、mm・rr では動かさず、
+ * 安定版（latest）を公開する前だけ動かす（手順の正本は CLAUDE.md 1.3.3。比べる相手は、公開した版の gitHead）。
  * 「e2e の対象のパス」の定義は、このファイルが正本（CLAUDE.md・dev-guide.md・dev-reference.md は、ここを指す）。
  *
  * 【対象のパス】
@@ -22,7 +22,6 @@
  *     0 = 変更あり（e2e が必要） / 1 = 変更なし（e2e は不要） / 2 = 引数・git のエラー
  *   --last-change: そのコミットの SHA を 1 行表示する
  *     0 = 表示した / 1 = 対象のパスを変えたコミットがない / 2 = 引数・git のエラー
- *   e2e が成功済みかは、その SHA 以降の実行が success かで判定する（dev-reference.md 9.3）
  *
  * 【オプション】
  *   -h, --help : このヘルプを表示する

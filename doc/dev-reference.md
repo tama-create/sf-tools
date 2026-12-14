@@ -135,19 +135,18 @@ node tools/docs-stamp.ts --list
 
 公開の試しの版はタグ `next`。`force-*` は `sft project upgrade <版>` で固定して試す。
 
-### 9.3 rr の前の確認
+### 9.3 rr と安定版の公開の前の確認
 
 | 確認 | 方法 |
 |---|---|
 | CI | `development` の最新のコミットで `test-ts.yml` が緑 |
-| e2e が必要か | `node tools/needs-e2e.ts`（0 = 必要 / 1 = 不要 / 2 = エラー） |
-| 必要なとき、成功済みか | `last=$(node tools/needs-e2e.ts --last-change)` を求め、`gh run list --workflow e2e.yml --branch development --status success --json headSha` の中に、`git merge-base --is-ancestor "$last" <SHA>` が成功する実行があるか。なければ `gh workflow run e2e.yml --ref development` |
+| e2e（rr では不要。安定版の公開の前） | 要否・試す版・成功の確かめ方は `CLAUDE.md` 1.3.3 |
 
 未公開の変更は Actions の e2e（公開版を使う）では確かめられないため、必要なら、公開してから動かすか、手元の `run.ts`（作業ツリーの版）で確かめる。
 
 ### 9.4 リリース（rr）
 
-手順は `CLAUDE.md` 1.3.2。e2e が赤なら PR を作らない。
+手順は `CLAUDE.md` 1.3.2。
 
 ### 9.5 ガードレール
 

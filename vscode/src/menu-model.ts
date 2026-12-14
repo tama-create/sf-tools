@@ -389,3 +389,60 @@ for (const id of ['alias', 'url']) $(id).addEventListener('keydown', (e) => { if
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'error') $('err').textContent = e.data.text; });
 </script></body></html>`;
 }
+
+/** 動いているプロセスの 1 行分（中断の対象を探すために使う） */
+export type ProcessInfo = { pid: number; ppid: number; command: string };
+
+/** OS が返したプロセス一覧を読む。Windows は PowerShell の JSON（ProcessId・ParentProcessId・CommandLine）、ほかは `ps -A -o pid=,ppid=,command=` の行 */
+export function parseProcessList(text: string, windows: boolean): ProcessInfo[] {
+    if (windows) {
+        let data: unknown;
+        try {
+            data = JSON.parse(text.replace(/^\uFEFF/, ""));
+        } catch {
+            return [];
+        }
+        const rows = Array.isArray(data) ? data : [data];
+        return rows.flatMap((r): ProcessInfo[] => {
+            const o = (r ?? {}) as Record<string, unknown>;
+            return typeof o.ProcessId === "number" && typeof o.ParentProcessId === "number"
+                ? [
+                      {
+                          pid: o.ProcessId,
+                          ppid: o.ParentProcessId,
+                          command: typeof o.CommandLine === "string" ? o.CommandLine : "",
+                      },
+                  ]
+                : [];
+        });
+    }
+    return text.split("\n").flatMap((line): ProcessInfo[] => {
+        const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+        return m === null ? [] : [{ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] ?? "" }];
+    });
+}
+
+/** root の子孫（子・孫…。root 自身は含まない）。pattern があれば、コマンド行が合うものだけ */
+export function descendantsOf(procs: readonly ProcessInfo[], root: number, pattern?: RegExp): number[] {
+    const found = new Set<number>();
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const p of procs) {
+            if (!found.has(p.pid) && p.pid !== root && (p.ppid === root || found.has(p.ppid))) {
+                found.add(p.pid);
+                grew = true;
+            }
+        }
+    }
+    const byPid = new Map(procs.map((p) => [p.pid, p]));
+    return [...found].filter((pid) => pattern === undefined || pattern.test(byPid.get(pid)?.command ?? ""));
+}
+
+/**
+ * 実行中の「中断」で止めるプロセスの印。SwitchOrg は、ブラウザのログイン（`sf org login web`）だけを止める
+ * （sft 自身は止めない: sft が、ログインの失敗として、元の接続設定を戻して終わるため。強制終了だと、設定が消えたまま残る）。
+ * ほかの項目は、sft の木ごと止める（端末の Ctrl+C と同じ）
+ */
+export function cancelPattern(name: string): RegExp | undefined {
+    return name === "switch-org" ? /\borg\s+login\s+web\b/ : undefined;
+}

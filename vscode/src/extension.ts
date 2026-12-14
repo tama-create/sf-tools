@@ -24,7 +24,9 @@ import * as vscode from "vscode";
 import {
     answerLine,
     CHOICE_LABELS,
+    cancelPattern,
     confirmMessage,
+    descendantsOf,
     eventsArgs,
     formAnswers,
     LOG_STATUS_RELATIVE,
@@ -33,9 +35,11 @@ import {
     numberedOptions,
     PENDING_RELATIVE,
     PINNED_SFT,
+    type ProcessInfo,
     parseEventLine,
     parseMenu,
     parsePending,
+    parseProcessList,
     parseStatus,
     pendingText,
     statusLines,
@@ -233,6 +237,22 @@ function runWithEvents(
     channel.show(true);
     channel.appendLine(`--- sft ${name} ---`);
     const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
+    // 実行中は、通知に最後の知らせを出し続け、「キャンセル」で中断できるようにする（ブラウザのログイン待ちなどで、先へ進まないとき用）
+    let report: (text: string) => void = () => {};
+    let endProgress: () => void = () => {};
+    let cancelled = false;
+    void vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: `「${name}」を実行中`, cancellable: true },
+        (progress, token) =>
+            new Promise<void>((resolve) => {
+                report = (text) => progress.report({ message: text });
+                endProgress = resolve;
+                token.onCancellationRequested(() => {
+                    cancelled = true;
+                    void cancelRun(child.pid, name, channel);
+                });
+            }),
+    );
     let buffered = "";
     let finished = false;
     /** 最後に出た知らせ（INFO・SUCCESS・WARNING）。終わりの通知に添える（例: 「develop への PR（#43）が発行済みです」を、画面の隅でなく通知で見せる） */
@@ -276,12 +296,16 @@ function runWithEvents(
             if (ev === null) continue; // 知らない種類・形は、無視する（追加に備える）
             if (ev.type === "log") {
                 channel.appendLine(`[${ev.level}] ${ev.text}`);
-                if (["INFO", "SUCCESS", "WARNING"].includes(ev.level) && ev.text.trim() !== "")
+                if (["INFO", "SUCCESS", "WARNING"].includes(ev.level) && ev.text.trim() !== "") {
                     lastNote = ev.text.trim();
+                    report(lastNote);
+                }
             } else if (ev.type === "question") void ask(ev);
             else {
                 finished = true;
-                const head = `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
+                const head = cancelled
+                    ? `sft ${name}: 中断しました`
+                    : `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
                 const message = lastNote === "" ? head : `${head}\n${lastNote}`;
                 if (ev.code === 0) void vscode.window.showInformationMessage(message);
                 else void vscode.window.showWarningMessage(message);
@@ -290,15 +314,76 @@ function runWithEvents(
     });
     child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
     child.on("error", (e) => {
+        endProgress();
         channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`);
         release();
     });
     child.on("close", () => {
+        endProgress();
         release();
         onDone?.();
         void vscode.commands.executeCommand("sftools.refresh"); // 操作が終わったら、必ず読み直す（組織・ブランチ・変更の件数が変わるため）
-        if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
+        if (!finished && cancelled) void vscode.window.showInformationMessage(`sft ${name}: 中断しました`);
+        else if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
     });
+}
+
+/** 動いているプロセスの一覧（pid・親・コマンド行）。読めなければ空 */
+function listProcesses(): Promise<ProcessInfo[]> {
+    const windows = process.platform === "win32";
+    const [file, args] = windows
+        ? [
+              "powershell.exe",
+              [
+                  "-NoProfile",
+                  "-NonInteractive",
+                  "-Command",
+                  "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress",
+              ],
+          ]
+        : ["ps", ["-A", "-o", "pid=,ppid=,command="]];
+    return new Promise((resolve) => {
+        execFile(file as string, args as string[], { maxBuffer: 32 * 1024 * 1024 }, (error, stdout) =>
+            resolve(error ? [] : parseProcessList(stdout, windows)),
+        );
+    });
+}
+
+/** プロセスを止める（Windows は、その子孫ごと） */
+function killProcess(pid: number): void {
+    if (process.platform === "win32") execFile("taskkill.exe", ["/T", "/F", "/PID", String(pid)], () => {});
+    else
+        try {
+            process.kill(pid, "SIGTERM");
+        } catch {
+            /* すでに終わっている */
+        }
+}
+
+/**
+ * 実行中の項目を中断する。SwitchOrg は、ブラウザのログインだけを止める（sft が、元の接続設定を戻して終わる）。
+ * ほかは、sft の子孫を止めてから、sft も止める（端末の Ctrl+C と同じ）
+ */
+async function cancelRun(rootPid: number | undefined, name: string, channel: vscode.OutputChannel): Promise<void> {
+    if (rootPid === undefined) return;
+    const procs = await listProcesses();
+    const pattern = cancelPattern(name);
+    const targets = descendantsOf(procs, rootPid, pattern);
+    if (pattern !== undefined) {
+        if (targets.length === 0) {
+            void vscode.window.showInformationMessage(
+                "いまは、中断できません（ブラウザのログインを待っているあいだだけ、中断できます）。",
+            );
+            return;
+        }
+        channel.appendLine(
+            "[INFO] 中断を求められたので、ブラウザのログインを止めます（元の接続設定は、sft が戻します）。",
+        );
+        for (const pid of targets) killProcess(pid);
+        return;
+    }
+    channel.appendLine("[INFO] 中断を求められたので、実行を止めます。");
+    for (const pid of [...targets, rootPid]) killProcess(pid);
 }
 
 /**

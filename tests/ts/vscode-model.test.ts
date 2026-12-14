@@ -6,7 +6,9 @@ import { menuItems } from "../../src/commands/menu.ts";
 import { encodeEvent, parseAnswerLine, questionEvent } from "../../src/core/shared/events.ts";
 import {
     answerLine,
+    cancelPattern,
     confirmMessage,
+    descendantsOf,
     eventsArgs,
     formAnswers,
     isSafeName,
@@ -19,6 +21,7 @@ import {
     parseEventLine,
     parseMenu,
     parsePending,
+    parseProcessList,
     parseStatus,
     pendingText,
     statusLines,
@@ -325,4 +328,34 @@ test("SwitchOrg の入力画面: HTML は、初期値を退避し、nonce 付き
     assert.match(html, /nonce-abc123/);
     assert.match(html, /default-src 'none'/);
     assert.match(html, /name="login" value="2" checked/);
+});
+
+test("中断: プロセス一覧を読み（Windows の JSON・ps の行）、子孫から、ログインのプロセスだけを選ぶ", () => {
+    const win = parseProcessList(
+        JSON.stringify([
+            { ProcessId: 10, ParentProcessId: 1, CommandLine: "node sft.js switch-org --events" },
+            { ProcessId: 11, ParentProcessId: 10, CommandLine: "cmd.exe /c sf.cmd org login web --set-default" },
+            { ProcessId: 12, ParentProcessId: 11, CommandLine: "node sf.js org login web --set-default" },
+            { ProcessId: 20, ParentProcessId: 1, CommandLine: "node other org login web" },
+            { ProcessId: 30, ParentProcessId: 10, CommandLine: null },
+        ]),
+        true,
+    );
+    assert.equal(win.length, 5);
+    assert.deepEqual(descendantsOf(win, 10, cancelPattern("switch-org")), [11, 12]);
+    assert.deepEqual(
+        descendantsOf(win, 10).sort((a, b) => a - b),
+        [11, 12, 30],
+    );
+    assert.deepEqual(descendantsOf(win, 99, cancelPattern("switch-org")), []);
+    assert.equal(cancelPattern("deploy"), undefined);
+    const ps = parseProcessList("  10     1 node sft.js\n  11    10 sf org login web\nごみ\n", false);
+    assert.deepEqual(ps, [
+        { pid: 10, ppid: 1, command: "node sft.js" },
+        { pid: 11, ppid: 10, command: "sf org login web" },
+    ]);
+    assert.deepEqual(parseProcessList("壊れた", true), []);
+    assert.deepEqual(parseProcessList('{"ProcessId":5,"ParentProcessId":1,"CommandLine":"x"}', true), [
+        { pid: 5, ppid: 1, command: "x" },
+    ]);
 });

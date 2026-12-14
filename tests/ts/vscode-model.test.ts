@@ -6,20 +6,26 @@ import { menuItems } from "../../src/commands/menu.ts";
 import { encodeEvent, parseAnswerLine, questionEvent } from "../../src/core/shared/events.ts";
 import {
     answerLine,
+    cancelPattern,
+    confirmMessage,
+    descendantsOf,
     eventsArgs,
+    formAnswers,
     isSafeName,
     LOG_STATUS_RELATIVE,
     mcpArgs,
+    numberedOptions,
+    orgFormHtml,
     PENDING_RELATIVE,
     PENDING_TTL_MS,
     parseEventLine,
     parseMenu,
     parsePending,
+    parseProcessList,
     parseStatus,
     pendingText,
-    runsOnScreen,
     statusLines,
-    terminalCommand,
+    validateOrgForm,
     visibleItems,
 } from "../../vscode/src/menu-model.ts";
 
@@ -30,6 +36,8 @@ const item = (name: string, order: number, group: number) => ({
     order,
     group,
     readOnly: false,
+    confirm: false,
+    events: true,
 });
 
 test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた JSON・項目の欠け", () => {
@@ -44,17 +52,35 @@ test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた
     assert.ok("error" in parseMenu('{"v":1,"items":[{"name":"x"}]}'));
 });
 
-test("画面に出す項目: 組 2 以上は出さない。order の順", () => {
+test("画面に出す項目: events が true のものだけ（組 2 の switch-org も、動かせる sft なら出す）。order の順", () => {
     const names = visibleItems([item("switch-org", 7, 2), item("push", 4, 1), item("check", 1, 0)]).map((i) => i.name);
-    assert.deepEqual(names, ["check", "push"]);
+    assert.deepEqual(names, ["check", "push", "switch-org"]);
+    const old = { ...item("switch-org", 7, 2), events: false };
+    assert.deepEqual(
+        visibleItems([old, item("check", 1, 0)]).map((i) => i.name),
+        ["check"],
+    );
 });
 
-test('端末に打つ命令: node "<場所>" <名前>。使えない名前・引用符は拒否する', () => {
-    assert.equal(terminalCommand("C:/p/sft.js", "check"), 'node "C:/p/sft.js" check');
-    for (const bad of ["", "Check", "a b", "a;b", "$(x)", "--x", "a/b"])
-        assert.throws(() => terminalCommand("x", bad), /使えない名前/, bad);
-    assert.throws(() => terminalCommand('a"b', "check"), /引用符/);
+test("events を出さない古い sft: 組 2 以上（switch-org）は、動かせないものとして出さない", () => {
+    const parsed = parseMenu(
+        JSON.stringify({
+            v: 1,
+            items: [
+                { name: "check", label: "Check", description: "d", order: 1, group: 0 },
+                { name: "switch-org", label: "SwitchOrg", description: "d", order: 7, group: 2 },
+            ],
+        }),
+    );
+    assert.deepEqual(
+        visibleItems("items" in parsed ? parsed.items : []).map((i) => i.name),
+        ["check"],
+    );
+});
+
+test("項目の名前: 英小文字・数字・- だけ（画面に出す項目の名前に、勝手な文字を入れさせない）", () => {
     assert.equal(isSafeName("switch-org"), true);
+    for (const bad of ["", "Check", "a b", "a;b", "$(x)", "--x", "a/b"]) assert.equal(isSafeName(bad), false, bad);
 });
 
 test("本物の表: sft menu の出力を、拡張機能が読める（形がずれていない）", () => {
@@ -62,7 +88,7 @@ test("本物の表: sft menu の出力を、拡張機能が読める（形がず
     assert.ok("items" in parsed);
     assert.deepEqual(
         visibleItems("items" in parsed ? parsed.items : []).map((i) => i.label),
-        ["Check", "Dryrun", "Deploy", "Push & PR"],
+        ["Check", "Dryrun", "Deploy", "Push & PR", "SwitchOrg"],
     );
 });
 
@@ -207,9 +233,129 @@ test("通知の文: 何を頼まれたかを全部出す（push はメッセー�
         assert.throws(() => eventsArgs("/p/sft.js", "push", extra), /-m <ファイル>/, JSON.stringify(extra));
 });
 
-test("項目を押したときの実行の場所: terminal のときだけ端末。既定（未設定）やほかの値は、画面（ダイアログ）", () => {
-    assert.equal(runsOnScreen(undefined), true);
-    assert.equal(runsOnScreen("screen"), true);
-    assert.equal(runsOnScreen("知らない値"), true);
-    assert.equal(runsOnScreen("terminal"), false);
+test("押したあとの確認の文: 「<名前>」を実行しますか？ に、説明を添える（説明がなければ、名前だけ）", () => {
+    assert.equal(
+        confirmMessage("Deploy", "現在接続中の組織へリリース"),
+        "「Deploy」を実行しますか？\n現在接続中の組織へリリース",
+    );
+    assert.equal(confirmMessage("Check", "  "), "「Check」を実行しますか？");
+});
+
+test("番号つきの選択肢: 質問の文から、選択肢と質問の文を取り出す。2 つ未満や、番号のない質問は null", () => {
+    const prompt = [
+        "",
+        "  ▶ 組織 dev（main）には、どこからログインしますか？",
+        "      [1] https://login.salesforce.com   本番・Developer Edition など",
+        "      [2] https://test.salesforce.com    Sandbox   ← 安全なおすすめ",
+        "      [3] 組織の URL を入力する   My Domain",
+        "  ▶ 番号を選んでください [Enter=2 / 1 / 3 / q=中断]: ",
+    ].join("\n");
+    const r = numberedOptions(prompt);
+    assert.deepEqual(
+        r?.options.map((o) => o.value),
+        ["1", "2", "3"],
+    );
+    assert.equal(r?.title, "組織 dev（main）には、どこからログインしますか？");
+    assert.match(r?.options[1]?.label ?? "", /^https:\/\/test\.salesforce\.com {2}Sandbox/);
+    assert.equal(numberedOptions("名前を入力してください: "), null);
+    assert.equal(numberedOptions("  [1] だけ\n番号を選んでください"), null);
+});
+
+test("確認を付ける項目: sft menu の confirm に従う。confirm を出さない古い sft は、dryrun・deploy・switch-org だけ", () => {
+    const withConfirm = parseMenu(JSON.stringify({ v: 1, items: menuItems(commands) }));
+    assert.ok("items" in withConfirm);
+    const byName = (items: { name: string; confirm: boolean }[]) =>
+        Object.fromEntries(items.map((i) => [i.name, i.confirm]));
+    assert.deepEqual(byName("items" in withConfirm ? withConfirm.items : []), {
+        check: false,
+        dryrun: true,
+        deploy: true,
+        push: false,
+        "switch-org": true,
+    });
+    const old = parseMenu(
+        JSON.stringify({
+            v: 1,
+            items: ["check", "dryrun", "deploy", "push", "switch-org"].map((name, order) => ({
+                name,
+                label: name,
+                description: "d",
+                order,
+                group: 0,
+                readOnly: false,
+            })),
+        }),
+    );
+    assert.deepEqual(byName("items" in old ? old.items : []), {
+        check: false,
+        dryrun: true,
+        deploy: true,
+        push: false,
+        "switch-org": true,
+    });
+});
+
+test("SwitchOrg の入力画面: 入力の検査（空・空白・q・ログイン元・組織の URL の形）", () => {
+    assert.equal(validateOrgForm({ alias: " ", login: "2" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "a b", login: "2" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "q", login: "2" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "dev", login: "9" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "dev", login: "3", url: "http://x.my.salesforce.com" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "dev", login: "3", url: "https://evil.example.com" }).ok, false);
+    assert.deepEqual(validateOrgForm({ alias: " dev ", login: "2", url: "ignored" }), {
+        ok: true,
+        form: { alias: "dev", login: "2", url: "" },
+    });
+    assert.deepEqual(validateOrgForm({ alias: "dev", login: "3", url: "https://a.my.salesforce.com/" }), {
+        ok: true,
+        form: { alias: "dev", login: "3", url: "https://a.my.salesforce.com" },
+    });
+});
+
+test("SwitchOrg の入力画面: フォームの内容で、sft の 3 つの質問に 1 回ずつ答える。2 回目・知らない質問は任せる", () => {
+    const answer = formAnswers({ alias: "dev", login: "3", url: "https://a.my.salesforce.com" });
+    assert.equal(answer("接続する組織のエイリアスを入力してください [q で中断]: "), "dev");
+    assert.equal(answer("接続する組織のエイリアスを入力してください [q で中断]: "), undefined);
+    assert.equal(answer("  ▶ 組織 dev（main）には、どこからログインしますか？\n [1] a [2] b [3] c"), "3");
+    assert.equal(answer("  組織の URL（q で中断）: "), "https://a.my.salesforce.com");
+    assert.equal(answer("  組織の URL（q で中断）: "), undefined);
+    assert.equal(answer("別の質問"), undefined);
+});
+
+test("SwitchOrg の入力画面: HTML は、初期値を退避し、nonce 付きの CSP で、外部を読まない", () => {
+    const html = orgFormHtml("abc123", "vscode-resource:", `"><script>x</script>`);
+    assert.ok(!html.includes("<script>x</script>"));
+    assert.match(html, /nonce-abc123/);
+    assert.match(html, /default-src 'none'/);
+    assert.match(html, /name="login" value="2" checked/);
+});
+
+test("中断: プロセス一覧を読み（Windows の JSON・ps の行）、子孫から、ログインのプロセスだけを選ぶ", () => {
+    const win = parseProcessList(
+        JSON.stringify([
+            { ProcessId: 10, ParentProcessId: 1, CommandLine: "node sft.js switch-org --events" },
+            { ProcessId: 11, ParentProcessId: 10, CommandLine: "cmd.exe /c sf.cmd org login web --set-default" },
+            { ProcessId: 12, ParentProcessId: 11, CommandLine: "node sf.js org login web --set-default" },
+            { ProcessId: 20, ParentProcessId: 1, CommandLine: "node other org login web" },
+            { ProcessId: 30, ParentProcessId: 10, CommandLine: null },
+        ]),
+        true,
+    );
+    assert.equal(win.length, 5);
+    assert.deepEqual(descendantsOf(win, 10, cancelPattern("switch-org")), [11, 12]);
+    assert.deepEqual(
+        descendantsOf(win, 10).sort((a, b) => a - b),
+        [11, 12, 30],
+    );
+    assert.deepEqual(descendantsOf(win, 99, cancelPattern("switch-org")), []);
+    assert.equal(cancelPattern("deploy"), undefined);
+    const ps = parseProcessList("  10     1 node sft.js\n  11    10 sf org login web\nごみ\n", false);
+    assert.deepEqual(ps, [
+        { pid: 10, ppid: 1, command: "node sft.js" },
+        { pid: 11, ppid: 10, command: "sf org login web" },
+    ]);
+    assert.deepEqual(parseProcessList("壊れた", true), []);
+    assert.deepEqual(parseProcessList('{"ProcessId":5,"ParentProcessId":1,"CommandLine":"x"}', true), [
+        { pid: 5, ppid: 1, command: "x" },
+    ]);
 });

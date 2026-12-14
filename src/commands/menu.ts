@@ -5,10 +5,10 @@
  *   sft menu --json
  *
  * 【出力】
- *   標準出力に 1 つの JSON: `{"v":1,"items":[{"name","label","description","order","group","readOnly"}, ...]}`。
+ *   標準出力に 1 つの JSON: `{"v":1,"items":[{"name","label","description","order","group","readOnly","confirm","events"}, ...]}`。
  *   項目は、サブコマンドの表（`menu` を持つもの）から作り、`order` の順に並べる。`name` は、`sft` のあとに打つ名前。
  *   `group` は、線で分ける組（0 = 確かめる・リリースする、1 = 保存して PR を出す、2 以上 = 組織の切り替えなど。
- *   VS Code の画面は 2 以上を出さない）。`v` は形の版（凍結。項目の追加はよいが、意味の変更・削除はしない）。
+ *   VS Code の画面は、`events` が true の項目だけを出す）。`v` は形の版（凍結。項目の追加はよいが、意味の変更・削除はしない）。
  *
  * 【補足】
  *   - `readOnly` が true のサブコマンドだけが、拡張機能が「開いたとき・表示の更新」で呼んでよいもの（設計: doc/design/architecture.md 6.5）
@@ -16,7 +16,7 @@
  *
  * @packageDocumentation
  */
-import type { Command } from "../core/shared/command.ts";
+import { type Command, runsWithEvents } from "../core/shared/command.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";
 
 /** 画面の項目 1 つ（出力の形の版 1） */
@@ -27,6 +27,10 @@ export type MenuItem = {
     order: number;
     group: number;
     readOnly: boolean;
+    /** 押したあとに、「実行しますか？」と確かめるか（形の版 1 への追加） */
+    confirm: boolean;
+    /** 画面（VS Code のサイドバー）で、`--events` で動かせるか。動かせない項目は、画面に出さない（形の版 1 への追加） */
+    events: boolean;
 };
 
 /** サブコマンドの表から、画面の項目を作る（`order` の順） */
@@ -42,6 +46,8 @@ export function menuItems(commands: readonly Command[]): MenuItem[] {
                           order: c.menu.order,
                           group: c.menu.group,
                           readOnly: c.readOnly === true,
+                          confirm: c.menu.confirm === true,
+                          events: runsWithEvents(c),
                       },
                   ]
                 : [],

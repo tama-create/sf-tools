@@ -140,8 +140,8 @@ function items(log: string[], codes: Record<string, number> = {}): LauncherItem[
         return codes[name] ?? 0;
     };
     return [
-        { name: "check", label: "Check", description: "c", group: 0, run: runOf("check") },
-        { name: "pr", label: "PullRequest", description: "p", group: 0, run: runOf("pr") },
+        { name: "check", label: "Check", description: "c", group: 0, confirm: true, run: runOf("check") },
+        { name: "pr", label: "PullRequest", description: "p", group: 0, confirm: true, run: runOf("pr") },
         { name: "switch-org", label: "SwitchOrg", description: "s", group: 2, run: runOf("switch") },
     ];
 }
@@ -170,6 +170,40 @@ test("番号で動かし、結果を 1 行で出し、メニューに戻る。�
     assert.match(text, /\n {2}──────────\n {2}\[3\] SwitchOrg/);
     assert.match(text, /終了しました/);
     assert.equal(t.prompts.filter((p) => p.includes("番号を入力 (1-3 / Enter で再表示 / q で終了)")).length, 5); // Ctrl+C など文字でないものは、プロンプトを重ねない
+});
+
+test("実行前の確認（confirmBeforeRun）: Y・y のときだけ動かす。N・ほかのキーは動かさず、メニューに戻る。確認を出さない設定なら、すぐ動く", async () => {
+    // 1 → N（動かさない）→ 1 → y（動かす）→ 2 → Enter（動かさない）→ 2 → Y（動かす）→ q
+    const ran: string[] = [];
+    const t = gitBox(["1", "n", "1", "y", "2", "\r", "2", "Y", "q"]);
+    const deps = {
+        items: items(ran),
+        folderName: "force-x",
+        color: false,
+        tick: never,
+        startPrStatus: null,
+        confirmBeforeRun: true,
+    };
+    assert.equal(await runLauncher([], t.box, deps), 0);
+    assert.deepEqual(ran, ["check", "pr"]);
+    assert.equal(t.prompts.filter((p) => p.includes("「Check」を実行しますか？")).length, 2);
+    assert.equal(t.prompts.filter((p) => p.includes("「PullRequest」を実行しますか？")).length, 2);
+    assert.equal(t.err.filter((l) => l.includes("実行しませんでした")).length, 2);
+    // 確認を出さない設定（省略）なら、確認なしですぐ動く（既存の動き）
+    const ran2: string[] = [];
+    const u = gitBox(["1", "q"]);
+    assert.equal(
+        await runLauncher([], u.box, {
+            items: items(ran2),
+            folderName: "force-x",
+            color: false,
+            tick: never,
+            startPrStatus: null,
+        }),
+        0,
+    );
+    assert.deepEqual(ran2, ["check"]);
+    assert.equal(u.prompts.filter((p) => p.includes("実行しますか？")).length, 0);
 });
 
 test("描き直し: 端末なら、前のメニューの一番上までカーソルを戻して消し、同じ場所に描く。収まらない・項目を動かしたあとは流す", async () => {
@@ -305,7 +339,7 @@ test("Enter だけ: メニューを描き直し、保存した結果があって
     }
 });
 
-test("項目は、表の menu の順。VS Code では切り替えの組を出さない", () => {
+test("項目は、表の menu の順。VS Code のターミナルでも、SwitchOrg は出す", () => {
     const box = fakeToolbox().box;
     assert.deepEqual(
         launcherItems(commands, box).map((i) => i.label),
@@ -314,7 +348,7 @@ test("項目は、表の menu の順。VS Code では切り替えの組を出さ
     const vs = fakeToolbox(undefined, [], { TERM_PROGRAM: "vscode" }).box;
     assert.equal(
         launcherItems(commands, vs).some((i) => i.label === "SwitchOrg"),
-        false,
+        true,
     );
 });
 

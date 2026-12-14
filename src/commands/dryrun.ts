@@ -24,7 +24,7 @@ export const dryrunCommand: Command = {
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（-r を付けたとき、AI 操作で）" }],
     questions: [],
-    menu: { label: "Dryrun", order: 2, description: "現在接続中の組織へリリース検証", group: 0 },
+    menu: { label: "Dryrun", order: 2, description: "現在接続中の組織へリリース検証", group: 0, confirm: true },
     run: (args, box) =>
         runRelease(args, box, {
             loadCapability: () => loadCapabilityTable(box.env),

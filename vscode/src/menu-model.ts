@@ -16,13 +16,14 @@ export type MenuItem = {
     order: number;
     group: number;
     readOnly: boolean;
+    /** 押したあとに、「実行しますか？」と確かめるか */
+    confirm: boolean;
+    /** この sft が、画面（`--events`）で動かせる項目か。動かせないものは、出さない */
+    events: boolean;
 };
 
 /** 固定された版の sft の、プロジェクトからの相対の場所 */
 export const PINNED_SFT = "sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js";
-
-/** 画面に出さない組の下限（VS Code のターミナルでは、組織の切り替えなどを出さない: src/commands/launcher.ts と同じ） */
-export const HIDDEN_FROM_GROUP = 2;
 
 /** `sft menu --json` の出力を読む。形が違えば、理由つきで null */
 export function parseMenu(stdout: string): { items: MenuItem[] } | { error: string } {
@@ -54,14 +55,20 @@ export function parseMenu(stdout: string): { items: MenuItem[] } | { error: stri
             order: i.order,
             group: i.group,
             readOnly: i.readOnly === true,
+            // 古い sft（confirm を出さない版）のときは、Dryrun・Deploy・SwitchOrg だけ確かめる
+            confirm: typeof i.confirm === "boolean" ? i.confirm : ["dryrun", "deploy", "switch-org"].includes(i.name),
+            // 古い sft（events を出さない版）は、組 2 以上（SwitchOrg など）を `--events` で断る
+            events: typeof i.events === "boolean" ? i.events : i.group < 2,
         });
     }
     return { items };
 }
 
-/** 画面に出す項目（組が下限未満のもの。order の順） */
+/**
+ * 画面に出す項目（order の順）。この sft が `--events` で動かせるものだけ（固定された sft が古いと、SwitchOrg は出ない。断られるため）
+ */
 export function visibleItems(items: readonly MenuItem[]): MenuItem[] {
-    return items.filter((i) => i.group < HIDDEN_FROM_GROUP).sort((a, b) => a.order - b.order);
+    return items.filter((i) => i.events).sort((a, b) => a.order - b.order);
 }
 
 /** 項目の名前は、英小文字・数字・- だけ（端末に打つ命令に、勝手な文字を入れない） */
@@ -69,16 +76,25 @@ export function isSafeName(name: string): boolean {
     return /^[a-z][a-z0-9-]*$/.test(name);
 }
 
-/** 項目を押したときの実行の場所の設定（`sftools.runMode`）。`terminal` のときだけ端末で動かし、ほかは（既定も）画面（出力の欄と、確認の選択・入力の画面）で動かす */
-export function runsOnScreen(mode: unknown): boolean {
-    return mode !== "terminal";
+/**
+ * 質問の文の中の、番号つきの選択肢（行頭の `[1] 説明` の形が 2 つ以上）を取り出す。画面（VS Code）で、番号の入力の代わりに、選択のダイアログを出すため。
+ * title は、選択肢と、最後の入力の促し（`番号を選んでください […]:` の行）を除いた、質問の文。選択肢が 2 つ未満なら null
+ */
+export function numberedOptions(prompt: string): { title: string; options: { value: string; label: string }[] } | null {
+    const options: { value: string; label: string }[] = [];
+    const rest: string[] = [];
+    for (const raw of prompt.split("\n")) {
+        const m = /^\s*\[(\d+)\]\s+(.+?)\s*$/.exec(raw);
+        if (m) options.push({ value: m[1] as string, label: (m[2] as string).replace(/\s{2,}/g, "  ") });
+        else if (raw.trim() !== "" && !/番号を選んでください/.test(raw)) rest.push(raw.trim().replace(/^▶\s*/, ""));
+    }
+    return options.length >= 2 ? { title: rest.join(" ") || "選んでください", options } : null;
 }
 
-/** 端末に打つ命令: node "<固定された sft>" <名前>（PowerShell・bash・cmd のどれでも、先頭が node なら通る） */
-export function terminalCommand(sftPath: string, name: string): string {
-    if (!isSafeName(name)) throw new Error(`使えない名前です: ${name}`);
-    if (sftPath.includes('"')) throw new Error("sft の場所に、引用符は使えません");
-    return `node "${sftPath}" ${name}`;
+/** 項目を押したあとの、「本当に実行しますか？」の確認の文（誤って押したときのため。ダイアログに出す） */
+export function confirmMessage(label: string, description: string): string {
+    const d = description.trim();
+    return d === "" ? `「${label}」を実行しますか？` : `「${label}」を実行しますか？\n${d}`;
 }
 
 /** `sft status --json` の中身（形の版 1） */
@@ -263,4 +279,170 @@ export function pendingText(p: PendingRequest): string {
             ? "「画面で実行」を押すと、確認の質問が出ます（AI は、まだ何も実行していません）。"
             : "「画面で実行」を押すと、そのまま実行されます（AI は、まだ何も実行していません）。";
     return `AI が ${what} の実行を求めています。${after}`;
+}
+
+/** SwitchOrg の入力画面（フォーム）で人が入れたもの */
+export type OrgForm = {
+    alias: string;
+    /** ログイン元: "1" = 本番（login.salesforce.com）、"2" = Sandbox（test.salesforce.com）、"3" = 組織の URL を入力 */
+    login: "1" | "2" | "3";
+    url: string;
+};
+
+/** sft のログイン先の形式（src/core/project/login-url.ts の URL_RE と同じ） */
+const LOGIN_URL_RE = /^https:\/\/[A-Za-z0-9.-]+\.(salesforce\.com|force\.com)(\/\S*)?$/;
+
+/** フォームの入力の検査。直せる文言を返す（画面の中で赤く出す）。問題なければ、整えた値 */
+export function validateOrgForm(raw: {
+    alias?: unknown;
+    login?: unknown;
+    url?: unknown;
+}): { ok: true; form: OrgForm } | { ok: false; error: string } {
+    const alias = typeof raw.alias === "string" ? raw.alias.trim() : "";
+    if (alias === "") return { ok: false, error: "エイリアスを入力してください。" };
+    if (/\s/.test(alias)) return { ok: false, error: "エイリアスに、空白は使えません。" };
+    if (alias.toLowerCase() === "q") return { ok: false, error: "「q」は中断の合図なので、エイリアスに使えません。" };
+    const login = raw.login === "1" || raw.login === "2" || raw.login === "3" ? raw.login : null;
+    if (login === null) return { ok: false, error: "ログイン元を選んでください。" };
+    const url = typeof raw.url === "string" ? raw.url.trim().replace(/\/$/, "") : "";
+    if (login === "3" && !LOGIN_URL_RE.test(url))
+        return {
+            ok: false,
+            error: "組織の URL は、https:// で始まり、salesforce.com か force.com のドメインにしてください。",
+        };
+    return { ok: true, form: { alias, login, url: login === "3" ? url : "" } };
+}
+
+/**
+ * フォームの内容で、sft の質問に答える関数を作る（人がフォームに入れた内容を、質問のたびに返す。1 つの質問に 1 回だけ）。
+ * 知らない質問・2 回目以降（入力のやり直しなど）は undefined を返し、ふつうの入力ダイアログに任せる
+ */
+export function formAnswers(form: OrgForm): (prompt: string) => string | undefined {
+    const used = new Set<string>();
+    const once = (key: string, value: string): string | undefined => {
+        if (used.has(key)) return undefined;
+        used.add(key);
+        return value;
+    };
+    return (prompt) => {
+        if (prompt.includes("エイリアス")) return once("alias", form.alias);
+        if (prompt.includes("どこからログイン")) return once("login", form.login);
+        if (prompt.includes("組織の URL")) return once("url", form.url);
+        return undefined;
+    };
+}
+
+/** HTML に入れる文字の退避 */
+function escapeHtml(text: string): string {
+    return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/**
+ * SwitchOrg の入力画面（1 画面で、入力・確認・実行）。VS Code のテーマの色を使う。
+ * 画面からは、{type:"submit", alias, login, url} と {type:"cancel"} だけを送る。検査は、受け取った側（validateOrgForm）でもやり直す
+ */
+export function orgFormHtml(nonce: string, cspSource: string, defaultAlias: string): string {
+    return `<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+<style nonce="${nonce}">
+body{font-family:var(--vscode-font-family);color:var(--vscode-foreground);padding:20px 28px;max-width:640px}
+h1{font-size:1.4em;margin:0 0 4px} .sub{color:var(--vscode-descriptionForeground);margin-bottom:20px}
+fieldset{border:1px solid var(--vscode-panel-border);border-radius:4px;margin:0 0 18px;padding:12px 16px}
+legend{padding:0 6px;font-weight:600} label.opt{display:block;margin:8px 0;cursor:pointer}
+.hint{color:var(--vscode-descriptionForeground);font-size:.92em;margin-left:22px}
+input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,transparent);border-radius:2px}
+input[type=text]:focus{outline:1px solid var(--vscode-focusBorder)} input:disabled{opacity:.5}
+.err{color:var(--vscode-errorForeground);min-height:1.4em;margin-bottom:8px}
+.note{background:var(--vscode-textBlockQuote-background);border-left:3px solid var(--vscode-textBlockQuote-border);padding:8px 12px;margin-bottom:18px}
+button{padding:6px 18px;margin-right:8px;border:none;border-radius:2px;cursor:pointer;color:var(--vscode-button-foreground);background:var(--vscode-button-background)}
+button:hover{background:var(--vscode-button-hoverBackground)}
+button.sec{color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground)}
+</style></head><body>
+<h1>SwitchOrg: 接続する組織を切り替える</h1>
+<div class="sub">入力して「実行」を押すと、そのまま切り替えを始めます。</div>
+<fieldset><legend>組織のエイリアス</legend>
+<input type="text" id="alias" value="${escapeHtml(defaultAlias)}" placeholder="例: tama-dev" autofocus>
+<div class="hint">この名前で、組織を覚えておきます（空白は使えません）。</div></fieldset>
+<fieldset><legend>どこからログインしますか？</legend>
+<label class="opt"><input type="radio" name="login" value="2" checked> Sandbox（test.salesforce.com） <b>← 安全なおすすめ</b>
+<div class="hint">本番には影響しません。</div></label>
+<label class="opt"><input type="radio" name="login" value="1"> 本番（login.salesforce.com）
+<div class="hint">本番・Developer Edition・Trial など。</div></label>
+<label class="opt"><input type="radio" name="login" value="3"> 組織の URL を入力する（My Domain）
+<div class="hint">例: https://会社名.my.salesforce.com</div></label>
+<input type="text" id="url" placeholder="https://会社名.my.salesforce.com" disabled></fieldset>
+<div class="note">実行すると、いまの接続設定を消して、ログインからやり直します。ブラウザが開くので、そこでログインしてください。失敗したときは、元に戻します。</div>
+<div class="err" id="err"></div>
+<button id="run">実行</button><button id="cancel" class="sec">キャンセル</button>
+<script nonce="${nonce}">
+const vscode = acquireVsCodeApi();
+const $ = (id) => document.getElementById(id);
+const login = () => document.querySelector('input[name=login]:checked').value;
+for (const r of document.querySelectorAll('input[name=login]')) r.addEventListener('change', () => {
+  $('url').disabled = login() !== '3'; if (login() === '3') $('url').focus();
+});
+const submit = () => vscode.postMessage({ type: 'submit', alias: $('alias').value, login: login(), url: $('url').value });
+$('run').addEventListener('click', submit);
+$('cancel').addEventListener('click', () => vscode.postMessage({ type: 'cancel' }));
+for (const id of ['alias', 'url']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+window.addEventListener('message', (e) => { if (e.data && e.data.type === 'error') $('err').textContent = e.data.text; });
+</script></body></html>`;
+}
+
+/** 動いているプロセスの 1 行分（中断の対象を探すために使う） */
+export type ProcessInfo = { pid: number; ppid: number; command: string };
+
+/** OS が返したプロセス一覧を読む。Windows は PowerShell の JSON（ProcessId・ParentProcessId・CommandLine）、ほかは `ps -A -o pid=,ppid=,command=` の行 */
+export function parseProcessList(text: string, windows: boolean): ProcessInfo[] {
+    if (windows) {
+        let data: unknown;
+        try {
+            data = JSON.parse(text.replace(/^\uFEFF/, ""));
+        } catch {
+            return [];
+        }
+        const rows = Array.isArray(data) ? data : [data];
+        return rows.flatMap((r): ProcessInfo[] => {
+            const o = (r ?? {}) as Record<string, unknown>;
+            return typeof o.ProcessId === "number" && typeof o.ParentProcessId === "number"
+                ? [
+                      {
+                          pid: o.ProcessId,
+                          ppid: o.ParentProcessId,
+                          command: typeof o.CommandLine === "string" ? o.CommandLine : "",
+                      },
+                  ]
+                : [];
+        });
+    }
+    return text.split("\n").flatMap((line): ProcessInfo[] => {
+        const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+        return m === null ? [] : [{ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] ?? "" }];
+    });
+}
+
+/** root の子孫（子・孫…。root 自身は含まない）。pattern があれば、コマンド行が合うものだけ */
+export function descendantsOf(procs: readonly ProcessInfo[], root: number, pattern?: RegExp): number[] {
+    const found = new Set<number>();
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const p of procs) {
+            if (!found.has(p.pid) && p.pid !== root && (p.ppid === root || found.has(p.ppid))) {
+                found.add(p.pid);
+                grew = true;
+            }
+        }
+    }
+    const byPid = new Map(procs.map((p) => [p.pid, p]));
+    return [...found].filter((pid) => pattern === undefined || pattern.test(byPid.get(pid)?.command ?? ""));
+}
+
+/**
+ * 実行中の「中断」で止めるプロセスの印。SwitchOrg は、ブラウザのログイン（`sf org login web`）だけを止める
+ * （sft 自身は止めない: sft が、ログインの失敗として、元の接続設定を戻して終わるため。強制終了だと、設定が消えたまま残る）。
+ * ほかの項目は、sft の木ごと止める（端末の Ctrl+C と同じ）
+ */
+export function cancelPattern(name: string): RegExp | undefined {
+    return name === "switch-org" ? /\borg\s+login\s+web\b/ : undefined;
 }

@@ -72,7 +72,7 @@ CI の macOS は、単体テスト（`test-ts.yml`）と、e2e のクライア�
 
 ## 5. VS Code 拡張機能・MCP
 
-- 拡張機能: Windows と macOS で、サイドバー（状況・項目）・端末実行・「画面で実行」・確認の質問・中止。VS Code の最低版（1.101）と、最新版の 2 つで確かめる。
+- 拡張機能: Windows と macOS で、サイドバー（状況・項目）・項目を押して画面で実行・実行前の確認・確認の質問・SwitchOrg のダイアログ・実行中は他の項目が押せないこと・中止。VS Code の最低版（1.101）と、最新版の 2 つで確かめる。
 - 2026-12-13 に Mac の実機（VS Code 1.148・拡張機能開発ホスト・force-test-mac・dev.24）で確認した: サイドバー（状況・項目）・端末実行・「画面で実行」・確認の質問・「中止」（組織へ反映されない）。Claude Code が `sft_deploy` を呼ぶと、確認待ち（終了コード 20）で止まり、`mcp-pending.json` に依頼が書かれ、VS Code に通知（「画面で実行」「無視」）が出て、押すと確認の質問が出て、「中止」で中断した。同じ確認を、VS Code 1.101.0（最低版。公式の配布を別の場所に展開して動かした）でも行い、サイドバー・端末実行・画面で実行・確認の質問と中止・依頼の通知がすべて成功した（macOS）。**未確認**: VS Code の Copilot からの MCP（`mcpServerDefinitionProvider`）・Windows の最低版（1.101）での再確認。
 - MCP: Claude Code（`claude mcp add`）と VS Code の Copilot の両方で、読むだけの道具が動き、書き込みの道具が確認待ち（終了コード 20）で止まり、拡張機能が通知し、人が押したときだけ画面で実行されること（`doc/design/d20-human-confirmation.md`）。
 - Windows は、開発中の版（手元の sf-tools へのリンク）と拡張機能開発ホストで、2026-12-11〜12 に確認した（`doc/dev-reference.md` 9.7）。公開した版（`next`・`latest`）での再確認は、残っている。

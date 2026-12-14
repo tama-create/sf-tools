@@ -1,6 +1,7 @@
 /**
  * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと画面（出力の欄と、確認の選択・入力のダイアログ）で `sft <名前>` を動かす。
- * 設定 `sftools.runMode` を `terminal` にすると、端末で動かす（確認の質問は、端末に出る）。
+ * 押したあとは、「本当に実行しますか？」のダイアログを出す（誤って押したときのため。確認の印がある項目だけ）。SwitchOrg だけは、1 つの入力画面（エイリアス・ログイン元のラジオボタン・実行）で済ませる（org-form.ts）。
+ * 動かしているあいだは、ほかの項目（動かしている項目も）を押せない。
  *
  * 【決まり】（doc/design/architecture.md 6.5。作るときの 4 つの決まり）
  *   1. 開いただけで、プロジェクトのファイルを書き換えない（設定ファイルにも書かない）
@@ -23,22 +24,28 @@ import * as vscode from "vscode";
 import {
     answerLine,
     CHOICE_LABELS,
+    cancelPattern,
+    confirmMessage,
+    descendantsOf,
     eventsArgs,
+    formAnswers,
     LOG_STATUS_RELATIVE,
     type MenuItem,
     mcpArgs,
+    numberedOptions,
     PENDING_RELATIVE,
     PINNED_SFT,
+    type ProcessInfo,
     parseEventLine,
     parseMenu,
     parsePending,
+    parseProcessList,
     parseStatus,
     pendingText,
-    runsOnScreen,
     statusLines,
-    terminalCommand,
     visibleItems,
 } from "./menu-model";
+import { showOrgForm } from "./org-form";
 
 type Node = { kind: "item"; item: MenuItem } | { kind: "note"; text: string };
 
@@ -155,6 +162,15 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         this.changed.fire();
     }
 
+    /** 動かしている項目の名前（なければ null）。動かしているあいだは、どの項目も押せない */
+    private busy: string | null = null;
+
+    /** 動かしている項目を、表示に反映する（読み直しはしない） */
+    setBusy(name: string | null): void {
+        this.busy = name;
+        this.changed.fire();
+    }
+
     getTreeItem(node: Node): vscode.TreeItem {
         if (node.kind === "note") {
             const t = new vscode.TreeItem(node.text);
@@ -162,11 +178,23 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
             return t;
         }
         const t = new vscode.TreeItem(node.item.label);
-        t.description = node.item.description;
         t.tooltip = `sft ${node.item.name}`;
+        if (this.busy !== null) {
+            // 動かしているあいだは、どの項目も押せない（動かしている項目は、回る印・ほかは、薄い印。クリックしても、何も起きない）
+            const mine = this.busy === node.item.name;
+            t.description = mine ? "実行中…" : node.item.description;
+            t.iconPath = new vscode.ThemeIcon(mine ? "sync~spin" : "circle-slash");
+            t.contextValue = "sftItemBusy";
+            return t;
+        }
+        t.description = node.item.description;
         t.iconPath = new vscode.ThemeIcon("play");
         t.contextValue = "sftItem";
-        t.command = { command: "sftools.run", title: "実行", arguments: [node.item.name] };
+        t.command = {
+            command: "sftools.run",
+            title: "実行",
+            arguments: [node.item.name, node.item.label, node.item.description, node.item.confirm],
+        };
         return t;
     }
 
@@ -179,6 +207,11 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
  * `sft <名前> --events` を動かし、出力を出力の欄に写し、問いを VS Code の入力画面に写す（設計: doc/design/events-protocol.md）。
  * 答えは、必ず人が入れる（自動で返さない）。画面を閉じたら cancel（Ctrl+C と同じ）
  */
+/** 動かしている項目の名前（なければ null）。1 つ動いているあいだは、ほかのものを始めない */
+let activeRun: string | null = null;
+/** 動かしている項目が変わったときに、サイドバーの表示を直す（activate が、本物を入れる） */
+let onBusyChange: (name: string | null) => void = () => {};
+
 function runWithEvents(
     sft: string,
     root: string,
@@ -186,20 +219,62 @@ function runWithEvents(
     channel: vscode.OutputChannel,
     extra: readonly string[] = [],
     onDone?: () => void,
+    /** 人が入力画面（フォーム）に入れた内容で、質問に答える関数（答えられない質問・2 回目以降は undefined → ふつうのダイアログ） */
+    presetAnswer?: (prompt: string) => string | undefined,
 ): void {
+    if (activeRun !== null) {
+        void vscode.window.showInformationMessage(`「${activeRun}」を実行中です。終わるまで、お待ちください。`);
+        onDone?.();
+        return;
+    }
+    activeRun = name;
+    onBusyChange(name);
+    const release = () => {
+        if (activeRun === null) return;
+        activeRun = null;
+        onBusyChange(null);
+    };
     channel.show(true);
     channel.appendLine(`--- sft ${name} ---`);
     const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
+    // 実行中は、通知に最後の知らせを出し続け、「キャンセル」で中断できるようにする（ブラウザのログイン待ちなどで、先へ進まないとき用）
+    let report: (text: string) => void = () => {};
+    let endProgress: () => void = () => {};
+    let cancelled = false;
+    void vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: `「${name}」を実行中`, cancellable: true },
+        (progress, token) =>
+            new Promise<void>((resolve) => {
+                report = (text) => progress.report({ message: text });
+                endProgress = resolve;
+                token.onCancellationRequested(() => {
+                    cancelled = true;
+                    void cancelRun(child.pid, name, channel);
+                });
+            }),
+    );
     let buffered = "";
     let finished = false;
+    /** 最後に出た知らせ（INFO・SUCCESS・WARNING）。終わりの通知に添える（例: 「develop への PR（#43）が発行済みです」を、画面の隅でなく通知で見せる） */
+    let lastNote = "";
     // 問いは 1 つずつ（sft は、答えが来るまで次の問いを出さない）
     const answer = (id: number, value?: string) => child.stdin.write(`${answerLine(id, value)}\n`);
     const ask = async (q: { id: number; kind: string; prompt: string; choices: string[] }) => {
+        const preset = presetAnswer?.(q.prompt);
+        if (preset !== undefined) return answer(q.id, preset);
         const title = q.prompt.replace(/\s*\[[A-Za-z/]+\]:?\s*$/, "").trim() || q.prompt;
         if (q.kind === "key" && q.choices.length > 0) {
             const picked = await vscode.window.showQuickPick(
                 q.choices.map((c) => ({ label: CHOICE_LABELS[c] ?? c, value: c })),
                 { title, placeHolder: title, ignoreFocusOut: true },
+            );
+            answer(q.id, picked?.value);
+        } else if (q.kind === "line" && numberedOptions(q.prompt) !== null) {
+            // 「[1] … [2] … 番号を選んでください」の質問は、番号を打たせずに、選択のダイアログにする
+            const choice = numberedOptions(q.prompt);
+            const picked = await vscode.window.showQuickPick(
+                (choice?.options ?? []).map((o) => ({ label: o.label, value: o.value })),
+                { title: choice?.title, placeHolder: choice?.title, ignoreFocusOut: true },
             );
             answer(q.id, picked?.value);
         } else {
@@ -219,23 +294,96 @@ function runWithEvents(
             buffered = buffered.slice(end + 1);
             const ev = parseEventLine(line);
             if (ev === null) continue; // 知らない種類・形は、無視する（追加に備える）
-            if (ev.type === "log") channel.appendLine(`[${ev.level}] ${ev.text}`);
-            else if (ev.type === "question") void ask(ev);
+            if (ev.type === "log") {
+                channel.appendLine(`[${ev.level}] ${ev.text}`);
+                if (["INFO", "SUCCESS", "WARNING"].includes(ev.level) && ev.text.trim() !== "") {
+                    lastNote = ev.text.trim();
+                    report(lastNote);
+                }
+            } else if (ev.type === "question") void ask(ev);
             else {
                 finished = true;
-                const message = `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
+                const head = cancelled
+                    ? `sft ${name}: 中断しました`
+                    : `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
+                const message = lastNote === "" ? head : `${head}\n${lastNote}`;
                 if (ev.code === 0) void vscode.window.showInformationMessage(message);
                 else void vscode.window.showWarningMessage(message);
             }
         }
     });
     child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
-    child.on("error", (e) => channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`));
+    child.on("error", (e) => {
+        endProgress();
+        channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`);
+        release();
+    });
     child.on("close", () => {
+        endProgress();
+        release();
         onDone?.();
         void vscode.commands.executeCommand("sftools.refresh"); // 操作が終わったら、必ず読み直す（組織・ブランチ・変更の件数が変わるため）
-        if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
+        if (!finished && cancelled) void vscode.window.showInformationMessage(`sft ${name}: 中断しました`);
+        else if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
     });
+}
+
+/** 動いているプロセスの一覧（pid・親・コマンド行）。読めなければ空 */
+function listProcesses(): Promise<ProcessInfo[]> {
+    const windows = process.platform === "win32";
+    const [file, args] = windows
+        ? [
+              "powershell.exe",
+              [
+                  "-NoProfile",
+                  "-NonInteractive",
+                  "-Command",
+                  "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress",
+              ],
+          ]
+        : ["ps", ["-A", "-o", "pid=,ppid=,command="]];
+    return new Promise((resolve) => {
+        execFile(file as string, args as string[], { maxBuffer: 32 * 1024 * 1024 }, (error, stdout) =>
+            resolve(error ? [] : parseProcessList(stdout, windows)),
+        );
+    });
+}
+
+/** プロセスを止める（Windows は、その子孫ごと） */
+function killProcess(pid: number): void {
+    if (process.platform === "win32") execFile("taskkill.exe", ["/T", "/F", "/PID", String(pid)], () => {});
+    else
+        try {
+            process.kill(pid, "SIGTERM");
+        } catch {
+            /* すでに終わっている */
+        }
+}
+
+/**
+ * 実行中の項目を中断する。SwitchOrg は、ブラウザのログインだけを止める（sft が、元の接続設定を戻して終わる）。
+ * ほかは、sft の子孫を止めてから、sft も止める（端末の Ctrl+C と同じ）
+ */
+async function cancelRun(rootPid: number | undefined, name: string, channel: vscode.OutputChannel): Promise<void> {
+    if (rootPid === undefined) return;
+    const procs = await listProcesses();
+    const pattern = cancelPattern(name);
+    const targets = descendantsOf(procs, rootPid, pattern);
+    if (pattern !== undefined) {
+        if (targets.length === 0) {
+            void vscode.window.showInformationMessage(
+                "いまは、中断できません（ブラウザのログインを待っているあいだだけ、中断できます）。",
+            );
+            return;
+        }
+        channel.appendLine(
+            "[INFO] 中断を求められたので、ブラウザのログインを止めます（元の接続設定は、sft が戻します）。",
+        );
+        for (const pid of targets) killProcess(pid);
+        return;
+    }
+    channel.appendLine("[INFO] 中断を求められたので、実行を止めます。");
+    for (const pid of [...targets, rootPid]) killProcess(pid);
 }
 
 /**
@@ -276,34 +424,65 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
     } else runWithEvents(sft, root, request.sub, channel);
 }
 
+/** いま接続している組織のエイリアス（.sf/config.json の target-org）。なければ空 */
+function currentAlias(root: string): string {
+    try {
+        const alias = (JSON.parse(readFileSync(join(root, ".sf", "config.json"), "utf8")) as Record<string, unknown>)[
+            "target-org"
+        ];
+        return typeof alias === "string" ? alias : "";
+    } catch {
+        return "";
+    }
+}
+
+/**
+ * 項目を押したあとの、「本当に実行しますか？」の確認（誤って押したときのため。ダイアログで出し、「実行」を押したときだけ進む）。
+ */
+async function confirmRun(label: string, description: string): Promise<boolean> {
+    const picked = await vscode.window.showWarningMessage(confirmMessage(label, description), { modal: true }, "実行");
+    return picked === "実行";
+}
+
 export function activate(context: vscode.ExtensionContext): void {
     const channel = vscode.window.createOutputChannel("sf-tools");
     const provider = new MenuProvider();
+    onBusyChange = (name) => provider.setBusy(name);
     context.subscriptions.push(
         vscode.window.registerTreeDataProvider("sftools.menu", provider),
         channel,
         vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
-        vscode.commands.registerCommand("sftools.runHere", (arg: unknown) => {
-            const sft = pinnedSft();
-            const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            const name = typeof arg === "string" ? arg : (arg as { item?: MenuItem } | undefined)?.item?.name;
-            if (sft === null || root === undefined || typeof name !== "string") return;
-            runWithEvents(sft, root, name, channel);
-        }),
-        vscode.commands.registerCommand("sftools.run", (name: unknown) => {
-            const sft = pinnedSft();
-            if (sft === null || typeof name !== "string") return;
-            // 設定 sftools.runMode が terminal 以外（既定）なら、画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
-            if (runsOnScreen(vscode.workspace.getConfiguration("sftools").get("runMode"))) {
+        vscode.commands.registerCommand(
+            "sftools.run",
+            async (name: unknown, label: unknown, description: unknown, confirm: unknown) => {
+                const sft = pinnedSft();
                 const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-                if (root !== undefined) runWithEvents(sft, root, name, channel);
-                return;
-            }
-            // 確認の質問・管理者向けの警告は、sft が端末に出す（拡張機能では省かない）
-            const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
-            terminal.show();
-            terminal.sendText(terminalCommand(sft, name));
-        }),
+                if (sft === null || root === undefined || typeof name !== "string") return;
+                // 動かしているあいだは、ほかの項目（動かしている項目も）を押しても動かさない
+                if (activeRun !== null) {
+                    void vscode.window.showInformationMessage(
+                        `「${activeRun}」を実行中です。終わるまで、お待ちください。`,
+                    );
+                    return;
+                }
+                if (name === "switch-org") {
+                    // SwitchOrg は、1 つの入力画面（エイリアス・ログイン元・実行）で済ませる。「実行」を押すことが、確認になる
+                    const form = await showOrgForm(currentAlias(root));
+                    if (form !== undefined) runWithEvents(sft, root, name, channel, [], undefined, formAnswers(form));
+                    return;
+                }
+                if (
+                    confirm === true &&
+                    !(await confirmRun(
+                        typeof label === "string" ? label : name,
+                        typeof description === "string" ? description : "",
+                    ))
+                )
+                    return;
+                // VS Code のサイドバーから動かしたものは、いつも画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
+                runWithEvents(sft, root, name, channel);
+            },
+        ),
     );
     // AI エージェント（VS Code の Copilot など）から、sft の道具を呼べるようにする（sft mcp。設計: doc/design/mcp-design.md）。
     // 固定された sft があるときだけ登録する。起動してよいかは、VS Code が利用者に聞く。書き込みの道具は、確認で止まり、答えは AI に渡らない

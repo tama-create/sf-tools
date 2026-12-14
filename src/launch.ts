@@ -20,6 +20,7 @@ import { isAbsolute, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { main } from "./cli.ts";
 import { commands } from "./commands/index.ts";
+import { runsWithEvents } from "./core/shared/command.ts";
 import { decidePlan, PACKAGE_NAME, type Plan } from "./core/shared/delegate.ts";
 import { encodeEvent } from "./core/shared/events.ts";
 import { EXIT } from "./core/shared/exit-codes.ts";
@@ -65,8 +66,8 @@ export function eventsRefusal(argv: readonly string[], env: NodeJS.ProcessEnv): 
     const sub = argv.find((a) => a !== EVENTS);
     if (sub === undefined) return "--events は、サブコマンドと一緒に使います。";
     const command = commands.find((c) => c.name === sub);
-    const allowed =
-        command !== undefined && (command.readOnly === true || (command.menu !== undefined && command.menu.group < 2));
+    // 組織の切り替え（switch-org。組 2）も通す（runsWithEvents）。ほかの組 2 以上は、端末で動かす
+    const allowed = command !== undefined && runsWithEvents(command);
     return allowed ? null : `sft ${sub} は、端末で動かしてください（--events は、画面に出す毎日のコマンドだけ）。`;
 }
 

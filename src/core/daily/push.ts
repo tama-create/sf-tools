@@ -46,10 +46,12 @@ export function cleanCommitMessage(text: string): string {
 }
 
 const TEMPLATE = [
-    "# 1行目に要約を書いてください。",
+    "# ★必須★ この下に、変更の要約を 1 行で、必ず書いてください。",
+    "# （何も書かずに保存して閉じると、コミットもプッシュもせずに中止します）",
     "# 例: deploy-target.txt を更新",
     "#",
-    "# 必要なら詳細を下に書いてください。",
+    "# 詳細は、要約の次に 1 行空けて書いてもかまいません（任意）。",
+    "# # で始まる行は、コミットメッセージに入りません。",
     "",
 ].join("\n");
 
@@ -180,7 +182,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         }
         const message = cleanCommitMessage(box.files.readText(file));
         if (message === "") {
-            log("INFO", "コミットメッセージが未入力のため、何もせず終了します。");
+            log("WARNING", "コミットメッセージが未入力のため、コミットもプッシュもせずに中止しました。");
             return EXIT.ok;
         }
         box.files.writeText(file, `${message}\n`);

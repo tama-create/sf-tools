@@ -15,7 +15,8 @@ test("e2e.yml: 安全の前提（専用の Environment・実行を一列に・pu
     assert.ok(has('E2E_ALLOW_ACTIONS: "1"'));
     for (const bad of ["  push:", "pull_request", "pull_request_target", "secrets: inherit", "vars."])
         assert.ok(!has(bad), `${bad} がない`);
-    assert.ok(has("  workflow_dispatch:") && has("  schedule:") && has("cron: '0 18 * * 0'"));
+    assert.ok(has("  workflow_dispatch:") && has("  schedule:") && has("cron: '0 18 1 * *'"));
+    assert.match(wf, /^run-name: e2e \$\{\{ inputs\.sft_version \|\| 'next' \}\}$/m, "実行の名前に、試した版が残る");
     for (const n of ["E2E_OWNER", "E2E_GH_USER", "E2E_SLACK_CHANNEL_ID"])
         assert.ok(has(`secrets.${n} }}`), `${n} は Secrets から`);
 });

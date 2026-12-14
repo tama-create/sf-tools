@@ -244,7 +244,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 - **開発中の版**: `1.4.0-dev.N` を、npm の `next` の札（dist-tag）で公開する。e2e と、検証用の force-* は、これを固定して使う。`latest` は、安定版の正式公開のときだけ。
 - **公開は、TAMAさんが「リリースして」と指示した回だけ。** Claude が、作業ツリーだけで `version` と `private` を変え（コミットしない）、Git Bash から `npm publish --tag <next または latest>` を動かす。TAMAさんは、ブラウザで npm の承認を 1 回行うだけ。公開後、`.tgz` が 200 になり `dist-tags` が変わるのを待ち、`package.json` を元に戻す。手順の正本は CLAUDE.md 1.3.3。
 - **公開前の検査**（`prepublishOnly`）: `npm run check`（約 15 分）。包みの中身は、完全一致の検査（8 章）。
-- **安定版の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI が緑・`node tools/needs-e2e.ts` が 0 なら、e2e が成功済み。**同じ版の番号は、二度と使えない。**
+- **安定版の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI が緑・公開する中身の試験版で e2e が成功（要否と手順は CLAUDE.md 1.3.3）。**同じ版の番号は、二度と使えない。**
 - `.github/workflows/publish.yml`（版のタグから公開する仕組み）は、今は使わない。npm の Trusted Publisher の登録に、物理のセキュリティキーかパスキーが要るため。登録できたら使う（`npm trust github …`）。それまでタグ `v*` は打たない。
 - **公開の守りが前提とすること**: npm のアカウントが守られている（2 段階認証）。公開は取り消しにくい（取り消せるのは、原則 72 時間以内）。
 - 出どころの証明（provenance）は、公開リポジトリから Trusted Publisher で公開するときに付く。
@@ -431,7 +431,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | コマンドのテスト | サブコマンドを、偽物の道具の箱（7.2）で動かす。画面・ログ・ファイル・終了コードを見る | 同上 |
 | 起動のテスト | `io/run` を、本物の起動で（7.2） | 同上（3 つの OS の CI） |
 | 結合テスト | 本物の git ＋ 偽物の sf・gh で、流れを通す | 同上 |
-| e2e | 本物の GitHub・Salesforce で、作成・リリース・削除を通す（`tests/e2e/`）。**npm に公開した版（`next`）を、作った force-* に固定して**動かす（4.5）。**公開する版で 1 回だけ**動かす | `e2e.yml` |
+| e2e | 本物の GitHub・Salesforce で、作成・リリース・削除を通す（`tests/e2e/`）。**npm に公開した版（`next`）を、作った force-* に固定して**動かす（4.5）。**安定版の公開の前に 1 回だけ**動かす | `e2e.yml` |
 | 版をまたぐテスト | 4.7 の両方の向き: 古い版が書いたものを、新しい版が読める／新しい版が書いたものを、古い版が読める | 同上 |
 | 静的な検査 | `tsc`・Prettier・Biome・雛形とフックと文書に `npx sft` がない・`child_process` が `src/io/` の外にない・`src/core/` が `src/core/` の外を読み込まない・同期の起動がない | CI |
 | 公開物の検査 | `npm pack` の中のファイルの一覧が、`tests/ts/pack-files.txt` と**完全に一致**する（許したフォルダの中に紛れ込んだファイルも見つける）。`files` のフォルダの中で Git が追跡しているファイルが、すべて入る（npm が黙って外す `.gitignore` を見つける）。`README.md`（npm の画面に出る）のリンクが、すべて絶対の URL | CI |

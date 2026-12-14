@@ -42,7 +42,7 @@
 | 層 | 内容 | 実行 |
 |---|---|---|
 | **単体・結合（偽物）** `tests/ts/` | 外との出入り（`git`・`gh`・`sf`・`npm`・`curl`・ファイル・時計・入力）は、道具の箱（`Toolbox`）に集めてあり、テストでは偽物（`tests/ts/fake-toolbox.ts`）を渡す。実際の `git` が要るもの（ブランチ・フック・マージ）は、一時フォルダの本物のリポジトリと、ローカルの bare リポジトリ（`origin` の代わり）で動かす。コマンドの連動（`runMetasync` の流れ・`runPromoteCheck` の判定・`project create` の再開など）は、段階を通して確かめる | `npm test`。CI（`test-ts.yml`）が、Windows・macOS・Linux で動かす。費用なし |
-| **L2 実環境結合（e2e）** `tests/e2e/` | 実際の GitHub・Salesforce に、テスト用のものを作って削除する。`run.ts`（`sft` の通し）と、シナリオ方式（`scenario.ts`。実環境のシナリオを名前で選んで 1 つずつ動かす） | GitHub Actions（`e2e.yml`）。手元では、調査・新しい環境の確認のときだけ。通常のテスト（`npm test`）には含まれない。無料枠（月 2,000 分）を使うため、公開する版で 1 回だけ動かす（CLAUDE.md 1.2） |
+| **L2 実環境結合（e2e）** `tests/e2e/` | 実際の GitHub・Salesforce に、テスト用のものを作って削除する。`run.ts`（`sft` の通し）と、シナリオ方式（`scenario.ts`。実環境のシナリオを名前で選んで 1 つずつ動かす） | GitHub Actions（`e2e.yml`）。手元では、調査・新しい環境の確認のときだけ。通常のテスト（`npm test`）には含まれない。時間と無料枠（月 2,000 分）を使うため、安定版の公開の前に 1 回だけ動かす（CLAUDE.md 1.3.3） |
 
 ### 3.2 偽物の設計方針
 
@@ -309,7 +309,7 @@
 
 ### 7.3 いつ動かすか
 
-- 通常の開発（mm）では動かさない。公開する版で、`e2e.yml` を 1 回動かす（CLAUDE.md 1.2）。失敗したら、全部を動かし直さず、失敗した場面だけを `scenario.ts` で確かめる。
+- mm・rr では動かさない。安定版を公開する前に、公開する中身の試験版で `e2e.yml` を 1 回動かす（CLAUDE.md 1.3.3）。失敗したら、全部を動かし直さず、失敗した場面だけを `scenario.ts` で確かめる。
 - 動かす前に、e2e の部品の検査（実物の雛形・設定を読むもの）を、手元の単体テストで済ませる。
 - 対象のパスの定義の正本は `tools/needs-e2e.ts`（`node tools/needs-e2e.ts` が 0 なら、e2e が必要）。
 
@@ -318,7 +318,7 @@
 ## 8. CI/CD
 
 - `test-ts.yml`（Windows・macOS・Linux。ジョブ名 `check`）が、型検査・lint・整形・ビルド・単体テストを動かす。`main` の Ruleset `protect-main` の必須チェックは、この 3 つ（`TypeScript（ubuntu-latest）` など）。
-- `e2e.yml` は、手動の起動（`workflow_dispatch`）と、週 1 回の定期の実行（月曜 03:00 日本時間。`main` に対して）。公開済みの sft の版（`sft_version`）を入れて、テスト用の組織に対して動かす。無料枠を使うため、rr の最初の手順として 1 回だけ動かす。
+- `e2e.yml` は、手動の起動（`workflow_dispatch`）と、月 1 回の定期の実行（毎月 2 日 03:00 日本時間。`main` に対して）。公開済みの sft の版（`sft_version`）を入れて、テスト用の組織に対して動かす。手動の実行は、安定版を公開する前だけ。
 - ワークフローの実機での確認（`wf-validate`・`wf-sequence`・`wf-release`・`wf-metasync`）は、e2e の中で、テスト用リポジトリの Actions を実際に動かして行う。
 
 ---

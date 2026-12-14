@@ -13,8 +13,8 @@
 |---|---|
 | 1. 修正 | `development` で直し、冒頭コメントと本体のコメントを見直す。手元で `npm run check`（型検査・整形・lint・ビルド・テスト）を通す |
 | 2. mm | `development` へ commit・push。GitHub Actions（`test-ts.yml`）が Windows・macOS・Linux で検査する。赤なら直す |
-| 3. e2e | **mm では動かさず、rr の最初に動かす。** 必要かは `node tools/needs-e2e.ts`（0 = 必要 / 1 = 不要） |
-| 4. rr | CI と（必要なら）e2e が緑なら、`development` → `main` の PR を作ってマージする（手順は `CLAUDE.md` 1.3.2） |
+| 3. rr | CI が緑なら、`development` → `main` の PR を作ってマージする（手順は `CLAUDE.md` 1.3.2）。e2e は動かさない |
+| 4. 安定版の公開 | 公開の前だけ e2e を動かす（要否と手順は `CLAUDE.md` 1.3.3） |
 
 ## 2. 手元で試す
 
@@ -26,7 +26,7 @@
 | 変更 | 確認 |
 |---|---|
 | 文書・単体テストだけ | CI（`test-ts.yml`）が緑 |
-| e2e の対象のパス（定義は `tools/needs-e2e.ts`） | CI に加えて、`e2e.yml` が、対象のパスを最後に変えたコミット（`node tools/needs-e2e.ts --last-change`）以降で成功 |
+| e2e の対象のパス（定義は `tools/needs-e2e.ts`） | ふだんは CI。安定版を公開する前に、`e2e.yml` が、公開する中身の試験版で成功（`CLAUDE.md` 1.3.3） |
 
 - 手で確かめるのは e2e で見えないことだけにします。確認が足りないときは e2e を広げます。
 - 手で PR を出して確かめるときは、マージせずに閉じます（マージすると `wf-release` が実際にリリースします）。
@@ -38,10 +38,10 @@
 
 ### 4.1 どこで動かすか
 
-通常は GitHub Actions の `e2e.yml`（Windows の通しとシナリオ → macOS のクライアント側。週 1 回、`main` にも動く）で、その結果が正です。
+通常は GitHub Actions の `e2e.yml`（Windows の通しとシナリオ → macOS のクライアント側。月 1 回、`main` にも動く）で、その結果が正です。
 
 ```powershell
-gh workflow run e2e.yml --ref development
+gh workflow run e2e.yml --ref main -f sft_version=<試験版の番号>
 ```
 
 - 使う sft は、公開した版です（入力 `sft_version`。既定は `next`）。**未公開の変更は、Actions の e2e では確かめられません。**
@@ -122,9 +122,9 @@ node tests/e2e/cleanup-cli.ts
 
 | 節目 | 回すか |
 |---|---|
-| rr の前（`needs-e2e.ts` が 0） | 回す |
-| 版を公開する前（1.0.0 など）・重い変更を早めに確かめたいとき | 回す |
-| mm のたび・文書や単体テストだけの変更 | 回さない |
+| 安定版を公開する前（要否は `CLAUDE.md` 1.3.3） | 回す |
+| 重い変更を早めに確かめたいとき（試験版を公開して） | 回す |
+| mm・rr・試験版の公開のたび | 回さない |
 
 ### 4.6 実機で動かすときの注意（run.ts）
 

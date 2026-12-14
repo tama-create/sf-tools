@@ -231,6 +231,8 @@ function runWithEvents(
     const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
     let buffered = "";
     let finished = false;
+    /** 最後に出た知らせ（INFO・SUCCESS・WARNING）。終わりの通知に添える（例: 「develop への PR（#43）が発行済みです」を、画面の隅でなく通知で見せる） */
+    let lastNote = "";
     // 問いは 1 つずつ（sft は、答えが来るまで次の問いを出さない）
     const answer = (id: number, value?: string) => child.stdin.write(`${answerLine(id, value)}\n`);
     const ask = async (q: { id: number; kind: string; prompt: string; choices: string[] }) => {
@@ -266,11 +268,15 @@ function runWithEvents(
             buffered = buffered.slice(end + 1);
             const ev = parseEventLine(line);
             if (ev === null) continue; // 知らない種類・形は、無視する（追加に備える）
-            if (ev.type === "log") channel.appendLine(`[${ev.level}] ${ev.text}`);
-            else if (ev.type === "question") void ask(ev);
+            if (ev.type === "log") {
+                channel.appendLine(`[${ev.level}] ${ev.text}`);
+                if (["INFO", "SUCCESS", "WARNING"].includes(ev.level) && ev.text.trim() !== "")
+                    lastNote = ev.text.trim();
+            } else if (ev.type === "question") void ask(ev);
             else {
                 finished = true;
-                const message = `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
+                const head = `sft ${name}: ${ev.code === 0 ? "完了しました" : `終了コード ${ev.code}`}`;
+                const message = lastNote === "" ? head : `${head}\n${lastNote}`;
                 if (ev.code === 0) void vscode.window.showInformationMessage(message);
                 else void vscode.window.showWarningMessage(message);
             }

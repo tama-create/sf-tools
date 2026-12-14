@@ -31,6 +31,7 @@ const item = (name: string, order: number, group: number) => ({
     group,
     readOnly: false,
     confirm: false,
+    events: true,
 });
 
 test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた JSON・項目の欠け", () => {
@@ -45,9 +46,30 @@ test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた
     assert.ok("error" in parseMenu('{"v":1,"items":[{"name":"x"}]}'));
 });
 
-test("画面に出す項目: 組織の切り替え（組 2）も出す。order の順", () => {
+test("画面に出す項目: events が true のものだけ（組 2 の switch-org も、動かせる sft なら出す）。order の順", () => {
     const names = visibleItems([item("switch-org", 7, 2), item("push", 4, 1), item("check", 1, 0)]).map((i) => i.name);
     assert.deepEqual(names, ["check", "push", "switch-org"]);
+    const old = { ...item("switch-org", 7, 2), events: false };
+    assert.deepEqual(
+        visibleItems([old, item("check", 1, 0)]).map((i) => i.name),
+        ["check"],
+    );
+});
+
+test("events を出さない古い sft: 組 2 以上（switch-org）は、動かせないものとして出さない", () => {
+    const parsed = parseMenu(
+        JSON.stringify({
+            v: 1,
+            items: [
+                { name: "check", label: "Check", description: "d", order: 1, group: 0 },
+                { name: "switch-org", label: "SwitchOrg", description: "d", order: 7, group: 2 },
+            ],
+        }),
+    );
+    assert.deepEqual(
+        visibleItems("items" in parsed ? parsed.items : []).map((i) => i.name),
+        ["check"],
+    );
 });
 
 test("項目の名前: 英小文字・数字・- だけ（画面に出す項目の名前に、勝手な文字を入れさせない）", () => {

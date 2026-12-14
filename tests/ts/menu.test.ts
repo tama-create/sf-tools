@@ -26,9 +26,9 @@ test("項目: menu を持つものだけを、order の順に。readOnly・confi
         cmd("a", { label: "A", order: 1, description: "aa", group: 0 }, true),
     ]);
     assert.deepEqual(items, [
-        { name: "a", label: "A", description: "aa", order: 1, group: 0, readOnly: true, confirm: false },
-        { name: "b", label: "B", description: "bb", order: 2, group: 1, readOnly: false, confirm: false },
-        { name: "c", label: "C", description: "cc", order: 3, group: 0, readOnly: false, confirm: true },
+        { name: "a", label: "A", description: "aa", order: 1, group: 0, readOnly: true, confirm: false, events: true },
+        { name: "b", label: "B", description: "bb", order: 2, group: 1, readOnly: false, confirm: false, events: true },
+        { name: "c", label: "C", description: "cc", order: 3, group: 0, readOnly: false, confirm: true, events: true },
     ]);
 });
 
@@ -38,7 +38,18 @@ test("sft menu --json: 1 つの JSON（v: 1）を標準出力に出す。引数�
     assert.equal(await menu.run(["--json"], t.box), 0);
     assert.deepEqual(JSON.parse(t.out.join("\n")), {
         v: 1,
-        items: [{ name: "a", label: "A", description: "aa", order: 1, group: 0, readOnly: false, confirm: false }],
+        items: [
+            {
+                name: "a",
+                label: "A",
+                description: "aa",
+                order: 1,
+                group: 0,
+                readOnly: false,
+                confirm: false,
+                events: true,
+            },
+        ],
     });
     assert.equal(await menu.run([], t.box), 1);
     assert.equal(await menu.run(["--json", "x"], t.box), 1);

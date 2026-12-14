@@ -18,6 +18,8 @@ export type MenuItem = {
     readOnly: boolean;
     /** 押したあとに、「実行しますか？」と確かめるか */
     confirm: boolean;
+    /** この sft が、画面（`--events`）で動かせる項目か。動かせないものは、出さない */
+    events: boolean;
 };
 
 /** 固定された版の sft の、プロジェクトからの相対の場所 */
@@ -55,17 +57,18 @@ export function parseMenu(stdout: string): { items: MenuItem[] } | { error: stri
             readOnly: i.readOnly === true,
             // 古い sft（confirm を出さない版）のときは、Dryrun・Deploy・SwitchOrg だけ確かめる
             confirm: typeof i.confirm === "boolean" ? i.confirm : ["dryrun", "deploy", "switch-org"].includes(i.name),
+            // 古い sft（events を出さない版）は、組 2 以上（SwitchOrg など）を `--events` で断る
+            events: typeof i.events === "boolean" ? i.events : i.group < 2,
         });
     }
     return { items };
 }
 
 /**
- * 画面に出す項目（order の順）。組織の切り替え（組 2）も出す
- * （VS Code のターミナルのランチャーが出さないのは、VS Code の二重起動を避けるため。サイドバーでは、その心配がない）
+ * 画面に出す項目（order の順）。この sft が `--events` で動かせるものだけ（固定された sft が古いと、SwitchOrg は出ない。断られるため）
  */
 export function visibleItems(items: readonly MenuItem[]): MenuItem[] {
-    return [...items].sort((a, b) => a.order - b.order);
+    return items.filter((i) => i.events).sort((a, b) => a.order - b.order);
 }
 
 /** 項目の名前は、英小文字・数字・- だけ（端末に打つ命令に、勝手な文字を入れない） */

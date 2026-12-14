@@ -64,6 +64,21 @@ export function parseMenu(stdout: string): { items: MenuItem[] } | { error: stri
     return { items };
 }
 
+/** 中断したあとの知らせ。Deploy は、手元を止めても、組織側の反映が続くことがあるので、確かめ方を添える */
+export function cancelledMessage(name: string): string {
+    const head = `sft ${name}: 中断しました`;
+    return name === "deploy"
+        ? `${head}。組織への反映は、続いている場合があります（\`sf project deploy report\` で確かめてください）`
+        : head;
+}
+
+/** 動かす前に確かめるもの。確認が要らないと分かっている項目だけ null（読み込んでいない・知らない名前は、確かめる） */
+export function confirmTarget(items: readonly MenuItem[], name: string): { label: string; description: string } | null {
+    const item = items.find((i) => i.name === name);
+    if (item === undefined) return { label: name, description: "" };
+    return item.confirm ? { label: item.label, description: item.description } : null;
+}
+
 /**
  * 画面に出す項目（order の順）。この sft が `--events` で動かせるものだけ（固定された sft が古いと、SwitchOrg は出ない。断られるため）
  */
@@ -391,9 +406,9 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'error
 }
 
 /** 動いているプロセスの 1 行分（中断の対象を探すために使う） */
-export type ProcessInfo = { pid: number; ppid: number; command: string };
+export type ProcessInfo = { pid: number; ppid: number; command: string; started?: number };
 
-/** OS が返したプロセス一覧を読む。Windows は PowerShell の JSON（ProcessId・ParentProcessId・CommandLine）、ほかは `ps -A -o pid=,ppid=,command=` の行 */
+/** OS が返したプロセス一覧を読む。Windows は PowerShell の JSON（ProcessId・ParentProcessId・CommandLine・Started = 作られた時刻）、ほかは `ps -A -o pid=,ppid=,command=` の行 */
 export function parseProcessList(text: string, windows: boolean): ProcessInfo[] {
     if (windows) {
         let data: unknown;
@@ -411,6 +426,7 @@ export function parseProcessList(text: string, windows: boolean): ProcessInfo[] 
                           pid: o.ProcessId,
                           ppid: o.ParentProcessId,
                           command: typeof o.CommandLine === "string" ? o.CommandLine : "",
+                          ...(typeof o.Started === "number" ? { started: o.Started } : {}),
                       },
                   ]
                 : [];
@@ -422,19 +438,27 @@ export function parseProcessList(text: string, windows: boolean): ProcessInfo[] 
     });
 }
 
-/** root の子孫（子・孫…。root 自身は含まない）。pattern があれば、コマンド行が合うものだけ */
+/**
+ * root の子孫（子・孫…。root 自身は含まない）。pattern があれば、コマンド行が合うものだけ。
+ * 親が一覧にないもの・親より先に作られたものは、子にしない（Windows は、終わった親の番号が、別のプロセスに使い回されるため）
+ */
 export function descendantsOf(procs: readonly ProcessInfo[], root: number, pattern?: RegExp): number[] {
+    const byPid = new Map(procs.map((p) => [p.pid, p]));
+    const childOf = (p: ProcessInfo): boolean => {
+        const parent = byPid.get(p.ppid);
+        if (parent === undefined) return false;
+        return p.started === undefined || parent.started === undefined || p.started >= parent.started;
+    };
     const found = new Set<number>();
     for (let grew = true; grew;) {
         grew = false;
         for (const p of procs) {
-            if (!found.has(p.pid) && p.pid !== root && (p.ppid === root || found.has(p.ppid))) {
+            if (!found.has(p.pid) && p.pid !== root && (p.ppid === root || found.has(p.ppid)) && childOf(p)) {
                 found.add(p.pid);
                 grew = true;
             }
         }
     }
-    const byPid = new Map(procs.map((p) => [p.pid, p]));
     return [...found].filter((pid) => pattern === undefined || pattern.test(byPid.get(pid)?.command ?? ""));
 }
 

@@ -43,7 +43,7 @@ export type Command = {
     /**
      * 画面（ランチャー・VS Code の拡張機能）に出すときの名前・順番・短い説明。出さないコマンドは省く（11.2）。
      * confirm は、押したあとに「実行しますか？」と確かめるか（組織を変える項目だけ: Dryrun・Deploy・SwitchOrg・Start。Check・Push & PR は付けない: Push & PR は、動かしたあとの質問で聞く）。
-     * group は、線を引いて分ける組（0 = 確かめる・リリースする・1 = 保存して PR を出す・2 = 組織の切り替えなど。VS Code のターミナルでは 2 以上を出さない）
+     * group は、線を引いて分ける組（0 = 確かめる・リリースする・1 = 保存して PR を出す・2 = 組織の切り替えなど。VS Code の画面は、2 以上では switch-org だけを `--events` で動かす）
      */
     menu?: { label: string; order: number; description: string; group: number; confirm?: boolean };
     /** 外との出入りは、渡された道具の箱だけを使う（7.2） */

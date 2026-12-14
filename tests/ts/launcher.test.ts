@@ -373,7 +373,7 @@ test("SwitchOrg が成功したら、組織の切り替えを知らせる（失�
     assert.equal(told, 1);
 });
 
-test("項目 Start: 切り替えの組（group 2）の先頭に入る。VS Code のターミナル・開き直しの手段がないときは入らない", () => {
+test("項目 Start: 最後（SwitchOrg の後ろ）に入る。VS Code のターミナル・開き直しの手段がないときは入らない", () => {
     const mk = (run: () => Promise<number>) => ({ name: "start", group: 2, run });
     const items = [
         { name: "pr", group: 0, run: async () => 0 },
@@ -381,7 +381,7 @@ test("項目 Start: 切り替えの組（group 2）の先頭に入る。VS Code 
     ];
     const t = fakeToolbox(() => result(), [], {});
     const names = (x: { name: string }[]) => x.map((i) => i.name);
-    assert.deepEqual(names(withStartItem(items, t.box, async () => 0, mk)), ["pr", "start", "switch-org"]);
+    assert.deepEqual(names(withStartItem(items, t.box, async () => 0, mk)), ["pr", "switch-org", "start"]);
     assert.deepEqual(names(withStartItem(items, t.box, undefined, mk)), ["pr", "switch-org"]);
     const vs = fakeToolbox(() => result(), [], { TERM_PROGRAM: "vscode" });
     assert.deepEqual(names(withStartItem(items, vs.box, async () => 0, mk)), ["pr", "switch-org"]);

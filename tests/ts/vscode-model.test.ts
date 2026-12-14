@@ -8,10 +8,12 @@ import {
     answerLine,
     confirmMessage,
     eventsArgs,
+    formAnswers,
     isSafeName,
     LOG_STATUS_RELATIVE,
     mcpArgs,
     numberedOptions,
+    orgFormHtml,
     PENDING_RELATIVE,
     PENDING_TTL_MS,
     parseEventLine,
@@ -20,6 +22,7 @@ import {
     parseStatus,
     pendingText,
     statusLines,
+    validateOrgForm,
     visibleItems,
 } from "../../vscode/src/menu-model.ts";
 
@@ -287,4 +290,39 @@ test("確認を付ける項目: sft menu の confirm に従う。confirm を出�
         push: false,
         "switch-org": true,
     });
+});
+
+test("SwitchOrg の入力画面: 入力の検査（空・空白・q・ログイン元・組織の URL の形）", () => {
+    assert.equal(validateOrgForm({ alias: " ", login: "2" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "a b", login: "2" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "q", login: "2" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "dev", login: "9" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "dev", login: "3", url: "http://x.my.salesforce.com" }).ok, false);
+    assert.equal(validateOrgForm({ alias: "dev", login: "3", url: "https://evil.example.com" }).ok, false);
+    assert.deepEqual(validateOrgForm({ alias: " dev ", login: "2", url: "ignored" }), {
+        ok: true,
+        form: { alias: "dev", login: "2", url: "" },
+    });
+    assert.deepEqual(validateOrgForm({ alias: "dev", login: "3", url: "https://a.my.salesforce.com/" }), {
+        ok: true,
+        form: { alias: "dev", login: "3", url: "https://a.my.salesforce.com" },
+    });
+});
+
+test("SwitchOrg の入力画面: フォームの内容で、sft の 3 つの質問に 1 回ずつ答える。2 回目・知らない質問は任せる", () => {
+    const answer = formAnswers({ alias: "dev", login: "3", url: "https://a.my.salesforce.com" });
+    assert.equal(answer("接続する組織のエイリアスを入力してください [q で中断]: "), "dev");
+    assert.equal(answer("接続する組織のエイリアスを入力してください [q で中断]: "), undefined);
+    assert.equal(answer("  ▶ 組織 dev（main）には、どこからログインしますか？\n [1] a [2] b [3] c"), "3");
+    assert.equal(answer("  組織の URL（q で中断）: "), "https://a.my.salesforce.com");
+    assert.equal(answer("  組織の URL（q で中断）: "), undefined);
+    assert.equal(answer("別の質問"), undefined);
+});
+
+test("SwitchOrg の入力画面: HTML は、初期値を退避し、nonce 付きの CSP で、外部を読まない", () => {
+    const html = orgFormHtml("abc123", "vscode-resource:", `"><script>x</script>`);
+    assert.ok(!html.includes("<script>x</script>"));
+    assert.match(html, /nonce-abc123/);
+    assert.match(html, /default-src 'none'/);
+    assert.match(html, /name="login" value="2" checked/);
 });

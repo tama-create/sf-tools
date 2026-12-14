@@ -1,6 +1,6 @@
 /**
  * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと画面（出力の欄と、確認の選択・入力のダイアログ）で `sft <名前>` を動かす。
- * 押したあとは、「本当に実行しますか？」のダイアログを出す（誤って押したときのため。確認の印がある項目だけ）。
+ * 押したあとは、「本当に実行しますか？」のダイアログを出す（誤って押したときのため。確認の印がある項目だけ）。SwitchOrg だけは、1 つの入力画面（エイリアス・ログイン元のラジオボタン・実行）で済ませる（org-form.ts）。
  * 動かしているあいだは、ほかの項目（動かしている項目も）を押せない。
  *
  * 【決まり】（doc/design/architecture.md 6.5。作るときの 4 つの決まり）
@@ -26,6 +26,7 @@ import {
     CHOICE_LABELS,
     confirmMessage,
     eventsArgs,
+    formAnswers,
     LOG_STATUS_RELATIVE,
     type MenuItem,
     mcpArgs,
@@ -40,6 +41,7 @@ import {
     statusLines,
     visibleItems,
 } from "./menu-model";
+import { showOrgForm } from "./org-form";
 
 type Node = { kind: "item"; item: MenuItem } | { kind: "note"; text: string };
 
@@ -213,6 +215,8 @@ function runWithEvents(
     channel: vscode.OutputChannel,
     extra: readonly string[] = [],
     onDone?: () => void,
+    /** 人が入力画面（フォーム）に入れた内容で、質問に答える関数（答えられない質問・2 回目以降は undefined → ふつうのダイアログ） */
+    presetAnswer?: (prompt: string) => string | undefined,
 ): void {
     if (activeRun !== null) {
         void vscode.window.showInformationMessage(`「${activeRun}」を実行中です。終わるまで、お待ちください。`);
@@ -236,6 +240,8 @@ function runWithEvents(
     // 問いは 1 つずつ（sft は、答えが来るまで次の問いを出さない）
     const answer = (id: number, value?: string) => child.stdin.write(`${answerLine(id, value)}\n`);
     const ask = async (q: { id: number; kind: string; prompt: string; choices: string[] }) => {
+        const preset = presetAnswer?.(q.prompt);
+        if (preset !== undefined) return answer(q.id, preset);
         const title = q.prompt.replace(/\s*\[[A-Za-z/]+\]:?\s*$/, "").trim() || q.prompt;
         if (q.kind === "key" && q.choices.length > 0) {
             const picked = await vscode.window.showQuickPick(
@@ -333,6 +339,18 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
     } else runWithEvents(sft, root, request.sub, channel);
 }
 
+/** いま接続している組織のエイリアス（.sf/config.json の target-org）。なければ空 */
+function currentAlias(root: string): string {
+    try {
+        const alias = (JSON.parse(readFileSync(join(root, ".sf", "config.json"), "utf8")) as Record<string, unknown>)[
+            "target-org"
+        ];
+        return typeof alias === "string" ? alias : "";
+    } catch {
+        return "";
+    }
+}
+
 /**
  * 項目を押したあとの、「本当に実行しますか？」の確認（誤って押したときのため。ダイアログで出し、「実行」を押したときだけ進む）。
  */
@@ -360,6 +378,12 @@ export function activate(context: vscode.ExtensionContext): void {
                     void vscode.window.showInformationMessage(
                         `「${activeRun}」を実行中です。終わるまで、お待ちください。`,
                     );
+                    return;
+                }
+                if (name === "switch-org") {
+                    // SwitchOrg は、1 つの入力画面（エイリアス・ログイン元・実行）で済ませる。「実行」を押すことが、確認になる
+                    const form = await showOrgForm(currentAlias(root));
+                    if (form !== undefined) runWithEvents(sft, root, name, channel, [], undefined, formAnswers(form));
                     return;
                 }
                 if (

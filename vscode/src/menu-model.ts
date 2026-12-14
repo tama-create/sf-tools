@@ -280,3 +280,112 @@ export function pendingText(p: PendingRequest): string {
             : "「画面で実行」を押すと、そのまま実行されます（AI は、まだ何も実行していません）。";
     return `AI が ${what} の実行を求めています。${after}`;
 }
+
+/** SwitchOrg の入力画面（フォーム）で人が入れたもの */
+export type OrgForm = {
+    alias: string;
+    /** ログイン元: "1" = 本番（login.salesforce.com）、"2" = Sandbox（test.salesforce.com）、"3" = 組織の URL を入力 */
+    login: "1" | "2" | "3";
+    url: string;
+};
+
+/** sft のログイン先の形式（src/core/project/login-url.ts の URL_RE と同じ） */
+const LOGIN_URL_RE = /^https:\/\/[A-Za-z0-9.-]+\.(salesforce\.com|force\.com)(\/\S*)?$/;
+
+/** フォームの入力の検査。直せる文言を返す（画面の中で赤く出す）。問題なければ、整えた値 */
+export function validateOrgForm(raw: {
+    alias?: unknown;
+    login?: unknown;
+    url?: unknown;
+}): { ok: true; form: OrgForm } | { ok: false; error: string } {
+    const alias = typeof raw.alias === "string" ? raw.alias.trim() : "";
+    if (alias === "") return { ok: false, error: "エイリアスを入力してください。" };
+    if (/\s/.test(alias)) return { ok: false, error: "エイリアスに、空白は使えません。" };
+    if (alias.toLowerCase() === "q") return { ok: false, error: "「q」は中断の合図なので、エイリアスに使えません。" };
+    const login = raw.login === "1" || raw.login === "2" || raw.login === "3" ? raw.login : null;
+    if (login === null) return { ok: false, error: "ログイン元を選んでください。" };
+    const url = typeof raw.url === "string" ? raw.url.trim().replace(/\/$/, "") : "";
+    if (login === "3" && !LOGIN_URL_RE.test(url))
+        return {
+            ok: false,
+            error: "組織の URL は、https:// で始まり、salesforce.com か force.com のドメインにしてください。",
+        };
+    return { ok: true, form: { alias, login, url: login === "3" ? url : "" } };
+}
+
+/**
+ * フォームの内容で、sft の質問に答える関数を作る（人がフォームに入れた内容を、質問のたびに返す。1 つの質問に 1 回だけ）。
+ * 知らない質問・2 回目以降（入力のやり直しなど）は undefined を返し、ふつうの入力ダイアログに任せる
+ */
+export function formAnswers(form: OrgForm): (prompt: string) => string | undefined {
+    const used = new Set<string>();
+    const once = (key: string, value: string): string | undefined => {
+        if (used.has(key)) return undefined;
+        used.add(key);
+        return value;
+    };
+    return (prompt) => {
+        if (prompt.includes("エイリアス")) return once("alias", form.alias);
+        if (prompt.includes("どこからログイン")) return once("login", form.login);
+        if (prompt.includes("組織の URL")) return once("url", form.url);
+        return undefined;
+    };
+}
+
+/** HTML に入れる文字の退避 */
+function escapeHtml(text: string): string {
+    return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/**
+ * SwitchOrg の入力画面（1 画面で、入力・確認・実行）。VS Code のテーマの色を使う。
+ * 画面からは、{type:"submit", alias, login, url} と {type:"cancel"} だけを送る。検査は、受け取った側（validateOrgForm）でもやり直す
+ */
+export function orgFormHtml(nonce: string, cspSource: string, defaultAlias: string): string {
+    return `<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+<style nonce="${nonce}">
+body{font-family:var(--vscode-font-family);color:var(--vscode-foreground);padding:20px 28px;max-width:640px}
+h1{font-size:1.4em;margin:0 0 4px} .sub{color:var(--vscode-descriptionForeground);margin-bottom:20px}
+fieldset{border:1px solid var(--vscode-panel-border);border-radius:4px;margin:0 0 18px;padding:12px 16px}
+legend{padding:0 6px;font-weight:600} label.opt{display:block;margin:8px 0;cursor:pointer}
+.hint{color:var(--vscode-descriptionForeground);font-size:.92em;margin-left:22px}
+input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,transparent);border-radius:2px}
+input[type=text]:focus{outline:1px solid var(--vscode-focusBorder)} input:disabled{opacity:.5}
+.err{color:var(--vscode-errorForeground);min-height:1.4em;margin-bottom:8px}
+.note{background:var(--vscode-textBlockQuote-background);border-left:3px solid var(--vscode-textBlockQuote-border);padding:8px 12px;margin-bottom:18px}
+button{padding:6px 18px;margin-right:8px;border:none;border-radius:2px;cursor:pointer;color:var(--vscode-button-foreground);background:var(--vscode-button-background)}
+button:hover{background:var(--vscode-button-hoverBackground)}
+button.sec{color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground)}
+</style></head><body>
+<h1>SwitchOrg: 接続する組織を切り替える</h1>
+<div class="sub">入力して「実行」を押すと、そのまま切り替えを始めます。</div>
+<fieldset><legend>組織のエイリアス</legend>
+<input type="text" id="alias" value="${escapeHtml(defaultAlias)}" placeholder="例: tama-dev" autofocus>
+<div class="hint">この名前で、組織を覚えておきます（空白は使えません）。</div></fieldset>
+<fieldset><legend>どこからログインしますか？</legend>
+<label class="opt"><input type="radio" name="login" value="2" checked> Sandbox（test.salesforce.com） <b>← 安全なおすすめ</b>
+<div class="hint">本番には影響しません。</div></label>
+<label class="opt"><input type="radio" name="login" value="1"> 本番（login.salesforce.com）
+<div class="hint">本番・Developer Edition・Trial など。</div></label>
+<label class="opt"><input type="radio" name="login" value="3"> 組織の URL を入力する（My Domain）
+<div class="hint">例: https://会社名.my.salesforce.com</div></label>
+<input type="text" id="url" placeholder="https://会社名.my.salesforce.com" disabled></fieldset>
+<div class="note">実行すると、いまの接続設定を消して、ログインからやり直します。ブラウザが開くので、そこでログインしてください。失敗したときは、元に戻します。</div>
+<div class="err" id="err"></div>
+<button id="run">実行</button><button id="cancel" class="sec">キャンセル</button>
+<script nonce="${nonce}">
+const vscode = acquireVsCodeApi();
+const $ = (id) => document.getElementById(id);
+const login = () => document.querySelector('input[name=login]:checked').value;
+for (const r of document.querySelectorAll('input[name=login]')) r.addEventListener('change', () => {
+  $('url').disabled = login() !== '3'; if (login() === '3') $('url').focus();
+});
+const submit = () => vscode.postMessage({ type: 'submit', alias: $('alias').value, login: login(), url: $('url').value });
+$('run').addEventListener('click', submit);
+$('cancel').addEventListener('click', () => vscode.postMessage({ type: 'cancel' }));
+for (const id of ['alias', 'url']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+window.addEventListener('message', (e) => { if (e.data && e.data.type === 'error') $('err').textContent = e.data.text; });
+</script></body></html>`;
+}

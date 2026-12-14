@@ -339,7 +339,7 @@ test("Enter だけ: メニューを描き直し、保存した結果があって
     }
 });
 
-test("項目は、表の menu の順。VS Code では切り替えの組を出さない", () => {
+test("項目は、表の menu の順。VS Code のターミナルでも、SwitchOrg は出す", () => {
     const box = fakeToolbox().box;
     assert.deepEqual(
         launcherItems(commands, box).map((i) => i.label),
@@ -348,7 +348,7 @@ test("項目は、表の menu の順。VS Code では切り替えの組を出さ
     const vs = fakeToolbox(undefined, [], { TERM_PROGRAM: "vscode" }).box;
     assert.equal(
         launcherItems(commands, vs).some((i) => i.label === "SwitchOrg"),
-        false,
+        true,
     );
 });
 

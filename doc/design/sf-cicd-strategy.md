@@ -143,7 +143,7 @@ JOB-xxx ──→ main      （本番組織へリリース）
 
 1. `sft job`: ジョブ名を入力 → GitHub 上の `main` から作業用ブランチを作成 → `./{ジョブ名}/force-XXXX` にクローン → `sft`（引数なし） を実行
 2. `sft`（引数なし）: 組織に接続（個人用の Sandbox など）→ VS Code を起動 → `sft doctor`（フック・`sf-tools/release/<ブランチ>/` の準備・LWC の部品）→ デバッグログの取り始め → メニュー（ランチャー）を起動
-3. ランチャー: Check / Dryrun / Deploy / Push & PR / SwitchOrg（VS Code のターミナルでは Start・SwitchOrg は出ない）
+3. ランチャー: Check / Dryrun / Deploy / Push & PR / SwitchOrg（VS Code のターミナルでは Start は出ない）
 4. `sft push`: `origin/main` を取り込み → カレント配下だけをコミット（検証のあと、VS Code でメッセージを入力）→ プッシュ → 次の PR 先があれば PR を出すか聞く
 5. `sft pr`: 次の PR 先を判定して、PR を作る（3.3）。PR のマージで、wf-release が対応する組織へリリースする
 

@@ -1,5 +1,6 @@
 /**
  * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと画面（出力の欄と、確認の選択・入力のダイアログ）で `sft <名前>` を動かす。
+ * 押したあとは、「本当に実行しますか？」のダイアログを出す（誤って押したときのため。設定 `sftools.confirmBeforeRun` を false にすると出さない）。
  * 設定 `sftools.runMode` を `terminal` にすると、端末で動かす（確認の質問は、端末に出る）。
  *
  * 【決まり】（doc/design/architecture.md 6.5。作るときの 4 つの決まり）
@@ -23,10 +24,12 @@ import * as vscode from "vscode";
 import {
     answerLine,
     CHOICE_LABELS,
+    confirmMessage,
     eventsArgs,
     LOG_STATUS_RELATIVE,
     type MenuItem,
     mcpArgs,
+    numberedOptions,
     PENDING_RELATIVE,
     PINNED_SFT,
     parseEventLine,
@@ -166,7 +169,11 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         t.tooltip = `sft ${node.item.name}`;
         t.iconPath = new vscode.ThemeIcon("play");
         t.contextValue = "sftItem";
-        t.command = { command: "sftools.run", title: "実行", arguments: [node.item.name] };
+        t.command = {
+            command: "sftools.run",
+            title: "実行",
+            arguments: [node.item.name, node.item.label, node.item.description],
+        };
         return t;
     }
 
@@ -200,6 +207,14 @@ function runWithEvents(
             const picked = await vscode.window.showQuickPick(
                 q.choices.map((c) => ({ label: CHOICE_LABELS[c] ?? c, value: c })),
                 { title, placeHolder: title, ignoreFocusOut: true },
+            );
+            answer(q.id, picked?.value);
+        } else if (q.kind === "line" && numberedOptions(q.prompt) !== null) {
+            // 「[1] … [2] … 番号を選んでください」の質問は、番号を打たせずに、選択のダイアログにする
+            const choice = numberedOptions(q.prompt);
+            const picked = await vscode.window.showQuickPick(
+                (choice?.options ?? []).map((o) => ({ label: o.label, value: o.value })),
+                { title: choice?.title, placeHolder: choice?.title, ignoreFocusOut: true },
             );
             answer(q.id, picked?.value);
         } else {
@@ -276,6 +291,16 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
     } else runWithEvents(sft, root, request.sub, channel);
 }
 
+/**
+ * 項目を押したあとの、「本当に実行しますか？」の確認（誤って押したときのため。ダイアログで出し、「実行」を押したときだけ進む）。
+ * 設定 `sftools.confirmBeforeRun` を false にすると、聞かない（既定は true）
+ */
+async function confirmRun(label: string, description: string): Promise<boolean> {
+    if (vscode.workspace.getConfiguration("sftools").get("confirmBeforeRun") === false) return true;
+    const picked = await vscode.window.showWarningMessage(confirmMessage(label, description), { modal: true }, "実行");
+    return picked === "実行";
+}
+
 export function activate(context: vscode.ExtensionContext): void {
     const channel = vscode.window.createOutputChannel("sf-tools");
     const provider = new MenuProvider();
@@ -283,16 +308,25 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.window.registerTreeDataProvider("sftools.menu", provider),
         channel,
         vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
-        vscode.commands.registerCommand("sftools.runHere", (arg: unknown) => {
+        vscode.commands.registerCommand("sftools.runHere", async (arg: unknown) => {
             const sft = pinnedSft();
             const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            const name = typeof arg === "string" ? arg : (arg as { item?: MenuItem } | undefined)?.item?.name;
+            const item = typeof arg === "string" ? undefined : (arg as { item?: MenuItem } | undefined)?.item;
+            const name = typeof arg === "string" ? arg : item?.name;
             if (sft === null || root === undefined || typeof name !== "string") return;
+            if (!(await confirmRun(item?.label ?? name, item?.description ?? ""))) return;
             runWithEvents(sft, root, name, channel);
         }),
-        vscode.commands.registerCommand("sftools.run", (name: unknown) => {
+        vscode.commands.registerCommand("sftools.run", async (name: unknown, label: unknown, description: unknown) => {
             const sft = pinnedSft();
             if (sft === null || typeof name !== "string") return;
+            if (
+                !(await confirmRun(
+                    typeof label === "string" ? label : name,
+                    typeof description === "string" ? description : "",
+                ))
+            )
+                return;
             // 設定 sftools.runMode が terminal 以外（既定）なら、画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
             if (runsOnScreen(vscode.workspace.getConfiguration("sftools").get("runMode"))) {
                 const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;

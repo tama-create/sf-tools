@@ -6,10 +6,12 @@ import { menuItems } from "../../src/commands/menu.ts";
 import { encodeEvent, parseAnswerLine, questionEvent } from "../../src/core/shared/events.ts";
 import {
     answerLine,
+    confirmMessage,
     eventsArgs,
     isSafeName,
     LOG_STATUS_RELATIVE,
     mcpArgs,
+    numberedOptions,
     PENDING_RELATIVE,
     PENDING_TTL_MS,
     parseEventLine,
@@ -44,9 +46,9 @@ test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた
     assert.ok("error" in parseMenu('{"v":1,"items":[{"name":"x"}]}'));
 });
 
-test("画面に出す項目: 組 2 以上は出さない。order の順", () => {
+test("画面に出す項目: 組織の切り替え（組 2）も出す。order の順", () => {
     const names = visibleItems([item("switch-org", 7, 2), item("push", 4, 1), item("check", 1, 0)]).map((i) => i.name);
-    assert.deepEqual(names, ["check", "push"]);
+    assert.deepEqual(names, ["check", "push", "switch-org"]);
 });
 
 test('端末に打つ命令: node "<場所>" <名前>。使えない名前・引用符は拒否する', () => {
@@ -62,7 +64,7 @@ test("本物の表: sft menu の出力を、拡張機能が読める（形がず
     assert.ok("items" in parsed);
     assert.deepEqual(
         visibleItems("items" in parsed ? parsed.items : []).map((i) => i.label),
-        ["Check", "Dryrun", "Deploy", "Push & PR"],
+        ["Check", "Dryrun", "Deploy", "Push & PR", "SwitchOrg"],
     );
 });
 
@@ -212,4 +214,32 @@ test("項目を押したときの実行の場所: terminal のときだけ端末
     assert.equal(runsOnScreen("screen"), true);
     assert.equal(runsOnScreen("知らない値"), true);
     assert.equal(runsOnScreen("terminal"), false);
+});
+
+test("押したあとの確認の文: 「<名前>」を実行しますか？ に、説明を添える（説明がなければ、名前だけ）", () => {
+    assert.equal(
+        confirmMessage("Deploy", "現在接続中の組織へリリース"),
+        "「Deploy」を実行しますか？\n現在接続中の組織へリリース",
+    );
+    assert.equal(confirmMessage("Check", "  "), "「Check」を実行しますか？");
+});
+
+test("番号つきの選択肢: 質問の文から、選択肢と質問の文を取り出す。2 つ未満や、番号のない質問は null", () => {
+    const prompt = [
+        "",
+        "  ▶ 組織 dev（main）には、どこからログインしますか？",
+        "      [1] https://login.salesforce.com   本番・Developer Edition など",
+        "      [2] https://test.salesforce.com    Sandbox   ← 安全なおすすめ",
+        "      [3] 組織の URL を入力する   My Domain",
+        "  ▶ 番号を選んでください [Enter=2 / 1 / 3 / q=中断]: ",
+    ].join("\n");
+    const r = numberedOptions(prompt);
+    assert.deepEqual(
+        r?.options.map((o) => o.value),
+        ["1", "2", "3"],
+    );
+    assert.equal(r?.title, "組織 dev（main）には、どこからログインしますか？");
+    assert.match(r?.options[1]?.label ?? "", /^https:\/\/test\.salesforce\.com {2}Sandbox/);
+    assert.equal(numberedOptions("名前を入力してください: "), null);
+    assert.equal(numberedOptions("  [1] だけ\n番号を選んでください"), null);
 });

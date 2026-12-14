@@ -65,8 +65,12 @@ export function eventsRefusal(argv: readonly string[], env: NodeJS.ProcessEnv): 
     const sub = argv.find((a) => a !== EVENTS);
     if (sub === undefined) return "--events は、サブコマンドと一緒に使います。";
     const command = commands.find((c) => c.name === sub);
+    // 組織の切り替え（switch-org。組 2）も通す: エイリアスの入力・ログイン URL の選択は、画面の入力・選択のダイアログに出せる
+    // （ブラウザでのログインは、sf が自分で開く）。ほかの組 2 以上は、端末で動かす
     const allowed =
-        command !== undefined && (command.readOnly === true || (command.menu !== undefined && command.menu.group < 2));
+        command !== undefined &&
+        (command.readOnly === true ||
+            (command.menu !== undefined && (command.menu.group < 2 || command.name === "switch-org")));
     return allowed ? null : `sft ${sub} は、端末で動かしてください（--events は、画面に出す毎日のコマンドだけ）。`;
 }
 

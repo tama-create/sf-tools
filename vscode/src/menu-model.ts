@@ -21,9 +21,6 @@ export type MenuItem = {
 /** 固定された版の sft の、プロジェクトからの相対の場所 */
 export const PINNED_SFT = "sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js";
 
-/** 画面に出さない組の下限（VS Code のターミナルでは、組織の切り替えなどを出さない: src/commands/launcher.ts と同じ） */
-export const HIDDEN_FROM_GROUP = 2;
-
 /** `sft menu --json` の出力を読む。形が違えば、理由つきで null */
 export function parseMenu(stdout: string): { items: MenuItem[] } | { error: string } {
     let data: unknown;
@@ -59,9 +56,12 @@ export function parseMenu(stdout: string): { items: MenuItem[] } | { error: stri
     return { items };
 }
 
-/** 画面に出す項目（組が下限未満のもの。order の順） */
+/**
+ * 画面に出す項目（order の順）。組織の切り替え（組 2）も出す
+ * （VS Code のターミナルのランチャーが出さないのは、VS Code の二重起動を避けるため。サイドバーでは、その心配がない）
+ */
 export function visibleItems(items: readonly MenuItem[]): MenuItem[] {
-    return items.filter((i) => i.group < HIDDEN_FROM_GROUP).sort((a, b) => a.order - b.order);
+    return [...items].sort((a, b) => a.order - b.order);
 }
 
 /** 項目の名前は、英小文字・数字・- だけ（端末に打つ命令に、勝手な文字を入れない） */
@@ -69,9 +69,30 @@ export function isSafeName(name: string): boolean {
     return /^[a-z][a-z0-9-]*$/.test(name);
 }
 
-/** 項目を押したときの実行の場所の設定（`sftools.runMode`）。`terminal` のときだけ端末で動かし、ほかは（既定も）画面（出力の欄と、確認の選択・入力の画面）で動かす */
+/** 項目を押したときの実行の場所（設定 `sftools.runMode`）。`terminal` のときだけ端末で動かし、ほかは（既定も）画面（出力の欄と、確認の選択・入力の画面）で動かす */
 export function runsOnScreen(mode: unknown): boolean {
     return mode !== "terminal";
+}
+
+/**
+ * 質問の文の中の、番号つきの選択肢（行頭の `[1] 説明` の形が 2 つ以上）を取り出す。画面（VS Code）で、番号の入力の代わりに、選択のダイアログを出すため。
+ * title は、選択肢と、最後の入力の促し（`番号を選んでください […]:` の行）を除いた、質問の文。選択肢が 2 つ未満なら null
+ */
+export function numberedOptions(prompt: string): { title: string; options: { value: string; label: string }[] } | null {
+    const options: { value: string; label: string }[] = [];
+    const rest: string[] = [];
+    for (const raw of prompt.split("\n")) {
+        const m = /^\s*\[(\d+)\]\s+(.+?)\s*$/.exec(raw);
+        if (m) options.push({ value: m[1] as string, label: (m[2] as string).replace(/\s{2,}/g, "  ") });
+        else if (raw.trim() !== "" && !/番号を選んでください/.test(raw)) rest.push(raw.trim().replace(/^▶\s*/, ""));
+    }
+    return options.length >= 2 ? { title: rest.join(" ") || "選んでください", options } : null;
+}
+
+/** 項目を押したあとの、「本当に実行しますか？」の確認の文（誤って押したときのため。ダイアログに出す） */
+export function confirmMessage(label: string, description: string): string {
+    const d = description.trim();
+    return d === "" ? `「${label}」を実行しますか？` : `「${label}」を実行しますか？\n${d}`;
 }
 
 /** 端末に打つ命令: node "<固定された sft>" <名前>（PowerShell・bash・cmd のどれでも、先頭が node なら通る） */

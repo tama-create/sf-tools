@@ -45,16 +45,17 @@ export async function chooseLoginUrl(
         target.tier === "main"
             ? "本番・Developer Edition・Trial など"
             : "Developer Edition・Trial など（※ Salesforce の本番は、main のみ）";
-    for (const l of [
+    // 選択肢は、質問の文の中に入れる（VS Code の画面では、この文から選択のダイアログを作る: vscode/src/menu-model.ts の numberedOptions）
+    const question = [
         "",
         `  ▶ ${target.label}（${target.tier}）には、どこからログインしますか？`,
         `      [1] ${LOGIN_URL}   ${hint}`,
         `      [2] ${TEST_URL}    Sandbox   ← 安全なおすすめ（本番に影響しません）`,
         "      [3] 組織の URL を入力する   My Domain（例: https://会社名.my.salesforce.com）",
-    ])
-        err(l);
+        "  ▶ 番号を選んでください [Enter=2 / 1 / 3 / q=中断]: ",
+    ].join("\n");
     for (;;) {
-        const ans = await prompts.line("  ▶ 番号を選んでください [Enter=2 / 1 / 3 / q=中断]: ");
+        const ans = await prompts.line(question);
         if (ans === null || ans === "q" || ans === "Q") return { quit: true };
         let url = "";
         if (ans === "" || ans === "2") url = TEST_URL;

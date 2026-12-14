@@ -2,7 +2,7 @@
     "name": "sf-tools-vscode",
     "displayName": "sf-tools（sft）",
     "description": "force-* の毎日の操作（Check・Dryrun・Deploy・Push & PR）を、サイドバーのボタンで動かす。判定の中身は持たず、プロジェクトに固定された版の sft を呼ぶだけ",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "private": true,
     "publisher": "tama-create",
     "license": "Unlicense",
@@ -28,6 +28,11 @@
         "configuration": {
             "title": "sf-tools",
             "properties": {
+                "sftools.confirmBeforeRun": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "サイドバーの項目を押したあと、「本当に実行しますか？」のダイアログを出す（誤って押したときのため）"
+                },
                 "sftools.runMode": {
                     "type": "string",
                     "enum": ["screen", "terminal"],

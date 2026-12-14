@@ -11,6 +11,7 @@
  * 戻る行数は、描いたメニューの行数と、入力の行（キーの読み取りが出す改行・聞き直し）から数える。
  * 項目を動かすときも、端末なら、今のメニューを消してから、その場所に項目の出力を始める（メニューが、出力の上と下に 2 つ並ばない）。終わったあとのメニューは、出力の下に描く。
  * 端末でない・メニューが画面に収まらない（行が端末の幅を超えると折り返して行数がずれる・画面より高い）・項目を動かして出力が入ったあとは、戻らずに、下へ流す。
+ * 項目を選んだあと、動かす前に「実行しますか？ [Y/N]」と聞く（deps.confirmBeforeRun。誤って押したときのため。Y・y のときだけ動かす。それ以外は動かさず、メニューに戻る）。
  * 結果は 1 行: 0 →「✓ <名前>: 終わりました（成功）」/ それ以外 →「✗ <名前>: 失敗、または中断しました（終了コード N）」。
  * 版は固定: 自分のファイルの書き換わりを見て読み込み直すことはしない（architecture.md 4.2）。
  * 組織への接続・doctor・デバッグログの取得は、開く前に src/core/daily/start.ts が行う。項目 Start は、組織の接続・VS Code・doctor をやり直す（src/commands/start.ts。ランチャーは開き直さない）
@@ -55,6 +56,8 @@ export type LauncherDeps = {
     checkTimeout?: () => Promise<void>;
     /** ランチャーを開く前に始めた判定（あれば、最初の描画で、これを待つ。同じ判定を、もう一度始めない） */
     earlyCheck?: { promise: Promise<unknown>; done: () => boolean };
+    /** 項目を選んだあと、動かす前に「実行しますか？ [Y/N]」と聞く（誤って押したときのため。Y・y のときだけ動かす。VS Code の拡張機能の確認のダイアログと同じ）。省略なら聞かない */
+    confirmBeforeRun?: boolean;
     /**
      * 端末の画面（端末のときだけ渡す）。あれば、メニューを描き直すとき、カーソルを戻して同じ場所に描く（下へ流さない）。
      * なければ・メニューが画面に収まらないとき（幅が足りない・行が多い）は、下へ流す。raw は、改行を足さずに文字を出す
@@ -339,6 +342,22 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
             }
         }
         if (chosen === null) continue; // Enter: 描き直す
+        if (deps.confirmBeforeRun === true) {
+            // 誤って押したときのため、動かす前に確かめる（聞いた行と、打ったキーと改行で、メニューの下に 1 行増える）
+            const answer = await box.input.readKey(
+                `  「${chosen.label}」を実行しますか？ ${paint.dim(chosen.description)} [Y/N]: `,
+            );
+            if (cursorRow >= 0) cursorRow++;
+            if (answer !== "y" && answer !== "Y") {
+                if (answer === null) {
+                    err("");
+                    return 0;
+                }
+                err(paint.dim("  実行しませんでした"));
+                if (cursorRow >= 0) cursorRow++;
+                continue; // メニューを描き直す
+            }
+        }
         // 項目の出力は、今のメニューを消した場所から始める（メニューが、出力の上と下に 2 つ並ばないように。メニューは、終わったあとに、出力の下へ 1 つだけ描く）
         const screen = deps.screen;
         if (screen !== undefined && cursorRow >= 0 && cursorRow + 2 < screen.rows()) {

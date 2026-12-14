@@ -24,10 +24,10 @@ site/reference/target-files.html | src/commands/check.ts | bca707f10e68 | 407f9d
 site/reference/target-files.html | src/commands/release.ts | b56321de9357 | 407f9de
 site/guide/basics.html | src/commands/job.ts | bd69bd302a82 | 5ad1032
 site/guide/basics.html | src/commands/start.ts | 6be837be1a97 | 5ad1032
-site/guide/daily.html | src/commands/dryrun.ts | f6352daff2b3 | 396416f
-site/guide/daily.html | src/commands/deploy.ts | b3d59cc3c9b5 | 396416f
-site/guide/daily.html | src/commands/push.ts | 4d32ccc25438 | 396416f
-site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | 396416f
+site/guide/daily.html | src/commands/dryrun.ts | f6352daff2b3 | 212e338
+site/guide/daily.html | src/commands/deploy.ts | b3d59cc3c9b5 | 212e338
+site/guide/daily.html | src/commands/push.ts | 4d32ccc25438 | 212e338
+site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | 212e338
 site/admin/setup.html | src/commands/project.ts | 89f7e593877c | cbecdcf
 site/admin/secrets.html | src/core/project/update-secret.ts | d8ea1e8ad8e2 | 407f9de
 site/admin/workflows.html | src/core/project/update-workflows.ts | d242d40f6a07 | 216f87f
@@ -92,8 +92,8 @@ site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab87
 site/admin/maintenance.html | src/core/project/project-tier.ts | 84dd1ee70d97 | 216f87f
 site/admin/maintenance.html | src/core/project/project-upgrade.ts | 5f120706f0a0 | 216f87f
 site/admin/verify.html | src/core/project/project-verify.ts | bd3edbb716ca | 407f9de
-site/guide/daily.html | src/core/shared/launcher-status.ts | d0af1e66bb32 | 396416f
-site/guide/daily.html | src/ui/launcher.ts | 74c1c8faff9e | 396416f
+site/guide/daily.html | src/core/shared/launcher-status.ts | d0af1e66bb32 | 212e338
+site/guide/daily.html | src/ui/launcher.ts | 8c1270058016 | 212e338
 site/reference/commands.html | src/commands/menu.ts | 6fb169be3682 | 216f87f
 site/reference/commands.html | src/commands/status.ts | 4c771c366116 | 216f87f
 site/reference/commands-auto.html | src/commands/mcp.ts | ad140f8f6283 | 216f87f

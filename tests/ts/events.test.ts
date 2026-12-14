@@ -103,9 +103,9 @@ test("箱: cancel は Ctrl+C の 1 文字。入力の終わりは null。id が�
 
 test("拒否の条件: Actions・AI 操作・サブコマンドなし・管理者向け・知らないコマンド。メニューの毎日のコマンドと読み取りだけは通る", () => {
     const ok = {} as NodeJS.ProcessEnv;
-    for (const sub of ["check", "dryrun", "deploy", "push", "menu", "status", "version"])
+    for (const sub of ["check", "dryrun", "deploy", "push", "switch-org", "menu", "status", "version"])
         assert.equal(eventsRefusal([sub, "--events"], ok), null, sub);
-    for (const sub of ["project", "admin", "metasync", "ci", "hook", "switch-org", "job", "nothing"])
+    for (const sub of ["project", "admin", "metasync", "ci", "hook", "job", "nothing"])
         assert.match(eventsRefusal([sub, "--events"], ok) ?? "", /端末で動かしてください/, sub);
     assert.match(eventsRefusal(["check", "--events"], { GITHUB_ACTIONS: "true" }) ?? "", /GitHub Actions/);
     assert.match(eventsRefusal(["check", "--events"], { SF_TOOLS_AI: "1" }) ?? "", /AI 操作/);

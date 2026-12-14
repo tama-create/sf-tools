@@ -53,8 +53,8 @@ export function parseMenu(stdout: string): { items: MenuItem[] } | { error: stri
             order: i.order,
             group: i.group,
             readOnly: i.readOnly === true,
-            // 古い sft（confirm を出さない版）のときは、組織を変える項目だけ確かめる
-            confirm: typeof i.confirm === "boolean" ? i.confirm : ["deploy", "switch-org"].includes(i.name),
+            // 古い sft（confirm を出さない版）のときは、Dryrun・Deploy・SwitchOrg だけ確かめる
+            confirm: typeof i.confirm === "boolean" ? i.confirm : ["dryrun", "deploy", "switch-org"].includes(i.name),
         });
     }
     return { items };
@@ -71,11 +71,6 @@ export function visibleItems(items: readonly MenuItem[]): MenuItem[] {
 /** 項目の名前は、英小文字・数字・- だけ（端末に打つ命令に、勝手な文字を入れない） */
 export function isSafeName(name: string): boolean {
     return /^[a-z][a-z0-9-]*$/.test(name);
-}
-
-/** 項目を押したときの実行の場所（設定 `sftools.runMode`）。`terminal` のときだけ端末で動かし、ほかは（既定も）画面（出力の欄と、確認の選択・入力の画面）で動かす */
-export function runsOnScreen(mode: unknown): boolean {
-    return mode !== "terminal";
 }
 
 /**
@@ -97,13 +92,6 @@ export function numberedOptions(prompt: string): { title: string; options: { val
 export function confirmMessage(label: string, description: string): string {
     const d = description.trim();
     return d === "" ? `「${label}」を実行しますか？` : `「${label}」を実行しますか？\n${d}`;
-}
-
-/** 端末に打つ命令: node "<固定された sft>" <名前>（PowerShell・bash・cmd のどれでも、先頭が node なら通る） */
-export function terminalCommand(sftPath: string, name: string): string {
-    if (!isSafeName(name)) throw new Error(`使えない名前です: ${name}`);
-    if (sftPath.includes('"')) throw new Error("sft の場所に、引用符は使えません");
-    return `node "${sftPath}" ${name}`;
 }
 
 /** `sft status --json` の中身（形の版 1） */

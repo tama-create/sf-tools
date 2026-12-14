@@ -19,9 +19,7 @@ import {
     parsePending,
     parseStatus,
     pendingText,
-    runsOnScreen,
     statusLines,
-    terminalCommand,
     visibleItems,
 } from "../../vscode/src/menu-model.ts";
 
@@ -52,12 +50,9 @@ test("画面に出す項目: 組織の切り替え（組 2）も出す。order �
     assert.deepEqual(names, ["check", "push", "switch-org"]);
 });
 
-test('端末に打つ命令: node "<場所>" <名前>。使えない名前・引用符は拒否する', () => {
-    assert.equal(terminalCommand("C:/p/sft.js", "check"), 'node "C:/p/sft.js" check');
-    for (const bad of ["", "Check", "a b", "a;b", "$(x)", "--x", "a/b"])
-        assert.throws(() => terminalCommand("x", bad), /使えない名前/, bad);
-    assert.throws(() => terminalCommand('a"b', "check"), /引用符/);
+test("項目の名前: 英小文字・数字・- だけ（画面に出す項目の名前に、勝手な文字を入れさせない）", () => {
     assert.equal(isSafeName("switch-org"), true);
+    for (const bad of ["", "Check", "a b", "a;b", "$(x)", "--x", "a/b"]) assert.equal(isSafeName(bad), false, bad);
 });
 
 test("本物の表: sft menu の出力を、拡張機能が読める（形がずれていない）", () => {
@@ -210,13 +205,6 @@ test("通知の文: 何を頼まれたかを全部出す（push はメッセー�
         assert.throws(() => eventsArgs("/p/sft.js", "push", extra), /-m <ファイル>/, JSON.stringify(extra));
 });
 
-test("項目を押したときの実行の場所: terminal のときだけ端末。既定（未設定）やほかの値は、画面（ダイアログ）", () => {
-    assert.equal(runsOnScreen(undefined), true);
-    assert.equal(runsOnScreen("screen"), true);
-    assert.equal(runsOnScreen("知らない値"), true);
-    assert.equal(runsOnScreen("terminal"), false);
-});
-
 test("押したあとの確認の文: 「<名前>」を実行しますか？ に、説明を添える（説明がなければ、名前だけ）", () => {
     assert.equal(
         confirmMessage("Deploy", "現在接続中の組織へリリース"),
@@ -245,14 +233,14 @@ test("番号つきの選択肢: 質問の文から、選択肢と質問の文を
     assert.equal(numberedOptions("  [1] だけ\n番号を選んでください"), null);
 });
 
-test("確認を付ける項目: sft menu の confirm に従う。confirm を出さない古い sft は、組織を変える項目（deploy・switch-org）だけ", () => {
+test("確認を付ける項目: sft menu の confirm に従う。confirm を出さない古い sft は、dryrun・deploy・switch-org だけ", () => {
     const withConfirm = parseMenu(JSON.stringify({ v: 1, items: menuItems(commands) }));
     assert.ok("items" in withConfirm);
     const byName = (items: { name: string; confirm: boolean }[]) =>
         Object.fromEntries(items.map((i) => [i.name, i.confirm]));
     assert.deepEqual(byName("items" in withConfirm ? withConfirm.items : []), {
         check: false,
-        dryrun: false,
+        dryrun: true,
         deploy: true,
         push: false,
         "switch-org": true,
@@ -260,7 +248,7 @@ test("確認を付ける項目: sft menu の confirm に従う。confirm を出�
     const old = parseMenu(
         JSON.stringify({
             v: 1,
-            items: ["check", "deploy", "push", "switch-org"].map((name, order) => ({
+            items: ["check", "dryrun", "deploy", "push", "switch-org"].map((name, order) => ({
                 name,
                 label: name,
                 description: "d",
@@ -272,6 +260,7 @@ test("確認を付ける項目: sft menu の confirm に従う。confirm を出�
     );
     assert.deepEqual(byName("items" in old ? old.items : []), {
         check: false,
+        dryrun: true,
         deploy: true,
         push: false,
         "switch-org": true,

@@ -96,8 +96,8 @@ export async function openLauncher(
             run,
         })),
         folderName: basename(process.cwd()),
-        // 誤って押したときのため、動かす前に確かめる（環境変数 SFT_LAUNCHER_CONFIRM=off で聞かない）
-        confirmBeforeRun: box.env("SFT_LAUNCHER_CONFIRM") !== "off",
+        // 誤って押したときのため、確認の印（menu の confirm）がある項目は、動かす前に確かめる（VS Code のサイドバーと同じ決まり）
+        confirmBeforeRun: true,
         color: process.stderr.isTTY === true && box.env("NO_COLOR") === undefined,
         checkTimeout: () => new Promise((resolve) => setTimeout(resolve, 90000).unref()),
         tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),

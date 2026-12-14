@@ -1,7 +1,7 @@
 /**
  * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと画面（出力の欄と、確認の選択・入力のダイアログ）で `sft <名前>` を動かす。
- * 押したあとは、「本当に実行しますか？」のダイアログを出す（誤って押したときのため。設定 `sftools.confirmBeforeRun` を false にすると出さない）。
- * 設定 `sftools.runMode` を `terminal` にすると、端末で動かす（確認の質問は、端末に出る）。
+ * 押したあとは、「本当に実行しますか？」のダイアログを出す（誤って押したときのため。確認の印がある項目だけ）。
+ * 動かしているあいだは、ほかの項目（動かしている項目も）を押せない。
  *
  * 【決まり】（doc/design/architecture.md 6.5。作るときの 4 つの決まり）
  *   1. 開いただけで、プロジェクトのファイルを書き換えない（設定ファイルにも書かない）
@@ -37,9 +37,7 @@ import {
     parsePending,
     parseStatus,
     pendingText,
-    runsOnScreen,
     statusLines,
-    terminalCommand,
     visibleItems,
 } from "./menu-model";
 
@@ -158,6 +156,15 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         this.changed.fire();
     }
 
+    /** 動かしている項目の名前（なければ null）。動かしているあいだは、どの項目も押せない */
+    private busy: string | null = null;
+
+    /** 動かしている項目を、表示に反映する（読み直しはしない） */
+    setBusy(name: string | null): void {
+        this.busy = name;
+        this.changed.fire();
+    }
+
     getTreeItem(node: Node): vscode.TreeItem {
         if (node.kind === "note") {
             const t = new vscode.TreeItem(node.text);
@@ -165,8 +172,16 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
             return t;
         }
         const t = new vscode.TreeItem(node.item.label);
-        t.description = node.item.description;
         t.tooltip = `sft ${node.item.name}`;
+        if (this.busy !== null) {
+            // 動かしているあいだは、どの項目も押せない（動かしている項目は、回る印・ほかは、薄い印。クリックしても、何も起きない）
+            const mine = this.busy === node.item.name;
+            t.description = mine ? "実行中…" : node.item.description;
+            t.iconPath = new vscode.ThemeIcon(mine ? "sync~spin" : "circle-slash");
+            t.contextValue = "sftItemBusy";
+            return t;
+        }
+        t.description = node.item.description;
         t.iconPath = new vscode.ThemeIcon("play");
         t.contextValue = "sftItem";
         t.command = {
@@ -186,6 +201,11 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
  * `sft <名前> --events` を動かし、出力を出力の欄に写し、問いを VS Code の入力画面に写す（設計: doc/design/events-protocol.md）。
  * 答えは、必ず人が入れる（自動で返さない）。画面を閉じたら cancel（Ctrl+C と同じ）
  */
+/** 動かしている項目の名前（なければ null）。1 つ動いているあいだは、ほかのものを始めない */
+let activeRun: string | null = null;
+/** 動かしている項目が変わったときに、サイドバーの表示を直す（activate が、本物を入れる） */
+let onBusyChange: (name: string | null) => void = () => {};
+
 function runWithEvents(
     sft: string,
     root: string,
@@ -194,6 +214,18 @@ function runWithEvents(
     extra: readonly string[] = [],
     onDone?: () => void,
 ): void {
+    if (activeRun !== null) {
+        void vscode.window.showInformationMessage(`「${activeRun}」を実行中です。終わるまで、お待ちください。`);
+        onDone?.();
+        return;
+    }
+    activeRun = name;
+    onBusyChange(name);
+    const release = () => {
+        if (activeRun === null) return;
+        activeRun = null;
+        onBusyChange(null);
+    };
     channel.show(true);
     channel.appendLine(`--- sft ${name} ---`);
     const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, stdio: ["pipe", "pipe", "pipe"] });
@@ -245,8 +277,12 @@ function runWithEvents(
         }
     });
     child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
-    child.on("error", (e) => channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`));
+    child.on("error", (e) => {
+        channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`);
+        release();
+    });
     child.on("close", () => {
+        release();
         onDone?.();
         void vscode.commands.executeCommand("sftools.refresh"); // 操作が終わったら、必ず読み直す（組織・ブランチ・変更の件数が変わるため）
         if (!finished) channel.appendLine("[ERROR] 結果を受け取る前に、sft が終了しました");
@@ -293,10 +329,8 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
 
 /**
  * 項目を押したあとの、「本当に実行しますか？」の確認（誤って押したときのため。ダイアログで出し、「実行」を押したときだけ進む）。
- * 設定 `sftools.confirmBeforeRun` を false にすると、聞かない（既定は true）
  */
 async function confirmRun(label: string, description: string): Promise<boolean> {
-    if (vscode.workspace.getConfiguration("sftools").get("confirmBeforeRun") === false) return true;
     const picked = await vscode.window.showWarningMessage(confirmMessage(label, description), { modal: true }, "実行");
     return picked === "実行";
 }
@@ -304,24 +338,24 @@ async function confirmRun(label: string, description: string): Promise<boolean> 
 export function activate(context: vscode.ExtensionContext): void {
     const channel = vscode.window.createOutputChannel("sf-tools");
     const provider = new MenuProvider();
+    onBusyChange = (name) => provider.setBusy(name);
     context.subscriptions.push(
         vscode.window.registerTreeDataProvider("sftools.menu", provider),
         channel,
         vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
-        vscode.commands.registerCommand("sftools.runHere", async (arg: unknown) => {
-            const sft = pinnedSft();
-            const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            const item = typeof arg === "string" ? undefined : (arg as { item?: MenuItem } | undefined)?.item;
-            const name = typeof arg === "string" ? arg : item?.name;
-            if (sft === null || root === undefined || typeof name !== "string") return;
-            if (item?.confirm === true && !(await confirmRun(item.label, item.description))) return;
-            runWithEvents(sft, root, name, channel);
-        }),
         vscode.commands.registerCommand(
             "sftools.run",
             async (name: unknown, label: unknown, description: unknown, confirm: unknown) => {
                 const sft = pinnedSft();
-                if (sft === null || typeof name !== "string") return;
+                const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+                if (sft === null || root === undefined || typeof name !== "string") return;
+                // 動かしているあいだは、ほかの項目（動かしている項目も）を押しても動かさない
+                if (activeRun !== null) {
+                    void vscode.window.showInformationMessage(
+                        `「${activeRun}」を実行中です。終わるまで、お待ちください。`,
+                    );
+                    return;
+                }
                 if (
                     confirm === true &&
                     !(await confirmRun(
@@ -330,16 +364,8 @@ export function activate(context: vscode.ExtensionContext): void {
                     ))
                 )
                     return;
-                // 設定 sftools.runMode が terminal 以外（既定）なら、画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
-                if (runsOnScreen(vscode.workspace.getConfiguration("sftools").get("runMode"))) {
-                    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-                    if (root !== undefined) runWithEvents(sft, root, name, channel);
-                    return;
-                }
-                // 確認の質問・管理者向けの警告は、sft が端末に出す（拡張機能では省かない）
-                const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
-                terminal.show();
-                terminal.sendText(terminalCommand(sft, name));
+                // VS Code のサイドバーから動かしたものは、いつも画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
+                runWithEvents(sft, root, name, channel);
             },
         ),
     );

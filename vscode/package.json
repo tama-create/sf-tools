@@ -22,32 +22,10 @@
         },
         "commands": [
             { "command": "sftools.run", "title": "sf-tools: 操作を実行する" },
-            { "command": "sftools.runHere", "title": "画面で実行する（出力の欄と入力画面）", "icon": "$(output)" },
             { "command": "sftools.refresh", "title": "sf-tools: 項目を読み直す", "icon": "$(refresh)" }
         ],
-        "configuration": {
-            "title": "sf-tools",
-            "properties": {
-                "sftools.confirmBeforeRun": {
-                    "type": "boolean",
-                    "default": true,
-                    "description": "サイドバーの項目を押したあと、「本当に実行しますか？」のダイアログを出す（誤って押したときのため）"
-                },
-                "sftools.runMode": {
-                    "type": "string",
-                    "enum": ["screen", "terminal"],
-                    "default": "screen",
-                    "enumDescriptions": [
-                        "項目を押すと、出力の欄で動かし、確認の質問は、選択・入力のダイアログで出す",
-                        "項目を押すと、ターミナルで動かし、確認の質問は、ターミナルに出す"
-                    ],
-                    "description": "サイドバーの項目を押したときの、実行の場所と、確認の質問の出し方"
-                }
-            }
-        },
         "menus": {
-            "view/title": [{ "command": "sftools.refresh", "when": "view == sftools.menu", "group": "navigation" }],
-            "view/item/context": [{ "command": "sftools.runHere", "when": "viewItem == sftItem", "group": "inline" }]
+            "view/title": [{ "command": "sftools.refresh", "when": "view == sftools.menu", "group": "navigation" }]
         }
     },
     "scripts": {

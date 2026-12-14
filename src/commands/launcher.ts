@@ -31,7 +31,8 @@ export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwi
 }
 
 /**
- * 項目 Start（組織の接続の確認・VS Code・doctor をやり直す。ランチャーは開き直さない）を、組織の切り替えの前（group 2 の先頭）に入れる。
+ * 項目 Start（組織の接続の確認・VS Code・doctor をやり直す。ランチャーは開き直さない）を、最後（組織の切り替えの後ろ）に足す。
+ * 最後にするのは、SwitchOrg までの番号を、Start が出ない VS Code（サイドバー・ターミナル）と同じにするため。
  * VS Code のターミナルでは出さない（Start は VS Code を起動するため、二重に開いてしまう）
  */
 export function withStartItem<T extends { name: string; group: number }>(
@@ -41,9 +42,7 @@ export function withStartItem<T extends { name: string; group: number }>(
     make: (run: () => Promise<number>) => T,
 ): T[] {
     if (!startAgain || box.env("TERM_PROGRAM") === "vscode") return items;
-    const at = items.findIndex((i) => i.group >= 2);
-    const start = make(startAgain);
-    return at < 0 ? [...items, start] : [...items.slice(0, at), start, ...items.slice(at)];
+    return [...items, make(startAgain)];
 }
 
 /** 画面に出さず、入力も受けない箱（裏の判定用） */

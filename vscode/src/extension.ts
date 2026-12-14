@@ -172,7 +172,7 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         t.command = {
             command: "sftools.run",
             title: "実行",
-            arguments: [node.item.name, node.item.label, node.item.description],
+            arguments: [node.item.name, node.item.label, node.item.description, node.item.confirm],
         };
         return t;
     }
@@ -314,30 +314,34 @@ export function activate(context: vscode.ExtensionContext): void {
             const item = typeof arg === "string" ? undefined : (arg as { item?: MenuItem } | undefined)?.item;
             const name = typeof arg === "string" ? arg : item?.name;
             if (sft === null || root === undefined || typeof name !== "string") return;
-            if (!(await confirmRun(item?.label ?? name, item?.description ?? ""))) return;
+            if (item?.confirm === true && !(await confirmRun(item.label, item.description))) return;
             runWithEvents(sft, root, name, channel);
         }),
-        vscode.commands.registerCommand("sftools.run", async (name: unknown, label: unknown, description: unknown) => {
-            const sft = pinnedSft();
-            if (sft === null || typeof name !== "string") return;
-            if (
-                !(await confirmRun(
-                    typeof label === "string" ? label : name,
-                    typeof description === "string" ? description : "",
-                ))
-            )
-                return;
-            // 設定 sftools.runMode が terminal 以外（既定）なら、画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
-            if (runsOnScreen(vscode.workspace.getConfiguration("sftools").get("runMode"))) {
-                const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-                if (root !== undefined) runWithEvents(sft, root, name, channel);
-                return;
-            }
-            // 確認の質問・管理者向けの警告は、sft が端末に出す（拡張機能では省かない）
-            const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
-            terminal.show();
-            terminal.sendText(terminalCommand(sft, name));
-        }),
+        vscode.commands.registerCommand(
+            "sftools.run",
+            async (name: unknown, label: unknown, description: unknown, confirm: unknown) => {
+                const sft = pinnedSft();
+                if (sft === null || typeof name !== "string") return;
+                if (
+                    confirm === true &&
+                    !(await confirmRun(
+                        typeof label === "string" ? label : name,
+                        typeof description === "string" ? description : "",
+                    ))
+                )
+                    return;
+                // 設定 sftools.runMode が terminal 以外（既定）なら、画面（出力の欄と、確認の選択・入力のダイアログ）で動かす
+                if (runsOnScreen(vscode.workspace.getConfiguration("sftools").get("runMode"))) {
+                    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+                    if (root !== undefined) runWithEvents(sft, root, name, channel);
+                    return;
+                }
+                // 確認の質問・管理者向けの警告は、sft が端末に出す（拡張機能では省かない）
+                const terminal = vscode.window.createTerminal({ name: `sft ${name}` });
+                terminal.show();
+                terminal.sendText(terminalCommand(sft, name));
+            },
+        ),
     );
     // AI エージェント（VS Code の Copilot など）から、sft の道具を呼べるようにする（sft mcp。設計: doc/design/mcp-design.md）。
     // 固定された sft があるときだけ登録する。起動してよいかは、VS Code が利用者に聞く。書き込みの道具は、確認で止まり、答えは AI に渡らない

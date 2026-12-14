@@ -21,6 +21,7 @@ export function launcherItems(commands: readonly Command[], box: Toolbox, orgSwi
             label: m.label,
             description: m.description,
             group: m.group,
+            confirm: m.confirm === true,
             // 組織の切り替えが成功したら、知らせる（デバッグログの取得を、新しい組織に移すため: src/core/daily/start.ts）
             run: async () => {
                 const code = await c.run([], box);
@@ -91,6 +92,7 @@ export async function openLauncher(
             label: "Start",
             description: "組織の接続・VS Code・手元の準備をやり直す",
             group: 2,
+            confirm: true,
             run,
         })),
         folderName: basename(process.cwd()),

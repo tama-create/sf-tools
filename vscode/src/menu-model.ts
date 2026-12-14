@@ -16,6 +16,8 @@ export type MenuItem = {
     order: number;
     group: number;
     readOnly: boolean;
+    /** 押したあとに、「実行しますか？」と確かめるか */
+    confirm: boolean;
 };
 
 /** 固定された版の sft の、プロジェクトからの相対の場所 */
@@ -51,6 +53,8 @@ export function parseMenu(stdout: string): { items: MenuItem[] } | { error: stri
             order: i.order,
             group: i.group,
             readOnly: i.readOnly === true,
+            // 古い sft（confirm を出さない版）のときは、組織を変える項目だけ確かめる
+            confirm: typeof i.confirm === "boolean" ? i.confirm : ["deploy", "switch-org"].includes(i.name),
         });
     }
     return { items };

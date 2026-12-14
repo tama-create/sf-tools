@@ -140,8 +140,8 @@ function items(log: string[], codes: Record<string, number> = {}): LauncherItem[
         return codes[name] ?? 0;
     };
     return [
-        { name: "check", label: "Check", description: "c", group: 0, run: runOf("check") },
-        { name: "pr", label: "PullRequest", description: "p", group: 0, run: runOf("pr") },
+        { name: "check", label: "Check", description: "c", group: 0, confirm: true, run: runOf("check") },
+        { name: "pr", label: "PullRequest", description: "p", group: 0, confirm: true, run: runOf("pr") },
         { name: "switch-org", label: "SwitchOrg", description: "s", group: 2, run: runOf("switch") },
     ];
 }

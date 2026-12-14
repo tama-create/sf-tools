@@ -40,6 +40,8 @@ export type LauncherItem = {
     description: string;
     /** 線を引いて分ける組（日々の作業 = 0・切り替え = 1） */
     group: number;
+    /** 選んだあとに、「実行しますか？」と確かめるか（deps.confirmBeforeRun のとき） */
+    confirm?: boolean;
     run: () => Promise<number>;
 };
 
@@ -342,7 +344,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
             }
         }
         if (chosen === null) continue; // Enter: 描き直す
-        if (deps.confirmBeforeRun === true) {
+        if (deps.confirmBeforeRun === true && chosen.confirm === true) {
             // 誤って押したときのため、動かす前に確かめる（聞いた行と、打ったキーと改行で、メニューの下に 1 行増える）
             const answer = await box.input.readKey(
                 `  「${chosen.label}」を実行しますか？ ${paint.dim(chosen.description)} [Y/N]: `,

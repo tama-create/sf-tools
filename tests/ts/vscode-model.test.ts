@@ -32,6 +32,7 @@ const item = (name: string, order: number, group: number) => ({
     order,
     group,
     readOnly: false,
+    confirm: false,
 });
 
 test("sft menu の出力を読む: 正しい形・形の版が違う・壊れた JSON・項目の欠け", () => {
@@ -242,4 +243,37 @@ test("番号つきの選択肢: 質問の文から、選択肢と質問の文を
     assert.match(r?.options[1]?.label ?? "", /^https:\/\/test\.salesforce\.com {2}Sandbox/);
     assert.equal(numberedOptions("名前を入力してください: "), null);
     assert.equal(numberedOptions("  [1] だけ\n番号を選んでください"), null);
+});
+
+test("確認を付ける項目: sft menu の confirm に従う。confirm を出さない古い sft は、組織を変える項目（deploy・switch-org）だけ", () => {
+    const withConfirm = parseMenu(JSON.stringify({ v: 1, items: menuItems(commands) }));
+    assert.ok("items" in withConfirm);
+    const byName = (items: { name: string; confirm: boolean }[]) =>
+        Object.fromEntries(items.map((i) => [i.name, i.confirm]));
+    assert.deepEqual(byName("items" in withConfirm ? withConfirm.items : []), {
+        check: false,
+        dryrun: false,
+        deploy: true,
+        push: false,
+        "switch-org": true,
+    });
+    const old = parseMenu(
+        JSON.stringify({
+            v: 1,
+            items: ["check", "deploy", "push", "switch-org"].map((name, order) => ({
+                name,
+                label: name,
+                description: "d",
+                order,
+                group: 0,
+                readOnly: false,
+            })),
+        }),
+    );
+    assert.deepEqual(byName("items" in old ? old.items : []), {
+        check: false,
+        deploy: true,
+        push: false,
+        "switch-org": true,
+    });
 });

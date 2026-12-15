@@ -1,7 +1,7 @@
 /**
  * sft pull の外の部品の本物（一時フォルダ・中身の印・バイト単位の写し）。テストは、偽物を渡す（src/core/daily/pull.ts）
  *
- * 中身の印は、テキストの改行コード（CRLF / LF）の違いを無視する。バイナリ（NUL を含む）は、そのまま比べる
+ * 中身の印は、テキストの改行コード（CRLF / LF）と、末尾の改行の有無の違いを無視する（組織から取得したファイルは、末尾に改行がないことがある）。バイナリ（NUL を含む）は、そのまま比べる
  *
  * @packageDocumentation
  */
@@ -17,9 +17,11 @@ import { askYesNo } from "../ui/confirm.ts";
 import { loadCapabilityTable } from "./capability-file.ts";
 import { realTempDeps } from "./temp-dir.ts";
 
-/** 中身の印（改行コードの違いを無視。バイナリはそのまま） */
+/** 中身の印（改行コードと末尾の改行の違いを無視。バイナリはそのまま） */
 export function digest(data: Buffer): string {
-    const text = data.includes(0) ? data : Buffer.from(data.toString("latin1").replace(/\r\n/g, "\n"), "latin1");
+    const text = data.includes(0)
+        ? data
+        : Buffer.from(data.toString("latin1").replace(/\r\n/g, "\n").replace(/\n+$/, ""), "latin1");
     return createHash("sha1").update(text).digest("hex");
 }
 

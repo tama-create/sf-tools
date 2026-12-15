@@ -70,7 +70,8 @@ export function questionEvent(id: number, kind: "key" | "line" | "secret", promp
         type: "question",
         id,
         kind,
-        prompt: cleanText(maskSecrets(prompt)),
+        // 改行は残す（複数行の問い文: 選択肢の一覧は、行ごとに読む）。ほかの制御文字は、行ごとに除く
+        prompt: maskSecrets(prompt).split("\n").map(cleanText).join("\n"),
         choices: kind === "key" ? choicesOf(prompt) : [],
     };
 }

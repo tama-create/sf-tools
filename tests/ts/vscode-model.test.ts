@@ -444,3 +444,18 @@ test("チェックボックスの質問: 題・番号・選択中・名前・日
     assert.equal(checkAnswer([1, 3]), "=1,3");
     assert.equal(checkAnswer([]), "=");
 });
+
+test("チェックボックスの質問は、sft が出す行（questionEvent・encodeEvent）を通しても、拡張機能が読める（改行が消えない）", () => {
+    const prompt =
+        "取り込む部品にチェックを入れてください（2 件）\n1. [x] ApexClass:A  2026-12-14 11:48\n2. [ ] Flow:F  2026-12-15 15:22";
+    const ev = parseEventLine(encodeEvent(questionEvent(1, "line", prompt)));
+    assert.ok(ev?.type === "question");
+    const spec = checkItems(ev.prompt);
+    assert.deepEqual(
+        spec?.items.map((i) => [i.n, i.label, i.checked]),
+        [
+            [1, "ApexClass:A", true],
+            [2, "Flow:F", false],
+        ],
+    );
+});

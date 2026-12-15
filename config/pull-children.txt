@@ -1,0 +1,29 @@
+# ==============================================================================
+# config/pull-children.txt - sft pull が、metadata.txt の種類に足して調べる、子の種類
+# ==============================================================================
+# 書式: 1 行に「親の種類 子の種類」（空白区切り）。親が metadata.txt（または --type）で有効なときだけ、子を調べる。
+# 親の一覧では、子の変更が分からないため。全部の子を機械的に足すと、偽の候補が出る（フローが返る種類がある）ので、ここに書いたものだけ。
+# 設計: doc/design/sft-pull-design.md 4.1
+# ==============================================================================
+CustomObject CustomField
+CustomObject ValidationRule
+CustomObject RecordType
+CustomObject ListView
+CustomObject WebLink
+CustomObject FieldSet
+CustomObject CompactLayout
+CustomObject BusinessProcess
+CustomObject SharingReason
+CustomObject Index
+CustomLabels CustomLabel
+SharingRules SharingOwnerRule
+SharingRules SharingCriteriaRule
+AssignmentRules AssignmentRule
+AutoResponseRules AutoResponseRule
+EscalationRules EscalationRule
+MatchingRules MatchingRule
+Workflow WorkflowRule
+Workflow WorkflowFieldUpdate
+Workflow WorkflowAlert
+Workflow WorkflowTask
+Workflow WorkflowOutboundMessage

@@ -25,6 +25,7 @@
 |---|---|
 | `sft`（引数なし） | `start.ts`・`log-session.ts`、メニューは `ui/launcher.ts` |
 | `job` / `switch-org` | `job.ts` / `switch-org.ts` |
+| `pull` | `pull.ts`・`pull-select.ts`（一覧は `lib/metasync.js list`。設計: `doc/design/sft-pull-design.md`） |
 | `check` / `push` / `pr` | `check.ts`・`check-targets.ts` / `push.ts` / `pr.ts` |
 | `dryrun` / `release` / `deploy` | `release.ts` / `release.ts` / `deploy.ts` |
 | `doctor` / `hook` | `doctor.ts` / `hook.ts`・`hook-install.ts` |

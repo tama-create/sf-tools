@@ -1,0 +1,297 @@
+// src/core/daily/pull.ts のテスト（組織・git・中身の印は偽物）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type PullDeps, parseSince, runPull } from "../../../src/core/daily/pull.ts";
+import type { Answer } from "../../../src/core/shared/ai-answers.ts";
+import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
+
+const ME = "005000000000001AAA";
+const DIR = "force-app/main/default";
+const CLS = `${DIR}/classes/A.cls`;
+const PS = `${DIR}/permissionsets/P.permissionset-meta.xml`;
+const TARGET = "sf-tools/release/JOB-1/deploy-target.txt";
+
+type Org = { type: string; fullName: string; files: Record<string, string> };
+
+type World = {
+    org?: Org[];
+    /** 手元の作業ツリー */
+    local?: Record<string, string>;
+    /** 開始時のコミット・HEAD・origin/main の中身（同じとする） */
+    committed?: Record<string, string>;
+    /** HEAD だけが違うとき（main を取り込んだあと） */
+    head?: Record<string, string>;
+    branch?: string;
+    record?: boolean;
+    suspects?: string[];
+    retrieveFails?: boolean;
+    keys?: string[];
+    env?: Record<string, string>;
+    answer?: Answer | "need";
+};
+
+function world(w: World) {
+    const org = w.org ?? [{ type: "ApexClass", fullName: "A", files: { [CLS]: "from org" } }];
+    const committed = w.committed ?? {};
+    const t = fakeToolbox(
+        (c: Call) => {
+            const a = c.args;
+            if (c.command === "git") {
+                if (a[0] === "rev-parse" && a[1] === "--abbrev-ref")
+                    return result({ stdout: `${w.branch ?? "JOB-1"}\n` });
+                if (a[0] === "config") {
+                    if (w.record === false) return result({ code: 1 });
+                    return result({
+                        stdout: a[2]?.endsWith("sftStarted") ? "2026-12-01T00:00:00.000Z\n" : "c0ffee\n",
+                    });
+                }
+                if (a[0] === "merge-base") return result({ stdout: "c0ffee\n" });
+                if (a[0] === "ls-files") return result({ stdout: Object.keys(w.local ?? {}).join("\0") });
+                if (a[0] === "ls-tree") {
+                    const prefix = a.at(-1) as string;
+                    return result({
+                        stdout: Object.keys(committed)
+                            .filter((p) => p.startsWith(prefix))
+                            .join("\0"),
+                    });
+                }
+                return result();
+            }
+            if (c.command === "node" && a[1] === "list") {
+                t.files.set(
+                    a[a.indexOf("--out") + 1] as string,
+                    JSON.stringify({
+                        userId: ME,
+                        entries: org.map((o) => ({
+                            type: o.type,
+                            fullName: o.fullName,
+                            by: ME,
+                            createdBy: ME,
+                            createdDate: "2026-12-02T00:00:00.000Z",
+                            date: "2026-12-02T00:00:00.000Z",
+                            state: "unmanaged",
+                        })),
+                        unavailable: [],
+                        failed: [],
+                    }),
+                );
+                return result();
+            }
+            if (c.command === "node" && a[1] === "scan") {
+                if (!w.suspects) return result();
+                t.files.set(
+                    a[a.indexOf("--out-report") + 1] as string,
+                    w.suspects.map((p) => `known-token\t${p}\t1\t`).join("\n"),
+                );
+                return result({ code: 10, stdout: "[WARNING] 秘密の疑い" });
+            }
+            if (c.command === "sf") {
+                if (w.retrieveFails) return result({ code: 1, stdout: '{"status":1,"message":"x"}' });
+                const files = org.flatMap((o) =>
+                    Object.entries(o.files).map(([path, text]) => {
+                        t.files.set(`${c.options?.cwd}/${path}`, text);
+                        const filePath = `C:\\tmp\\W\\project\\${path.replaceAll("/", "\\")}`;
+                        return { type: o.type, fullName: o.fullName, state: "Created", filePath };
+                    }),
+                );
+                return result({ stdout: JSON.stringify({ status: 0, result: { files } }) });
+            }
+            return result();
+        },
+        [...(w.keys ?? [""])],
+        { SF_TARGET_ORG: "dev", ...w.env },
+    );
+    t.files.set("sfdx-project.json", '{"packageDirectories":[{"path":"force-app","default":true}]}');
+    t.files.set("sf-tools/config/metadata.txt", "ApexClass\nPermissionSet\n");
+    t.files.set("cfg/pull-children.txt", "");
+    t.files.set("cfg/metadata-dirs.txt", "ApexClass classes\n");
+    for (const [p, text] of Object.entries(w.local ?? {})) t.files.set(p, text);
+    const removed: string[] = [];
+    const deps: PullDeps = {
+        makeTempDir: () => "W",
+        removeDir: (p) => removed.push(p),
+        metasyncJs: "metasync.js",
+        configDir: "cfg",
+        digestFile: (p) => t.files.get(p) ?? null,
+        digestBlob: async (ref, p) => (ref === "HEAD" ? (w.head ?? committed) : committed)[p] ?? null,
+        copyFile: (from, to) => t.files.set(to, t.files.get(from) as string),
+        ask: async () => w.answer ?? "yes",
+        capability: () => null,
+    };
+    const run = (args: string[] = []) => runPull(args, t.box, deps);
+    return { ...t, run, removed, text: () => [...t.out, ...t.err].join("\n") };
+}
+
+test("新しい部品を取り込み、deploy-target.txt に追記して、一時フォルダを消す", async () => {
+    const t = world({});
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(CLS), "from org");
+    assert.equal(t.files.get(TARGET), `[files]\n${CLS}\n\n[members]\n`);
+    assert.match(t.files.get("sf-tools/logs/pull-state.json") ?? "", /ApexClass:A/);
+    assert.deepEqual(t.removed, ["W"]);
+});
+
+test("開始後に手元で変えたファイルは、上書きも追記もせず、6 で終わる", async () => {
+    const t = world({ local: { [CLS]: "mine" }, committed: { [CLS]: "old" } });
+    assert.equal(await t.run(), 6);
+    assert.equal(t.files.get(CLS), "mine");
+    assert.equal(t.files.get(TARGET), undefined);
+    assert.match(t.text(), /衝突 ApexClass:A/);
+});
+
+test("前回の pull で書いた内容のままなら、組織で直したものを取り込み直せる", async () => {
+    const t = world({});
+    assert.equal(await t.run(), 0);
+    const again = world({
+        org: [{ type: "ApexClass", fullName: "A", files: { [CLS]: "fixed in org" } }],
+        local: {
+            [CLS]: "from org",
+            "sf-tools/logs/pull-state.json": t.files.get("sf-tools/logs/pull-state.json") as string,
+        },
+    });
+    assert.equal(await again.run(), 0);
+    assert.equal(again.files.get(CLS), "fixed in org");
+});
+
+test("main と同じ内容は、対象外", async () => {
+    const t = world({ local: { [CLS]: "from org" }, committed: { [CLS]: "from org" } });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(TARGET), undefined);
+    assert.match(t.text(), /対象外）: 1 件/);
+});
+
+test("既にある権限セットは取り込まず、差分を表示する", async () => {
+    const t = world({
+        org: [{ type: "PermissionSet", fullName: "P", files: { [PS]: "a\nnew line\n" } }],
+        local: { [PS]: "a\n" },
+        committed: { [PS]: "a\n" },
+    });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(PS), "a\n");
+    assert.match(t.text(), /\+ new line/);
+});
+
+test("秘密の疑いがある部品は、コピーも追記もしない", async () => {
+    const t = world({ suspects: [CLS] });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(CLS), undefined);
+    assert.equal(t.files.get(TARGET), undefined);
+    assert.match(t.text(), /秘密の疑いがあります/);
+});
+
+test("--dry-run と q は、手元を変えない", async () => {
+    const dry = world({});
+    assert.equal(await dry.run(["--dry-run"]), 0);
+    assert.equal(dry.files.get(CLS), undefined);
+    assert.equal(
+        dry.calls.some((c) => c.command === "sf"),
+        false,
+    );
+    const quit = world({ keys: ["q"] });
+    assert.equal(await quit.run(), 1);
+    assert.equal(quit.files.get(CLS), undefined);
+});
+
+test("番号で選択を外すと、取り込まない", async () => {
+    const t = world({ keys: ["1", ""] });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(CLS), undefined);
+});
+
+test("AI 操作: 答えがなければ 20。y なら取り込む", async () => {
+    const env = { SF_TOOLS_AI: "1" };
+    assert.equal(await world({ env, answer: "need" }).run(), 20);
+    const t = world({ env, answer: "yes" });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(CLS), "from org");
+});
+
+test("段階のブランチ・記録も --since もない・取得の失敗では、何も書かずに 1", async () => {
+    assert.equal(await world({ branch: "develop" }).run(), 1);
+    const noRecord = world({ record: false });
+    assert.equal(await noRecord.run(), 1);
+    assert.match(noRecord.text(), /--since/);
+    const failed = world({ retrieveFails: true });
+    assert.equal(await failed.run(), 1);
+    assert.equal(failed.files.get(TARGET), undefined);
+    assert.deepEqual(failed.removed, ["W"]);
+});
+
+test("parseSince: 日付だけは手元の 0 時。読めなければ NaN", () => {
+    assert.equal(parseSince("2026-12-01"), new Date(2026, 11, 1).getTime());
+    assert.ok(Number.isNaN(parseSince("きのう")));
+});
+
+const CARD = `${DIR}/lwc/card`;
+const lwc = (files: Record<string, string>): Org => ({ type: "LightningComponentBundle", fullName: "card", files });
+
+test("LWC: __tests__ は判定にも削除にも入れない。main と同じなら、何もしない", async () => {
+    const kept = { [`${CARD}/card.js`]: "js", [`${CARD}/__tests__/card.test.js`]: "test" };
+    const t = world({ org: [lwc({ [`${CARD}/card.js`]: "js" })], local: kept, committed: kept });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(`${CARD}/__tests__/card.test.js`), "test");
+    assert.equal(t.files.get(TARGET), undefined);
+});
+
+test("LWC: 組織で消したファイルは手元でも消し、フォルダを追記する", async () => {
+    const old = { [`${CARD}/card.js`]: "js", [`${CARD}/old.css`]: "css", [`${CARD}/__tests__/card.test.js`]: "test" };
+    const t = world({ org: [lwc({ [`${CARD}/card.js`]: "new js" })], local: old, committed: old });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(`${CARD}/old.css`), undefined);
+    assert.equal(t.files.get(`${CARD}/__tests__/card.test.js`), "test");
+    assert.equal(t.files.get(TARGET), `[files]\n${CARD}\n\n[members]\n`);
+});
+
+test("展開した静的リソース: 応答の先頭が meta でも、フォルダとして扱う", async () => {
+    const meta = `${DIR}/staticresources/r.resource-meta.xml`;
+    const inner = `${DIR}/staticresources/r/a.js`;
+    const gone = `${DIR}/staticresources/r/gone.js`;
+    const old = { [meta]: "meta", [inner]: "a", [gone]: "g" };
+    const t = world({
+        org: [{ type: "StaticResource", fullName: "r", files: { [meta]: "meta", [inner]: "a2" } }],
+        local: old,
+        committed: old,
+    });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(gone), undefined);
+    assert.equal(t.files.get(TARGET), `[files]\n${meta}\n\n[members]\n`);
+});
+
+test("main を取り込んだあと（HEAD と開始時が違う）は、衝突", async () => {
+    const t = world({ local: { [CLS]: "from main" }, committed: { [CLS]: "old" }, head: { [CLS]: "from main" } });
+    assert.equal(await t.run(), 6);
+    assert.equal(t.files.get(CLS), "from main");
+});
+
+test("手元では別の場所にある部品は、衝突にして、二重に作らない", async () => {
+    const t = world({ local: { "force-app/main/default/extra/classes/A.cls": "mine" } });
+    assert.equal(await t.run(), 6);
+    assert.equal(t.files.get(CLS), undefined);
+    assert.match(t.text(), /別の場所/);
+});
+
+test("既にあるオブジェクトの本体は、取り込まない", async () => {
+    const body = `${DIR}/objects/O__c/O__c.object-meta.xml`;
+    const t = world({
+        org: [{ type: "CustomObject", fullName: "O__c", files: { [body]: "new" } }],
+        local: { [body]: "old" },
+        committed: { [body]: "old" },
+    });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(body), "old");
+    assert.equal(t.files.get(TARGET), undefined);
+});
+
+test("下書きのフローは、取り込んで警告する", async () => {
+    const flow = `${DIR}/flows/F.flow-meta.xml`;
+    const t = world({ org: [{ type: "Flow", fullName: "F", files: { [flow]: "<status>Draft</status>" } }] });
+    assert.equal(await t.run(), 0);
+    assert.match(t.text(), /Draft の版を取り込みます/);
+});
+
+test("パッケージのフォルダが 2 つ以上なら、理由を出して止める", async () => {
+    const t = world({});
+    t.files.set("sfdx-project.json", '{"packageDirectories":[{"path":"a","default":true},{"path":"b"}]}');
+    assert.equal(await t.run(), 1);
+    assert.match(t.text(), /2 つ以上/);
+});

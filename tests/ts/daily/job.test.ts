@@ -169,3 +169,21 @@ test("プロジェクトの特定: gh の候補が 1 つなら自動、XXXX は�
     assert.equal(await runJob(["--name", "JOB-1"], t.box, deps([], "sf", ["force-shop"]), always("yes")), 0);
     assert.ok(t.calls.some((c) => c.args.join(" ") === "repo view acme/force-shop --json name"));
 });
+
+test("ブランチを新しく作ったときだけ、始めた日時とコミットを git の設定に残す（sft pull が使う）", async () => {
+    const config = (t: ReturnType<typeof fakeToolbox>) =>
+        t.calls.filter((c) => c.command === "git" && c.args.includes("config")).map((c) => c.args.join(" "));
+    const answers = (w: World) => (c: Call) =>
+        c.command === "git" && c.args.includes("rev-parse")
+            ? result({ stdout: `${SHA}\n` })
+            : c.command === "git" && c.args.includes("config")
+              ? result()
+              : respond(w)(c);
+    const made = fakeToolbox(answers({}));
+    assert.equal(await runJob(ARGS, made.box, deps(), always("yes")), 0);
+    assert.equal(config(made).length, 2);
+    assert.match(config(made).join("\n"), new RegExp(`branch\\.JOB-1\\.sftStartCommit ${SHA}`));
+    const existing = fakeToolbox(answers({ branchExists: true }));
+    assert.equal(await runJob(ARGS, existing.box, deps(), always("yes")), 0);
+    assert.deepEqual(config(existing), []);
+});

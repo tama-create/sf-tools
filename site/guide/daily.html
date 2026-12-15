@@ -89,11 +89,12 @@
   [<span class="num">3</span>] Deploy       現在接続中の組織へリリース
   ──────────
   [<span class="num">4</span>] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  [<span class="num">5</span>] Pull         組織で作った部品を取り込む
   ──────────
-  [<span class="num">5</span>] SwitchOrg    接続組織を切り替える
-  [<span class="num">6</span>] Start        開発環境を起動
+  [<span class="num">6</span>] SwitchOrg    接続組織を切り替える
+  [<span class="num">7</span>] Start        開発環境を起動
 <span class="dim">  ──────────────────────────────────────────────────</span>
-  番号を入力 (1-6 / Enter で再表示 / q で終了):</div>
+  番号を入力 (1-7 / Enter で再表示 / q で終了):</div>
   <figcaption>ランチャーの画面です。上の 2 行に今の状況と、段階の並びの中の「次」が出て、番号のキーを 1 つ押すと（Enter は不要）、そのコマンドが動きます。</figcaption>
 </figure>
 <p>メニューの上の 2 行に、<strong>今の状況</strong>が出ます（読み取りだけです）。</p>
@@ -112,17 +113,29 @@
     <tr><td>自分専用の組織に、反映できるか確かめる（dry-run）</td><td><strong>2</strong> Dryrun</td><td><code>sft dryrun</code></td></tr>
     <tr><td>自分専用の組織に、実際に反映する</td><td><strong>3</strong> Deploy</td><td><code>sft deploy</code></td></tr>
     <tr><td>変更を GitHub に送り、次の段階へ PR を出す</td><td><strong>4</strong> Push &amp; PR</td><td><code>sft push</code></td></tr>
-    <tr><td>接続先の組織を切り替える</td><td><strong>5</strong> SwitchOrg</td><td><code>sft switch-org</code></td></tr>
-    <tr><td>組織の接続・手元の準備をやり直す</td><td><strong>6</strong> Start</td><td><code>sft</code></td></tr>
+    <tr><td>組織の画面で作ったものを、手元に取り込む</td><td><strong>5</strong> Pull</td><td><code>sft pull</code></td></tr>
+    <tr><td>接続先の組織を切り替える</td><td><strong>6</strong> SwitchOrg</td><td><code>sft switch-org</code></td></tr>
+    <tr><td>組織の接続・手元の準備をやり直す</td><td><strong>7</strong> Start</td><td><code>sft</code></td></tr>
   </tbody>
 </table>
 <ul>
   <li>終わると、メニューに戻ります。<code>q</code> で終了します。コマンドが失敗しても、ランチャーは終わりません（エラーを読んで、直して、もう一度押せます）。メニューにない数字や文字を押しても、何も起きません。</li>
   <li>ランチャーから実行するコマンドには、オプションは付きません。オプションを付けたいときは、コマンドを直接打ちます。</li>
   <li>ランチャーの中では、Ctrl+C は効きません。終了は <code>q</code> です。</li>
-  <li><strong>VS Code のターミナルでは、Start は表示されません</strong>（VS Code が、二重に開かないようにするためです）。SwitchOrg は表示されます（1〜5 を使います）。VS Code では、サイドバーの「sf-tools」に、SwitchOrg も並びます。押すと、エイリアスの入力欄・ログイン元のラジオボタン・「実行」ボタンが 1 つの画面に並び、「実行」を押すと切り替えを始めます。動かしているあいだは、右下の通知に今の様子が出て、「キャンセル」で中断できます。</li>
-  <li>Dryrun・Deploy・Start・SwitchOrg は、番号を押すと、動かす前に「<code>「Deploy」を実行しますか？ [Y/N]</code>」と聞かれます。<code>Y</code> のときだけ動きます（誤って押したときのためです）。Check と Push &amp; PR は聞かれません（Push &amp; PR は、動かしたあとの質問で聞きます）。VS Code のサイドバーも、同じ決まりです。</li>
+  <li><strong>VS Code のターミナルでは、Start は表示されません</strong>（VS Code が、二重に開かないようにするためです）。SwitchOrg は表示されます（1〜6 を使います）。VS Code では、サイドバーの「sf-tools」に、SwitchOrg も並びます。押すと、エイリアスの入力欄・ログイン元のラジオボタン・「実行」ボタンが 1 つの画面に並び、「実行」を押すと切り替えを始めます。動かしているあいだは、右下の通知に今の様子が出て、「キャンセル」で中断できます。</li>
+  <li>Dryrun・Deploy・Start・SwitchOrg は、番号を押すと、動かす前に「<code>「Deploy」を実行しますか？ [Y/N]</code>」と聞かれます。<code>Y</code> のときだけ動きます（誤って押したときのためです）。Check・Push &amp; PR・Pull は聞かれません（Push &amp; PR と Pull は、動かしたあとの質問で聞きます）。VS Code のサイドバーも、同じ決まりです。</li>
   <li><code>sft job</code>（新しい作業を始める）は、メニューにありません。<code>force-*</code> フォルダの外の、<strong>作業フォルダ</strong>で実行するためです（<a href="basics.html#job">基本の使い方</a>）。</li>
+</ul>
+
+<h2 id="pull">組織で作ったものを取り込む</h2>
+<p>組織の画面（設定・フロービルダー・開発者コンソールなど）で作った Apex やフローは、ランチャーの <strong>5 Pull</strong>（<code>sft pull</code>）で、手元のブランチに取り込めます。取り込んだものは、<code>deploy-target.txt</code> にも自動で足されます。</p>
+<ul>
+  <li><strong>取り込むのは、接続中のユーザーが、ジョブを始めたあとに保存したものだけ</strong>です。他の人が保存したものは、取り込みません。</li>
+  <li>一覧が出たら、<strong>Enter</strong> で取り込みます。番号を打つと、外せます。<code>q</code> で中止します。</li>
+  <li>手元でも直したファイルは、上書きせず、「衝突」と表示します。</li>
+  <li>プロファイル・まとめの種類（カスタム表示ラベルなど）・すでにある権限セットは、表示だけです。手で取り込みます。</li>
+  <li><strong>コミットする前に、差分を確かめてください。</strong>コミットと push は、自動では行いません。</li>
+  <li>詳しくは、<a href="../reference/commands-dev.html#sf-pull"><code>sft pull</code></a>。</li>
 </ul>
 
 <h2 id="target">ターゲットファイルを書く</h2>

@@ -343,7 +343,7 @@ test("項目は、表の menu の順。VS Code のターミナルでも、Switch
     const box = fakeToolbox().box;
     assert.deepEqual(
         launcherItems(commands, box).map((i) => i.label),
-        ["Check", "Dryrun", "Deploy", "Push & PR", "SwitchOrg"],
+        ["Check", "Dryrun", "Deploy", "Push & PR", "Pull", "SwitchOrg"],
     );
     const vs = fakeToolbox(undefined, [], { TERM_PROGRAM: "vscode" }).box;
     assert.equal(

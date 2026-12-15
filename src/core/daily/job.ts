@@ -5,6 +5,7 @@
  * 質問の名前: job.existing（同名のブランチがあるとき）・job.create（最後の確認）。答えがなければ 20（ブランチの作成・クローンの前）。
  * プロジェクトの特定: 引数 → 作業フォルダのクローン（1 種類なら自動・複数なら番号で選ぶ）→ 対話（オーナーは gh の候補から、XXXX は入力と確認）。
  * ジョブ名: --name か、入力（使えない名前・同名のフォルダ・N のときは聞き直す。--name のときは中断）。
+ * ブランチを新しく作ったときは、始めた日時とコミットを git の設定に残す（sft pull が使う）。
  * AI 操作では、対話の代わりに確認待ち（名前なし。20）で止まる（AI は --project・--owner・--name を付けて動かす）。
  * gh が未認証なら、gh auth login は動かさず、事実を出して止める。クローンのあとは、クローン先で sft（引数なし）を打つのと同じ手順（版の固定の確認・中の版への受け渡し → 起動の準備とランチャー。src/io/job-deps.ts）
  *
@@ -166,6 +167,19 @@ async function confirm(ask: Ask, name: string, question: string): Promise<boolea
     return a === "yes";
 }
 
+/** ジョブを始めた日時とコミットを、クローンの git の設定に残す（sft pull の対象の期間。失敗しても、ジョブは続ける） */
+async function recordStart(box: Toolbox, repoDir: string, branch: string): Promise<void> {
+    const git = (args: string[]) => box.run("git", ["-C", repoDir, ...args]).catch(() => null);
+    const head = await git(["rev-parse", "HEAD"]);
+    const sha = head?.code === 0 ? head.stdout.trim() : "";
+    const saved =
+        sha !== "" &&
+        (await git(["config", `branch.${branch}.sftStarted`, box.clock.now().toISOString()]))?.code === 0 &&
+        (await git(["config", `branch.${branch}.sftStartCommit`, sha]))?.code === 0;
+    if (!saved)
+        box.output.err("[WARNING] ジョブを始めた記録を残せませんでした。sft pull では --since を指定してください。");
+}
+
 async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: Ask): Promise<number> {
     const { out, err } = box.output;
     const arg = parseArgs(args);
@@ -281,6 +295,7 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
         .catch(() => null);
     if (clone === null || clone.code !== 0) throw new Stop(1, "クローンに失敗しました。");
     err(`[SUCCESS] クローン完了: ${deps.cwd}/${repoDir}`);
+    if (!useExisting) await recordStart(box, repoDir, jobName);
     if (ai) {
         err(`[SUCCESS] ジョブの準備ができました: ${deps.cwd}/${repoDir}`);
         err("[INFO] ランチャー（sft）は、人がそのフォルダで実行します（AI 操作では動かしません）。");

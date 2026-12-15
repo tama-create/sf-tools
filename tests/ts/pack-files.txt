@@ -11,6 +11,7 @@ config/metadata-dirs.txt
 config/metasync-detect.txt
 config/metasync-extra.txt
 config/metasync-fingerprint.txt
+config/pull-children.txt
 dist/cli.js
 dist/commands/admin.js
 dist/commands/check.js
@@ -28,6 +29,7 @@ dist/commands/menu.js
 dist/commands/metasync.js
 dist/commands/pr.js
 dist/commands/project.js
+dist/commands/pull.js
 dist/commands/push.js
 dist/commands/release.js
 dist/commands/start.js
@@ -100,6 +102,8 @@ dist/core/project/project-upgrade.js
 dist/core/project/project-verify.js
 dist/core/daily/promote-check.js
 dist/core/daily/promote.js
+dist/core/daily/pull-select.js
+dist/core/daily/pull.js
 dist/core/daily/push.js
 dist/core/daily/release.js
 dist/core/shared/scoped-box.js
@@ -129,6 +133,7 @@ dist/io/open-browser.js
 dist/io/package-version.js
 dist/io/pinned-project.js
 dist/io/promote-deps.js
+dist/io/pull-deps.js
 dist/io/push-refs.js
 dist/io/resolve.js
 dist/io/run.js

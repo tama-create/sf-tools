@@ -9,6 +9,8 @@ import {
     answerLine,
     cancelledMessage,
     cancelPattern,
+    checkAnswer,
+    checkItems,
     confirmMessage,
     confirmTarget,
     descendantsOf,
@@ -424,4 +426,21 @@ test("SwitchOrg の入力画面: 本物の loginOrg の質問の文に、フォ�
         numberedOptions(asked[1] ?? "")?.options.map((o) => o.value),
         ["1", "2", "3"],
     );
+});
+
+test("チェックボックスの質問: 題・番号・選択中・名前・日時を読む。項目がなければ null。答えは =番号の全部", () => {
+    const spec = checkItems(
+        "取り込む部品にチェックを入れてください（2 件）\n1. [x] ApexClass:A  2026-12-14 11:48\n2. [ ] Flow:F  2026-12-15 15:22",
+    );
+    assert.deepEqual(spec, {
+        title: "取り込む部品にチェックを入れてください（2 件）",
+        items: [
+            { n: 1, label: "ApexClass:A", detail: "2026-12-14 11:48", checked: true },
+            { n: 2, label: "Flow:F", detail: "2026-12-15 15:22", checked: false },
+        ],
+    });
+    assert.equal(checkItems("続けますか？ [Y/N]"), null);
+    assert.equal(checkItems("[1] a\n[2] b\n番号を選んでください"), null);
+    assert.equal(checkAnswer([1, 3]), "=1,3");
+    assert.equal(checkAnswer([]), "=");
 });

@@ -221,6 +221,43 @@ test("開始の記録がないとき、人には日付を聞かず、直近 3 �
     assert.deepEqual(ai.prompts, []);
 });
 
+test("選択の問い文: 端末は 1 行（a・n の案内つき）。VS Code（--events）は、チェックボックスの形の問い文", async () => {
+    const term = world({ keys: [""] });
+    assert.equal(await term.run(), 0);
+    const termPrompt = term.prompts.find((p) => p.includes("Enter = 取り込む")) ?? "";
+    assert.match(termPrompt, /a = すべて選択 \/ n = すべて外す/);
+    assert.ok(!termPrompt.includes("[x]"), termPrompt);
+    const ev = world({ keys: ["=1"], env: { SFT_EVENTS_BOX: "1" } });
+    assert.equal(await ev.run(), 0);
+    const prompt = ev.prompts.find((p) => p.includes("[x]")) ?? "";
+    assert.match(prompt, /^取り込む部品にチェックを入れてください（1 件）\n1\. \[x\] ApexClass:A {2}/);
+});
+
+test("選択: 画面の答え = 番号の全部で置き換える（空 = 何も選ばない）。端末の a = すべて選択・n = すべて外す", async () => {
+    const two: Org[] = [
+        { type: "ApexClass", fullName: "A", files: { [CLS]: "from org" } },
+        { type: "ApexClass", fullName: "B", files: { [`${DIR}/classes/B.cls`]: "b" } },
+    ];
+    const only2 = world({ org: two, keys: ["=2"], env: { SFT_EVENTS_BOX: "1" } });
+    assert.equal(await only2.run(), 0);
+    assert.equal(only2.files.get(CLS), undefined);
+    assert.equal(only2.files.get(`${DIR}/classes/B.cls`), "b");
+    const none = world({ org: two, keys: ["="], env: { SFT_EVENTS_BOX: "1" } });
+    assert.equal(await none.run(), 0);
+    assert.equal(none.files.get(CLS), undefined);
+    const bad = world({ org: two, keys: ["=9", "=1,2"], env: { SFT_EVENTS_BOX: "1" } });
+    assert.equal(await bad.run(), 0);
+    assert.match(bad.text(), /画面の答えが読めません: =9/);
+    const term = world({ org: two, keys: ["n", "2", "a", ""] });
+    assert.equal(await term.run(), 0);
+    assert.equal(term.files.get(CLS), "from org");
+    assert.equal(term.files.get(`${DIR}/classes/B.cls`), "b");
+    const onlyOne = world({ org: two, keys: ["n", "2", ""] });
+    assert.equal(await onlyOne.run(), 0);
+    assert.equal(onlyOne.files.get(CLS), undefined);
+    assert.equal(onlyOne.files.get(`${DIR}/classes/B.cls`), "b");
+});
+
 test("段階のブランチ・記録も --since もない・取得の失敗では、何も書かずに 1", async () => {
     assert.equal(await world({ branch: "develop" }).run(), 1);
     const noRecord = world({ record: false, env: { SF_TOOLS_AI: "1" } });

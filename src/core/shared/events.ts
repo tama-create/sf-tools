@@ -21,6 +21,9 @@ import { cleanText } from "./launcher-status.ts";
 import { stripTermCodes } from "./log-format.ts";
 import { createLineMasker, maskSecrets } from "./mask.ts";
 
+/** `--events` で動いていることを知らせる、道具の箱の env の名前（本物の環境変数にはない。画面の入力欄だけで答えられるよう、問い文を変える部品が見る） */
+export const EVENTS_ENV = "SFT_EVENTS_BOX";
+
 /** 出す行 */
 export type EventLine =
     | { v: 1; type: "log"; level: string; text: string }

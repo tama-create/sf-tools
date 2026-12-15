@@ -106,6 +106,31 @@ export function numberedOptions(prompt: string): { title: string; options: { val
     return options.length >= 2 ? { title: rest.join(" ") || "選んでください", options } : null;
 }
 
+/**
+ * チェックボックスの質問（`sft pull` の選択）を読む。1 行目は題、続く行は `番号. [x] 名前  日時`（[x] = 選択中、[ ] = 未選択）。
+ * 名前と日時は、2 つ以上の空白で分ける。項目が 1 つもなければ null
+ */
+export function checkItems(prompt: string): {
+    title: string;
+    items: { n: number; label: string; detail: string; checked: boolean }[];
+} | null {
+    const items: { n: number; label: string; detail: string; checked: boolean }[] = [];
+    const rest: string[] = [];
+    for (const raw of prompt.split("\n")) {
+        const m = /^\s*(\d+)\.\s+\[( |x)\]\s+(.+?)\s*$/.exec(raw);
+        if (m) {
+            const [label = "", ...detail] = (m[3] as string).split(/\s{2,}/);
+            items.push({ n: Number(m[1]), label, detail: detail.join("  "), checked: m[2] === "x" });
+        } else if (raw.trim() !== "") rest.push(raw.trim());
+    }
+    return items.length > 0 ? { title: rest.join(" ") || "選んでください", items } : null;
+}
+
+/** チェックボックスの画面の答え（sft へ返す文字列）。選んだ番号の全部を `=1,3` の形で返す（なしは `=`） */
+export function checkAnswer(numbers: readonly number[]): string {
+    return `=${numbers.join(",")}`;
+}
+
 /** 項目を押したあとの、「本当に実行しますか？」の確認の文（誤って押したときのため。ダイアログに出す） */
 export function confirmMessage(label: string, description: string): string {
     const d = description.trim();

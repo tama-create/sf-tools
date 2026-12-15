@@ -26,6 +26,8 @@ import {
     CHOICE_LABELS,
     cancelledMessage,
     cancelPattern,
+    checkAnswer,
+    checkItems,
     confirmMessage,
     confirmTarget,
     descendantsOf,
@@ -215,6 +217,38 @@ let activeRun: string | null = null;
 /** 動かしている項目が変わったときに、サイドバーの表示を直す（activate が、本物を入れる） */
 let onBusyChange: (name: string | null) => void = () => {};
 
+/** チェックボックスの複数選択のダイアログ。Enter で、チェックの入った番号の全部を `=1,3` の形で返す。閉じたら undefined（やめる） */
+function pickChecks(spec: NonNullable<ReturnType<typeof checkItems>>): Promise<string | undefined> {
+    type Row = vscode.QuickPickItem & { n: number };
+    const pick = vscode.window.createQuickPick<Row>();
+    pick.title = spec.title;
+    pick.placeholder = "チェックを入れて Enter で取り込みます（右上のボタン: すべて選択・すべて外す）";
+    pick.canSelectMany = true;
+    pick.ignoreFocusOut = true;
+    pick.matchOnDescription = true;
+    pick.items = spec.items.map((i) => ({ label: i.label, description: i.detail, n: i.n }));
+    pick.selectedItems = pick.items.filter((_, k) => spec.items[k]?.checked === true);
+    const all = { iconPath: new vscode.ThemeIcon("check-all"), tooltip: "すべて選択" };
+    const none = { iconPath: new vscode.ThemeIcon("clear-all"), tooltip: "すべて外す" };
+    pick.buttons = [all, none];
+    pick.onDidTriggerButton((b) => {
+        pick.selectedItems = b === all ? pick.items : [];
+    });
+    return new Promise((resolve) => {
+        let accepted = false;
+        pick.onDidAccept(() => {
+            accepted = true;
+            resolve(checkAnswer(pick.selectedItems.map((r) => r.n)));
+            pick.hide();
+        });
+        pick.onDidHide(() => {
+            if (!accepted) resolve(undefined);
+            pick.dispose();
+        });
+        pick.show();
+    });
+}
+
 /**
  * `sft <名前> --events` を動かし、出力を出力の欄に写し、問いを VS Code の入力画面に写す（設計: doc/design/events-protocol.md）。
  * 答えは、人が入れたものだけを返す（ダイアログか、人が入力画面に入れた内容）。ダイアログを閉じたら cancel（Ctrl+C と同じ）
@@ -287,6 +321,9 @@ function runWithEvents(
                 { title: choice?.title, placeHolder: choice?.title, ignoreFocusOut: true },
             );
             answer(q.id, picked?.value);
+        } else if (q.kind === "line" && checkItems(q.prompt) !== null) {
+            // チェックボックスの質問（取り込む部品の選択）は、複数選択のダイアログにする（すべて選択・すべて外すのボタンつき）
+            answer(q.id, await pickChecks(checkItems(q.prompt) as NonNullable<ReturnType<typeof checkItems>>));
         } else {
             const text = await vscode.window.showInputBox({
                 title,

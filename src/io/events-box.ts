@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { encodeEvent, logEvents, parseAnswerLine, questionEvent } from "../core/shared/events.ts";
+import { EVENTS_ENV, encodeEvent, logEvents, parseAnswerLine, questionEvent } from "../core/shared/events.ts";
 import { createLineMasker } from "../core/shared/mask.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 
@@ -44,6 +44,8 @@ export function eventsToolbox(base: Toolbox, io: EventsIo): Toolbox {
     };
     return {
         ...base,
+        // `--events` で動いている印（画面の入力欄だけで答えられるよう、問い文に候補を入れる部品が見る）。本物の環境変数は、変えない
+        env: (name) => (name === EVENTS_ENV ? "1" : base.env(name)),
         output: { out: emitLog, err: emitLog },
         input: {
             readKey: async (prompt) => {

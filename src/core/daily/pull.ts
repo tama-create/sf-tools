@@ -20,6 +20,7 @@
  */
 import type { Ask } from "../shared/ai-answers.ts";
 import { branchList, contentLines } from "../shared/branches.ts";
+import { EVENTS_ENV } from "../shared/events.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import { maskSecrets } from "../shared/mask.ts";
 import { getTargetOrg } from "../shared/org.ts";
@@ -239,6 +240,17 @@ function showCandidates(c: Ctx, list: readonly Candidate[]): void {
     }
 }
 
+/**
+ * VS Code（--events）の、チェックボックスの問い文。1 行目は題、続く行は `番号. [x] 名前  日時`（[x] = 選択中、[ ] = 未選択）。
+ * 拡張機能は、この形（vscode/src/menu-model.ts の checkItems）を読んで、複数選択の画面にする。答えは `=1,3`（選んだ番号。空は「なし」）
+ */
+function checkPrompt(list: readonly Candidate[]): string {
+    const rows = list.map(
+        (x, i) => `${i + 1}. [${x.selected ? "x" : " "}] ${label(x.entry)}  ${shortDate(x.entry.date)}`,
+    );
+    return `取り込む部品にチェックを入れてください（${list.length} 件）\n${rows.join("\n")}`;
+}
+
 /** 選択を確定する。AI 操作は、選択中の全部を取り込むかを聞く */
 async function choose(c: Ctx, list: Candidate[]): Promise<Candidate[]> {
     const picked = () => list.filter((x) => x.selected);
@@ -250,16 +262,39 @@ async function choose(c: Ctx, list: Candidate[]): Promise<Candidate[]> {
         if (a !== "yes") throw new Stop(EXIT.failure, "中止しました。");
         return picked();
     }
+    const inEvents = c.box.env(EVENTS_ENV) === "1";
     for (;;) {
+        // VS Code（--events）は、チェックボックスの画面。端末は、番号で切り替える（a = すべて選択・n = すべて外す・Enter = 取り込む）
         const line = await c.box.input.readLine(
-            `選択中 ${picked().length} 件。Enter = 取り込む / 番号 = 選択の切り替え / q = 中止 > `,
+            inEvents
+                ? checkPrompt(list)
+                : `選択中 ${picked().length} 件。Enter = 取り込む / 番号 = 切り替え / a = すべて選択 / n = すべて外す / q = 中止 > `,
         );
         if (line === null || line.toLowerCase() === "q" || line === "\u0003")
             throw new Stop(EXIT.failure, "中止しました。");
         if (line === "") return picked();
+        // 画面のチェックボックスの答え: 選んだ番号の全部（今の選択を、これに置き換える）
+        if (line.startsWith("=")) {
+            const chosen = line
+                .slice(1)
+                .split(/[\s,]+/)
+                .filter((t) => t !== "")
+                .map(Number);
+            if (!chosen.every((n) => Number.isInteger(n) && n >= 1 && n <= list.length)) {
+                c.box.output.err(`[WARNING] 画面の答えが読めません: ${line}`);
+                continue;
+            }
+            for (const [i, x] of list.entries()) x.selected = chosen.includes(i + 1);
+            return picked();
+        }
+        if (line.toLowerCase() === "a" || line.toLowerCase() === "n") {
+            for (const x of list) x.selected = line.toLowerCase() === "a";
+            showCandidates(c, list);
+            continue;
+        }
         const numbers = line.split(/[\s,]+/).map(Number);
         if (!numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= list.length)) {
-            c.box.output.err(`[WARNING] 1〜${list.length} の番号を、空白で区切って入れてください。`);
+            c.box.output.err(`[WARNING] 1〜${list.length} の番号（または a・n）を、空白で区切って入れてください。`);
             continue;
         }
         for (const n of numbers) {

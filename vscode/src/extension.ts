@@ -51,6 +51,7 @@ import {
 } from "./menu-model";
 import { showOrgForm } from "./org-form";
 
+/** 知らせの行（状況のパネル）・コマンドの項目（コマンドのパネル） */
 type Node = { kind: "item"; item: MenuItem } | { kind: "note"; text: string };
 
 /** 固定された sft の場所（プロジェクトの最初のフォルダの中）。なければ null */
@@ -85,10 +86,26 @@ function runPrStatus(sft: string, cwd: string): Promise<void> {
     });
 }
 
-class MenuProvider implements vscode.TreeDataProvider<Node> {
+/**
+ * サイドバーの 2 つのパネル（「状況」と「コマンド」）の表示を、1 つの状態から作る。パネルごとに題の帯がつくので、境目が一目で分かる。
+ * 状況のパネルは知らせの行、コマンドのパネルは押せる項目の行を出す。読み直しは、2 つ同時に更新する
+ */
+class MenuProvider {
     private readonly changed = new vscode.EventEmitter<void>();
     readonly onDidChangeTreeData = this.changed.event;
-    private nodes: Node[] = [{ kind: "note", text: "確かめています…" }];
+    /** 状況のパネルの行 */
+    private statusNodes: Node[] = [{ kind: "note", text: "確かめています…" }];
+    /** コマンドのパネルの行（読み込むまでは、空） */
+    private commandNodes: Node[] = [];
+
+    /** 2 つのパネルの、行の出し元。どちらも同じ状態を読み、読み直しで同時に更新される */
+    view(kind: "status" | "commands"): vscode.TreeDataProvider<Node> {
+        return {
+            onDidChangeTreeData: this.changed.event,
+            getTreeItem: (node) => this.getTreeItem(node),
+            getChildren: () => (kind === "status" ? this.statusNodes : this.commandNodes),
+        };
+    }
     /** 読み直しの通し番号。判定を待つあいだに、別の読み直しが始まったら、古い結果で表示を上書きしない */
     private generation = 0;
     /** 最後に読み直したときの項目の行（状況の行だけを読み直すときに使う） */
@@ -99,8 +116,8 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         return this.menuNodes.flatMap((n) => (n.kind === "item" ? [n.item] : []));
     }
 
-    /** 状況の出力と、項目の行から、表示の並びを作る */
-    private compose(statusOut: string | null, menuNodes: Node[]): { nodes: Node[]; wantCheck: boolean } {
+    /** 状況の出力から、状況のパネルの行を作る */
+    private compose(statusOut: string | null): { nodes: Node[]; wantCheck: boolean } {
         const nodes: Node[] = [];
         const status = statusOut === null ? null : parseStatus(statusOut);
         if (status === null || "error" in status)
@@ -109,19 +126,19 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
                 text: status === null ? "状況を読めません（node と sft の状態を確かめてください）" : status.error,
             });
         else for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
-        nodes.push(...menuNodes);
         return { nodes, wantCheck: status !== null && !("error" in status) && status.status.wantCheck };
     }
 
     /** 読み直す。確かめている間は、前の値を出さない（古い情報で、組織やブランチを見せない） */
     async load(): Promise<void> {
         const gen = ++this.generation;
-        this.nodes = [{ kind: "note", text: "確かめています…" }];
+        this.statusNodes = [{ kind: "note", text: "確かめています…" }];
+        this.commandNodes = [];
         this.changed.fire();
         const sft = pinnedSft();
         const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
         if (sft === null || root === undefined) {
-            this.nodes = [
+            this.statusNodes = [
                 {
                     kind: "note",
                     text: "固定された sft が見つかりません（sf-tools/node_modules）。端末で sft を開いて、準備してください",
@@ -141,16 +158,17 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
             });
         else for (const item of visibleItems(menu.items)) menuNodes.push({ kind: "item", item });
         this.menuNodes = menuNodes;
-        const first = this.compose(statusOut, menuNodes);
-        this.nodes = first.nodes;
+        const first = this.compose(statusOut);
+        this.statusNodes = first.nodes;
+        this.commandNodes = menuNodes;
         this.changed.fire();
         // 次の PR 先の判定が要るときだけ、裏で動かして（1 回だけ）、終わったら読み直した状況に差し替える。ほかの表示は、先に出ている
         if (!first.wantCheck) return;
         await runPrStatus(sft, root);
         if (gen !== this.generation) return;
-        const after = this.compose(await readOnly(sft, root, "status", ["--after-check"]), menuNodes);
+        const after = this.compose(await readOnly(sft, root, "status", ["--after-check"]));
         if (gen !== this.generation) return;
-        this.nodes = after.nodes;
+        this.statusNodes = after.nodes;
         this.changed.fire();
     }
 
@@ -165,9 +183,9 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         const gen = this.generation;
         const out = await readOnly(sft, root, "status");
         if (gen !== this.generation) return; // 待つあいだに、読み直しが始まった（そちらを優先する）
-        const next = this.compose(out, this.menuNodes);
-        if (next.wantCheck || JSON.stringify(next.nodes) === JSON.stringify(this.nodes)) return;
-        this.nodes = next.nodes;
+        const next = this.compose(out);
+        if (next.wantCheck || JSON.stringify(next.nodes) === JSON.stringify(this.statusNodes)) return;
+        this.statusNodes = next.nodes;
         this.changed.fire();
     }
 
@@ -205,10 +223,6 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
             arguments: [node.item.name],
         };
         return t;
-    }
-
-    getChildren(): Node[] {
-        return this.nodes;
     }
 }
 
@@ -500,7 +514,8 @@ export function activate(context: vscode.ExtensionContext): void {
     const provider = new MenuProvider();
     onBusyChange = (name) => provider.setBusy(name);
     context.subscriptions.push(
-        vscode.window.registerTreeDataProvider("sftools.menu", provider),
+        vscode.window.registerTreeDataProvider("sftools.status", provider.view("status")),
+        vscode.window.registerTreeDataProvider("sftools.menu", provider.view("commands")),
         channel,
         vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
         vscode.commands.registerCommand("sftools.run", async (name: unknown) => {

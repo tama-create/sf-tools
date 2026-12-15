@@ -163,12 +163,28 @@ async function resolveStart(c: Ctx, branch: string, sinceOption: string): Promis
     const commit = await gitLine(c, ["config", "--get", `branch.${branch}.sftStartCommit`]);
     const recorded =
         commit !== "" && (await git(c, ["rev-parse", "--verify", "--quiet", `${commit}^{commit}`])).code === 0;
-    const text = sinceOption !== "" ? sinceOption : started;
-    if (text === "")
-        throw new Stop(
-            EXIT.failure,
-            "このブランチには、ジョブを始めた日時の記録がありません。対象にする期間の始まりを --since で指定してください（例: sft pull --since 2026-12-01）。",
-        );
+    let text = sinceOption !== "" ? sinceOption : started;
+    if (text === "") {
+        const missing = "このブランチには、ジョブを始めた日時の記録がありません。";
+        // AI 操作は聞けない。人（ランチャー・VS Code を含む。オプションが付かない）には、日付を聞く
+        if (c.box.env("SF_TOOLS_AI") === "1")
+            throw new Stop(
+                EXIT.failure,
+                `${missing}対象にする期間の始まりを --since で指定してください（例: sft pull --since 2026-12-01）。`,
+            );
+        c.box.output.err(`[INFO] ${missing}（次からは --since でも指定できます）`);
+        for (;;) {
+            const v = await c.box.input.readLine(
+                "対象にする期間の始まりを入れてください（例: 2026-12-01 / q = 中止） > ",
+            );
+            if (v === null || v.toLowerCase() === "q" || v === "\u0003") throw new Stop(EXIT.failure, "中止しました。");
+            if (!Number.isNaN(parseSince(v))) {
+                text = v;
+                break;
+            }
+            c.box.output.err(`[WARNING] 日時として読めません: ${v}`);
+        }
+    }
     const since = parseSince(text);
     if (Number.isNaN(since)) throw new Stop(EXIT.failure, `--since が日時として読めません: ${text}`);
     const base = recorded ? commit : await gitLine(c, ["merge-base", "HEAD", "origin/main"]);

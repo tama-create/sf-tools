@@ -150,7 +150,7 @@
 <p>接続中の組織で<strong>自分が作った・直した部品</strong>を、ジョブのブランチに取り込み、<code>deploy-target.txt</code> の <code>[files]</code> に足します。組織は読み取りだけです。コミット・push はしません。</p>
 <ol>
   <li>段階のブランチ（<code>main</code>・<code>staging</code>・<code>develop</code>）では止まります。最初に <code>git fetch origin</code> をします。</li>
-  <li>対象の期間は、<code>sft job</code> でジョブを始めた日時からです。記録がないブランチ（別の PC で作った・前からある）では、<code>--since 2026-12-01</code> のように指定します。</li>
+  <li>対象の期間は、<code>sft job</code> でジョブを始めた日時からです。記録がないブランチ（別の PC で作った・前からある）では、日付を聞かれます（<code>--since 2026-12-01</code> のように、先に指定もできます）。</li>
   <li><code>sf-tools/config/metadata.txt</code> の種類（と、項目・入力規則などの子の種類）を一覧し、接続中のユーザーが保存した部品を候補にします。調べない種類は、<code>sf-tools/config/pull-exclude.txt</code>（任意。1 行に 1 種類）に書きます。</li>
   <li>取得して、<code>origin/main</code> や開始時と同じ内容のものは外します。開始後に手元で変えたファイルは、上書きせず「衝突」にします。</li>
   <li>秘密の疑いがある内容は、取り込みません（<code>sf-tools/config/metasync-secret-allow.txt</code> の許可は、ここでも効きます）。</li>

@@ -206,6 +206,19 @@ test("AI 操作: 答えがなければ 20。y なら取り込む", async () => {
     assert.equal(t.files.get(CLS), "from org");
 });
 
+test("開始の記録がないとき、人には日付を聞く。読めなければ聞き直し、q なら止める。AI 操作は聞かずに止まる", async () => {
+    const t = world({ record: false, keys: ["きのう", "2026-12-01", ""] });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(CLS), "from org");
+    assert.match(t.text(), /日時として読めません: きのう/);
+    const quit = world({ record: false, keys: ["q"] });
+    assert.equal(await quit.run(), 1);
+    assert.equal(quit.files.get(CLS), undefined);
+    const ai = world({ record: false, env: { SF_TOOLS_AI: "1" } });
+    assert.equal(await ai.run(), 1);
+    assert.deepEqual(ai.prompts, []);
+});
+
 test("段階のブランチ・記録も --since もない・取得の失敗では、何も書かずに 1", async () => {
     assert.equal(await world({ branch: "develop" }).run(), 1);
     const noRecord = world({ record: false });

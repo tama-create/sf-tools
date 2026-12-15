@@ -176,7 +176,7 @@
 <p>ワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci --prefix sf-tools</code> で入れます。<code>sf-tools/package.json</code> と <code>package-lock.json</code> がそろってコミットされているか、版が npm に公開されているかを確かめてください。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で書き換えます（手で書き換えると、ロックと食い違います）。</p>
 
 <h2 id="dev">開発者の方へ（毎日の作業で困ったとき）</h2>
-<p>毎日の作業は、ランチャー（<code>sft job</code> や <code>sft</code> で開くメニュー）から行うのがおすすめです。メニューの番号は、1 Check・2 Dryrun・3 Deploy・4 Push &amp; PR です（5 SwitchOrg もあります。VS Code のターミナル以外では、6 Start も出ます）。</p>
+<p>毎日の作業は、ランチャー（<code>sft job</code> や <code>sft</code> で開くメニュー）から行うのがおすすめです。メニューの番号は、1 Pull・2 Check・3 Dryrun・4 Deploy・5 Push &amp; PR です（6 SwitchOrg もあります。VS Code のターミナル以外では、7 Start も出ます）。</p>
 
 <h3 id="dev-job"><code>sft job</code> が動かない</h3>
 <ul>
@@ -187,7 +187,7 @@
   <li><strong>中断したい:</strong> 入力の画面で <code>q</code> を入力してください。</li>
 </ul>
 
-<h3 id="dev-push"><code>sft push</code>（ランチャーの 4 Push &amp; PR）が止まる</h3>
+<h3 id="dev-push"><code>sft push</code>（ランチャーの 5 Push &amp; PR）が止まる</h3>
 <p>次のときに、コミットする前に止まります。変更が、手元に半端に残らないようにするための仕組みです。</p>
 <ul>
   <li><strong>ブランチの上にいない（detached HEAD）・保護ブランチ（<code>main</code> など）の上にいる:</strong> <code>sft job</code> で作った、作業用のブランチに移ってから、もう一度実行してください。</li>
@@ -207,11 +207,11 @@
 <p>「リモートの変更を、現在のブランチに取り込みました（早送りを含む）。このプッシュには、取り込みが含まれないため、中止しました。」と表示されたときは、故障ではありません。<code>main</code> などの新しい変更を取り込んだので、<strong>もう一度プッシュ</strong>してください（<code>sft push</code> をもう一度実行するか、<code>git push</code>）。今度は通ります。</p>
 <p>この仕組みを、避けて通る方法は、案内していません。どうしても必要なときは、管理者に相談してください。</p>
 
-<h3 id="dev-dryrun">dry-run（<code>sft dryrun</code>。ランチャーの 2 Dryrun）が失敗する</h3>
+<h3 id="dev-dryrun">dry-run（<code>sft dryrun</code>。ランチャーの 3 Dryrun）が失敗する</h3>
 <p>画面に、エラーの内容が出ています。多くは、ターゲットファイルの書き方や、変更の内容が原因です。直して、もう一度実行してください。書き方は、<a href="../reference/target-files.html">ターゲットファイルの書き方</a>にあります。実行の前に断られるときは、次の見出しを見てください。</p>
 
 <h3 id="dev-refused">Dryrun・Deploy が、実行の前に断られる（手元から実行できない組織）</h3>
-<p><code>sft dryrun</code>（2 Dryrun）・<code>sft deploy</code>（3 Deploy）・<code>sft release</code> は、手元のパソコンからは、<strong>自分専用の組織</strong>（個人用の Sandbox・Developer Edition・Scratch Org）にだけ使えます。次の組織には、検証（dry-run）も含めて、実行できません。</p>
+<p><code>sft dryrun</code>（3 Dryrun）・<code>sft deploy</code>（4 Deploy）・<code>sft release</code> は、手元のパソコンからは、<strong>自分専用の組織</strong>（個人用の Sandbox・Developer Edition・Scratch Org）にだけ使えます。次の組織には、検証（dry-run）も含めて、実行できません。</p>
 <table>
   <thead><tr><th>表示</th><th>理由</th></tr></thead>
   <tbody>
@@ -220,7 +220,7 @@
     <tr><td>「… の組織の種類を確認できないため、ローカルから実行できません」</td><td>組織の情報を読み取れず、本番でないことを確かめられません（ログインが切れている・組織につながらない など）</td></tr>
   </tbody>
 </table>
-<p>（<code>sft deploy</code> では、「実行できません」が「強制リリースできません」になります。）共有の段階の組織へは、変更を GitHub に送り、PR を作って、レビューを通し、マージします。そうすると、ワークフローが反映します。自分用の組織に切り替えるには、<code>sft switch-org</code>（ランチャーでは、5 SwitchOrg）を使います。</p>
+<p>（<code>sft deploy</code> では、「実行できません」が「強制リリースできません」になります。）共有の段階の組織へは、変更を GitHub に送り、PR を作って、レビューを通し、マージします。そうすると、ワークフローが反映します。自分用の組織に切り替えるには、<code>sft switch-org</code>（ランチャーでは、6 SwitchOrg）を使います。</p>
 <p><code>sft deploy</code> は、このほか、保護ブランチ（<code>main</code> など）の上や、ブランチの上にいないときも、断ります。作業用のブランチで実行してください。</p>
 
 <h3 id="dev-sf"><code>sf</code> は成功しているのに、失敗と表示される</h3>

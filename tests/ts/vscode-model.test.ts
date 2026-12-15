@@ -92,7 +92,7 @@ test("本物の表: sft menu の出力を、拡張機能が読める（形がず
     assert.ok("items" in parsed);
     assert.deepEqual(
         visibleItems("items" in parsed ? parsed.items : []).map((i) => i.label),
-        ["Check", "Dryrun", "Deploy", "Push & PR", "Pull", "SwitchOrg"],
+        ["Pull", "Check", "Dryrun", "Deploy", "Push & PR", "SwitchOrg"],
     );
 });
 

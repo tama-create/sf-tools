@@ -89,7 +89,7 @@ export async function openLauncher(
             name: "start",
             label: "Start",
             description: "組織の接続・VS Code・手元の準備をやり直す",
-            group: 2,
+            group: 3,
             confirm: true,
             run,
         })),

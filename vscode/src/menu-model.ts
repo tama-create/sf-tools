@@ -3,7 +3,7 @@
  * 単体テストできるように、`vscode` を読み込まない（tests/ts/vscode-model.test.ts）。
  *
  * 決まり（doc/design/architecture.md 6.5）: 判定の中身を持たない。プロジェクトに固定された版の `sft` を `node` で動かすだけ。
- * 画面に出すのは、`group` が 2 未満の項目だけ（組織の切り替えなどは、ターミナル版のランチャーで行う）。
+ * 画面に出すのは、`events` が true の項目だけ（組 0〜2 と SwitchOrg。Start などは、ターミナル版のランチャーで行う）。
  *
  * @packageDocumentation
  */

@@ -26,7 +26,7 @@ export const pullCommand: Command = {
         { code: 20, summary: "確認待ち（AI 操作で、pull.select の答えがない）" },
     ],
     questions: ["pull.select"],
-    menu: { label: "Pull", order: 5, description: "組織で作った部品を取り込む", group: 1 },
+    menu: { label: "Pull", order: 1, description: "組織で作った部品を取り込む", group: 0 },
     run: async (args, box) => {
         let deps: ReturnType<typeof realPullDeps>;
         try {

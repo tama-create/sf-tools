@@ -14,7 +14,8 @@ export const pullCommand: Command = {
     options: [
         {
             flag: "--since 日時",
-            summary: "対象にする期間の始まり（例: 2026-12-01）。省くと、sft job でジョブを始めた日時",
+            summary:
+                "対象にする期間の始まり（例: 2026-12-01）。省くと、sft job でジョブを始めた日時（記録がなければ、人は直近 3 日分）",
         },
         { flag: "--type 種類", summary: "その種類だけを、日時で絞らずに調べる（期間より前のものは、未選択で並ぶ）" },
         { flag: "--dry-run", summary: "候補の一覧を出すだけで、手元を変えない" },

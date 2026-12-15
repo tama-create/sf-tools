@@ -4,7 +4,7 @@
  *
  * 【流れ】
  *   1. force-* の、段階でないブランチであることを確かめる
- *   2. 期間の始まり = `--since`、なければ、sft job がブランチを作ったときの記録（git config の branch.\<名前>.sftStarted と sftStartCommit）。どちらもなければ止まる
+ *   2. 期間の始まり = `--since`、なければ、sft job がブランチを作ったときの記録（git config の branch.\<名前>.sftStarted と sftStartCommit）。どちらもなければ、人は直近 3 日分で進み、AI 操作は止まる
  *   3. git fetch origin（失敗したら止まる）→ lib/metasync.js list で、組織の一覧と接続中のユーザーの ID を取る
  *   4. 候補と、表示だけのものを表示して、確認する（Enter = 選択中を取り込む・番号 = 選択の切り替え・q = 中止。`--dry-run` はここまで）
  *   5. 一時のプロジェクトに取得し、部品ごとに、上書きしてよいかを判定する（pull-select.ts の judge）
@@ -156,6 +156,9 @@ function readProject(box: Toolbox): { text: string; packages: string[]; api: str
     throw new Stop(EXIT.failure, "sfdx-project.json が読めません（force-* のフォルダで実行してください）。");
 }
 
+/** 開始の記録がなく、--since もないときに、人に対して使う、さかのぼる日数 */
+const FALLBACK_DAYS = 3;
+
 type Start = { since: number; base: string; recorded: boolean };
 
 async function resolveStart(c: Ctx, branch: string, sinceOption: string): Promise<Start> {
@@ -163,30 +166,27 @@ async function resolveStart(c: Ctx, branch: string, sinceOption: string): Promis
     const commit = await gitLine(c, ["config", "--get", `branch.${branch}.sftStartCommit`]);
     const recorded =
         commit !== "" && (await git(c, ["rev-parse", "--verify", "--quiet", `${commit}^{commit}`])).code === 0;
-    let text = sinceOption !== "" ? sinceOption : started;
+    let since: number;
+    const text = sinceOption !== "" ? sinceOption : started;
     if (text === "") {
         const missing = "このブランチには、ジョブを始めた日時の記録がありません。";
-        // AI 操作は聞けない。人（ランチャー・VS Code を含む。オプションが付かない）には、日付を聞く
+        // AI 操作は、期間を自分で決めて指定する（コミットの日時から推測すると、遅すぎて漏れる）
         if (c.box.env("SF_TOOLS_AI") === "1")
             throw new Stop(
                 EXIT.failure,
                 `${missing}対象にする期間の始まりを --since で指定してください（例: sft pull --since 2026-12-01）。`,
             );
-        c.box.output.err(`[INFO] ${missing}（次からは --since でも指定できます）`);
-        for (;;) {
-            const v = await c.box.input.readLine(
-                "対象にする期間の始まりを入れてください（例: 2026-12-01 / q = 中止） > ",
-            );
-            if (v === null || v.toLowerCase() === "q" || v === "\u0003") throw new Stop(EXIT.failure, "中止しました。");
-            if (!Number.isNaN(parseSince(v))) {
-                text = v;
-                break;
-            }
-            c.box.output.err(`[WARNING] 日時として読めません: ${v}`);
-        }
+        // 人（ランチャー・VS Code を含む。オプションが付かない）には、日付を聞かず、直近 FALLBACK_DAYS 日分で進める。
+        // 期間は候補を出す範囲だけで、上書きしてよいかは部品ごとに判定する（5.1）ので、広めでも安全。足りなければ --since
+        const now = c.box.clock.now();
+        since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - FALLBACK_DAYS).getTime();
+        c.box.output.err(
+            `[INFO] ${missing}直近 ${FALLBACK_DAYS} 日分（${shortDate(new Date(since).toISOString())} 以降）を探します。変えるときは sft pull --since 2026-12-01 のように指定します。`,
+        );
+    } else {
+        since = parseSince(text);
+        if (Number.isNaN(since)) throw new Stop(EXIT.failure, `--since が日時として読めません: ${text}`);
     }
-    const since = parseSince(text);
-    if (Number.isNaN(since)) throw new Stop(EXIT.failure, `--since が日時として読めません: ${text}`);
     const base = recorded ? commit : await gitLine(c, ["merge-base", "HEAD", "origin/main"]);
     if (base === "") throw new Stop(EXIT.failure, "origin/main との共通のコミットが見つかりません。");
     return { since, base, recorded };

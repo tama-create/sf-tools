@@ -7,7 +7,8 @@
  *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がなければ、入れない）
  *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
  *      main・detached HEAD では、release/<ブランチ>/ を作らない
- *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
+ *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ、PC に 1 つの共有の道具をつなぐ
+ *      （条件は src/io/shared-tools.ts。新しいクローンで、依存が雛形のままのとき）。つなげなければ npm install
  * 版は固定: sft 自身の更新・CLI の自動の更新はしない（architecture.md 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation
@@ -33,6 +34,8 @@ export type DoctorDeps = {
     isExecutable: (path: string) => boolean;
     /** Java の確認の成功の記録（24 時間、確認を省く）。省くと、毎回確認する */
     javaCheckStamp?: string;
+    /** 今のフォルダに、PC に 1 つの共有の道具をつなぐ。つないだら true。省くと、つながない */
+    linkTools?: () => Promise<boolean>;
 };
 
 const DAY_MS = 86_400_000;
@@ -217,6 +220,7 @@ async function npmInstall(box: Toolbox, deps: DoctorDeps): Promise<void> {
     if (!box.files.exists("package.json")) return;
     const lock = deps.mtime("package-lock.json");
     if (lock > 0 && deps.mtime("node_modules/.package-lock.json") >= lock) return;
+    if (deps.linkTools !== undefined && (await deps.linkTools())) return;
     box.output.err("[INFO] npm install を実行します...");
     const r = await box.run("npm", ["install"]).catch(() => null);
     if (r === null || r.code !== 0) box.output.err("[WARNING] npm install に失敗しました（続行します）");

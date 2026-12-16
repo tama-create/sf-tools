@@ -10,11 +10,15 @@ import { fileURLToPath } from "node:url";
 import type { DoctorDeps } from "../core/project/doctor.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { realHookInstallDeps } from "./hook-install-deps.ts";
+import { linkSharedTools, realSharedToolsPaths } from "./shared-tools.ts";
 
 /** sft doctor の外の部品の本物を作る */
 export function realDoctorDeps(box: Toolbox): DoctorDeps {
     return {
         ...realHookInstallDeps(),
+        // GitHub Actions では、つながない（使い捨ての環境で、今までどおり npm install）
+        linkTools: async () =>
+            box.env("GITHUB_ACTIONS") !== "true" && linkSharedTools(box, realSharedToolsPaths(), "."),
         releaseTemplateDir:
             box.env("SF_TOOLS_RELEASE_TEMPLATE_DIR") ||
             fileURLToPath(new URL("../../config/install/release", import.meta.url)),

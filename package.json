@@ -19,6 +19,7 @@
     "lib/metasync.js",
     "lib/typecheck.js",
     "lib/package.json",
+    "lib/postinstall.js",
     "config/",
     "templates/",
     "doc/ai-dev-loop.md"
@@ -37,6 +38,7 @@
     "test": "node --test --test-timeout=120000 \"tests/ts/**/*.test.ts\"",
     "hooks:install": "git config core.hooksPath .githooks",
     "check": "npm run typecheck && npm run format:check && npm run lint && npm run build && npm run test",
+    "postinstall": "node lib/postinstall.js",
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {

@@ -238,6 +238,60 @@ test("描き直し: 端末なら、前のメニューの一番上までカーソ
     assert.deepEqual(rawOut, []);
 });
 
+test("描き直し: 端末の幅より長い行は、折り返した行数で戻る", async () => {
+    const ESC = String.fromCharCode(27);
+    const rawOut: string[] = [];
+    const screen = { columns: () => 80, rows: () => 60, raw: (s: string) => rawOut.push(s) };
+    const t = gitBox(["\r", "q"]);
+    const lines: string[] = [];
+    const err = t.box.output.err;
+    t.box.output.err = (l) => {
+        lines.push(l);
+        err(l);
+    };
+    await runLauncher([], t.box, {
+        items: items([]).map((i, n) => (n === 0 ? { ...i, description: "a".repeat(90) } : i)),
+        folderName: "force-x",
+        color: false,
+        tick: never,
+        startPrStatus: null,
+        screen,
+    });
+    const block = lines.slice(0, 10);
+    const rows = block.reduce((n, l) => n + Math.max(1, Math.ceil(displayWidth(l) / 80)), 0);
+    assert.ok(rows > 10);
+    assert.deepEqual(rawOut, [`${ESC}[${rows + 1}A\r${ESC}[J`]);
+});
+
+test("裏の準備: 終わるまで、選んだ項目を動かさずに待ち、警告は項目の前に出す", async () => {
+    const ran: string[] = [];
+    let finished = false;
+    const background = {
+        done: () => finished,
+        wait: async () => {
+            assert.deepEqual(ran, []);
+            finished = true;
+        },
+        take: () => (finished ? ["[WARNING] Java"] : []),
+    };
+    const t = gitBox(["1", "q"]);
+    const lines: string[] = [];
+    t.box.output.err = (l) => {
+        lines.push(l);
+    };
+    await runLauncher([], t.box, {
+        items: items(ran),
+        folderName: "force-x",
+        color: false,
+        tick: never,
+        startPrStatus: null,
+        background,
+    });
+    assert.equal(ran.length, 1);
+    assert.ok(lines.includes("[INFO] 手元の準備の終わりを待っています..."));
+    assert.ok(lines.includes("[WARNING] Java"));
+});
+
 test("表示の幅: 全角は 2、色の指定は数えない", () => {
     assert.equal(displayWidth("abc"), 3);
     assert.equal(displayWidth("日本語"), 6);

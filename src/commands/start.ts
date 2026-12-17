@@ -1,5 +1,6 @@
 /**
  * sft（引数なし・force-* の中）: 組織に接続し、手元の準備（doctor）をして、ランチャーを開く（本体は src/core/daily/start.ts）。
+ * 手元の準備のうち時間のかかる分（sf・Java の確認・LWC の部品）は、ランチャーの裏で動かし、メニューを先に出す。
  * デバッグログを自動で取るなら、ランチャーの裏（同じプロセスの中）で取り続け、閉じたら後始末する（src/core/log/log-session.ts）。
  * 起動の前に、新しい版（sf-tools・Salesforce CLI）の知らせを 1 行ずつ出す（自動では更新しない。SFT_NO_UPDATE_CHECK=1 で省く）。
  * サブコマンドの表の 1 行ではなく、入口（src/cli.ts）と sft job（クローンのあと）から呼ぶ
@@ -8,12 +9,15 @@
  */
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { createBackground } from "../core/daily/background.ts";
 import { runStart } from "../core/daily/start.ts";
 import { beginLog } from "../core/log/log-session.ts";
+import { runDoctorQuick, runDoctorSlow } from "../core/project/doctor.ts";
 import { cliUpdateNotice } from "../core/shared/cli-update-notice.ts";
 import type { Command } from "../core/shared/command.ts";
 import { newVersionNotice } from "../core/shared/new-version.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
+import { realDoctorDeps } from "../io/doctor-deps.ts";
 import { realSessionDeps } from "../io/log-deps.ts";
 import { readVersion } from "../io/package-version.ts";
 import { loginPrompts } from "../ui/prompt.ts";
@@ -58,10 +62,17 @@ export async function openStart(box: Toolbox, commands: readonly Command[]): Pro
 async function startMain(box: Toolbox, commands: readonly Command[], doctor: Command | undefined): Promise<number> {
     // Branch の判定は、組織への接続・doctor より先に始める（メニューが出るときに、終わっているか、終わりかけにする）
     const early = startEarlyCheck(commands, box);
-    return runStart(box, {
+    const background = createBackground(box);
+    const code = await runStart(box, {
         folderName: basename(process.cwd()),
         prompts: loginPrompts(box.input),
-        doctor: () => (doctor ? doctor.run([], box) : Promise.resolve(0)),
+        doctor: async () => {
+            const quick = await runDoctorQuick(box, realDoctorDeps(box));
+            if (quick !== 0) return quick;
+            box.output.err("[INFO] 残りの準備（sf・Java の確認・LWC の部品）は、裏で続けます。");
+            background.start((quiet) => runDoctorSlow(quiet, realDoctorDeps(quiet)));
+            return 0;
+        },
         launcher: (orgSwitched) =>
             openLauncher(
                 commands,
@@ -80,7 +91,13 @@ async function startMain(box: Toolbox, commands: readonly Command[], doctor: Com
                     return code;
                 },
                 early,
+                background,
             ),
         log: (org) => beginLog(box, realSessionDeps(box), org),
     });
+    // ランチャーを閉じたときに準備が残っていれば、終わらせてから抜ける（npm install を途中で切らない）
+    if (!background.done()) box.output.err("[INFO] 手元の準備の終わりを待っています...");
+    await background.wait();
+    for (const l of background.take()) box.output.err(l);
+    return code;
 }

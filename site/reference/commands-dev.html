@@ -65,7 +65,7 @@
   <li>新しい版（sf-tools・Salesforce CLI）があれば、1 行で知らせます（自動では更新しません。<code>SFT_NO_UPDATE_CHECK=1</code> で省略）。</li>
   <li>組織に接続済みならログインを省きます。未接続・認証が切れているときは、エイリアスとログイン先を聞いて、ブラウザでログインします（環境変数 <code>SF_INIT_LOGIN_URL_START</code> でログイン先を指定できます）。</li>
   <li>接続の設定を書き、VS Code を開きます。AI 向けの案内の行がプロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> になければ警告します（書き換えません）。</li>
-  <li><code>sft doctor</code>（手元の準備）を動かします。</li>
+  <li><code>sft doctor</code>（手元の準備）を動かします。時間のかかる分（<code>sf</code>・Java の確認と部品の準備）は、ランチャーの裏で動きます。</li>
   <li>デバッグログを取るなら、裏で取り始めます（<a href="#sf-log"><code>sft log</code></a>）。</li>
   <li>ランチャーを開きます。閉じるときに、デバッグログの後始末をします。</li>
 </ol>

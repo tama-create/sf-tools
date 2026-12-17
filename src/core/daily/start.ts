@@ -10,7 +10,7 @@
  *   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く。
  *      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「\@<手順書>」・AGENTS.md の
  *      「<手順書>」。手順書は sf-tools/node_modules/\@tama-create/sf-tools/doc/ai-dev-loop.md）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
- *   4. 手元の準備（sft doctor。裏ではなく、ランチャーの前に動かす。失敗しても WARNING で進む）
+ *   4. 手元の準備（sft doctor。起動時は、フックと release/ だけをランチャーの前に済ませ、sf・Java の確認と LWC の部品は裏で動かす。ランチャーの Start は全部を前に動かす。失敗しても WARNING で進む）
  *   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
  *   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
  *      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）

@@ -9,6 +9,7 @@
  *      main・detached HEAD では、release/<ブランチ>/ を作らない
  *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ、PC に 1 つの共有の道具をつなぐ
  *      （条件は src/io/shared-tools.ts。新しいクローンで、依存が雛形のままのとき）。つなげなければ npm install
+ * sft（引数なし）の起動では、フックと release/ だけを先に済ませ（runDoctorQuick）、sf・Java の確認と 5 は、ランチャーの裏で並べて動かす（runDoctorSlow）。
  * 版は固定: sft 自身の更新・CLI の自動の更新はしない（architecture.md 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation
@@ -226,6 +227,35 @@ async function npmInstall(box: Toolbox, deps: DoctorDeps): Promise<void> {
     if (r === null || r.code !== 0) box.output.err("[WARNING] npm install に失敗しました（続行します）");
 }
 
+function hasConfig(box: Toolbox): boolean {
+    for (const cfg of ["sf-tools/config/metadata.txt", "sf-tools/config/branches.txt"]) {
+        if (!box.files.exists(cfg)) {
+            box.output.err(`[ERROR] 設定ファイルが見つかりません: ${cfg}`);
+            return false;
+        }
+    }
+    return true;
+}
+
+async function checkTools(box: Toolbox, deps: DoctorDeps): Promise<void> {
+    if (box.env("GITHUB_ACTIONS") === "true") return;
+    await checkSf(box, deps);
+    await checkJava(box, deps);
+}
+
+/** 手元の準備のうち、すぐ終わり、ランチャーの前に要る分（設定ファイルの有無・フック・release/）。終了コードを返す */
+export async function runDoctorQuick(box: Toolbox, deps: DoctorDeps): Promise<number> {
+    if (!hasConfig(box)) return 1;
+    await setupHooks(box, deps);
+    await setupReleaseDir(box, deps);
+    return 0;
+}
+
+/** 手元の準備のうち、時間のかかる分（sf・Java の確認と、LWC の部品）。並べて動かす。ランチャーの裏で動かす */
+export async function runDoctorSlow(box: Toolbox, deps: DoctorDeps): Promise<void> {
+    await Promise.all([checkTools(box, deps), npmInstall(box, deps)]);
+}
+
 /** sft doctor の本体。手元の準備と確認をする（止めるのは設定ファイルがないときだけ）。終了コードを返す */
 export async function runDoctor(args: readonly string[], box: Toolbox, deps: DoctorDeps): Promise<number> {
     const rest = args.filter((a) => a !== "-v" && a !== "--verbose");
@@ -233,16 +263,8 @@ export async function runDoctor(args: readonly string[], box: Toolbox, deps: Doc
         box.output.err(`[ERROR] 不明なオプションです: ${rest[0]}`);
         return 1;
     }
-    for (const cfg of ["sf-tools/config/metadata.txt", "sf-tools/config/branches.txt"]) {
-        if (!box.files.exists(cfg)) {
-            box.output.err(`[ERROR] 設定ファイルが見つかりません: ${cfg}`);
-            return 1;
-        }
-    }
-    if (box.env("GITHUB_ACTIONS") !== "true") {
-        await checkSf(box, deps);
-        await checkJava(box, deps);
-    }
+    if (!hasConfig(box)) return 1;
+    await checkTools(box, deps);
     await setupHooks(box, deps);
     await setupReleaseDir(box, deps);
     await npmInstall(box, deps);

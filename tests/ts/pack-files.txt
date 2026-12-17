@@ -42,6 +42,7 @@ dist/core/ci/ci-login-steps.js
 dist/core/ci/ci-release-steps.js
 dist/core/ci/ci-sequence-steps.js
 dist/core/ci/ci-validate-steps.js
+dist/core/daily/background.js
 dist/core/daily/check-targets.js
 dist/core/daily/check.js
 dist/core/daily/deploy.js

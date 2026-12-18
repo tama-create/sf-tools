@@ -82,7 +82,7 @@
   <tbody>
     <tr><td><code>1</code></td><td>中断（追加の取得が on なのに、その表がないときも）</td></tr>
     <tr><td><code>3</code></td><td>同期したが、削除の保留（取得結果に問題がある・フォルダの中身が全部消える・削除の件数が多い）か、除外の設定でコミットに入らないファイルがある（除外を確かめられないときも。--dry-run では返さない）</td></tr>
-    <tr><td><code>4</code></td><td>秘密の検査が on で、疑いか検査の失敗があり、止めた（何もコミット・push していない。既定の shadow は、警告と通知だけで止めない）</td></tr>
+    <tr><td><code>4</code></td><td>秘密の検査が on で、疑いか検査の失敗があり、止めた（何もコミット・push していない。既定は on。shadow にすると、警告と通知だけで止めない）</td></tr>
     <tr><td><code>5</code></td><td>公開リポジトリ、または公開・非公開を確認できず、取得せずに止めた</td></tr>
   </tbody>
 </table>
@@ -107,7 +107,7 @@
   <tbody>
     <tr><td><code>SF_METASYNC_DETECT</code></td><td>組織の変更を調べ、変更がなければ取得を省く（<code>shadow</code> は調べるだけ）</td><td><code>off</code></td></tr>
     <tr><td><code>SF_METASYNC_FINGERPRINT</code></td><td>組織の一覧の指紋を前回と比べて、取得を省く（<code>shadow</code> は作るだけ）</td><td><code>off</code></td></tr>
-    <tr><td><code>SF_METASYNC_SECRET_SCAN</code></td><td>秘密の疑いの検査（<code>shadow</code> は警告だけ。<code>on</code> は止めて Slack に通知。誤検知は <code>sf-tools/config/metasync-secret-allow.txt</code> で外す）</td><td><code>shadow</code></td></tr>
+    <tr><td><code>SF_METASYNC_SECRET_SCAN</code></td><td>秘密の疑いの検査（<code>on</code> は止めて Slack に通知。<code>shadow</code> は警告だけ。誤検知は <code>sf-tools/config/metasync-secret-allow.txt</code> で外す）</td><td><code>on</code></td></tr>
     <tr><td><code>SF_METASYNC_EXTRA</code></td><td>レポート・ダッシュボード・メールテンプレート・標準オブジェクト上の項目などを追加で取る（<code>off</code> / <code>on</code>）</td><td><code>off</code></td></tr>
   </tbody>
 </table>

@@ -420,7 +420,10 @@ test("秘密の検査: on で検査そのものが失敗なら 4（Slack へ通�
     assert.match(logs(onFail), /秘密情報の検査に失敗しました（終了コード 2）/);
     assert.equal(gitCalls(onFail, "commit").length, 0);
     assert.ok(onFail.calls.some((c) => c.command === "curl"));
-    const shadowFail = world({ plan: CHANGES, diff: true, node: { scan: { code: 2 } } });
+    const shadowFail = world(
+        { plan: CHANGES, diff: true, node: { scan: { code: 2 } } },
+        { SF_METASYNC_SECRET_SCAN: "shadow" },
+    );
     assert.equal(await runMetasync([], shadowFail.box, deps()), 0);
     assert.match(logs(shadowFail), /shadow のため、止めません/);
     const off = world({ plan: CHANGES, diff: true }, { SF_METASYNC_SECRET_SCAN: "off" });

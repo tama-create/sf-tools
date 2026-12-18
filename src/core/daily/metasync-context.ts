@@ -236,7 +236,7 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
         deps,
         isActions,
         opts: { dryRun: false, assumeYes: false, allowMass: false, full: false, jsonEcho: false },
-        modes: { detect: "off", fp: "off", scan: "shadow", extra: "off" },
+        modes: { detect: "off", fp: "off", scan: "on", extra: "off" },
         applied: false,
         committed: false,
         stashUsed: false,

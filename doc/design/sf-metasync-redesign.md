@@ -235,7 +235,7 @@ Node の標準 `fetch` で Metadata API（SOAP）の `listMetadata` を直接呼
 - **実測で分かったこと:** `AuthProvider` の `consumerSecret` は伏せられて返る（`Placeholder_…`）。`ExternalDataSource`・`NamedCredential` の `password` は返らない。`ConnectedApp` は `consumerSecret` の項目自体が返らない。主要な認証情報の秘密そのものは、取得しても Git に入らない。残る危険は、**利用者が書いた値**（`CustomMetadata`・`CustomLabels` の API キー、Apex・Flow・LWC・Aura の直書き、メール・レポートの本文）と、識別子・設定（`consumerKey`・メール・`loginIpRanges`・信頼 IP・内部 URL）。
 - **検査:** `lib/metasync.js scan`。計画のあと、反映の前に、取得結果と手元を比べて、**今回新しく入る分だけ**を調べる（作業ツリーは触らない）。
 - **規則（7 種類）:** `xml-secret-element`・`custommetadata-secret-field`・`customlabel-secret`・`private-key`・`known-token`（AWS・GitHub・Slack・Stripe・Google の API キー、JWT など）・`url-secret`・`code-hardcoded-secret`。数字を含まない値（英字だけの長いパスワード）は検出しない（既知の制約）。規則が失敗した（数 MB の連続した文字列）ファイルは、疑い `scan-error` として扱う。バイナリ（先頭 8000 バイトに NUL があるもの。静的リソースの zip や画像など。UTF-16 の印があるファイルは文字として調べる）は、秘密鍵と既知のトークンだけを探し、圧縮の中身は展開しないので、そこに入った秘密は見つからない（残る危険。20 MB を超えるファイルは検査できないため、疑い `scan-error` にする。制限があったファイルは、実行のログの「検査に制限があった」一覧（先頭の 10 件）で分かる。Slack の通知には含まれない）。
-- **モード:** `off` / `shadow`（既定。止めないで、ログと Slack で知らせる。誤検知を測る期間。`on` にするかは、この記録を見て管理者が、最初の安定版の公開の前に判断する）/ `on`（止める）。
+- **モード:** `off` / `shadow`（止めないで、ログと Slack で知らせる）/ `on`（既定。止める）。既定は、誤検知を測る期間（force-test-win で `on`・誤検知 0）のあと、2026-12-18 に `shadow` から `on` へ変えた。
 - **見つかったら（`on`）:** 何もコミット・push せず、全体を止める（終了コード 4）。Slack に通知する（Secret `SLACK_BOT_TOKEN`・Variable `SLACK_CHANNEL_ID`。プロジェクト名・規則名・ファイルのパス・実行の URL）。**値は、ログにも通知にも出さない。** 検査そのものが失敗したとき（許可の一覧の書式の誤りなど）も、`on` では止める。
 - **許可の一覧:** 確認済みの誤検知は、`sf-tools/config/` の許可の一覧（1 行に「規則 パス [キー]」。規則は `*` で全部。キー = 項目名・ラベル名・要素名・変数名）で逃がす。ハッシュにしないのは、弱い秘密の推測に使われるため。許可は人が足す。
 - 値を伏せる方式（取得後に置換）は採らない。伏せた値がリリースに乗ると、組織の本物の値を上書きする恐れがあるため。
@@ -267,7 +267,7 @@ Node の標準 `fetch` で Metadata API（SOAP）の `listMetadata` を直接呼
 | `SF_METASYNC_DETECT` | `off`・`shadow`・`on`（`off`） | 変更の検知（4.1） |
 | `SF_METASYNC_FINGERPRINT` | `off`・`shadow`・`on`（`off`） | 一覧の指紋（4.2） |
 | `SF_METASYNC_EXTRA` | `off`・`on`（`off`） | 追加の取得（5 章） |
-| `SF_METASYNC_SECRET_SCAN` | `off`・`shadow`・`on`（`shadow`） | 秘密情報の検査（6.1） |
+| `SF_METASYNC_SECRET_SCAN` | `off`・`shadow`・`on`（`on`） | 秘密情報の検査（6.1） |
 
 ### 7.3 終了コード
 

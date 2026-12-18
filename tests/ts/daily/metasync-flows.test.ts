@@ -643,7 +643,8 @@ test("取得した中身が除外の設定にかかるとき: push のあとに�
         assert.match(logs(t), /コミットに入らないファイルが 1 件/);
         assert.match(logs(t), /main に入れ.*残ったファイルは消してから/);
         assert.equal(t.files.has("a"), true);
-        assert.ok(t.calls.some((c) => c.command === "curl"));
+        const curl = t.calls.find((c) => c.command === "curl");
+        assert.match(JSON.stringify([curl?.args, curl?.options]), /main に入れ/); // Slack の本文にも回復手順
         const git = t.calls.filter((c) => c.command === "git").map((c) => c.args.join(" "));
         if (plan !== "")
             assert.ok(git.findIndex((a) => a.startsWith("push")) < git.findIndex((a) => a.includes("--ignored")));

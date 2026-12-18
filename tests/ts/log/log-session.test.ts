@@ -391,3 +391,28 @@ test("終了の後始末: 取得役の印を消すロックが取れなければ
     await session?.leave();
     assert.match(written(s.files), /取得役の印を残しました/);
 });
+
+test("裏の準備の取り消し: 記録を消したあとに別の start が記録したら、表示を stopped にしない", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    let deleted = false;
+    s.deps.lock = {
+        take: async () => {
+            if (deleted && /^TRACE_FLAG_ID=$/m.test(s.files.get("logs/apex/.state") ?? ""))
+                s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+            return true;
+        },
+        drop: () => {},
+    };
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", "");
+        if (args[1] === "delete" && args.includes("TraceFlag")) deleted = true;
+        return r;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    await settleAll();
+    await session?.leave();
+    assert.equal(deleted, true);
+    assert.doesNotMatch(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+});

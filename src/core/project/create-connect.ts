@@ -4,7 +4,7 @@
  *      リポジトリの管理者）。3 回まで。Secret PAT_TOKEN に標準入力で登録し、Phase 8 の push のため、状態ファイルに PAT_TOKEN_VALUE を追記する
  *   7. Slack: App の作り方を出してページを開く → Bot Token（xoxb-。* で表示）→ Secret SLACK_BOT_TOKEN。チャンネル ID（C… / G…）→
  *      Variable SLACK_CHANNEL_ID。Bot の招待（/invite \@sf-notify-<XXXX>）を案内して Enter を待つ
- *   8. 初回のコミット: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
+ *   8. 初回のコミット（--only のときは、コミットの前に一覧を見せて確認する）: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
  *      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
  *      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
  *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
@@ -270,6 +270,9 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
             .split("\n")
             .filter((x) => x !== ""))
             err(`  ${l}`);
+        // --only で Phase 8 だけを動かすときは、手で直した内容も入りうるので、確かめてから進む
+        if (!ctx.tierResume && !(await confirmYes(ctx.ask, "上記をコミットして push しますか？")))
+            throw new CreateStop(1, "中断しました。");
         // --no-verify を付けない（Phase 4 で入れた pre-commit フックを動かす）
         await must(repo, "git", ["commit", "-m", "chore: sf-tools 初期セットアップ"], "git commit に失敗しました。");
     }
@@ -464,6 +467,7 @@ export async function ensureCertSubject(box: Toolbox, dir: string, repoName: str
     );
     box.output.err(`[WARNING]   秘密鍵はそのままで、証明書だけを作り直します: ${crt}`);
     const tmp = `${crt}.tmp`;
+    box.files.removeFile(tmp); // openssl は、リンクの先にも書く
     const r = await issueCert(box, `${dir}/server.key`, tmp, repoName);
     if (r === null || r.code !== 0) {
         box.files.removeFile(tmp);
@@ -503,6 +507,8 @@ export async function generateJwtCert(
     }
     err(`[INFO] JWT 用証明書を生成中: ${dir}/`);
     const tmp = `${key}.tmp`;
+    // openssl は、リンクの先にも書く。先に消して、新しいファイルを作らせる（どれも、これから作り直すもの）
+    for (const f of [tmp, key, crt]) box.files.removeFile(f);
     const g = await exec(box, "openssl", ["genrsa", "-out", tmp, "2048"], { env: OPENSSL_ENV });
     if (g === null || g.code !== 0)
         throw new CreateStop(1, "秘密鍵の生成に失敗しました。openssl がインストールされているか確認してください。");

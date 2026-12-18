@@ -184,3 +184,15 @@ test("秘密の値を持つ名前のファイルが含まれれば、コミッ�
     assert.equal(gitCalls(t, "commit").length, 0);
     assert.match(t.err.join("\n"), /server\.key/);
 });
+
+test("入力のあいだにステージの内容が変わったら、コミットしない", async () => {
+    const t = world({ staged: true });
+    t.files.set("msg.txt", "件名\n");
+    const run = t.box.run;
+    let trees = 0;
+    t.box.run = async (command, args, options) =>
+        args.includes("write-tree") ? result({ stdout: `tree${++trees}\n` }) : run(command, args, options);
+    assert.equal(await runPush(["-m", "msg.txt"], t.box, t.deps), 1);
+    assert.equal(gitCalls(t, "commit").length, 0);
+    assert.match(t.err.join("\n"), /ステージの内容が変わりました/);
+});

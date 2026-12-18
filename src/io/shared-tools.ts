@@ -95,6 +95,7 @@ export async function prepareSharedTools(box: Toolbox, paths: SharedToolsPaths):
     box.output.err(`[INFO] LWC の lint・テストと整形の道具を入れています（この PC で初回だけ・5〜7 分）: ${dir}`);
     // 作業用のフォルダに入れてから、名前を替える（同時に 2 つ動いても、相手の書きかけを壊さない）
     const work = `${dir}.${process.pid}.tmp`;
+    removeLeftovers(paths.root);
     try {
         rmSync(work, { recursive: true, force: true });
         mkdirSync(work, { recursive: true });
@@ -116,15 +117,51 @@ export async function prepareSharedTools(box: Toolbox, paths: SharedToolsPaths):
     }
 }
 
-/** 入れ終えた作業用のフォルダを、道具の置き場所にする。入れ終わったものがすでにあれば、そのまま使う */
+/**
+ * 入れ終えた作業用のフォルダを、道具の置き場所にする。入れ終わったものがすでにあれば、そのまま使う。
+ * 入れかけ（途中で切れたもの）は、消すのではなく、名前を替えてから確かめる（直前にほかの実行が入れ終えたものを、消さないように）
+ */
 async function publish(box: Toolbox, work: string, dir: string): Promise<void> {
     for (let i = 1; !existsSync(join(dir, ".ready")); i++) {
         try {
-            rmSync(dir, { recursive: true, force: true }); // 入れかけ（途中で切れたもの）
             renameSync(work, dir);
+            return;
         } catch (e) {
             if (i >= 10) throw e;
-            await box.clock.sleep(500); // Windows では、入れた直後のファイルを検査の道具が開いていることがある
+        }
+        if (existsSync(join(dir, ".ready"))) return;
+        try {
+            const stale = `${dir}.${process.pid}.stale.tmp`;
+            renameSync(dir, stale);
+            if (existsSync(join(stale, ".ready"))) renameSync(stale, dir);
+            else rmSync(stale, { recursive: true, force: true });
+        } catch {
+            // 名前を替えられなければ、少し待ってやり直す
+        }
+        await box.clock.sleep(500); // Windows では、入れた直後のファイルを検査の道具が開いていることがある
+    }
+}
+
+/** 終了した実行が残した、作業用のフォルダ（.<PID>.tmp・.<PID>.stale.tmp）を消す。消せなくても、続ける */
+function removeLeftovers(root: string): void {
+    let names: string[];
+    try {
+        names = readdirSync(root);
+    } catch {
+        return;
+    }
+    for (const name of names) {
+        const pid = Number(/\.(\d+)(?:\.stale)?\.tmp$/.exec(name)?.[1] ?? 0);
+        if (pid === 0 || pid === process.pid) continue;
+        try {
+            process.kill(pid, 0); // 生きていれば、何もしない
+        } catch (e) {
+            if ((e as { code?: string }).code !== "ESRCH") continue;
+            try {
+                rmSync(join(root, name), { recursive: true, force: true });
+            } catch {
+                // 残っても、害はない
+            }
         }
     }
 }

@@ -13,7 +13,8 @@ import {
     statSync,
     writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { maskSecrets } from "../core/shared/mask.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { terminalInput } from "./keys.ts";
@@ -22,11 +23,17 @@ import { run } from "./run.ts";
 
 /**
  * リンクをたどった書き込み・削除をしない（リポジトリに入ったリンクで、ほかの場所のファイルを書き換えないため）。
- * 今のフォルダの中は、途中のフォルダも調べる。外（一時フォルダ・ホーム）は、そのファイルそのものだけ
+ * 今のフォルダの中と、sft が秘密・部品を置くホームのフォルダ（.sf-jwt・.sft）の中は、途中のフォルダも調べる。
+ * ほかの場所（一時フォルダなど）は、そのファイルそのものだけ
  */
 function refuseLink(path: string): void {
-    const rel = relative(process.cwd(), resolve(path));
-    if (rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) assertNoLink(path);
+    const inside = (base: string) => {
+        const rel = relative(base, resolve(path));
+        return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+    };
+    const home = homedir();
+    if (inside(process.cwd()) && resolve(path) !== process.cwd()) assertNoLink(path);
+    else if (inside(join(home, ".sf-jwt")) || inside(join(home, ".sft"))) assertNoLink(path, home);
     else if (isLink(path)) throw new Error(`リンクの先には書き込めません: ${path}`);
 }
 

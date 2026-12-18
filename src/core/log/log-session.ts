@@ -238,8 +238,15 @@ async function waitSfUpgrade(box: Toolbox, deps: SessionDeps, org: string, signa
 }
 
 /** 裏: sf の更新の待ち → 準備（失敗は 1 回だけやり直す）→ 取得役。中断の合図で止まる */
-async function background(box: Toolbox, deps: SessionDeps, org: string, signal: AbortSignal): Promise<void> {
-    const present = () => !signal.aborted;
+async function background(
+    box: Toolbox,
+    deps: SessionDeps,
+    org: string,
+    mark: string,
+    signal: AbortSignal,
+): Promise<void> {
+    // 自分の sft が動いていて、持ち主の一覧に残っているか（sft log stop は一覧を消すので、裏の準備も取り始めない）
+    const present = () => !signal.aborted && readOwners(box).marks.includes(mark);
     if (!(await waitSfUpgrade(box, deps, org, signal))) return;
     for (let attempt = 0; ; attempt++) {
         try {
@@ -263,8 +270,8 @@ async function background(box: Toolbox, deps: SessionDeps, org: string, signal: 
         }
     }
     // 取得役になる。同じ組織の取得役が別の sft で動いていれば、入れ替わり（その sft の終了）を待つ
-    while (!signal.aborted) {
-        const c = await claimCollector(box, deps);
+    while (present()) {
+        const c = await claimCollector(box, deps, present);
         if (typeof c !== "string") {
             await runCollector(c, signal, () => deps.wait(TICK_MS, signal));
             return;
@@ -435,7 +442,7 @@ export async function beginLog(box: Toolbox, deps: SessionDeps, org: string): Pr
     });
     err(`[INFO] デバッグログの準備を、裏で始めました（組織: ${org}）。状態は、ランチャーに表示します。`);
     const ctl = new AbortController();
-    const bg = background(quietBox(box), deps, org, ctl.signal).catch((e) =>
+    const bg = background(quietBox(box), deps, org, mark, ctl.signal).catch((e) =>
         note(box, "WARNING", `自動の取り始め: 思わぬ失敗（${e instanceof Error ? e.message : String(e)}）`),
     );
     return {

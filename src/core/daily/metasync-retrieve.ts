@@ -104,6 +104,7 @@ export async function retrieveExtra(c: Ctx): Promise<ExtraResult> {
     c.logNode(m.stdout);
     if (m.code === 12) {
         res.state = "ok";
+        res.json = ""; // 取得していないので、応答はない
         log("INFO", "追加の取得: 取る部品がありません。");
     } else if (m.code !== 0) {
         log(

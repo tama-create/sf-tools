@@ -46,7 +46,8 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
             try {
                 writeFileSync(path, text, { flag: "wx" });
                 return true;
-            } catch {
+            } catch (e) {
+                if ((e as { code?: string }).code !== "EEXIST") throw e; // 権限などの失敗は、「実行中」と取り違えない
                 return false;
             }
         },

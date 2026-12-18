@@ -11,9 +11,10 @@
  *   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
  *      組織のログの量を表示し、700MB を超えていれば WARNING
  * stop:
- *   別の環境の取得役が動いていれば、何もせずに 1 で終わる（別の環境のプロセスには触れない）。同じ環境の取得役が生きていれば、停止の依頼
+ *   別の環境の取得役が動いていれば、何もせずに 1 で終わる（別の環境のプロセスには触れない）。持ち主の一覧（.owners）を先に消す
+ *   （待っている・準備中の裏の処理が、取り始め直さないように）。同じ環境の取得役が生きていれば、停止の依頼
  *   （requests/stop）を書いて、止まるのを最大 90 秒待つ（止まらなければ、TraceFlag を消さずに 1 で終わる）。.state の TRACE_FLAG_ID の TraceFlag を消す
- *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.owners と .claim（自分の環境のもの）を消す。
+ *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.claim（自分の環境のもの）を消す。
  *   DebugLevel・手元のログは消さない
  * 自動の取り始め（sft の起動から）は log-session.ts が、ここの ensureTraceFlag（auto）・recordStart を使う
  *
@@ -36,6 +37,7 @@ const STATE_F = `${APEX}/.state`;
 const STATUS_F = `${APEX}/.status`;
 const INDEX_F = `${APEX}/.index`;
 const OWNERS_F = `${APEX}/.owners`;
+const LOCK_DIR = `${APEX}/.lock`;
 const CLAIM_F = `${APEX}/.claim`;
 const COLLECTOR_F = `${APEX}/.collector`;
 const STOP_REQ_F = `${APEX}/requests/stop`;
@@ -216,7 +218,7 @@ export async function ensureTraceFlag(
             );
         }
         // 準備のあいだに sft が終了していたら、引き継がない（使う人がいないのに、相手の取得を止めないため）
-        if (!o.auto.ownerPresent()) throw new Stop(10, "sft が終了したため");
+        if (!o.auto.ownerPresent()) throw new Stop(10, "sft が終了したか、sft log stop で止めたため");
         const d = await sf(box, [
             "data",
             "delete",
@@ -470,6 +472,13 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
     }
     const other = otherHandler(box);
     if (other !== null) throw new Stop(1, `${other}。そちらで止めてください（sft log stop）。`);
+    // 持ち主の一覧は、止める前に消す（待っている・準備中の裏の処理が、取り始め直さないように）
+    const locked = await deps.lock.take(LOCK_DIR, 50);
+    try {
+        box.files.removeFile(OWNERS_F);
+    } finally {
+        if (locked) deps.lock.drop(LOCK_DIR);
+    }
     if (!(await stopCollector(box, deps))) {
         // 残った取得役が TraceFlag を延ばし直すおそれがあるので、消さない
         throw new Stop(1, "取得役が止まらないため、TraceFlag は残しました（最大 2 時間で切れます）。");
@@ -515,7 +524,6 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
         REASON: "sft log stop で止めました",
         BACKLOG: "",
     });
-    box.files.removeFile(OWNERS_F);
     if (kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
     box.output.err(`[INFO] 手元のログ（${APEX}/）は残しました。`);
     return 0;

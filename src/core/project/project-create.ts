@@ -301,7 +301,8 @@ function takeLock(ctx: CreateCtx): () => void {
     const dir = lockDirName(ctx.project);
     const pidFile = `${dir}/pid`;
     if (admin.files.exists(pidFile)) {
-        const pid = Number(admin.files.readText(pidFile).trim());
+        const stale = admin.files.readText(pidFile);
+        const pid = Number(stale.trim());
         if (Number.isInteger(pid) && pid > 0 && pid !== deps.pid && deps.pidAlive(pid))
             throw new CreateStop(
                 1,
@@ -310,7 +311,8 @@ function takeLock(ctx: CreateCtx): () => void {
         admin.output.err(
             `[WARNING] 前回の sft project create の、古いロックを引き継ぎます（実行中のプロセスは、ありません）: ${ctx.adminDir}/${dir}`,
         );
-        admin.files.removeFile(pidFile);
+        // 消す直前に読み直す（同時に引き継いだ別の実行が作ったロックを、消さないように）
+        if (admin.files.exists(pidFile) && admin.files.readText(pidFile) === stale) admin.files.removeFile(pidFile);
     }
     admin.files.makeDir(dir);
     // 「なければ作る」を 1 回の操作で行う（同時に起動した 2 つが、両方とも取れないように）
@@ -324,6 +326,8 @@ function takeLock(ctx: CreateCtx): () => void {
         throw new CreateStop(1, `同じプロジェクト（${ctx.project}）の sft project create が、いま始まりました。`);
     return () => {
         try {
+            // 自分のロックだけを外す
+            if (admin.files.exists(pidFile) && admin.files.readText(pidFile).trim() !== String(deps.pid)) return;
             deps.removeDir(`${ctx.adminDir}/${dir}`);
         } catch {
             // 外せなくても、次回は PID がいないので引き継げる
@@ -670,8 +674,7 @@ async function afterLock(
             const dir = readKv(admin, ctx.envFile).REPO_DIR ?? "";
             if (
                 dir !== "" &&
-                admin.files.exists(`${dir}/.git`) &&
-                !(await cloneMatchesRepo(admin, dir, ctx.owner, repoName))
+                !(admin.files.exists(`${dir}/.git`) && (await cloneMatchesRepo(admin, dir, ctx.owner, repoName)))
             )
                 throw new CreateStop(1, `クローン先（${dir}）は、${ctx.owner}/${repoName} のクローンではありません。`);
         }

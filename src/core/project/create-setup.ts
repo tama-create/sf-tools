@@ -147,6 +147,9 @@ const GENERATED_FILES = [
     "sf-tools/config/branches.txt",
 ];
 
+/** ブランチごとのリリースのファイル（Phase 4 が、今のブランチの分を置く） */
+const RELEASE_FILE = /^sf-tools\/release\/[^/]+\/(deploy-target\.txt|remove-target\.txt|README\.md)$/;
+
 /**
  * クローンの未コミットの変更が、sft project create が作るファイル（雛形の置き先・GENERATED_FILES）だけかを確かめる。
  * ほかの変更があれば止める（初回のコミットに巻き込まない）。状態を読めないときも止める
@@ -169,7 +172,7 @@ export async function assertOnlyGeneratedChanges(ctx: CreateCtx, dir: string): P
         .split("\0")
         .filter((l) => l !== "")
         .map((l) => l.slice(3))
-        .filter((path) => !generated.has(path));
+        .filter((path) => !generated.has(path) && !RELEASE_FILE.test(path));
     if (others.length > 0)
         throw new CreateStop(
             1,

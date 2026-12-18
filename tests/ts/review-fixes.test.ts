@@ -8,14 +8,18 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { validateCommentBody } from "../../src/core/ci/ci-validate-steps.ts";
+import { capSummary, writeSummary } from "../../src/core/log/log-summarize.ts";
+import { assertOnlyGeneratedChanges } from "../../src/core/project/create-setup.ts";
+import { VerifyGh } from "../../src/core/project/verify-gh.ts";
 import { createAsk, forgetSpentAnswers } from "../../src/core/shared/ai-answers.ts";
 import { releaseBranchName } from "../../src/core/shared/branches.ts";
 import { realToolbox } from "../../src/io/toolbox.ts";
-import { fakeToolbox } from "./fake-toolbox.ts";
+import { makeCtx, REPO } from "./create-fixture.ts";
+import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 test("branch_name.txt: release/ の下を指せない値は使わない", () => {
     assert.equal(releaseBranchName("feature/a\r\n"), "feature/a");
-    for (const bad of ["", ".", "..", "../x", "a/../b", "/a", "a//b", "C:x", "a\\b"])
+    for (const bad of ["", ".", "..", "../x", "a/../b", "/a", "a//b", "C:x", "a\\b", "feature/a\nfeature/b"])
         assert.equal(releaseBranchName(bad), null, bad);
 });
 
@@ -96,4 +100,36 @@ test("metasync の計画: 取得結果が .gitkeep だけのフォルダは、�
     } finally {
         rmSync(base, { recursive: true, force: true });
     }
+});
+
+test("ログの要約: 秘密を伏せ、長い行と多すぎる行は省く", async () => {
+    const token = `ghp_${"a".repeat(36)}`;
+    const t = fakeToolbox(() => result({ stdout: `# 要約\n${token}\n` }));
+    await writeSummary(t.box, { apexlogJs: "apexlog.js" }, { max: 1, since: null, notes: [], advance: false });
+    assert.equal((t.files.get("logs/apex/latest.md") ?? "").includes(token), false);
+    const capped = capSummary(`${"x".repeat(1000)}\n${"y\n".repeat(600)}`);
+    assert.ok(capped.split("\n").length <= 502);
+    assert.ok((capped.split("\n")[0] ?? "").length < 700);
+    assert.match(capped, /行は省略しました/);
+});
+
+test("project create: 作るもの以外の未コミットの変更があれば、止める（リリースのファイルは作るもの）", async () => {
+    let status = "?? sf-tools/release/feat/README.md\0 M sfdx-project.json\0";
+    const s = makeCtx({
+        extra: (c) => (c.args.includes("--porcelain") ? result({ stdout: status }) : undefined),
+    });
+    await assertOnlyGeneratedChanges(s.ctx, REPO);
+    status = "?? secret.txt\0";
+    await assert.rejects(assertOnlyGeneratedChanges(s.ctx, REPO), /secret\.txt/);
+});
+
+test("project verify: 実行は、PR の先端のコミットで絞って待つ", async () => {
+    const t = fakeToolbox((c) => result({ stdout: c.args[1] === "list" ? "7\n" : "completed\n" }));
+    await new VerifyGh(t.box, "o/r", {
+        findTries: 1,
+        conclusionTries: 1,
+        waitTries: 1,
+        interval: 0,
+    } as never).waitPrRun("wf-validate.yml", "b", 1, "abc123");
+    assert.ok(t.calls.some((c) => c.args.join(" ").includes("--commit abc123")));
 });

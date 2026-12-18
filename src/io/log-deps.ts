@@ -85,14 +85,14 @@ export function folderLock(): LogPullDeps["lock"] {
             }
         },
         drop: (dir) => {
-            // 古いとみなされて回収され、別のプロセスが取り直したロックは、消さない
+            // 古いとみなされて回収され、別のプロセスが取り直したロックは、消さない（pid のファイルがない = 別のプロセスが取っている途中も、消さない）
             let line = "";
             try {
                 line = readFileSync(join(dir, "pid"), "utf8");
             } catch {
                 line = "";
             }
-            if (line !== "" && !line.startsWith(`${process.pid} ${RUNTIME_SELF} `)) return;
+            if (!line.startsWith(`${process.pid} ${RUNTIME_SELF} `)) return;
             rmSync(dir, { recursive: true, force: true });
         },
     };

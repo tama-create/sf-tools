@@ -415,7 +415,8 @@ export function otherHandler(box: Toolbox): string | null {
             return `別の環境（${rt || "不明"}）が、このプロジェクトのログを扱っています`;
     }
     const col = read(box, COLLECTOR_F);
-    if (col === "") return null;
+    // 同じ環境の取得役は、PID で生死を確かめて扱う（pull は頼む・stop は止める）ので、ここでは拒まない
+    if (col === "" || kvGet(col, "RUNTIME") === RUNTIME_SELF) return null;
     const started = kvGet(col, "STARTED");
     if (!/^[0-9]+$/.test(started) || (Number(started) <= now && now - Number(started) >= MAX_RUN)) return null;
     if (recent(kvGet(col, "HEARTBEAT"), MIX_STALE))

@@ -4,7 +4,7 @@
  *   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
  *      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
  *      （失敗は記録せず、毎回確認する）。sf は、毎回確かめる
- *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がなければ、入れない）
+ *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がない・core.hooksPath や独自のフックがあるときは、入れない）
  *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
  *      main・detached HEAD では、release/<ブランチ>/ を作らない
  *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ、PC に 1 つの共有の道具をつなぐ
@@ -172,15 +172,16 @@ export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath"
         const p = `.git/hooks/${w}`;
         return box.files.exists(p) && box.files.readText(p) === hookScript(w, deps.nodePath);
     });
-    if (same) return;
-    // 独自のフックの置き場所（husky など）を設定しているプロジェクトは、勝手に外さない
+    // 独自のフックの置き場所（husky など）を設定しているプロジェクトは、勝手に外さない（入れてあっても、動かないことは知らせる）
     const hooksPath = await box.run("git", ["config", "--local", "core.hooksPath"]).catch(() => null);
-    if (hooksPath?.code === 0 && hooksPath.stdout.trim() !== "") {
+    const configured = hooksPath?.code === 0 ? hooksPath.stdout.trim() : "";
+    if (configured !== "" && !/(^|[\\/])\.git[\\/]hooks[\\/]?$/.test(configured)) {
         box.output.err(
-            `[WARNING] core.hooksPath（${hooksPath.stdout.trim()}）があるため、sft のフックは入れません（使うときは sft hook install）。`,
+            `[WARNING] core.hooksPath（${configured}）があるため、sft のフックは動きません（使うときは sft hook install）。`,
         );
         return;
     }
+    if (same) return;
     // sft が入れたのではないフックは、勝手に上書きしない
     const custom = (["pre-commit", "pre-push"] as const)
         .map((w) => `.git/hooks/${w}`)

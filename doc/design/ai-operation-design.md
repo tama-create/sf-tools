@@ -21,10 +21,10 @@
 
 | 区分 | コマンド | AI の扱い |
 |---|---|---|
-| A 読むだけ | `sft check`・`sft dryrun -n`・`sft pr`（`pr.create=n` で、状況の表示だけ。PR の作成画面は開かない）・`sft log status` / `pull` | 言われたら、確認なしで動かす。`git fetch`・`gh pr list`・組織の問い合わせなど、読むだけの通信はする |
+| A 読むだけ | `sft check`・`sft dryrun -n`・`sft pr`（`pr.create=n` で、状況の表示だけ。PR の作成画面は開かない）・`sft log status` / `pull` / `summarize` | 言われたら、確認なしで動かす。`git fetch`・`gh pr list`・組織の問い合わせなど、読むだけの通信はする |
 | B 書き込む（自分の組織・Git・GitHub） | `sft deploy`（自分用の組織）・`sft push`・`sft pull`（組織の変更を手元に取り込む）・`sft pr`（`pr.create=y`。`--create` なら PR を作る。7.1）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない。7.2） | 会話で内容を示し、人の「はい」をもらってから、答えを渡して動かす（6 章） |
 | C 人が動かす | `sft`（起動）・`sft switch-org`（VS Code・ブラウザでのログイン。`sft job` のあとの起動も） | 人に頼む。ブラウザでのログインと組織の選択は人の操作で、AI が起動しても手間が減らない |
-| D 動かさない | 管理者向け（`sft project` など）・`sft log start` / `stop` / `auto`・自動で動くもの | 動かさない |
+| D 動かさない | 管理者向け（`sft project` など）・`sft log start` / `stop` / `auto`・自動で動くもの | 動かさない（`sft log start` だけは、人が明示して頼んだときに、答え `log.start` を付けて実行できる） |
 
 - 共有の環境の組織（予約名 `develop`・`staging`・`main`・`prod`）と本番には、コマンド側が手元からの反映を拒否する。AI の印があっても変わらない
 

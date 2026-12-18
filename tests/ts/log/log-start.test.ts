@@ -154,16 +154,25 @@ test("stop: 取得役に停止を頼み、止まってから TraceFlag を消す
     const run = async (stops: boolean) => {
         const t = setup({ debugLevels: 0, flags: [] });
         t.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
-        t.files.set("logs/apex/.collector", "RUNTIME=node\nPID=123\n");
+        // 実際の形（起動の時刻と、新しい生きている合図つき）
+        const sec = Math.floor(NOW / 1000);
+        t.files.set(
+            "logs/apex/.collector",
+            `PID=123\nSTARTED=${sec - 100}\nORG=dev\nRUNTIME=node\nHEARTBEAT=${sec - 30}\n`,
+        );
+        t.files.set("logs/apex/.owners", `999:${sec}:node\n`);
         let asked = false;
+        let owners = false;
         const code = await runLogStop([], t.box, {
             ...deps,
             pidAlive: () => {
                 const req = t.files.has("logs/apex/requests/stop");
                 asked ||= req;
+                if (req) owners ||= t.files.has("logs/apex/.owners");
                 return !(stops && req);
             },
         });
+        assert.equal(owners, false); // 持ち主の一覧は、停止の依頼より先に消す
         return { code, asked, deleted: t.calls.some((c) => c.args[1] === "delete"), err: t.err.join("\n") };
     };
     const ok = await run(true);

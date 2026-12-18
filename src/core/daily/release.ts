@@ -8,8 +8,9 @@
  *   - 本物の GitHub Actions の外では、接続先が予約名（prod / staging / develop / main）なら、検証でも中断する。
  *     名前を付け替えた本番組織も止めるため、組織の種類も確認し、本番・種類を確認できない組織は、中断する（止める側に倒す）
  *   - 本物の Actions の外で、-r（リリース）のとき（sft deploy で確認が済んでいなければ）、確認（Y/N/q）を出す。
- *     確認の前に、ブランチと削除するものを表示する。branch_name.txt のブランチが今のブランチと違えば中断する。
+ *     確認の前に、ブランチと削除するものを表示する。
  *     AI 操作（SF_TOOLS_AI=1）では、最後の守りとして答えを受け付けず、終了コード 20（確認待ち）で止まる
+ *   - 本物の Actions の外では（検証だけでも）、branch_name.txt のブランチが今のブランチと違えば中断する（sft deploy で確認が済んでいれば調べない）。
  *
  * 【処理の流れ】
  *   1. sf が動くことを確かめる 2. 接続先を決める（引数 > SF_TARGET_ORG > sf org display）3. 保護ガード 4. 確認
@@ -131,14 +132,18 @@ export async function runRelease(
     if (branch === null) return die(`${BRANCH_FILE} のブランチ名が正しくありません。`);
     const dir = `sf-tools/release/${branch}`;
 
-    // --- ローカルでのリリースの確認 ---
-    if (!real && !validate && !confirmed) {
+    // --- ローカル: 対象のブランチが今のブランチか（検証だけのときも） ---
+    if (!real && !confirmed) {
         const head = await box.run("git", ["symbolic-ref", "--short", "HEAD"]).catch(() => null);
         const current = head?.code === 0 ? head.stdout.trim() : "";
         if (current !== branch)
             return die(
                 `${BRANCH_FILE}（${branch}）が、今のブランチ（${current || "不明"}）と違います。sft doctor を実行してください。`,
             );
+    }
+
+    // --- ローカルでのリリースの確認 ---
+    if (!real && !validate && !confirmed) {
         log("INFO", `反映先の組織: ${org}（ブランチ: ${branch}）`);
         const removals = removalLines(box, `${dir}/remove-target.txt`);
         if (removals.length > 0) {

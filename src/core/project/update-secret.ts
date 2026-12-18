@@ -10,7 +10,7 @@
  */
 
 import type { Ask } from "../shared/ai-answers.ts";
-import { contentLines } from "../shared/branches.ts";
+import { tierList } from "../shared/branches.ts";
 import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../shared/org.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
@@ -74,11 +74,13 @@ export function orgGuardProblem(tier: string, label: string, kind: OrgKind): str
     return null;
 }
 
-/** branches.txt にある段階の名前で、選べる組織（PROD は常に。staging の行で STG・develop の行で DEV） */
+/** 有効な段階（tierList の決まり。staging のない develop は無効）で、選べる組織。無視した行は警告する */
 function availableOrgs(box: Toolbox): Org[] {
     const f = "sf-tools/config/branches.txt";
-    const names = box.files.exists(f) ? contentLines(box.files.readText(f)).map((l) => l.trim()) : [];
-    return ORGS.filter((o) => o.tier === "main" || names.includes(o.tier));
+    const r = tierList(box.files.exists(f) ? box.files.readText(f) : null);
+    if (!r.ok) throw new Stop(1, r.error);
+    for (const w of r.warnings) box.output.err(`[WARNING] ${w}`);
+    return ORGS.filter((o) => (r.tiers as readonly string[]).includes(o.tier));
 }
 
 function expandHome(path: string, home: string): string {

@@ -91,7 +91,8 @@ export async function buildPlan(
     }
     if (box.files.exists(extraTable)) {
         if (modes.extra === "on") {
-            planArgs.push("--extra-config", extraTable, "--extra-json", extra.json, "--extra-state", extra.state);
+            planArgs.push("--extra-config", extraTable, "--extra-state", extra.state);
+            if (extra.json !== "") planArgs.push("--extra-json", extra.json);
             if (extra.state === "ok" && box.files.exists(extra.manifest))
                 planArgs.push("--extra-manifest", extra.manifest);
         } else planArgs.push("--extra-config", extraTable, "--extra-state", "off");
@@ -161,6 +162,11 @@ export async function secretScan(c: Ctx, mode: Mode, plan: string, report: strin
             throw new Stop(METASYNC_EXIT.secret, "");
         }
         log("WARNING", `秘密情報の検査に失敗しました（終了コード ${r.code}）。shadow のため、止めません。`);
+        if (!c.opts.dryRun)
+            await c.notifySlack(
+                `:warning: [metasync] 秘密情報の検査に失敗しました（shadow のため、同期は止めていません）: ${repoFull || "不明"}`,
+                "確認: 実行のログを見て、原因（許可の一覧 sf-tools/config/metasync-secret-allow.txt の書式の誤りなど）を直してください。",
+            );
         return;
     }
     if (mode === "shadow") {

@@ -43,6 +43,8 @@ type Script = {
     dirty?: boolean;
     dirtyFirst?: boolean;
     untracked?: string;
+    /** git status --porcelain の応答（取得の間の変更） */
+    status?: string;
     diff?: boolean;
     ahead?: string;
     head?: string;
@@ -90,6 +92,7 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
                     const dirty = s.dirty || (s.dirtyFirst && diffCalls === 1) || (s.diff && staged);
                     return result({ code: dirty ? 1 : 0 });
                 }
+                if (a[0] === "status") return result({ stdout: s.status ?? "" });
                 if (a[0] === "ls-files") return result({ stdout: s.untracked ?? "" });
                 if (a[0] === "rev-list") return result({ stdout: `${s.ahead ?? "0"}\n` });
                 if (a[0] === "fetch") return result({ code: s.fetchFail ? 1 : 0 });
@@ -320,14 +323,12 @@ test("追加の取得（on）: 名前を集め（12 = 取る部品なし・0 = �
     };
     const none = await run({ code: 12 });
     assert.equal(retrieves(none).length, 1);
-    assert.match(
-        planArgs(none),
-        /--extra-config cfg\/metasync-extra\.txt --extra-json W\/extra\.retrieve\.json --extra-state ok/,
-    );
+    assert.match(planArgs(none), /--extra-config cfg\/metasync-extra\.txt --extra-state ok/);
+    assert.doesNotMatch(planArgs(none), /--extra-json/); // 取得していないので、応答は渡さない
     const ok = await run({ code: 0 }, [{ code: 0 }]);
     assert.equal(retrieves(ok).length, 2);
     assert.ok(retrieves(ok)[1]?.args.includes("--manifest"));
-    assert.match(planArgs(ok), /--extra-state ok/);
+    assert.match(planArgs(ok), /--extra-state ok --extra-json W\/extra\.retrieve\.json/);
     assert.match(logs(ok), /追加の取得: 完了/);
     const failedRetrieve = await run({ code: 0 }, [{ code: 1, stderr: "INVALID" }]);
     assert.match(planArgs(failedRetrieve), /--extra-state failed/);
@@ -486,4 +487,12 @@ test("管理者の警告と確認: 手元は警告を出して確認する（-y 
     const ad = deps();
     assert.equal(await runMetasync([], actionsBox(actions), ad), 0);
     assert.doesNotMatch(logs(actions), /このコマンドは管理者専用です/);
+});
+
+test("取得の間にパッケージのフォルダが変わったら、反映もコミットもせずに止める（後始末で消さない）", async () => {
+    const t = world({ plan: CHANGES, diff: true, status: "?? force-app/new.cls\n" });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.equal(nodeCalls(t, "apply").length, 0);
+    assert.equal(gitCalls(t, "add").length, 0);
+    assert.equal(gitCalls(t, "clean").length, 0);
 });

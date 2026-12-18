@@ -62,6 +62,14 @@ function pinnedSft(): string | null {
     return existsSync(path) ? path : null;
 }
 
+/** 画面から動かす sft の環境変数。AI 操作の指定（親から引き継いだもの）は外す: 質問には、人が画面で答える */
+function userEnv(): NodeJS.ProcessEnv {
+    const env = { ...process.env };
+    delete env.SF_TOOLS_AI;
+    delete env.SF_TOOLS_ANSWERS;
+    return env;
+}
+
 /** 読み取りだけのサブコマンド（menu・status）を、同期でなく起動して、標準出力を返す（画面を止めない。プロジェクトのフォルダで動かす） */
 function readOnly(
     sft: string,
@@ -70,7 +78,7 @@ function readOnly(
     extra: readonly string[] = [],
 ): Promise<string | null> {
     return new Promise((resolve) => {
-        execFile("node", [sft, sub, "--json", ...extra], { cwd, timeout: 15_000 }, (err, stdout) =>
+        execFile("node", [sft, sub, "--json", ...extra], { cwd, env: userEnv(), timeout: 15_000 }, (err, stdout) =>
             resolve(err ? null : stdout),
         );
     });
@@ -82,7 +90,7 @@ function readOnly(
  */
 function runPrStatus(sft: string, cwd: string): Promise<void> {
     return new Promise((resolve) => {
-        execFile("node", [sft, "pr", "--status"], { cwd, timeout: 90_000 }, () => resolve());
+        execFile("node", [sft, "pr", "--status"], { cwd, env: userEnv(), timeout: 90_000 }, () => resolve());
     });
 }
 
@@ -291,7 +299,7 @@ function runWithEvents(
     };
     channel.show(true);
     channel.appendLine(`--- sft ${name} ---`);
-    const env = { ...process.env };
+    const env = userEnv();
     if (presetAnswer !== undefined) delete env.SF_INIT_LOGIN_URL_START; // 入力画面で選んだログイン元を使う
     const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] });
     // 実行中は、通知に最後の知らせを出し続け、「キャンセル」で中断できるようにする（ブラウザのログイン待ちなどで、先へ進まないとき用）
@@ -526,7 +534,11 @@ async function confirmRun(label: string, description: string): Promise<boolean> 
 export function activate(context: vscode.ExtensionContext): void {
     const channel = vscode.window.createOutputChannel("sf-tools");
     const provider = new MenuProvider();
-    onBusyChange = (name) => provider.setBusy(name);
+    onBusyChange = (name) => {
+        provider.setBusy(name);
+        // 実行中に押して、実行できなかった確認待ちの依頼を、終わったら、もう一度知らせる
+        if (name === null) void checkPending(context, channel);
+    };
     context.subscriptions.push(
         vscode.window.registerTreeDataProvider("sftools.status", provider.view("status")),
         vscode.window.registerTreeDataProvider("sftools.menu", provider.view("commands")),
@@ -572,11 +584,12 @@ export function activate(context: vscode.ExtensionContext): void {
     const root = vscode.workspace.workspaceFolders?.[0];
     if (root !== undefined) {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, PENDING_RELATIVE));
-        context.subscriptions.push(
-            watcher,
-            watcher.onDidCreate(() => void checkPending(context, channel)),
-            watcher.onDidChange(() => void checkPending(context, channel)),
-        );
+        let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+        const pendingSoon = () => {
+            if (pendingTimer !== undefined) clearTimeout(pendingTimer);
+            pendingTimer = setTimeout(() => void checkPending(context, channel), 500); // 書き終わってから読む
+        };
+        context.subscriptions.push(watcher, watcher.onDidCreate(pendingSoon), watcher.onDidChange(pendingSoon));
         void checkPending(context, channel);
         // デバッグログの取得役の状態ファイルが変わったら、状況の行だけを静かに読み直す（開いた直後の「準備中」が、取得中に変わるため）
         const logWatcher = vscode.workspace.createFileSystemWatcher(

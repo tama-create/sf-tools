@@ -23,7 +23,7 @@
 
 | 区分 | コマンド | AI の扱い |
 |---|---|---|
-| A 読むだけ | `sft check`・`sft dryrun -n`（`-r` は付けない。付けると実際の反映）・`sft pr`（`SF_TOOLS_ANSWERS="pr.create=n"` で、状況の表示だけ）・`sft log status` / `pull` | 言われたら、確認なしで動かす |
+| A 読むだけ | `sft check`・`sft dryrun -n`（`-r` は付けない。付けると実際の反映）・`sft pr`（`SF_TOOLS_ANSWERS="pr.create=n"` で、状況の表示だけ）・`sft log status` / `pull` / `summarize` | 言われたら、確認なしで動かす |
 | B 書き込む（自分の組織・Git・GitHub） | `sft deploy -n`（自分用の組織への反映）・`sft push -m <ファイル>`（コミットと push）・`sft pr --create`（`pr.create=y` で、PR を作る）・`sft pull`（組織の変更を、手元のファイルに取り込む）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない） | 2.2 のとおり、内容を示して、人の「はい」をもらってから動かす |
 | C 人が動かす | `sft`（引数なし）・`sft switch-org`（作業の開始・組織の切り替え。VS Code・ブラウザでのログインがある） | 人に頼む（ランチャーの SwitchOrg など） |
 | D 動かさない | `sft log start`（人が明示して頼んだときだけは、答え `log.start` を付けて実行できる） / `stop` / `auto`（組織や設定に書き込む）・管理者向け（`sft project`・`sft admin`・`sft update-cli`）・自動で動くもの（`sft doctor`・`sft hook`・`sft release`・`sft metasync`・`sft ci`） | 動かさない（人に頼む） |

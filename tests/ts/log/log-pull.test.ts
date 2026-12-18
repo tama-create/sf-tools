@@ -170,6 +170,9 @@ test("別の取得役の判定と、ロックの古さ", () => {
     assert.equal(otherHandler(t.box), null);
     t.files.set("logs/apex/.collector", `PID=1\nSTARTED=${now - 100}\nHEARTBEAT=${now - 60}\nRUNTIME=gitbash\n`);
     assert.match(otherHandler(t.box) ?? "", /取得役（gitbash）/);
+    // 同じ環境の取得役は、生きている合図が新しくても拒まない（pull は頼み、stop は止める）
+    t.files.set("logs/apex/.collector", `PID=1\nSTARTED=${now - 100}\nHEARTBEAT=${now - 30}\nRUNTIME=node\n`);
+    assert.equal(otherHandler(t.box), null);
     t.files.set("logs/apex/.collector", `PID=1\nSTARTED=${now - 100}\nHEARTBEAT=${now - 4000}\n`);
     assert.equal(otherHandler(t.box), null);
     t.files.set("logs/apex/.claim", `RUNTIME=node\nAT=${now}\n`);

@@ -86,7 +86,11 @@ export function collectInterval(box: Toolbox): number {
  * 取得役として名乗る。戻り値: 動かす取得役 / 動かない理由（文字列）
  * .state に組織・ユーザーがなければ、動かない
  */
-export async function claimCollector(box: Toolbox, deps: CollectorDeps): Promise<Collector | string> {
+export async function claimCollector(
+    box: Toolbox,
+    deps: CollectorDeps,
+    wanted: () => boolean = () => true,
+): Promise<Collector | string> {
     const state = read(box, STATE_F);
     const org = kvGet(state, "ORG");
     const userId = kvGet(state, "USER_ID");
@@ -94,6 +98,7 @@ export async function claimCollector(box: Toolbox, deps: CollectorDeps): Promise
     if (!(await deps.lock.take(LOCK_DIR, 50))) return `手元の状態のロックを取れませんでした（${LOCK_DIR}）`;
     const started = nowSec(box);
     try {
+        if (!wanted()) return "sft log stop で止めたため";
         const claim = read(box, CLAIM_F);
         const crt = kvGet(claim, "RUNTIME");
         const cat = kvGet(claim, "AT");
@@ -152,11 +157,13 @@ async function heartbeat(c: Collector): Promise<void> {
     c.hbLast = now;
 }
 
+const STOPPED = "停止の依頼で止まります";
+
 /** 止まるべきか。止まるべきなら理由 */
 function shouldQuit(c: Collector): string {
     if (c.box.files.exists(`${REQ_DIR}/stop`)) {
         c.box.files.removeFile(`${REQ_DIR}/stop`);
-        return "停止の依頼で止まります";
+        return STOPPED;
     }
     if (kvGet(read(c.box, COLLECTOR_F), "PID") !== String(c.deps.pid)) return "印が入れ替わったため止まります";
     const org = kvGet(read(c.box, STATE_F), "ORG"); // 別の sft が、別の組織で取り始めた（あちらの取得役に譲る）
@@ -372,6 +379,15 @@ export async function collectorStep(c: Collector): Promise<void> {
 
 /** 取得役の印と、自分の環境の名乗りを消す（自分のものだけ）。TraceFlag は消さない */
 export async function releaseCollector(c: Collector): Promise<void> {
+    // 停止の依頼で止まるときは、状態も止まったことにする（stop が待ちきれずに終わっても、「取得中」のままにしない）。
+    // 印を消す前に書く（stop が、あとから自分の結果で上書きできるように）
+    if (c.quit === STOPPED && kvGet(read(c.box, COLLECTOR_F), "PID") === String(c.deps.pid))
+        await stateSet(c, STATUS_F, {
+            STATE: "stopped",
+            EXPIRES: "",
+            EXPIRES_AT: "",
+            REASON: "停止の依頼で取得役が止まりました",
+        });
     if (await c.deps.lock.take(LOCK_DIR, 50)) {
         try {
             if (kvGet(read(c.box, COLLECTOR_F), "PID") === String(c.deps.pid)) {

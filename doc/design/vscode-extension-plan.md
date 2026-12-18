@@ -49,4 +49,5 @@ VS Code の Marketplace と、.vsix のファイル（拡張機能の入れ方�
 ## 6. 確認済みの範囲と、未確認
 
 - 実際の VS Code（Windows 11。`force-test-ts`・組織 `tama-dev`）で、サイドバーの状況と項目・端末での実行・画面での実行・確認の質問の往復（Deploy で「中止」）・MCP のサーバー一覧への登録と Copilot からの `sft_status`・AI の確認待ちの通知から「画面で実行」までを確かめた。
-- **未確認**: macOS・ほかの VS Code の版での動作。Cursor など VS Code の仲間への対応（決めていない）。拡張機能の名前・公開者（`tama-create` は仮）。
+- macOS の実機でも、拡張機能の動作を確かめた（2026-12-13）。
+- **未確認**: ほかの VS Code の版での動作。Cursor など VS Code の仲間への対応（決めていない）。拡張機能の名前・公開者（`tama-create` は仮）。

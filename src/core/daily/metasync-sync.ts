@@ -1,5 +1,6 @@
 /**
  * sft metasync の反映の段階: 計画を作業ツリーに反映し、状態ファイルを書き、Git へコミット・push する。
+ * 反映の前に、パッケージのフォルダが取得の間に変わっていないかを確かめる（変わっていれば、何もせずに止める）。
  * 反映を始めたら c.applied を立てる（コミット前に止まったとき、後始末が元に戻す）。
  *
  * @packageDocumentation
@@ -11,7 +12,16 @@ import type { PlanResult } from "./metasync-plan.ts";
 
 /** 計画を作業ツリーへ反映し、検知・指紋の状態ファイルを書く */
 export async function applyPlan(c: Ctx, plan: PlanResult, d: DetectResult): Promise<void> {
-    const { box, log, modes } = c;
+    const { box, log, modes, git } = c;
+    // 取得の間（数分）に作られたファイルは、コミットに含めない。反映の前なら、後始末でも消えない
+    const changed = (await git("status", "--porcelain", "--untracked-files=all", "--", c.pkgPath)).stdout.trim();
+    if (changed !== "") {
+        box.output.err(changed);
+        throw new Stop(
+            EXIT.failure,
+            `取得の間に、${c.pkgPath} が変更されました。退避するか戻してから、もう一度実行してください。`,
+        );
+    }
     c.applied = true;
     const ap = await c.node("apply", ["--plan", plan.planFile, "--repo", ".", "--fetched", c.workDir]);
     if (ap.code !== 0) {

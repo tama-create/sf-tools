@@ -24,8 +24,9 @@ export function contentLines(text: string): string[] {
  * sf-tools/release/branch_name.txt の中身から、ブランチ名を取り出す。release/ の下を指せない値（空・絶対パス・\ 区切り・. や .. の部分）は null
  */
 export function releaseBranchName(text: string): string | null {
-    const name = text.replace(/[\r\n]/g, "").trim();
-    if (name.includes("\\") || /^[A-Za-z]:/.test(name)) return null;
+    const name = text.trim();
+    // 2 行以上は、つなげて別の名前にせず、誤りにする
+    if (/[\r\n]/.test(name) || name.includes("\\") || /^[A-Za-z]:/.test(name)) return null;
     return name.split("/").some((part) => part === "" || part === "." || part === "..") ? null : name;
 }
 

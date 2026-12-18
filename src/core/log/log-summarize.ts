@@ -18,6 +18,17 @@ export type LogSummarizeDeps = {
 };
 
 const APEX_DIR = "logs/apex";
+/** 要約の上限（1 行の文字数・全体の行数）。AI が読みきれる大きさにする。超えた分は省き、そう書く */
+const MAX_LINE = 600;
+const MAX_LINES = 500;
+
+/** 要約を上限に収める（先頭に重いものが並ぶので、後ろから省く） */
+export function capSummary(text: string): string {
+    const lines = text.split("\n").map((l) => (l.length > MAX_LINE ? `${l.slice(0, MAX_LINE)}…（長いので省略）` : l));
+    if (lines.length <= MAX_LINES) return lines.join("\n");
+    const rest = lines.length - MAX_LINES;
+    return `${lines.slice(0, MAX_LINES).join("\n")}\n（ほか ${rest} 行は省略しました。本文は ${APEX_DIR}/ の各ログを見てください）\n`;
+}
 
 /** 要約のオプション（本数の上限・この時刻以降）を読む。誤りがあれば、画面に出す文を返す */
 export function parseSummaryArgs(args: readonly string[]): { max: number; since: number | null } | string {
@@ -118,7 +129,7 @@ export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: S
     const dir = `${APEX_DIR}/summaries`;
     files.makeDir(dir);
     const outMd = `${dir}/${localStamp(box.clock.now())}.md`;
-    const summary = maskSecrets(r.stdout); // debug の出力に秘密が混じっても、要約には残さない
+    const summary = capSummary(maskSecrets(r.stdout)); // debug の出力に秘密が混じっても、要約には残さない（伏せてから切る）
     files.writeText(outMd, summary);
     files.writeText(`${APEX_DIR}/latest.md`, summary);
     if (opts.advance && sel.advance) {

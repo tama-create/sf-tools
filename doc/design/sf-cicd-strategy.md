@@ -239,9 +239,9 @@ PR が main / staging / develop にマージされたあとに、マージ先ブ
 **処理フロー:**
 1. ジョブ「リリース対象確認」: ターゲットファイルに実質的な行がなければ、リリースをスキップする（Slack にも通知しない）
 2. ジョブ「リリース実行」: リリース先情報を GitHub Actions Summary に記録
-3. マージ先に応じた組織だけに JWT で認証（main → prod、staging → staging、develop → develop）
-4. `sf-tools/release/branch_name.txt` にソースブランチ名を書く（ローカルでは `sft doctor` が書く）
-5. **一方通行の確認（最後の守り）**: PR の先端のコミットを `force-promote-check/` に取得し、`sft ci promote-check --pr <番号>`（`--only` なし = R0〜R3）を実行する。破っていれば、組織へ出さずに失敗する。PR の先端の sft は、組織にログインする前に動かして終える（ログイン後だと、組織の認証情報がある環境で PR のコードが動くため）
+3. **一方通行の確認（最後の守り）**: PR の先端のコミットを `force-promote-check/` に取得し、`sft ci promote-check --pr <番号>`（`--only` なし = R0〜R3）を実行する。破っていれば、組織へ出さずに失敗する。PR の先端の sft は、**組織にログインする前に**動かして終える（ログイン後だと、組織の認証情報がある環境で PR のコードが動くため）
+4. マージ先に応じた組織だけに JWT で認証（main → prod、staging → staging、develop → develop）
+5. `sf-tools/release/branch_name.txt` にソースブランチ名を書く（ローカルでは `sft doctor` が書く）
 6. `sft release --release --no-open --target <alias>` を実行
 7. 成功したら、PR の先端のコミットに、リリースの印（commit status `sf-tools/released-<段階>`）を付ける（3 回まで試し、だめならジョブを失敗にする。権限 `statuses: write`）
 8. 成否に関わらず **Slack へ結果を通知**（止めたときは「リリースを止めました」）

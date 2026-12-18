@@ -97,8 +97,8 @@ GitHub Actions から呼ぶ手順（promote-check など）
 | `select-org` | 接続先の組織を選ぶ（BASE_REF と、段階ごとの SF_CONSUMER_KEY_*・SF_USERNAME_*・SF_INSTANCE_URL_*。GITHUB_ENV に書く） |
 | `login` | JWT で組織にログインする（SF_PRIVATE_KEY・SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL・ORG_ALIAS）。秘密鍵は、必ず消す |
 | `check-branch` | wf-validate・wf-release の対象ファイル確認（HEAD_REF・BASE_REF・GITHUB_OUTPUT。REPOSITORY・PR_NUMBER があれば、対象が空で版・ワークフローだけを変える PR に mark_only=true も出す） |
-| `promote-check --pr <番号> [--only sequence\|stack] [--tooling] [--quick] [--json] [-v]` | 一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用。--quick: R2（同じブランチの前のリリースの部品）の確認と、直近 60 秒以内の取得を省く。-v は受け付けるだけ） |
-| `promote-check --plan [--json]` | 手元のブランチの、次に出してよい段階を計算する |
+| `promote-check --pr <番号> [--only sequence\|stack] [--tooling] [--json] [-v]` | 一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用。-v は受け付けるだけ） |
+| `promote-check --plan [--json] [--quick]` | 手元のブランチの、次に出してよい段階を計算する（--quick は --plan 専用: R2（同じブランチの前のリリースの部品）の確認と、直近 60 秒以内の取得を省く） |
 
 **終了コード（共通のほか）**
 
@@ -256,8 +256,9 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 | コード | 意味 |
 |---|---|
-| `3` | 同期したが、削除の保留（取得結果に問題がある・フォルダの中身が全部消える・削除の件数が多い）か、除外の設定でコミットに入らないファイルがある |
-| `4` | 秘密の疑いで止めた（何もコミット・push していない） |
+| `1` | 中断（追加の取得が on なのに、その表がないときも） |
+| `3` | 同期したが、削除の保留（取得結果に問題がある・フォルダの中身が全部消える・削除の件数が多い）か、除外の設定でコミットに入らないファイルがある（除外を確かめられないときも。--dry-run では返さない） |
+| `4` | 秘密の検査が on で、疑いか検査の失敗があり、止めた（何もコミット・push していない。既定の shadow は、警告と通知だけで止めない） |
 | `5` | 公開リポジトリ、または公開・非公開を確認できず、取得せずに止めた |
 
 ### 3.13 `sft pr`
@@ -291,11 +292,11 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 | オプション | 内容 |
 |---|---|
-| `create [--owner OWNER] [--project XXXX] [--resume N \| --only N]` | 新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる） |
+| `create [--owner OWNER] [--project XXXX] [--resume N \| --only N]` | 新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く） |
 | `update-workflows` | 違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない） |
 | `update-workflows --check` | 違いがあるかだけを調べる（警告・確認なし。違えば 1） |
 | `update-workflows --remove <ファイル名>` | 雛形から廃止されたワークフローを削除する |
-| `status` | セットアップの診断と、段階ごとの Salesforce の接続先を表示する（読み取りのみ。不足・違反があれば 1） |
+| `status` | セットアップの診断と、段階ごとの Salesforce の接続先を表示する（組織や設定は変更しない。git fetch はする。不足・違反があれば 1） |
 | `verify [--plan] [--no-metasync] [--cleanup] [--components [--with-objects \| --validate-only]]` | Hello World を各段階にリリースして削除し、動くことを確かめる（--plan は表示だけ・--cleanup は削除だけ・--components はパターン別のサンプルを develop だけで） |
 | `reconnect <main\|staging\|develop>` | 1 つの段階の接続先の組織を付け替える（ブラウザでログインし、外部クライアントアプリを作って、Secrets・Variables を更新する） |
 | `add-tier <staging\|develop>` | 段階を増やす（組織につなぎ、ブランチを作り、branches.txt に足す PR を作る。外した段階は、つなぎ直さずに戻せる） |

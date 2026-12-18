@@ -68,7 +68,7 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
         if (c.opts.dryRun) {
             c.log(
                 "SUCCESS",
-                "完了: --dry-run のため、計画の表示までで終了します（作業ツリー・コミット・push は行いません）。",
+                "完了: --dry-run のため、計画の表示までで終了します（反映・コミット・push はしていません。main への切り替えと取り込みは行いました）。",
             );
             return EXIT.ok;
         }

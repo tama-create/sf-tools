@@ -5,7 +5,8 @@
  *   2. プロジェクトの確認: リポジトリ・クローン先の確認 → 状態ファイルを作り直す（GITHUB_OWNER・PROJECT_NAME・REPO_NAME・REPO_FULL_NAME・REPO_DIR）。
  *      sf-tools の版は聞かない（GitHub Actions も、固定した npm の版の sft を使う）。sft 自身の更新はしない（版の固定: doc/design/architecture.md 2.4.2）
  *   3. リポジトリの作成: gh repo view → なければ gh repo create --private。クローン（あれば origin を確かめ、main にして pull --ff-only）。
- *      雛形（templates/）を全部コピー（同名は上書き）→ gitignore.template → .gitignore・sfdx-project.json の __REPO_NAME__ を置き換える
+ *      雛形（templates/）を全部コピー（コピーの前に、生成物でない未コミットの変更があれば止め、
+ *      内容が違う既存のファイルは、一覧を示して確認してから上書きする）→ gitignore.template → .gitignore・sfdx-project.json の __REPO_NAME__ を置き換える
  *   4. 設定ファイルの作成: sf-tools/package.json（自分の版の固定）と package-lock.json（npm install --package-lock-only。
  *      なければ作る・あれば触らない。ロックだけがなければ作る）・sf-tools/config の metadata.txt・branches.txt（ないものだけ雛形から）・
  *      フック（sft の凍結した入口があれば）・release/ の準備・.gitmessage と commit.template

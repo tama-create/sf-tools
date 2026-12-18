@@ -2,12 +2,12 @@
  * sft（引数なし・force-* の中）の起動の準備（doc/design/architecture.md 2.1: 「組織に接続し、手元の準備をして、ランチャーを開く」）。
  *   1. 接続の確認: .sf/config.json があれば、sf org display --json。エイリアスが取れ、組織 ID が
  *      00D で始まれば接続済み（ログインを省く）。connectedStatus が認証の期限切れ・取り消しなら、WARNING でログインし直す。
- *      sf の失敗・JSON でないときは、未接続として扱う。通信の失敗など、ほかの connectedStatus は接続済みとして進む
+ *      sf の終了コードは見ず、出力の JSON の中身で判定する。sf を起動できない・JSON でないときは、未接続として扱う。通信の失敗など、ほかの connectedStatus は接続済みとして進む
  *   2. 未接続（またはやり直し）のログイン（loginOrg）: エイリアスの入力（空は聞き直し・q と入力の終わりで中断）→
  *      sf alias unset vscodeOrg（失敗は無視）→ ログイン先の選択（login-url.ts。環境変数 SF_INIT_LOGIN_URL_START で指定できる）→
  *      sf org login web --set-default（ブラウザ。失敗したら中断し、設定ファイルは書かない）。ログインの前に sf org logout は、呼ばない
  *      （同じユーザーの別名の認証が、すべて消え、ログインを中断・失敗したときに、元の接続が使えなくなるため）
- *   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く。
+ *   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く（ほかのキーは残して差し替える。壊れた JSON は作り直す）。
  *      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「\@<手順書>」・AGENTS.md の
  *      「<手順書>」。手順書は sf-tools/node_modules/\@tama-create/sf-tools/doc/ai-dev-loop.md）がなければ WARNING（ファイルは書き換えない。未コミットの変更を作らないため）
  *   4. 手元の準備（sft doctor。起動時は、フックと release/ だけをランチャーの前に済ませ、sf・Java の確認と LWC の部品は裏で動かす。ランチャーの Start は全部を前に動かす。失敗しても WARNING で進む）

@@ -28,7 +28,7 @@
   | `templates/` の `README`・`CLAUDE.md`・`AGENTS.md`、`config/install/` の `README` | force-* にそのまま置く雛形 |
   | `vscode/README.md` | 拡張機能の利用者向け（階層 3。見直しの印を付ける） |
 
-- **見直しの印がないコード**: `src/io/`（外との出入りの実装）と、`src/core/` の内部の部品は、対応する文書がないものが多いので、印を必須にしていません。コードを変えたら、関係する文書を人が確かめます。
+- **見直しの印は、代表のファイルにだけ付いています**。`doc/doc-stamps.txt` にないファイルを変えても、道具は知らせません。印がないのは、主に次のものです: `src/io/`、`src/core/` の内部の部品（`log/` の大部分・`daily/metasync-*.ts`・`shared/ai-guide.ts`・`shared/mcp.ts` など）、`config/`、`bin/sft.js`、`lib/postinstall.js`。これらを変えたら、関係する文書を人が確かめます。
 - **管理者向けのコマンド（`sft project create` など）**の階層 2 にあたるのは、`doc/dev-reference.md` と、コードの冒頭コメント（階層 1）そのものです。`site/admin/` は、管理者向けの階層 3 で、手順を詳しく、やさしく書きます。`site/reference/commands.html` は、管理者向けコマンドについては、`site/admin/` へ案内します。
 - **階層 1 が正本**です。間違いがあってはいけません。ここが間違っていると、2 と 3 も、すべて間違いになります。
 - 階層 2・3 は、**同じ内容を、読み手に合わせて、言い換えたもの**です。階層が下がるほど、表現はやさしくなり、細かい仕様は省かれます。

@@ -141,7 +141,7 @@ sft project verify --components --with-objects   # オブジェクト系（ト�
 <h2 id="typecheck">メタデータの種類ごとの可否の確認（<code>sft admin test-types</code>）</h2>
 <div class="box admin">
   <div class="title">管理者専用（個人用の組織）</div>
-  <p>実行の前に、赤い警告ボックスと確認（Y/N/q）が表示されます（<code>-y</code> で確認だけを省略できます）。共有の組織・本番の組織では、実行できません（下の<a href="#typecheck-guard">安全のための拒否</a>）。</p>
+  <p>実行の前に、赤い警告ボックスと確認（Y/N/q）が表示されます。組織を使うときは、接続先の名前と種類を表示してから、もう一度確認します（<code>-y</code> で確認だけを省略できます）。共有の組織・本番の組織では、実行できません（下の<a href="#typecheck-guard">安全のための拒否</a>）。</p>
 </div>
 <p>個人用の組織（自分だけが使う Developer Edition や Sandbox など）で、メタデータの種類ごとに、小さなサンプルを実際にリリースして、削除し、できたかどうかを表にします。サンプルは、パソコンの一時フォルダに作る使い捨てのプロジェクトに置くので、<code>force-*</code> の外でも実行できます（一時フォルダは、終了時に消します）。</p>
 <p>結果の表（既定は、カレントフォルダの <code>sf-test-types-result.txt</code>）は、可否の表 <code>config/metadata-capability.txt</code> の<strong>元になります</strong>（結果を人が確かめて、可否の表に反映します）。可否の表は、<code>sft check</code> が、ターゲットファイルの確認に使います（リリース・削除できないと確認済みの種類を書くと、止めます）。</p>

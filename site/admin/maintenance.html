@@ -18,7 +18,7 @@
 
 <div class="box">
   <div class="title">まず困ったら、診断から</div>
-  <p>「どこで間違えたか分からない」というときは、<a href="#status"><code>sft project status</code></a> から始めてください。何も変更せずに、足りないものと、直し方を教えてくれます。</p>
+  <p>「どこで間違えたか分からない」というときは、<a href="#status"><code>sft project status</code></a> から始めてください。組織や設定は変更せずに、足りないものと、直し方を教えてくれます。</p>
 </div>
 
 <h2 id="which">どのコマンドを使うか</h2>
@@ -26,7 +26,7 @@
 <table>
   <thead><tr><th>やりたいこと</th><th>コマンド</th><th>説明</th></tr></thead>
   <tbody>
-    <tr><td>いまの状態を調べたい（何も変えない）</td><td><code>sft project status</code></td><td><a href="#status">セットアップを診断する</a></td></tr>
+    <tr><td>いまの状態を調べたい（組織や設定は変えない）</td><td><code>sft project status</code></td><td><a href="#status">セットアップを診断する</a></td></tr>
     <tr><td>段階（staging・develop）を足したい・外した段階を戻したい</td><td><code>sft project add-tier</code></td><td><a href="#add-tier">段階を足す</a></td></tr>
     <tr><td>段階を外したい（その組織を、別の用途に回したいなど）</td><td><code>sft project remove-tier</code></td><td><a href="#remove-tier">段階を外す</a></td></tr>
     <tr><td>接続先の Salesforce 組織を、付け替えたい</td><td><code>sft project reconnect</code></td><td><a href="#reconnect">接続先を付け替える</a></td></tr>
@@ -194,7 +194,7 @@ sft push                                   # コミットして、PR を出す</
 
 <h2 id="status">セットアップを診断する（<code>status</code>）</h2>
 <pre><code>sft project status</code></pre>
-<p><span class="badge safe">🔍 読み取りのみ</span> 何も変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、作業フォルダで <code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
+<p><span class="badge safe">🔍 読み取りのみ</span> 組織や設定は変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、作業フォルダで <code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
 <p>調べる段階は、<code>main</code> と、<code>branches.txt</code> にある <code>staging</code> / <code>develop</code> です。項目ごとに、次の記号で示します。</p>
 <table>
   <thead><tr><th>記号</th><th>意味</th><th>不足に数えるか</th></tr></thead>

@@ -109,3 +109,13 @@ test("lib/typecheck.js が 3 なら警告で 0、それ以外の失敗は 1", as
     const b = setup(orgJson(true), 1);
     assert.equal(await runTestTypes(["--org", "x"], b.t.box, b.deps, always("yes")), 1);
 });
+
+test("安全の確認のあと、接続先を示してもう一度聞く。N なら、何もせずに止める", async () => {
+    const s = setup();
+    let asked = 0;
+    const ask: Ask = async () => (++asked === 1 ? "yes" : "no");
+    assert.equal(await runTestTypes(["--org", "mydev"], s.t.box, s.deps, ask), 1);
+    assert.equal(asked, 2);
+    assert.equal(ranNode(s.t), false);
+    assert.match(s.t.err.join("\n"), /接続先: mydev \//);
+});

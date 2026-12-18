@@ -302,7 +302,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 - 人向け: ログの段階（`INFO`・`SUCCESS`・`WARNING`・`ERROR`・`FATAL`）と色。
 - `--json`: 結果を 1 つの JSON で、標準出力へ。人向けの文は、標準エラーへ（対応するコマンドだけ）。
-- `--verbose`: 外のコマンドの応答も、画面に出す（`-v`）。
+- `--verbose`（`-v`）: 外のコマンドの応答も画面に出す案。**多くのコマンドは、受け付けるだけで表示は変わらない**（実際の扱いは `doc/reference/commands.md`）。
 
 ### 5.3 ログ
 
@@ -405,7 +405,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 ### 7.1 コマンドの実行
 
-- `run(cmd, args, options)` 1 つにまとめる: 終了コードで成否を決める・出力をログに残す・`--verbose` で画面にも出す・時間の上限・**非同期だけ**（6.3）。
+- `run(cmd, args, options)` 1 つにまとめる: 終了コードで成否を決める・出力をログに残す・時間の上限・**非同期だけ**（6.3）。
 - **Windows の `.cmd`**: Node は、安全のための修正（CVE-2024-27980）以降、`.cmd` を、シェルの指定なしでは起動できない。シェル（cmd.exe）を通すと、引数はつなぐだけでエスケープされず、`%` などは確実にはエスケープできない。
 - **対策**: npm が作った起動ファイル（`sf.cmd`・`npm.cmd` など）は、中の JavaScript の入口（例: Salesforce CLI の `bin/run.js`）を探して、`process.execPath`（今の Node）で直接起動する。cmd.exe を通らないので安全。探し方は、`PATH` から `sf.cmd` のあるフォルダを見つけ、その下の `node_modules/@salesforce/cli/bin/run.js` を見る。**`.cmd` に書いてある Node の旗（`sf.cmd` は `--no-deprecation`）も、同じく渡す**（`.cmd` を読んで取り出す）。見つからないときは、事実を出して止まる。
 - **npm だけは、形が違う**: `npm.cmd` は、同じフォルダの `node_modules/npm/bin/npm-prefix.js` を Node で動かして全体の場所を聞き、その下に `node_modules/npm/bin/npm-cli.js` があれば、そちらを優先する（利用者が npm を別に上げていると、こちらが動く）。sft も、同じ順で探す（どちらも Node の直接の起動で、cmd.exe は通らない）。
@@ -456,7 +456,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 ## 10. 文書
 
 - 文書の 3 階層（コードが正本 → 技術者向け → 一般向け）。`doc/doc-style.md`。
-- 正本は、**サブコマンドの定義の表（3.1）**と、各ファイルの先頭のコメント。`--help`・ランチャーのメニュー・`doc/reference/commands.md`・文書サイトのコマンド一覧は、表から作る（手で写さない）。
+- 正本は、**サブコマンドの定義の表（3.1）**と、各ファイルの先頭のコメント。`--help`・ランチャーのメニュー・`doc/reference/commands.md` は、表から作る（手で写さない）。文書サイトのコマンド一覧は手書きで、コマンド名とオプションの実在を `docs-facts.test.ts` が検査する。
 - `doc/doc-stamps.txt` の仕組み（正本が変わったら、文書を見直す）。
 - 文書サイト（`site/`）の使い方の説明は、`sft` の形で書く。PowerShell の実行ポリシーの案内（4.2）・推奨の端末（6.2）も載せる。
 

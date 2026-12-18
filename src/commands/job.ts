@@ -13,7 +13,8 @@ import { askYesNo } from "../ui/confirm.ts";
 /** sft job のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const jobCommand: Command = {
     name: "job",
-    summary: "作業用のブランチを main から作り、ジョブフォルダにクローンして、ランチャーを開く",
+    summary:
+        "作業用のブランチを main から作り、ジョブフォルダにクローンして、ランチャーを開く（AI 操作では、クローンまで）",
     options: [
         {
             flag: "--name ジョブ名",

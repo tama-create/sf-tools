@@ -138,7 +138,7 @@ sft job
 
 ## 5. コマンド早見表
 
-`sft <名前> --help` で、使い方とオプションを表示できます。🔑 は**管理者専用**のコマンドです（実行すると、警告と確認が出ます）。⚠️ は、注意が必要なコマンドです。
+`sft <名前> --help` で、使い方とオプションを表示できます。🔑 は**管理者専用**のコマンドです（実行すると、警告と確認が出ます。読み取りだけの `sft project status` などは、確認なしです）。⚠️ は、注意が必要なコマンドです。
 
 | 対象 | コマンド | 用途 |
 |---|---|---|
@@ -152,6 +152,8 @@ sft job
 | 開発者 | `sft pr` | 次の段階へ PR を出す（出し先を確かめる） |
 | 開発者 | `sft switch-org` | 接続先の組織を切り替える |
 | 開発者 | `sft log` | デバッグログを手元に取り、AI が読む要約を作る（個人用の開発組織だけ。ランチャーを開いている間は自動で取れます） |
+| 開発者 | `sft doctor` | 手元の準備と確認（起動のときにも自動で動きます） |
+| 開発者 | `sft status` / `sft version` | いまの状況（`status --json`）/ 版の表示 |
 | 開発者 | `sft hook` | 検証のフック（pre-commit・pre-push）を入れる・pre-push を外す |
 | 開発者 | `sft update-cli` | npm・Salesforce CLI・Git（Windows）を最新にする |
 | 管理者 | 🔑 `sft project create` | 新しいプロジェクトを作る |
@@ -159,7 +161,7 @@ sft job
 | 管理者 | 🔑 `sft project add-tier` / `remove-tier` | 段階（staging・develop）を増やす・外す |
 | 管理者 | 🔑 `sft project update-secret` / `update-workflows` / `upgrade` | 認証情報の登録し直し / ワークフローの更新 / sft の版を上げる |
 | 管理者 | 🔑 `sft admin test-types` | 個人用の組織で、メタデータの種類ごとに、リリースと削除ができるかを確かめる |
-| 自動 | `sft doctor` / `release` / `metasync` / `ci` | ほかのコマンド・git のフック・GitHub Actions から動く |
+| 自動 | `sft release` / `metasync` / `ci` / `menu` / `mcp` | ほかのコマンド・git のフック・GitHub Actions から動く |
 
 ---
 

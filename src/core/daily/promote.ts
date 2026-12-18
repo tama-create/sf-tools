@@ -1,5 +1,5 @@
 /**
- * 一方通行のリリース（develop → staging → main）の確認の、判定の部分（規則の正本は doc/design/one-way-promotion-design.md 2.2）。
+ * 一方通行のリリース（develop → staging → main）の確認の、判定の部分（規則の定義と考え方は doc/design/one-way-promotion-design.md 2.2。実際の動きはコードが正）。
  * この部品は、GitHub・git から集めた事実を受け取って判定するだけ（読み取りのみ・外と話さない）。
  * 集める側（gh・git worktree・manifest_build）は、`sft ci promote-check` の側で、道具の箱を通して行う。
  * 規則: R0 前提（満たさなければ 2 = 判断できない）/ R1 順序 / R2 積み重ね / R3 環境ブランチ

@@ -16,7 +16,7 @@ import { readPushRefs } from "../io/push-refs.ts";
 /** sft hook のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const hookCommand: Command = {
     name: "hook",
-    summary: "git フックの本体（フックから呼ばれる）と、フックの入れ替え（install・remove）",
+    summary: "git フックの本体（フックから呼ばれる。run は AI 操作でも動く）と、フックの入れ替え（install・remove）",
     options: [
         { flag: "run pre-commit", summary: "コミット前: ターゲットファイルを検証する" },
         {
@@ -28,6 +28,7 @@ export const hookCommand: Command = {
             summary: "pre-commit・pre-push フックを .git/hooks/ に入れる（上書き。husky の core.hooksPath は外す）",
         },
         { flag: "remove", summary: "sf-tools が入れた pre-push フックを消す（pre-commit は残す）" },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["human", "actions"],
     exitCodes: [{ code: 1, summary: "コミット・プッシュを中止する" }],

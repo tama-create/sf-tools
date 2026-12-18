@@ -21,6 +21,7 @@ export const releaseCommand: Command = {
         { flag: "-f, --force", summary: "コンフリクト検知を無効にして上書きする（--ignore-conflicts）" },
         { flag: "-t, --target ALIAS", summary: "接続先組織のエイリアス" },
         { flag: "-j, --json", summary: "sf のコマンドに --json を付ける" },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["actions", "human"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、リリースの確認が要る）" }],

@@ -2,8 +2,8 @@
  * sft の起動からの自動のデバッグログ（begin・start --auto・leave）。
  * begin（ランチャーを開く前。sf を呼ばない）:
  *   1. GitHub Actions の上・予約名の組織・別の環境が扱っているときは取らない
- *   2. 答え（logs/apex/.consent の AUTO・ORG・VERSION）があれば、それに従う。なければ注意を表示して聞く（Y/N/q。端末でなければ、
- *      今回は取らず、答えも保存しない）
+ *   2. 答え（logs/apex/.consent の AUTO・ORG・VERSION）があれば、それに従う。なければ注意を表示して聞く（Y/N/q。Y = 取る・N と q = 取らない。
+ *      どちらも答えを保存し、次は聞かない。端末でないとき・Ctrl+C・入力の終わりは、今回は取らず、答えを保存しない）
  *   3. 持ち主の一覧（.owners）に自分の印（PID:起動の時刻:node）を足す。同じロックの中で、別の環境が扱っていないかを
  *      確かめ、名乗り（.claim）を書く。後始末の最中（CLOSING）なら、終わるまで最大 60 秒待つ
  *   4. .status を starting にして、裏（同じプロセスの中）で準備と取得役を始める
@@ -12,7 +12,8 @@
  *   取らない判断は STATE=skipped、失敗は 30 秒後に 1 回だけやり直し、だめなら STATE=error（どちらも REASON に理由）。
  *   準備ができたら取得役（log-collector.ts）になる。同じ組織の取得役が、別の sft で動いていれば、30 秒ごとに入れ替わりを待つ
  * leave（ランチャーを閉じたあと）: 裏を止めて待ち、持ち主の一覧から自分を外す。生きている持ち主が残れば何もしない。
- *   誰もいなければ、CLOSING を書いて、TraceFlag を消し（あわせて、組織に取り残された期限切れの sft の TraceFlag も消す。有効なものは触らない）・.state の TRACE_FLAG_ID を空に・.status を stopped にし、印・名乗りを消す
+ *   誰もいなければ、CLOSING を書いて、TraceFlag を消し（あわせて、組織に取り残された期限切れの sft の TraceFlag も消す。有効なものは触らない）・.state の TRACE_FLAG_ID を空に・.status を stopped にし、印・名乗りを消す。
+ *   TraceFlag を消せなければ、.status を error にし、.state の ID と名乗り（.claim）は残す（持ち主の一覧だけ消す）
  * 裏の表示は、画面に出さず、sf-tools/logs/sf-log.log に書く（ランチャーの画面を崩さない）
  * 裏の準備の前に、sf の更新（sft update-cli）が動いていれば、終わるまで最大 10 分待つ（sf の入れ替えの途中に、sf を呼ばない。
  *   .status の WARNING に、待っていることを書く。待つあいだに中断されたら、準備をやめる）

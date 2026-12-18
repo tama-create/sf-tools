@@ -49,10 +49,10 @@
 | 終了コード | `exit-codes.ts`: 0 成功・1 失敗・20 AI 操作の確認待ち・130 中断 |
 | 文書の生成 | `tools/docs-gen.ts`: `Command`・`EXIT` から `doc/reference/commands.md`（全部を生成）と、文書の中の `gen:` の枠を作る。`--check`（テストも検査）・`--update`・`--list`。設計は `doc/design/docs-generation-design.md`。API リファレンスは `npm run docs:api`（TypeDoc。`typedoc/` に分けてある） |
 | ログ | `log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ（失敗時は `[ENV]` の版の行も）。|
-| 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
+| 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せる。秘密を含みうる外部コマンドの出力は記録しない（毎日のコマンドのログは `screenOnly` = 画面に出した行だけ。ほかの `fileLoggedBox` は伏せ字を通して書く） |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
 | 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`io/keys.ts` |
-| AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。正本は `doc/design/ai-operation-design.md`） |
+| AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。設計は `doc/design/ai-operation-design.md`） |
 | 版の固定と引き継ぎ | `delegate.ts`・`io/pinned-project.ts`（`SFT_DELEGATED`） |
 | 版の知らせ | `new-version.ts`・`cli-update-notice.ts`（`SFT_NO_UPDATE_CHECK=1` で省く） |
 
@@ -60,9 +60,9 @@
 
 - 本物の GitHub Actions（`org.ts` の `isRealGithubActions`。`GITHUB_ACTIONS=true` だけでは認めない）の外では、予約名（`prod`・`staging`・`develop`・`main`。`branches.ts` の `RESERVED_ORG_ALIASES`）への検証・リリースを中断する。
 - 名前を変えた本番も止めるため、組織の種類も確かめる。本番と、種類を確認できない組織は中断する。
-- `deploy`・`log` も同じ拒否をする。確認の質問より**前**に拒否する。
-- 一方通行のリリースの規則の正本は `doc/design/one-way-promotion-design.md`（判定は `promote.ts`）。
-- 管理者向けのコマンドは、警告と確認（Y/N/q）を出してから進む（`CLAUDE.md` 2.4）。
+- `deploy` も同じ拒否をする（確認の質問より**前**）。`log` で拒否するのは、主に `log pull`・`log start` と自動の取得（`stop`・`status`・`summarize`・`auto` は同じではない）。
+- 一方通行のリリースの規則の定義は `doc/design/one-way-promotion-design.md`（判定は `promote.ts`。実際の動きはコードが正）。
+- 管理者向けのコマンドは、警告と確認（Y/N/q）を出してから進む（`CLAUDE.md` 2.4）。ただし、読み取りだけの `project status` と `update-workflows --check` は、警告も確認もない。
 
 ## 5. テスト
 
@@ -71,7 +71,7 @@ npm test
 ```
 
 ```powershell
-node --test tests/ts/release.test.ts
+node --test tests/ts/daily/release.test.ts
 ```
 
 ```powershell

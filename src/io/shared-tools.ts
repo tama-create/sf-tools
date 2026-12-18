@@ -2,12 +2,12 @@
  * force-* の開発用の道具（LWC の lint・テスト、Prettier）を、PC に 1 つだけ入れて、ジョブのクローンからつなぐ部品。
  * ジョブごとに npm install すると、約 2 万個のファイルを書き込み、Windows では 5〜7 分かかるため。
  *
- * 【入れる場所】 ~/.sft/tools/\<鍵>/（鍵は、package.json の依存の書き方と Node のメジャー番号のハッシュ）。入れ終わったら .ready を置く（途中で切れたものは使わない）
- * 【入れる時】 npm install -g で sft を入れたとき（lib/postinstall.js）。なければ、sft doctor（sft job のクローンのあと）が入れる
+ * 【入れる場所】 ~/.sft/tools/\<鍵>/（鍵は、package.json の依存の書き方（overrides を含む）と Node のメジャー番号のハッシュ）。入れ終わったら .ready を置く（途中で切れたものは使わない）
+ * 【入れる時】 npm install -g で sft を入れたとき（lib/postinstall.js）。なければ、sft doctor（sft job のクローンのあと）が、下の条件に合うときに入れる（Actions の上では動かない）
  * 【つなぐ条件】 プロジェクトに node_modules も package-lock.json もなく、package.json の依存が、sft の雛形（templates/package.json）と同じとき。
  * ほかは何もせず false を返す（呼んだ側が、今までどおり npm install する）
  * 【つなぎ方】 node_modules は本物のフォルダにして、中身を 1 つずつリンクする（Windows はジャンクション）。スコープ（\@x）のフォルダも本物にして、その中をリンクし、
- * .bin はコピーする。node_modules ごとリンクすると、プロジェクトで npm ci を打ったときに、共有の中身が全部消えるため
+ * .bin はコピーする。共有の package-lock.json も写し、node_modules/.package-lock.json を書き直して新しくする。node_modules ごとリンクすると、プロジェクトで npm ci を打ったときに、共有の中身が全部消えるため
  *
  * @packageDocumentation
  */

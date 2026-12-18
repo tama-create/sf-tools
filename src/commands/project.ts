@@ -67,16 +67,19 @@ export const projectCommand: Command = {
         {
             flag: "upgrade <版> | upgrade --check",
             summary:
-                "force-* に固定した sft の版を上げる（package.json・ロックを書き換える。コミットはしない）。--check は、固定している版と npm の札を表示する",
+                "force-* に固定した sft の版を上げる（package.json・ロックを書き換える。コミットはしない）。--check は、固定している版と npm の札を表示する（札を取れなければ、終了コード 2）",
         },
         {
             flag: "update-secret",
-            summary: "GitHub Actions の JWT 認証の Secrets・Variables を、接続テストのうえで更新する",
+            summary:
+                "GitHub Actions の JWT 認証の Secrets・Variables を更新する（秘密鍵だけの更新は、接続テストなし。ほかは接続テストのうえ）",
         },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["human"],
     exitCodes: [
         { code: 1, summary: "中断、--check で違いあり、status で不足・違反あり、または verify で失敗した確認がある" },
+        { code: 2, summary: "upgrade --check で、npm の札を取れない" },
         { code: 20, summary: "AI 操作で、人の確認が要る（SF_TOOLS_AI=1）" },
     ],
     questions: [],

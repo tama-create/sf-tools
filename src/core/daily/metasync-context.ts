@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import { EXIT } from "../shared/exit-codes.ts";
+import { maskSecrets } from "../shared/mask.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** metasync 固有の終了コード（削除の保留・秘密の検出・公開リポジトリ） */
@@ -177,7 +178,7 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
             else log("INFO", line);
         }
     };
-    /** Slack に通知する。失敗は WARNING にとどめる（止める判断は、すでに済んでいる）。トークンは、引数に出さず、標準入力の設定で渡す */
+    /** Slack に通知する。失敗は WARNING にとどめる（止める判断は、すでに済んでいる）。トークンは、引数に出さず、標準入力の設定で渡す。本文（ファイル名などの利用者の文字を含む）は、伏せ字（mask.ts）に通す */
     const notifySlack = async (headline: string, ...lines: string[]): Promise<void> => {
         const token = box.env("SLACK_BOT_TOKEN") ?? "";
         const channel = (box.env("SLACK_CHANNEL_ID") ?? "").replace(/["\\]/g, "");
@@ -205,7 +206,7 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
                     "-H",
                     "Content-Type: application/json; charset=utf-8",
                     "--data",
-                    JSON.stringify({ channel, text: slackSafe(text) }),
+                    JSON.stringify({ channel, text: slackSafe(maskSecrets(text)) }),
                 ],
                 { input: `header = "Authorization: Bearer ${token}"\n` },
             )

@@ -201,8 +201,8 @@ PR の作成・更新（opened / synchronize / reopened。マージ先は問わ�
 
 **処理フロー:**
 1. ジョブ「対象ファイル確認」: `sf-tools/release/<ソースブランチ名>/` のターゲットファイルに実質的な行がなければ、検証をスキップする
-2. ジョブ「デプロイ検証」: マージ先ブランチに応じて接続する Salesforce 組織を選択し、JWT でログイン
-3. PR の先端のコミットを `force-promote-check/` に取得し、`sft ci promote-check --pr <番号> --only stack`（R0・R2。積み重ね）を実行する。破っていれば、dry-run をせずに失敗する
+2. ジョブ「デプロイ検証」: PR の先端のコミットを `force-promote-check/` に取得し、`sft ci validate-stack`（`promote-check --only stack` = R0・R2。積み重ね）を実行する。**組織にログインする前に終える**（PR の作者が書き換えられる sft を、組織の認証情報がある環境で動かさないため）
+3. マージ先ブランチに応じて接続する Salesforce 組織を選択し、JWT でログイン。2 の確認で破っていれば、dry-run をせずに失敗する
 4. `branch_name.txt` にソースブランチ名を書き、`sft release` を検証モードで実行
 5. 検証結果を **PR にコメントとして投稿**（成否・ログ付き。毎回、新しいコメントを追加）
 6. 検証失敗時はジョブが失敗する。main / staging への PR では、必須チェックのため、マージできない（それ以外への PR は、表示だけ）

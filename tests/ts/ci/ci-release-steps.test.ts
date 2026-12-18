@@ -136,3 +136,21 @@ test("Slack の送信: 応答の ok が true でなくても、失敗にしな�
     assert.equal(await runSlackRelease(broken.box), 0);
     assert.ok(broken.out.some((l) => l.startsWith("::warning")));
 });
+
+test("Slack の送信: PR のタイトルに書かれた Token は、伏せてから送る", async () => {
+    const env = {
+        SLACK_BOT_TOKEN: "t",
+        SLACK_CHANNEL_ID: "C1",
+        BASE_REF: "main",
+        REPOSITORY: "o/r",
+        RUN_ID: "1",
+        JOB_STATUS: "success",
+        PR_NUMBER_RAW: "7",
+        PR_TITLE_RAW: "fix ghp_abcdefghij0123456789",
+    };
+    const t = fakeToolbox(() => result({ stdout: '{"ok":true}' }), [], env);
+    assert.equal(await runSlackRelease(t.box), 0);
+    const sent = t.calls[0]?.args[t.calls[0].args.indexOf("-d") + 1] ?? "";
+    assert.ok(sent.includes("ghp_***masked***"), sent);
+    assert.ok(!sent.includes("abcdefghij0123456789"));
+});

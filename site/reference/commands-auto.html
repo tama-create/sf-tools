@@ -33,14 +33,14 @@
   <li><code>sf-tools/config/metadata.txt</code>・<code>branches.txt</code> を確かめます（なければ中断）。</li>
   <li><code>sf</code>（npm 版か）と Java 17 以上を確かめます（警告のみ。Java は成功すると 24 時間省きます。<code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> で省略）。</li>
   <li>Git のフックが、この版のものと違えば入れ直します。<code>core.hooksPath</code>（husky など）や独自のフックがあるプロジェクトは、入れ替えずに知らせます（入れるときは <code>sft hook install</code>）。</li>
-  <li><code>sf-tools/release/</code> と、作業用のブランチなら <code>release/&lt;ブランチ名&gt;/</code> の <code>deploy-target.txt</code>・<code>remove-target.txt</code>・<code>README.md</code> を用意し（あるものは上書きしません）、<code>release/branch_name.txt</code> を書きます。<code>main</code> では作りません。</li>
+  <li><code>sf-tools/release/</code> と、作業用のブランチなら <code>release/&lt;ブランチ名&gt;/</code> の <code>deploy-target.txt</code>・<code>remove-target.txt</code>・<code>README.md</code> を用意し（あるものは上書きしません）、<code>release/branch_name.txt</code> を書きます。<code>main</code> では、<code>release/&lt;ブランチ名&gt;/</code> を作らず、<code>branch_name.txt</code> も書き換えません。</li>
   <li>プロジェクトの部品（LWC の lint・テストと整形の道具）がなければ、パソコンに 1 つだけ入れたもの（<code>~/.sft/tools/</code>）につなぎます。<code>package.json</code> の依存を雛形から変えているプロジェクトなど、つなげないときと、部品が古いときは、<code>npm install</code> します。</li>
 </ol>
 
 <h2 id="sf-update-cli"><code>sft update-cli</code></h2>
 <p>npm・Salesforce CLI・Git（Windows のみ）を最新にします。<strong>自動では動きません。</strong></p>
 <ul>
-  <li>どれかが失敗しても続け、最後に、更新できなかったものを一覧します（終了コードは 0）。</li>
+  <li>どれかが失敗しても続け、最後に、更新できなかったものを一覧します（終了コードは 0。不明なオプションだけは 1）。ただし、npm の最新版が今の Node に合わず入れられないときは、一覧に入りません。</li>
   <li>最新の npm が今の Node に合わないときは、Node の更新を案内するだけです。</li>
   <li><code>sf</code> の入れ替えが前回の途中で切れた跡があれば、更新せずに直し方を知らせます。</li>
   <li>実行中は <code>~/.sf-tools-upgrade.lock</code> を置きます（デバッグログの取得は、終わるまで待ちます）。</li>
@@ -58,7 +58,7 @@
 <p><code>git commit</code> のときに、<code>release/branch_name.txt</code> のブランチのターゲットファイルを確かめ、エラーならコミットを中止します。見るのは作業フォルダのファイルです（ステージした内容ではありません）。</p>
 
 <h2 id="sf-metasync"><code>sft metasync</code></h2>
-<pre><code>sft metasync [-n] [-y] [--full] [--allow-mass-delete] [-j] [-v]</code></pre>
+<pre><code>sft metasync [-n [-y]] [--full] [--allow-mass-delete] [-j] [-v]</code></pre>
 <p><code>main</code> の組織のメタデータを取得して、Git の <code>main</code> にコミットしてプッシュします。<strong>組織の内容を正</strong>とします。</p>
 <div class="box admin">
   <div class="title">管理者向け</div>
@@ -67,10 +67,12 @@
 <table>
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>
   <tbody>
-    <tr><td><code>-n</code> / <code>--dry-run</code></td><td>計画（追加・変更・削除・保留）の表示まで。何も変えません（<code>-y</code> で最初の確認を省けます）</td></tr>
+    <tr><td><code>-n</code> / <code>--dry-run</code></td><td>計画（追加・変更・削除・保留）の表示まで。反映・コミット・push はしません（<code>main</code> への切り替え・取り込みと、組織からの取得は行います。未コミットの変更は退避します）</td></tr>
+    <tr><td><code>-y</code> / <code>--yes</code></td><td><code>-n</code> と一緒のときだけ使えます。最初の確認を省きます</td></tr>
     <tr><td><code>--full</code></td><td>変更の検知が「変更なし」でも、全件取得する</td></tr>
     <tr><td><code>--allow-mass-delete</code></td><td>削除の保留（消えたフォルダ・削除が多い）を解く。手元だけ</td></tr>
     <tr><td><code>-j</code> / <code>--json</code></td><td>取得の応答の先頭を、ログに記録する</td></tr>
+    <tr><td><code>-v</code> / <code>--verbose</code></td><td>受け付けるだけで、表示は変わらない</td></tr>
   </tbody>
 </table>
 <p>終了コードは、<code>0</code> = 同期した・変更がなかった、<code>1</code> = 中断です。このほかに、次の意味のものがあります（表は、コードから自動で作っています）。<code>3</code> の対処は、<a href="../admin/troubleshooting.html#metasync-hold">トラブルシューティング</a>にあります。</p>

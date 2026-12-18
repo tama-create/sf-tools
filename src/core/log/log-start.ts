@@ -17,7 +17,7 @@
  *   後始末の印（CLOSING）だけにし（待っている・準備中の裏の処理が、取り始め直さないように。新しい起動は待つ）、終わったら消す。同じ環境の取得役が生きていれば、停止の依頼
  *   （requests/stop）を書いて、止まるのを最大 90 秒待つ（止まらなければ、TraceFlag を消さずに 1 で終わる）。.state の TRACE_FLAG_ID の TraceFlag を消す
  *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.claim（自分の環境のもの）を消す。
- *   DebugLevel・手元のログは消さない
+ *   DebugLevel・手元のログは消さない。途中で 1 で終わったとき（取得役が止まらない・TraceFlag を消せない）は、TRACE_FLAG_ID も .claim も残る
  * 自動の取り始め（sft の起動から）は log-session.ts が、ここの ensureTraceFlag（auto）・recordStart を使う
  *
  * @packageDocumentation

@@ -34,7 +34,7 @@ export const statusCommand: Command = {
     name: "status",
     summary: "いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ）",
     options: [
-        { flag: "--json", summary: "JSON で出す（いまは、この形だけ）" },
+        { flag: "--json", summary: "JSON で出す（必須。いまは、この形だけ）" },
         {
             flag: "--after-check",
             summary: "次の PR 先の判定（sft pr --status）のあとに読み直すとき。まだ使える結果がなければ、理由を出す",

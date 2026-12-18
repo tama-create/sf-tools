@@ -199,7 +199,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>
-  <li>無料プランの非公開リポジトリなどでは、ブランチ保護を設定できないことがあります。その場合は、警告が出て、先へ進みます（セットアップは止まりません）。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。</li>
+  <li>無料プランの非公開リポジトリなどでは、ブランチ保護を設定できないことがあります。その場合は、警告が出て、先へ進みます（セットアップは止まりません）。ただし、同じ名前のルールを消したあとの作り直しに失敗したときは、そこで止まります。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。</li>
 </ul>
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
@@ -208,7 +208,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p>はじめに、JWT 認証に使う<strong>秘密鍵と証明書</strong>を、この PC の <code>~/.sf-jwt/force-XXXX/</code>（<code>server.key</code>・<code>server.crt</code>）に作ります。前回の実行で作ったものが残っているときは、使い続けるかを聞かれます（Y/N/q）。</p>
 <ul>
   <li><code>Y</code>: そのまま使います（ふつうは、こちら）。</li>
-  <li><code>N</code>: 消して、新しく作り直します。秘密鍵が変わるので、接続が済んでいる段階も、すべて接続し直します（ブラウザでのログインも、やり直します）。</li>
+  <li><code>N</code>: 消して、新しく作り直します。秘密鍵が変わるので、接続が済んでいる段階も、すべて接続し直します（ブラウザでのログインも、やり直します）。<strong>作り直したら、接続が終わるまで必ず続けてください。</strong>新しい秘密鍵は先に GitHub に登録されるため、途中で止まると、再開して完了するまで CI が組織に接続できません。</li>
 </ul>
 <p>続けて、段階ごとに（<code>main</code> → <code>staging</code> → <code>develop</code> の順。選んだ構成にある段階だけ）、次のように進みます。</p>
 <ol class="steps">
@@ -234,7 +234,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p>名前の末尾の <code>PROD</code> / <code>STG</code> / <code>DEV</code> は、段階の <code>main</code> / <code>staging</code> / <code>develop</code> を表します。くわしくは、<a href="secrets.html">認証情報</a>にあります。段階と組織の種類の関係は、<a href="maintenance.html#org">構成の変更と診断</a>でも説明しています。</p>
 
 <h3 id="metasync">最初のメタデータの同期（自動）</h3>
-<p>Salesforce の接続のあとで、<code>wf-metasync</code>（組織の最新の状態を、Git に取り込むワークフロー）を GitHub で実行し、終わるのを待ちます。待っている間は、30 秒おきに経過が表示されます。続けて、同期した内容を、管理者用のクローン（<code>admin/force-XXXX</code>）に取り込みます。数分かかります（組織の大きさで、長くなります）。</p>
+<p>Salesforce の接続のあとで、<code>wf-metasync</code>（組織の最新の状態を、Git に取り込むワークフロー）を GitHub で実行し、終わるのを待ちます。終わるまで（最大 20 分）、画面には何も出ません。止めずに待ってください。続けて、同期した内容を、管理者用のクローン（<code>admin/force-XXXX</code>）に取り込みます。数分かかります（組織の大きさで、長くなります）。</p>
 <ul>
   <li><strong>セットアップが終わると、Salesforce のメタデータが、すべて入った状態になります。</strong>GitHub の <code>main</code> にも、手元のクローンにも入ります（最初のコミットの <code>force-app</code> は、空のひな型です）。</li>
   <li>待つのは、最長 20 分です。時間切れのときは、実行を取り消します（あとの同期と重ならないようにするためです）。</li>
@@ -260,7 +260,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li>GitHub に <code>main</code> を送ったと記録されているのに、GitHub に <code>main</code> が見つからないときは、続けずに止まります（記録と実際が食い違っているためです）。</li>
   <li>前回が最後まで終わっているときは、「セットアップが、すでに完了しています」と表示されます。次の 4 つから選べます。
     <ul>
-      <li>[1] いまの Salesforce の接続を見る（何も変更しません。<a href="maintenance.html#status"><code>sft project status</code></a> と同じ表示です）</li>
+      <li>[1] いまの Salesforce の接続を見る（組織や設定は変更しません。<a href="maintenance.html#status"><code>sft project status</code></a> と同じ表示です）</li>
       <li>[2] 動作を確認する（<a href="verify.html"><code>sft project verify</code></a>。Hello World を各段階にリリースして、削除します。約 20 分。確認が出ます）</li>
       <li>[3] 最初からやり直す（作成済みのリポジトリは、そのまま使い、設定を上書きします）</li>
       <li>[q] 終了</li>
@@ -296,7 +296,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p>設定がそろっているかは、管理者用フォルダで <a href="maintenance.html#status"><code>sft project status</code></a> を実行すると、何も変更せずに確かめられます。実際に動くかは、次の 2 つで確かめられます。</p>
 <ol class="steps">
   <li>
-    <p><strong>メタデータの同期:</strong> セットアップの最後に、1 回、自動で実行済みです（<a href="#metasync">最初のメタデータの同期</a>）。あとで確かめたいときは、GitHub → Actions → 「[metasync] メタ同期」→「Run workflow」で、手動で実行します。正常に終われば、組織のメタデータが <code>main</code> に同期されます。</p>
+    <p><strong>メタデータの同期:</strong> セットアップの最後に、1 回、自動で実行済みです（<a href="#metasync">最初のメタデータの同期</a>）。あとで確かめたいときは、GitHub → Actions → 「[metasync] メタ同期」→「Run workflow」で、ブランチに <code>main</code> を選んで、手動で実行します。正常に終われば、組織のメタデータが <code>main</code> に同期されます。</p>
   </li>
   <li>
     <p><strong>PR のワークフロー:</strong> 作業フォルダで <code>sft job</code> を実行すると、起動の準備が、<code>sf-tools/release/&lt;ブランチ名&gt;/</code> の下に、空のターゲットファイル（説明のコメントだけのもの）を作ります。これがそのまま差分になるので、ほかの変更は要りません。続けて、ランチャーで、次の番号を押します（コマンドで打つなら、かっこの中）。</p>

@@ -53,7 +53,8 @@
 node --version
 sf --version
 gh --version
-code --version</code></pre>
+code --version
+java -version</code></pre>
 <div class="box" id="vscode-ext">
   <div class="title">VS Code には、Salesforce の拡張機能を入れておくのがおすすめです</div>
   <p>VS Code で開発するときは、Salesforce の拡張機能（<strong>Salesforce Extension Pack</strong>）を、事前に入れておくことをお勧めします。sf-tools のコマンド自体は、拡張機能がなくても動きますが、Apex や LWC の編集や、組織の参照が、ずっと楽になります。</p>
@@ -90,7 +91,7 @@ code --version</code></pre>
     <p>すでに、公式インストーラー版を入れている方は、先に<a href="#npm-switch">入れ替え</a>をします。</p>
   </li>
   <li>
-    <p><strong>GitHub CLI・VS Code・Slack</strong>を入れます。この 3 つは、ほかのツールと順番の関係がありません。</p>
+    <p><strong>GitHub CLI・VS Code・Slack・Java（17 以上の JDK）</strong>を入れます。ほかのツールと順番の関係はありません。VS Code を入れたら、<a href="#vscode-ext">Salesforce の拡張機能</a>も入れます。Java と拡張機能は、開発者は入っていなくても <code>sft</code> が警告するだけですが、<strong>管理者は必須</strong>です（<code>sft project create</code> が、最初の確認で止まります）。</p>
   </li>
   <li>
     <p>上の確認のコマンドで、確かめます。あわせて、<code>sf</code> の場所が 1 つだけで、自分のフォルダの下にあることも、確かめてください（PowerShell）。</p>
@@ -98,7 +99,7 @@ code --version</code></pre>
     <p>別の場所（<code>C:\Program Files\sf</code> など）も出るときは、古い <code>sf</code> が残っています（<a href="#npm-switch">入れ替え</a>へ）。<code>sf</code> と <code>sf.cmd</code> のように、同じフォルダに 2 行出るのは正常です。</p>
   </li>
 </ol>
-<p><strong>Mac:</strong> 入れ先の設定は、ふつう要りません。書き込みの権限のエラー（<code>EACCES</code>）が出たときだけ、同じ考え方で、自分のフォルダに変えてください。</p>
+<p><strong>Mac:</strong> 同じツールを、公式サイトのインストーラー（または Homebrew）で入れます。Salesforce CLI は、同じく <code>npm install -g @salesforce/cli</code> です。入れ先の設定は、ふつう要りません。書き込みの権限のエラー（<code>EACCES</code>）が出たときだけ、同じ考え方で、自分のフォルダに変えてください。</p>
 
 <h2 id="npm">Salesforce CLI は npm 版を使う</h2>
 <div class="box ok">
@@ -192,7 +193,7 @@ $LASTEXITCODE</code></pre>
   <thead><tr><th>環境</th><th>使う場面</th><th>確認した内容</th></tr></thead>
   <tbody>
     <tr><td><strong>Windows 11</strong></td><td>手元のパソコン（開発者・管理者）</td><td>✅ 実際の GitHub と Salesforce で、プロジェクトの作成から、リリースと削除まで、通しで動かして確認しました</td></tr>
-    <tr><td><strong>macOS</strong>（GitHub Actions の <code>macos-latest</code>）</td><td>手元のパソコン</td><td>✅ 手元側の操作を、自動の通し検証で確認しました。<strong>Mac の実機では未確認</strong>です</td></tr>
+    <tr><td><strong>macOS</strong>（GitHub Actions の <code>macos-latest</code>）</td><td>手元のパソコン</td><td>✅ 手元側の操作を、自動の通し検証で確認しました。実機（2026-12-13）では、起動・毎日の操作・VS Code の拡張機能を確認しました。<strong>実機では、通しの検証は動かしていません</strong></td></tr>
     <tr><td><strong>Linux</strong>（GitHub Actions のサーバー）</td><td>自動で動く部分（人は触りません）: 変更の検証・Salesforce へのリリース・メタデータの同期</td><td>✅ 実際の Salesforce に対して、検証・リリース・同期が成功することを確認しました</td></tr>
   </tbody>
 </table>

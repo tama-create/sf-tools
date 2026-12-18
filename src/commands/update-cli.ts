@@ -11,7 +11,7 @@ import { realUpdateCliDeps } from "../io/update-cli-deps.ts";
 export const updateCliCommand: Command = {
     name: "update-cli",
     summary: "npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する）",
-    options: [{ flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" }],
+    options: [{ flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" }],
     users: ["human"],
     exitCodes: [],
     questions: [],

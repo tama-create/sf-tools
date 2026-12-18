@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+/** Salesforce の ID の形（15 桁か 18 桁の英数字） */
 export const ID_RE = /^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$/;
 /** 目録の開始時刻の形（YYYY-MM-DDTHH:MM:SSZ） */
 export const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;

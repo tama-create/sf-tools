@@ -1,12 +1,13 @@
 /**
  * sft project status: セットアップの診断と、段階ごとの Salesforce の接続先の一覧。
- * force-* の中で動かす。何も変更しない（読み取りのみ。管理者向けの警告・確認は出さない）。
+ * force-* の中で動かす。設定・組織・GitHub は変更しない（管理者向けの警告・確認は出さない）。ただし、git fetch origin main で、
+ * 手元の追跡 ref（origin/main）は更新する。
  * 流れ:
  *   1. フォルダ名が force- で始まらなければ止める。origin から owner/repo を求める（GitHub でなければ止める）
  *   2. セットアップの診断（diag.ts の runDiag）。対象の段階は main と、手元の sf-tools/config/branches.txt にある staging / develop
  *      （tierList の規則: 段階の名前でない行は無視・develop は staging もあるときだけ）
  *   3. 段階ごとの接続先: Variables（SF_INSTANCE_URL_* / SF_USERNAME_* / SF_ORG_KIND_* / SF_ORG_ID_* / SF_ORG_NAME_* / SF_ORG_CHECKED_*）。
- *      URL もユーザーもない段階は「（未接続）」。同じ組織 ID が前の段階にあれば WARNING（循環）。
+ *      URL もユーザーもない段階は「（未接続）」（保存された種類が本番でも、次の main 以外の違反には数えない）。同じ組織 ID が前の段階にあれば WARNING（循環）。
  *      保存された種類が本番で、main 以外なら ERROR（本番は main のみ: F8。終了コード 1）。どの段階にも接続がなければ WARNING
  *   4. 段階の切り替え（origin/main の branches.txt。doc/design/tier-scaling-design.md 5 章）: git fetch origin main（失敗は WARNING で省く）のあと、
  *      有効な段階の表示・名前でない行の WARNING・staging のない develop は ERROR（終了コード 1）。

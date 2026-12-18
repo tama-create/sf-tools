@@ -37,6 +37,16 @@
   </tbody>
 </table>
 
+<div class="box">
+  <div class="title">どの branches.txt を見るか</div>
+  <p>コマンドによって、見る版が違います。作業の前に、<code>main</code> の最新を手元に取り込んでください。</p>
+  <ul>
+    <li><strong>GitHub の <code>main</code>（<code>origin/main</code>）:</strong> <code>add-tier</code>・<code>remove-tier</code>（<code>--purge-secrets</code> を含む）・<code>status</code> の「段階の切り替え」・ワークフロー</li>
+    <li><strong>手元のファイル:</strong> <code>status</code> の診断の対象・<code>reconnect</code>・<code>update-secret</code></li>
+    <li><strong>GitHub のブランチがあるか:</strong> <code>verify</code></li>
+  </ul>
+</div>
+
 <h2 id="org">Salesforce 組織の接続の考え方</h2>
 <p>段階（main / staging / develop）と、組織の種類は、<strong>結びつけていません</strong>。どの段階にも、Sandbox・Developer Edition などを、自由につなげられます（<code>main</code> に Sandbox や Developer Edition をつないでも構いません）。ただし、本番の組織だけは、次のルールがあります。</p>
 <div class="box warn">
@@ -174,6 +184,8 @@ npm ci --prefix sf-tools --ignore-scripts  # 新しい版を入れる
 sft project update-workflows               # ワークフローを新しい版の雛形に合わせる
 sft push                                   # コミットして、PR を出す</code></pre>
 <ul>
+  <li><code>--check</code> は、公開されている版の一覧（npm）を取れないとき、終了コード 2 で終わります。</li>
+  <li>古い版を指定すると、版を下げることもできます（画面に警告が出ます）。</li>
   <li><code>upgrade</code> は、ファイルを書き換えるだけです（コミット・プッシュはしません）。環境ブランチの上では動かず、未コミットの変更があると止まります。公開されていない版には、書き換えません。</li>
   <li>版とワークフローの変更も、ふつうの変更と同じく、<code>develop</code> → <code>staging</code> → <code>main</code> の順に上げます（<a href="workflows.html#one-way">一方通行の決まり</a>）。</li>
   <li>各パソコンでは、次に <code>sft</code> を打ったときに、固定された版を入れるかを聞かれます。</li>

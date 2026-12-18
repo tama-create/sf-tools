@@ -9,6 +9,7 @@
 
 import { type ReleaseDeps, runRelease } from "../daily/release.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { maskSecrets } from "../shared/mask.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** リリース先（マージ先のブランチから決める）。main → prod・staging → staging・それ以外 → develop */
@@ -166,10 +167,11 @@ export function releaseSlackText(input: {
 
 /**
  * Slack の chat.postMessage に送る。送信の失敗は ::warning を出すだけ（呼ぶ側のステップは、失敗にしない）。
- * 応答の ok が true でなければ、失敗とみなす（Token の誤り・Bot がチャンネルにいないなど）。text は、slackEscape 済みの値で組む
+ * 応答の ok が true でなければ、失敗とみなす（Token の誤り・Bot がチャンネルにいないなど）。text は、slackEscape 済みの値で組む。
+ * PR のタイトルなど利用者が書いた文字が入るため、送る直前に本文全体を伏せ字（mask.ts）に通す
  */
 export async function postSlack(box: Toolbox, channel: string, token: string, text: string): Promise<void> {
-    const payload = JSON.stringify({ channel: slackEscape(channel), text });
+    const payload = JSON.stringify({ channel: slackEscape(channel), text: maskSecrets(text) });
     const r = await box
         // トークンは、引数（ほかのプロセスから見える）でなく、設定として標準入力で渡す
         .run(

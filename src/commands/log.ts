@@ -28,9 +28,12 @@ export const logCommand: Command = {
         },
         {
             flag: "start [-o ALIAS] [--level standard|detail] [--hours N] [-y]",
-            summary: "取り始める（TraceFlag を作る・延ばす。-y で確認を省く）",
+            summary: "取り始める（TraceFlag を作る・延ばす。-y で確認を省く。AI 操作では、-y は使えず、確認待ち 20）",
         },
-        { flag: "stop [-o ALIAS]", summary: "止める（自分が作った TraceFlag を消す。手元のログは残す）" },
+        {
+            flag: "stop [-o ALIAS]",
+            summary: "止める（自分が作った TraceFlag を消す。手元のログは残す。AI 操作では、確認待ち 20）",
+        },
         { flag: "summarize", summary: "手元の目録（logs/apex/.index）から、要約（logs/apex/latest.md）を作る" },
         {
             flag: "status",
@@ -38,10 +41,11 @@ export const logCommand: Command = {
         },
         {
             flag: "auto on|off",
-            summary: "ランチャーを開くときに自動で取るか（logs/apex/.consent）を変える（-o ALIAS で組織を指定）",
+            summary:
+                "ランチャーを開くときに自動で取るか（logs/apex/.consent）を変える（-o ALIAS で組織を指定。AI 操作では、確認待ち 20）",
         },
-        { flag: "--max N", summary: "要約に入れるログの数の上限（既定 50。超えたら新しいほうから）" },
-        { flag: "--since 分", summary: "しおりを使わず、直近 N 分に始まったログを要約する" },
+        { flag: "--max N", summary: "pull・summarize: 要約に入れるログの数の上限（既定 50。超えたら新しいほうから）" },
+        { flag: "--since 分", summary: "pull・summarize: しおりを使わず、直近 N 分に始まったログを要約する" },
     ],
     users: ["ai", "human"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、log.start・log.replace の答えがない）" }],

@@ -23,10 +23,10 @@ export const prCommand: Command = {
         {
             flag: "--auto",
             summary:
-                "出し先を確かめて聞き、Y なら gh で PR を作る（題名はブランチ名・本文はコミットの一覧。sft push の最後に呼ばれる）",
+                "出し先を確かめて聞き、Y なら gh で PR を作る（題名はブランチ名・本文はコミットの一覧。gh が使えなければ、ブラウザで PR 作成の画面を開く。sft push の最後に呼ばれる）",
         },
         { flag: "--status", summary: "判定して next-status.txt を書くだけ（ランチャーが裏で動かす）" },
-        { flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、pr.create の答えがない）" }],

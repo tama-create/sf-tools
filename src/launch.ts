@@ -9,6 +9,10 @@
  *   - 受けた側は、この環境変数をすぐ消し（子のプロセスが、版の確認を飛ばさないように）、もう一度は渡さない。
  *     宛先が自分でなければ、止まる（同じ所へ、何度も渡さないように）
  *
+ * 固定した版が入っていない・違うときは、入れるかを聞き、Y なら npm ci --ignore-scripts で入れる。AI 操作では確認待ち（20）、
+ * GitHub Actions では聞かずに止まる。--events のときは、使ってよいコマンドかを先に判定し、出入りを JSON の行にして、最後に結果の行を出す
+ * （events-protocol.md）。起動の失敗の文は、伏せ字を通して 1 行で出す。
+ *
  * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
  * 入れ直しても、読み込み済みの古いコードが動き続けるため。
  * `sft mcp` も、聞かずに止まる（標準入力が MCP の通信路で、質問を読むと通信を壊すため）
@@ -57,7 +61,7 @@ const EVENTS = "--events";
 
 /**
  * `--events`（画面とのやり取りの形。doc/design/events-protocol.md）を使ってよいか。使えないときは、その理由
- * 使えるのは、画面に出す毎日のコマンド（メニューの組が 2 未満と、switch-org）と、読み取りだけのコマンドだけ。
+ * 使えるのは、画面に出す毎日のコマンド（メニューの組が 3 未満と、switch-org）と、読み取りだけのコマンドだけ。
  * GitHub Actions と AI 操作では使えない。管理者向けのコマンドは、秘密の入力・確認が多いので、端末で行う
  */
 export function eventsRefusal(argv: readonly string[], env: NodeJS.ProcessEnv): string | null {
@@ -66,7 +70,7 @@ export function eventsRefusal(argv: readonly string[], env: NodeJS.ProcessEnv): 
     const sub = argv.find((a) => a !== EVENTS);
     if (sub === undefined) return "--events は、サブコマンドと一緒に使います。";
     const command = commands.find((c) => c.name === sub);
-    // 組織の切り替え（switch-org。組 2）も通す（runsWithEvents）。ほかの組 2 以上は、端末で動かす
+    // 組織の切り替え（switch-org。組 3）も通す（runsWithEvents）。ほかの組 3 以上は、端末で動かす
     const allowed = command !== undefined && runsWithEvents(command);
     return allowed ? null : `sft ${sub} は、端末で動かしてください（--events は、画面に出す毎日のコマンドだけ）。`;
 }

@@ -1,7 +1,9 @@
 /**
  * `sft mcp` の、外との出入り: 標準入力の行を読み、道具を子のプロセス（`sft <サブコマンド>` を、AI 操作の印つきで）として動かす
  * （設計: doc/design/mcp-design.md）。子は、動かしている sft と同じ入口を、`node` で起動する（シェルを通さない・引数は配列）。
- * AI 操作の印（SF_TOOLS_AI=1）を渡し、答えの表（SF_TOOLS_ANSWERS）は消す（答えが渡らない）。標準出力には、JSON-RPC の行だけを出す
+ * AI 操作の印（SF_TOOLS_AI=1）を渡し、答えの表（SF_TOOLS_ANSWERS）は消す（答えが渡らない）。GITHUB_ACTIONS も消す（子が Actions の上の扱いに
+ * ならないように）。標準出力には、JSON-RPC の行だけを出す。
+ * 確認待ちの依頼は sf-tools/logs/mcp-pending.json に書き、消すのは自分の印の記録だけ（拡張機能が読む）
  *
  * @packageDocumentation
  */

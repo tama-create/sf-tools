@@ -2,7 +2,9 @@
  * wf-validate.yml から呼ぶ手順（sft ci validate-stack・validate-release・validate-comment・validate-gate）。
  * 入力は環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
  * 実行のログは、VALIDATE_LOG（既定 /tmp/sf_result.txt）に溜め、PR のコメントに載せる。
- * validate-stack は、PR の先端のコミットを取得した作業ツリー（force-promote-check）の中で動かす（working-directory）
+ * validate-stack は、PR の先端のコミットを取得した作業ツリー（force-promote-check）の中で動かす（working-directory）。
+ * 出力と終了コード: validate-stack は stack_exit、validate-release は exit_code を GITHUB_OUTPUT に書き、どちらもステップは 0。
+ * validate-comment は、コメントを付けられなければ 1。validate-gate は EXIT_CODE の値で終わる（空・数字でなければ 1）
  *
  * @packageDocumentation
  */

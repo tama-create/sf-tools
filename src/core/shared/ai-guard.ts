@@ -1,6 +1,6 @@
 /**
  * AI 操作（SF_TOOLS_AI=1）の守り（doc/design/ai-operation-design.md 3 章・4.3）。入口（src/cli.ts）で掛ける。
- *   - AI が動かさないコマンド（区分 C・D）は、始める前に、確認待ち（名前なし。20）で止める。git のフック（hook run）と、読むだけの log の指定は通す
+ *   - AI が動かさないコマンド（区分 C・D）は、始める前に、確認待ち（名前なし。20）で止める。git のフック（hook run）は通す。log は、stop・auto on/off・start -y だけを止める（ほかは通す。start は log.start の確認で止まる）
  *   - 入力の部品は、何も読まずに、確認待ちで止める（確認の名前を付け忘れた質問でも、標準入力の文字を答えにしない）。
  *     答えは SF_TOOLS_ANSWERS だけ（ai-answers.ts）
  *

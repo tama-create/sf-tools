@@ -123,10 +123,10 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
 <table>
   <thead><tr><th>聞かれること</th><th>どうするか</th></tr></thead>
   <tbody>
-    <tr><td>GitHub へのログイン（まだのとき）</td><td><code>sft job</code> は止まります。<code>gh auth login</code> を自分で実行してログインしてから、もう一度実行します</td></tr>
-    <tr><td>固定した版の sf-tools を入れてよいか</td><td>クローンしたプロジェクトが固定する版を入れます（<code>npm ci --prefix sf-tools</code>）。<code>Y</code> で進めます</td></tr>
     <tr><td>オーナーとプロジェクト（自動で決まらないとき）</td><td>オーナーは、候補が複数あれば番号で選びます。プロジェクトの名前（<code>XXXX</code>）は、入力して <code>Y</code> / <code>N</code> で確かめます（<a href="#words">上の説明</a>）</td></tr>
+    <tr><td>GitHub へのログイン（まだのとき）</td><td><code>sft job</code> は止まります。<code>gh auth login</code> を自分で実行してログインしてから、もう一度実行します</td></tr>
     <tr><td>ジョブ名と、最後の確認</td><td>この作業の名前です（例: <code>JOB-20261024</code>）。ブランチの名前になります（<a href="#job">ジョブ名の決まり</a>）。最後に、内容を確かめて <code>Y</code> を押します</td></tr>
+    <tr><td>固定した版の sf-tools を入れてよいか</td><td>クローンしたプロジェクトが固定する版を入れます（<code>npm ci --prefix sf-tools</code>）。ブランチとクローンを作ったあとに聞かれます。<code>Y</code> で進めます</td></tr>
     <tr><td>組織のエイリアス</td><td>エイリアスは、接続する組織に付ける、短い呼び名です（例: <code>myorg</code>）。ここでは、<strong>自分用の組織</strong>（個人の Sandbox・Developer Edition など）に付けます。<code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code> は、共有の環境の名前（予約名）なので、付けないでください（その名前の組織には、手元から、検証もリリースもできません。ランチャーの 3 Dryrun・4 Deploy が止まります）。同じエイリアスで、前にログインしていた組織の接続は、いったん消えて、新しいログインに置き換わります</td></tr>
     <tr><td>ログイン先</td><td><strong>1</strong> = 本番・Developer Edition（<code>login.salesforce.com</code>）／ <strong>2</strong> = Sandbox（<code>test.salesforce.com</code>。Enter だけで、これになります）／ <strong>3</strong> = 組織の URL を入力（<code>https</code> で、<code>salesforce.com</code> か <code>force.com</code> の URL）。<code>q</code> で中断</td></tr>
     <tr><td>Salesforce へのログイン</td><td>ブラウザが開きます。自分用の組織に、ログインしてください。ログインに失敗すると、そこで止まります（VS Code もランチャーも開きません）。もう一度実行してください</td></tr>
@@ -136,8 +136,10 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
 <div class="box warn">
   <div class="title">止めたいときは q</div>
   <ul>
-    <li>入力を求められたところで <code>q</code> を押すと、中断できます。ランチャーの中では Ctrl+C は効きません（誤って閉じないためです）。終了は <code>q</code> です。</li>
-    <li>途中で止まっても、それまでに作ったブランチ・フォルダは、消えません。ブランチを作ったあとにコピー（クローン）が失敗したときは、同じジョブ名でもう一度実行し、「このブランチを使って、続けますか？」で <code>Y</code> を押すと、続きから進められます。</li>
+    <li>入力を求められたところで <code>q</code> を押すと、中断できます。ランチャーのメニューで番号を待っている間は、Ctrl+C では閉じません（誤って閉じないためです）。終了は <code>q</code> です。コマンドの確認の画面では、<code>q</code> か Ctrl+C で中断できます。</li>
+    <li>途中で止まっても、それまでに作ったブランチ・フォルダは、消えません。</li>
+    <li><strong>コピー（クローン）の前や途中で失敗したとき:</strong> 同じジョブ名でもう一度実行し、「このブランチを使って、続けますか？」で <code>Y</code> を押すと、続きから進められます。</li>
+    <li><strong>コピーができたあと（固定した版を入れる・Salesforce へのログインなど）で失敗したとき:</strong> <code>sft job</code> はやり直さず（同じ名前のフォルダがあるため、入力し直しになります）、<code>cd ./ジョブ名/force-XXXX</code> で移って、<code>sft</code> を打ちます。</li>
     <li><code>sft job</code> は、ランチャーを <code>q</code> で終了するまで、終わりません。</li>
   </ul>
 </div>

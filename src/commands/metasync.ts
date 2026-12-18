@@ -14,11 +14,16 @@ export const metasyncCommand: Command = {
     name: "metasync",
     summary: "組織のメタデータを、main ブランチへ同期する（管理者向け）",
     options: [
-        { flag: "-n, --dry-run", summary: "計画の表示までで終了する（作業ツリー・コミット・push は行わない）" },
+        {
+            flag: "-n, --dry-run",
+            summary:
+                "計画の表示までで終了する（反映・コミット・push はしない。main への切り替え・取り込みと、組織からの取得は行う。未コミットの変更は退避する）",
+        },
         { flag: "-y, --yes", summary: "--dry-run のときだけ、続行の確認を省く" },
         { flag: "--allow-mass-delete", summary: "削除の保留（S3・S4）を解く（手元で実行したときだけ）" },
         { flag: "--full", summary: "変更の検知が「変更なし」でも、全件取得する" },
         { flag: "-j, --json", summary: "取得の応答（JSON）の先頭を、ログにも記録する" },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["actions", "human"],
     exitCodes: [

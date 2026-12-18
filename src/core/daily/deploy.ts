@@ -1,6 +1,7 @@
 /**
  * sft deploy: 現在の開発物を、接続先の組織へ強制リリースする（release --release --force のラッパー）。
- * 個人用の Sandbox / Developer Edition / Scratch Org への強制リリース用。共有環境（予約名）と本番の拒否は、確認より前に行い、緩めない。
+ * 個人用の Sandbox / Developer Edition / Scratch Org への強制リリース用（拒むのは、共有環境の予約名・本番・種類を確認できない組織。Trial は通る）。
+ * この拒否は確認より前に行い、緩めない（本物の GitHub Actions の上だけは、拒否しない）。
  * AI 操作（SF_TOOLS_AI=1）の質問の名前は deploy.force。終了コード: 中断 1・確認待ち 20・それ以外は release のもの
  *
  * @packageDocumentation

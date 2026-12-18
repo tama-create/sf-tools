@@ -18,7 +18,7 @@
  *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
  *      空の削除対象）、段階ごとに PR → wf-validate → マージ → wf-release。失敗したワークフローは、ログの末尾を表示して 1 回だけ再実行する。
  *      段階ごとに確かめる: その段階の JWT ログインが成功・ほかの段階のログインは skipped・接続ユーザーが登録済みでログに出ている・
- *      ログに SfToolsE2eHello が出ている（Slack の通知の成功は、注意の表示だけ）。確認の失敗は記録して続け、流れの失敗は案内を出して 1
+ *      ログに SfToolsE2eHello が出ている（Slack の通知の成功と、ほかの段階のログインのステップが見つからない場合は、注意の表示だけ）。確認の失敗は記録して続け、流れの失敗は案内を出して 1
  *   5. 削除（--validate-only 以外）: main（--components は develop）の先頭から verify-*-delete-HHMMSS（ファイルの削除と削除対象）を作り、
  *      同じ順に PR → wf-validate → マージ → wf-release と、同じ確認。--with-objects は続けて verify-comp-delete2-HHMMSS（項目・オブジェクト。
  *      ログに SfToolsE2eHello__c が出ていること）
@@ -370,6 +370,8 @@ function parseFlags(args: readonly string[]): Flags {
         else if (a === "--components") components = true;
         else if (a === "--validate-only") validateOnly = true;
         else if (a === "--with-objects") withObjects = true;
+        else if (a === "-v" || a === "--verbose")
+            continue; // 受け付けるだけ（project のほかのサブコマンドと同じ）
         else throw new Stop(1, `不明なオプションです: ${a}`);
     }
     if (validateOnly && !components) throw new Stop(1, "--validate-only は、--components と一緒に指定してください。");

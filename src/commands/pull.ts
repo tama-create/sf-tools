@@ -20,6 +20,7 @@ export const pullCommand: Command = {
         { flag: "--type 種類", summary: "その種類だけを、日時で絞らずに調べる（期間より前のものは、未選択で並ぶ）" },
         { flag: "--dry-run", summary: "候補の一覧を出すだけで、手元を変えない" },
         { flag: "--org エイリアス", summary: "接続先の組織（省くと、今の接続先）" },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["human", "ai"],
     exitCodes: [

@@ -56,7 +56,7 @@ export function branchList(text: string | null, fileName = "sf-tools/config/bran
 export type TierResult = { ok: true; tiers: Tier[]; warnings: string[] } | { ok: false; error: string };
 
 /**
- * 有効な段階（main / staging / develop）を、決まった順で返す。規則の正本は doc/design/tier-scaling-design.md の 2.1。
+ * 有効な段階（main / staging / develop）を、決まった順で返す。考え方は doc/design/tier-scaling-design.md の 2.1（実際の規則は、ここに書くとおり）。
  * - 前後の空白を除く。段階の名前でない行は無視（strict でない場合は警告）。同じ名前が 2 行あっても 1 つ。main の行がなくても main は有効
  * - develop は、staging も有効なときだけ有効
  * - strict（一方通行の確認）: ファイルがない・main の行がない・develop があって staging がない、は失敗にする

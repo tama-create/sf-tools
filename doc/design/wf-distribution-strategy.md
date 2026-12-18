@@ -1,5 +1,7 @@
 # WF 配布・更新戦略
 
+> **位置づけ:** 設計書（作った時点の考え方と理由）。実際の動きの正本は、`templates/` のワークフローと `src/` の冒頭コメントです。
+
 ## 1. 背景
 
 `force-XXXX` 側に設置する WF（`wf-validate.yml` / `wf-release.yml` など）は、**セルフコンテインド WF**（reusable workflow を呼ばず、起動の条件・ジョブ・ステップを、各ファイルに直接書く形式）であり、`sft project create` が `sf-tools/templates/` からコピーして配布する。

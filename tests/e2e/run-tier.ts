@@ -6,11 +6,12 @@
 import { nativePath } from "./guards.ts";
 import { runOk } from "./run-core.ts";
 import { type HelloEnv, runOkOrRetry } from "./run-hello.ts";
+import { makeAddTierInput, toStdin } from "./run-input.ts";
 import { delegInput, gitOut } from "./run-project.ts";
 
 /**
- * --add-tier staging の確認。入力: 管理者向けの警告の確認（Y）・ログイン先（1 = login.salesforce.com。e2e では、認証 URL でログインするため、
- * 選んだ URL は使われない）。管理者用のクローンに、固定した版が入っていなければ、最初に、npm ci の確認（Y）が出る
+ * --add-tier staging の確認。入力は makeAddTierInput（run-input.ts。ログイン先の 1 = login.salesforce.com。e2e では、認証 URL で
+ * ログインするため、選んだ URL は使われない）。管理者用のクローンに、固定した版が入っていなければ、最初に、npm ci の確認（Y）が出る
  */
 export async function addTierCheck(h: HelloEnv): Promise<void> {
     const { rc, chk, repo, state, info, opts } = h;
@@ -26,7 +27,7 @@ export async function addTierCheck(h: HelloEnv): Promise<void> {
     if (
         !(await chk.chk(`add-tier: sft project add-tier ${t} が成功した（組織への接続・ブランチ・PR）`, () =>
             runOk(rc, "sft-add-tier", clone, ["project", "add-tier", t], {
-                input: `${delegInput(rc, clone)}Y\n1\n`,
+                input: `${delegInput(rc, clone)}${toStdin(makeAddTierInput())}`,
                 env: { SFT_SECRET_STDIN: "1" },
             }),
         ))

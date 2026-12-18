@@ -106,7 +106,7 @@ jobs:
         env:
           SF_METASYNC_DETECT: ${{ vars.SF_METASYNC_DETECT || 'off' }}
           SF_METASYNC_FINGERPRINT: ${{ vars.SF_METASYNC_FINGERPRINT || 'off' }}
-          SF_METASYNC_SECRET_SCAN: ${{ vars.SF_METASYNC_SECRET_SCAN || 'shadow' }}
+          SF_METASYNC_SECRET_SCAN: ${{ vars.SF_METASYNC_SECRET_SCAN || 'on' }}
           SF_METASYNC_EXTRA: ${{ vars.SF_METASYNC_EXTRA || 'off' }}
           # リポジトリの公開・非公開の確認（gh api repos/…）に使う。公開、または確認できないときは、取得せずに止める（終了コード 5）
           GH_TOKEN: ${{ github.token }}

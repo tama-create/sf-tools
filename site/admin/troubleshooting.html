@@ -125,7 +125,7 @@
 <ul>
   <li><strong>終了コード 4:</strong> 秘密の検査が <code>on</code> で、疑いがあるときや、検査そのものが失敗したときに、何もコミット・push せずに止まります。ログに、規則とパスが出ます（値は出ません）。本物なら、組織から取り除いてください（すでにコミットされていた場合は、リポジトリの履歴も確かめ、その秘密を無効にします）。誤検知なら、<code>sf-tools/config/metasync-secret-allow.txt</code> に「規則 パス [キー]」を足して、<code>main</code> に入れます。</li>
   <li><strong>終了コード 5:</strong> リポジトリが公開になっている、または、公開かどうかを確かめられないため、取得せずに止まります。リポジトリを非公開にするか、<code>gh</code> のログインと通信を確かめてください。</li>
-  <li><strong>手元で <code>sft metasync</code> を実行するとき:</strong> GitHub の Variable は使われません。検査を <code>on</code> にしているプロジェクトでは、手元でも環境変数 <code>SF_METASYNC_SECRET_SCAN=on</code> を設定してから実行してください。設定しないと、既定の <code>shadow</code> になり、疑いがある内容も <code>main</code> に送られます。</li>
+  <li><strong>手元で <code>sft metasync</code> を実行するとき:</strong> GitHub の Variable は使われません。手元でも既定は <code>on</code> で、疑いがあれば止まります。Variable を <code>shadow</code> / <code>off</code> にしているプロジェクトで同じ動きにするときは、環境変数 <code>SF_METASYNC_SECRET_SCAN</code> を設定してから実行してください。</li>
 </ul>
 
 <h3 id="metasync-org">手元の <code>sft metasync</code> が、接続先の組織を決められずに止まる</h3>

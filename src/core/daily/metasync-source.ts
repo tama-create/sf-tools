@@ -27,7 +27,7 @@ export function parseArgs(c: Ctx, args: readonly string[]): void {
         throw new Stop(EXIT.failure, "--allow-mass-delete は GitHub Actions 上では指定できません。");
     c.modes.detect = readMode(c.box, "SF_METASYNC_DETECT", "off", ["off", "shadow", "on"]);
     c.modes.fp = readMode(c.box, "SF_METASYNC_FINGERPRINT", "off", ["off", "shadow", "on"]);
-    c.modes.scan = readMode(c.box, "SF_METASYNC_SECRET_SCAN", "shadow", ["off", "shadow", "on"]);
+    c.modes.scan = readMode(c.box, "SF_METASYNC_SECRET_SCAN", "on", ["off", "shadow", "on"]);
     c.modes.extra = readMode(c.box, "SF_METASYNC_EXTRA", "off", ["off", "on"]);
 }
 

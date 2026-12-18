@@ -187,9 +187,16 @@ test("秘密の疑い（on）: コミット・push せずに、終了コード 4
     assert.equal(gitCalls(t, "commit").length, 0);
 });
 
-test("秘密の疑い（shadow・既定）: 止めない", async () => {
+test("秘密の疑い（既定 = on）: 止める", async () => {
     const t = world({ plan: "A\ta\n", scanCode: 10, diff: true });
-    assert.equal(await runMetasync([], t.box, deps()), 0);
+    assert.equal(await runMetasync([], t.box, deps()), 4);
+    assert.equal(gitCalls(t, "commit").length, 0);
+});
+
+test("秘密の疑い（shadow）: 止めない", async () => {
+    const t = world({ plan: "A\ta\n", scanCode: 10, diff: true });
+    const box = { ...t.box, env: (n: string) => (n === "SF_METASYNC_SECRET_SCAN" ? "shadow" : t.box.env(n)) };
+    assert.equal(await runMetasync([], box, deps()), 0);
     assert.equal(gitCalls(t, "commit").length, 1);
 });
 

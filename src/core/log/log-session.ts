@@ -574,6 +574,10 @@ export async function beginLog(box: Toolbox, deps: SessionDeps, org: string): Pr
     );
     return {
         leave: async () => {
+            // 組織に問い合わせるので数秒かかる。黙っていると固まって見えるため、待ちに入る前に知らせる
+            err(
+                "[INFO] デバッグログの後始末をしています（組織のログの設定を消します。数秒から数十秒かかります。閉じずにお待ちください）...",
+            );
             ctl.abort();
             await bg;
             await leave(box, deps, mark);

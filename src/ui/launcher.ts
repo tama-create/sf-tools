@@ -341,7 +341,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
                 return 0;
             }
             if (key === "q" || key === "Q") {
-                err(paint.dim("  終了しました"));
+                err(paint.dim("  終了します")); // このあとに後始末があるので、済んだ言い方にしない
                 err("");
                 return 0;
             }

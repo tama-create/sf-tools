@@ -641,6 +641,7 @@ test("取得した中身が除外の設定にかかるとき: push のあとに�
         t.files.set("W/a", "x"); // 取得結果にあるもの。b は手元だけ
         assert.equal(await runMetasync([], t.box, deps()), 3);
         assert.match(logs(t), /コミットに入らないファイルが 1 件/);
+        assert.match(logs(t), /main に入れ.*残ったファイルは消してから/);
         assert.equal(t.files.has("a"), true);
         assert.ok(t.calls.some((c) => c.command === "curl"));
         const git = t.calls.filter((c) => c.command === "git").map((c) => c.args.join(" "));
@@ -680,4 +681,14 @@ test("コミットのあとの確認は、状態ファイルも調べる。状�
     };
     assert.equal(await runMetasync([], t.box, deps()), 1);
     assert.match(logs(t), /戻せませんでした/);
+});
+
+test("コミット前の確認は、状態ファイルも調べる。未追跡で止めるときは、残ったファイルの回復手順も出す", async () => {
+    let t = world({ plan: CHANGES, diff: true, commitFail: true });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    const diff = gitCalls(t, "diff", "--quiet").at(-1)?.args ?? [];
+    assert.ok(diff.includes(STATE) && diff.includes(FP_STATE));
+    t = world({ untracked: "force-app/x\n" });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.match(logs(t), /前の同期で残ったファイルです。消してから/);
 });

@@ -152,7 +152,7 @@
 <ul>
   <li>取り込むのは <code>main</code> だけです。<code>staging</code> / <code>develop</code> のブランチへは、伝えません（<a href="#no-propagate">下りの伝播はしない</a>。開発のブランチが、<code>sft push</code> で <code>main</code> を取り込みます）。</li>
   <li>このプッシュは PR ではないので、<code>wf-release</code> は動かず、組織へのリリースは行われません。</li>
-  <li>変更がなければ、何もせずに成功します。</li>
+  <li>変更がなければ、何もせずに成功します（下の「削除の保留」「除外の設定」に当たるときは、失敗として表示します）。</li>
   <li><strong>削除の安全の守り:</strong> 組織で削除されたものは、<code>main</code> からも消えます。ただし、削除が多すぎるとき・フォルダごと消えたとき・取得に問題の報告があったときは、削除だけを<strong>保留</strong>（ファイルを残す）にして、追加・変更だけを反映し、ジョブを<strong>失敗として表示</strong>します（<a href="troubleshooting.html#metasync-hold">対処</a>）。</li>
   <li><strong>除外の設定:</strong> 取得した中身が <code>.gitignore</code> などにかかると、コミットに入らないので、知らせて、ジョブを<strong>失敗として表示</strong>します。</li>
   <li><strong>Slack には、成功・失敗は通知しません</strong>（秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときだけ通知します）。失敗に気づくには、Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」を見ます。</li>
@@ -166,7 +166,7 @@
   <tbody>
     <tr><td><code>SF_PRIVATE_KEY</code>・<code>SF_CONSUMER_KEY_*</code>・<code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code></td><td>validate・release・metasync</td><td>Salesforce の組織に、JWT 認証でログインする</td></tr>
     <tr><td><code>PAT_TOKEN</code></td><td><strong>metasync だけ</strong></td><td>リポジトリの取得と、<code>main</code> へのプッシュ（ブランチ保護を迂回し、ワークフローのファイルの変更を含むプッシュもできるようにするため。PAT の持ち主が Admin であることが前提）</td></tr>
-    <tr><td><code>SLACK_BOT_TOKEN</code>・<code>SLACK_CHANNEL_ID</code></td><td>release・sequence</td><td>Slack への通知（release はリリースのたび（止めたときも）、sequence は順序外・環境ブランチのとき）</td></tr>
+    <tr><td><code>SLACK_BOT_TOKEN</code>・<code>SLACK_CHANNEL_ID</code></td><td>release・sequence・metasync</td><td>Slack への通知（release はリリースのたび（止めたときも）、sequence は順序外・環境ブランチのとき。metasync は秘密の疑い・公開リポジトリ・除外の設定のとき）</td></tr>
   </tbody>
 </table>
 <p>PR へのコメント（validate・sequence）・一方通行の確認（PR・コミットの状態・Actions の実行を読む）・リリースの印を付けること（release）には、GitHub が自動で用意する Token を使うので、登録は要りません。</p>

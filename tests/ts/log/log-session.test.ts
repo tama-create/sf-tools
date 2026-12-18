@@ -345,3 +345,49 @@ test("自動で取らない答えでも、手動の start が取得中（記録�
     assert.equal(await beginLog(s.box, s.deps, "dev"), null);
     assert.match(s.files.get("logs/apex/.status") ?? "", /^STATE=collecting$/m);
 });
+
+/** 裏が落ち着くまで進める */
+const settleAll = async () => {
+    for (let i = 0; i < 2000; i++) await new Promise((r) => setImmediate(r));
+};
+const written = (files: Map<string, string>) => [...files.values()].join("\n");
+
+test("裏の準備の取り消し: 消すあいだに別の記録ができたら残す。最後のロックが取れなければ知らせる", async () => {
+    for (const lockFails of [false, true]) {
+        const s = setup({ flags: [] }, ["y"]);
+        let deleted = false;
+        if (lockFails) s.deps.lock = { take: async () => !deleted, drop: () => {} };
+        const run = s.box.run;
+        s.box.run = async (command, args, options) => {
+            const r = await run(command, args, options);
+            if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", "");
+            if (args[1] === "delete" && args.includes("TraceFlag")) {
+                deleted = true;
+                s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+            }
+            return r;
+        };
+        const session = await beginLog(s.box, s.deps, "dev");
+        await settleAll();
+        await session?.leave();
+        assert.equal(deleted, true);
+        assert.match(s.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000002$/m);
+        if (lockFails) assert.match(written(s.files), /後始末の印を残しました/);
+    }
+});
+
+test("終了の後始末: 取得役の印を消すロックが取れなければ知らせる", async () => {
+    const s = setup({ flags: [], dlFails: true }, ["y"]);
+    s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    let deleted = false;
+    s.deps.lock = { take: async () => !deleted, drop: () => {} };
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        if (args[1] === "delete" && args.includes("TraceFlag")) deleted = true;
+        return run(command, args, options);
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    await settleAll();
+    await session?.leave();
+    assert.match(written(s.files), /取得役の印を残しました/);
+});

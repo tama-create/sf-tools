@@ -96,7 +96,7 @@
 
 <h3 id="metasync-hold"><code>wf-metasync</code> が、削除の保留で失敗する</h3>
 <p>ログに「除外の設定（.gitignore など）にかかるため、コミットに入らないファイル」と出ているときも、同じ終了コード 3 で失敗します。挙がったファイルを Git に入れるなら <code>.gitignore</code> を直し、入れないなら <code>.forceignore</code> で取得の対象から外してください。</p>
-<p><code>wf-metasync</code> は、組織で削除されたものを、<code>main</code> からも消します。ただし、次のときは、<strong>削除だけを保留</strong>にして（ファイルは残します）、追加・変更の同期は済ませたうえで、ジョブを失敗（終了コード 3）として表示します。</p>
+<p><code>wf-metasync</code> は、組織で削除されたものを、<code>main</code> からも消します。ただし、次のときは、<strong>削除だけを保留</strong>にして（ファイルは残します）、追加・変更があれば同期を済ませたうえで、ジョブを失敗（終了コード 3）として表示します。</p>
 <table>
   <thead><tr><th>保留の理由</th><th>意味</th></tr></thead>
   <tbody>

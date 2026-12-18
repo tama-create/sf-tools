@@ -271,3 +271,16 @@ test("stop: 名乗りを消すロックが取れなければ知らせる", async
     await runLogStop([], t.box, { ...deps, lock });
     assert.match(t.err.join("\n"), /名乗り（\.claim）を残しました/);
 });
+
+test("手動 start の中止: 消すあいだに別の start が記録したら、その記録を消さない", async () => {
+    const t = setup({ debugLevels: 0, flags: [] });
+    const run = t.box.run;
+    t.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) t.files.set("logs/apex/.state", "STOP_SEQ=1\n");
+        if (args[1] === "delete") t.files.set("logs/apex/.state", "TRACE_FLAG_ID=7tf000000000002\n");
+        return r;
+    };
+    assert.equal(await runLogStart(["-o", "dev", "-y"], t.box, deps, answers()), 1);
+    assert.match(t.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000002$/m);
+});

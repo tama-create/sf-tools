@@ -86,9 +86,12 @@ async function refuseUnplanned(c: Ctx, staged: boolean): Promise<void> {
     );
 }
 
+const IGNORED_FIX =
+    "直すには、除外の設定の修正を main に入れ（手元だけの設定なら、そのまま直し）、手元に残ったファイルは消してから、もう一度実行してください（取得し直してコミットします）。";
+
 /**
  * 取得した中身が、除外の設定（.gitignore など）にかかってコミットに入らないときは知らせる（コミット・push のあと。確認と
- * コミットの間に、通知の待ちを挟まない）。計画ではなく取得結果と比べるので、直るまで、取得した回は毎回知らせる。
+ * コミットの間に、通知の待ちを挟まない）。計画ではなく取得結果と比べるので、直るまで、同期まで進んだ回は毎回知らせる。
  * 入っていないものがある（調べられない）なら true
  */
 async function warnIgnored(c: Ctx): Promise<boolean> {
@@ -103,11 +106,8 @@ async function warnIgnored(c: Ctx): Promise<boolean> {
     if (ignored.length === 0) return false;
     for (const p of ignored) c.box.output.err(`  ${p}`);
     const why = `除外の設定（.gitignore など）にかかるため、コミットに入らないファイルが ${ignored.length} 件あります`;
-    c.log(
-        "WARNING",
-        `${why}。ファイルは作業ツリーに残ります（元のブランチにも残ります）。Git に入れるなら、除外の設定を直し、残ったファイルを消してから（または git add してから）、もう一度実行してください。`,
-    );
-    await c.notifySlack(`:warning: [metasync] ${why}`, ignored.slice(0, 10).join("\n"));
+    c.log("WARNING", `${why}。手元では、ファイルは作業ツリーに残ります（元のブランチにも残ります）。${IGNORED_FIX}`);
+    await c.notifySlack(`:warning: [metasync] ${why}`, [...ignored.slice(0, 10), IGNORED_FIX].join("\n"));
     return true;
 }
 

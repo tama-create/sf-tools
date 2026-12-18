@@ -7,6 +7,7 @@ import {
     claimCollector,
     collectorStep,
     REQ_DIR,
+    releaseCollector,
     runCollector,
 } from "../../../src/core/log/log-collector.ts";
 import { fmtZ, runLogPull } from "../../../src/core/log/log-pull.ts";
@@ -220,4 +221,14 @@ test("名乗り: 起動から 12 時間を過ぎた別の環境の記録は、�
     const s = setup({ flags: [] });
     s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nSTARTED=${SEC - 43200}\nHEARTBEAT=${SEC}\n`);
     assert.equal(typeof (await claimCollector(s.box, s.deps)), "object");
+});
+
+test("取得役が止まるとき: ロックが取れなければ、印と名乗りを残して知らせる", async () => {
+    const s = setup({ flags: [] });
+    const c = await claimCollector(s.box, s.deps);
+    if (typeof c === "string") throw new Error(c);
+    s.deps.lock = { take: async () => false, drop: () => {} };
+    await releaseCollector(c);
+    assert.equal(s.files.has("logs/apex/.collector"), true);
+    assert.match([...s.files.values()].join("\n"), /印と名乗りを残しました/);
 });

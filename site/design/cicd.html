@@ -244,7 +244,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
   <li><code>sft metasync</code> を実行する</li>
   <li><code>sf-tools/config/metadata.txt</code> に書かれた種類のメタデータを、一時的な場所へ取得し、<code>main</code> の同期の対象のフォルダを、取得した内容と同じにする（追加・変更・<strong>削除</strong>。削除には安全の守りがあり、当たったものは保留にして、終了コード 3 で知らせます）（<a href="../reference/commands-auto.html#sf-metasync">取得する種類</a>）</li>
   <li>Variable <code>SF_METASYNC_EXTRA</code> を <code>on</code> にしていると、通常の取得では取れないもの（レポート・ダッシュボード・メールテンプレート・標準オブジェクト上の項目など）も、名前を指定して、もう 1 回取る（既定は <code>off</code>。取れなかったものを、削除と取り違えない）</li>
-  <li>変更があれば、コミットして、<code>main</code> へ直接 push する（staging・develop のブランチへは伝えない）。変更がなければ、何もせず、正常に終わる</li>
+  <li>変更があれば、コミットして、<code>main</code> へ直接 push する（staging・develop のブランチへは伝えない）。変更がなければ、何もせず、正常に終わる（削除の保留や、除外の設定でコミットに入らないファイルがあるときは、失敗）</li>
 </ol>
 
 <h2 id="decisions">設計上の判断</h2>

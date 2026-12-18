@@ -60,6 +60,8 @@ export type Files = {
     isDir: (path: string) => boolean;
     /** root の下のファイルを、root からの相対パス（/ 区切り・並べ替え済み）で返す。.git と node_modules の中は見ない */
     walkFiles: (root: string) => string[];
+    /** そのものがリンクか（省くと、リンクはないとみなす。テスト） */
+    isLink?: (path: string) => boolean;
     /** フォルダの直下の名前の一覧（ファイルもフォルダも）。フォルダがなければ空 */
     listDir: (path: string) => string[];
 };

@@ -4,17 +4,19 @@
  *   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
  *      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
  *      （失敗は記録せず、毎回確認する）。sf は、毎回確かめる
- *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がなければ、入れない）
+ *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がない・core.hooksPath や独自のフックがあるときは、入れない）
  *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
  *      main・detached HEAD では、release/<ブランチ>/ を作らない
- *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ npm install
+ *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ、PC に 1 つの共有の道具をつなぐ
+ *      （条件は src/io/shared-tools.ts。新しいクローンで、依存が雛形のままのとき）。つなげなければ npm install
+ * sft（引数なし）の起動では、フックと release/ だけを先に済ませ（runDoctorQuick）、sf・Java の確認と 5 は、ランチャーの裏で並べて動かす（runDoctorSlow）。
  * 版は固定: sft 自身の更新・CLI の自動の更新はしない（architecture.md 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation
  */
 
 import type { Toolbox } from "../shared/toolbox.ts";
-import { HOOK_ENTRY, hookScript, runHookInstall } from "./hook-install.ts";
+import { foreignHooksPath, HOOK_ENTRY, HOOK_MARKER, hookScript, runHookInstall } from "./hook-install.ts";
 
 /** sft doctor が使う部品（雛形の場所・OS・実行できるかの確認など） */
 export type DoctorDeps = {
@@ -33,6 +35,8 @@ export type DoctorDeps = {
     isExecutable: (path: string) => boolean;
     /** Java の確認の成功の記録（24 時間、確認を省く）。省くと、毎回確認する */
     javaCheckStamp?: string;
+    /** 今のフォルダに、PC に 1 つの共有の道具をつなぐ。つないだら true。省くと、つながない */
+    linkTools?: () => Promise<boolean>;
 };
 
 const DAY_MS = 86_400_000;
@@ -168,7 +172,25 @@ export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath"
         const p = `.git/hooks/${w}`;
         return box.files.exists(p) && box.files.readText(p) === hookScript(w, deps.nodePath);
     });
+    // 独自のフックの置き場所（husky など）を設定しているプロジェクトは、勝手に外さない（入れてあっても、動かないことは知らせる）
+    const configured = await foreignHooksPath(box);
+    if (configured !== "") {
+        box.output.err(
+            `[WARNING] core.hooksPath（${configured}）があるため、sft のフックは動きません（使うときは sft hook install）。`,
+        );
+        return;
+    }
     if (same) return;
+    // sft が入れたのではないフックは、勝手に上書きしない
+    const custom = (["pre-commit", "pre-push"] as const)
+        .map((w) => `.git/hooks/${w}`)
+        .filter((p) => box.files.exists(p) && !box.files.readText(p).includes(HOOK_MARKER));
+    if (custom.length > 0) {
+        box.output.err(
+            `[WARNING] 独自の Git フックがあるため、sft のフックは入れません: ${custom.join("・")}（上書きしてよければ sft hook install）`,
+        );
+        return;
+    }
     if ((await runHookInstall(box, deps)) !== 0)
         box.output.err("[WARNING] Git フックのインストールに失敗しました（続行します）");
 }
@@ -217,9 +239,39 @@ async function npmInstall(box: Toolbox, deps: DoctorDeps): Promise<void> {
     if (!box.files.exists("package.json")) return;
     const lock = deps.mtime("package-lock.json");
     if (lock > 0 && deps.mtime("node_modules/.package-lock.json") >= lock) return;
+    if (deps.linkTools !== undefined && (await deps.linkTools())) return;
     box.output.err("[INFO] npm install を実行します...");
     const r = await box.run("npm", ["install"]).catch(() => null);
     if (r === null || r.code !== 0) box.output.err("[WARNING] npm install に失敗しました（続行します）");
+}
+
+function hasConfig(box: Toolbox): boolean {
+    for (const cfg of ["sf-tools/config/metadata.txt", "sf-tools/config/branches.txt"]) {
+        if (!box.files.exists(cfg)) {
+            box.output.err(`[ERROR] 設定ファイルが見つかりません: ${cfg}`);
+            return false;
+        }
+    }
+    return true;
+}
+
+async function checkTools(box: Toolbox, deps: DoctorDeps): Promise<void> {
+    if (box.env("GITHUB_ACTIONS") === "true") return;
+    await checkSf(box, deps);
+    await checkJava(box, deps);
+}
+
+/** 手元の準備のうち、すぐ終わり、ランチャーの前に要る分（設定ファイルの有無・フック・release/）。終了コードを返す */
+export async function runDoctorQuick(box: Toolbox, deps: DoctorDeps): Promise<number> {
+    if (!hasConfig(box)) return 1;
+    await setupHooks(box, deps);
+    await setupReleaseDir(box, deps);
+    return 0;
+}
+
+/** 手元の準備のうち、時間のかかる分（sf・Java の確認と、LWC の部品）。並べて動かす。ランチャーの裏で動かす */
+export async function runDoctorSlow(box: Toolbox, deps: DoctorDeps): Promise<void> {
+    await Promise.all([checkTools(box, deps), npmInstall(box, deps)]);
 }
 
 /** sft doctor の本体。手元の準備と確認をする（止めるのは設定ファイルがないときだけ）。終了コードを返す */
@@ -229,16 +281,8 @@ export async function runDoctor(args: readonly string[], box: Toolbox, deps: Doc
         box.output.err(`[ERROR] 不明なオプションです: ${rest[0]}`);
         return 1;
     }
-    for (const cfg of ["sf-tools/config/metadata.txt", "sf-tools/config/branches.txt"]) {
-        if (!box.files.exists(cfg)) {
-            box.output.err(`[ERROR] 設定ファイルが見つかりません: ${cfg}`);
-            return 1;
-        }
-    }
-    if (box.env("GITHUB_ACTIONS") !== "true") {
-        await checkSf(box, deps);
-        await checkJava(box, deps);
-    }
+    if (!hasConfig(box)) return 1;
+    await checkTools(box, deps);
     await setupHooks(box, deps);
     await setupReleaseDir(box, deps);
     await npmInstall(box, deps);

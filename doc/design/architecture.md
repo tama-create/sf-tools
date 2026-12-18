@@ -189,7 +189,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 - 名前: **`@tama-create/sf-tools`**。`sf-tools`・`sft` は、npm で、他の人がすでに使っている。
 - 公開には、npm のアカウントが要る。**アカウントは、TAMAさんのもの。2 段階認証を必須にする。**
-- 公開するのは `package.json` の `files`（`bin/sft.js`・`dist/`・`lib/apexlog.js`・`lib/metasync.js`・`lib/typecheck.js`・`lib/package.json`・`config/`・`templates/`・`doc/ai-dev-loop.md`）だけ。8 章の「決めた一覧」（`tests/ts/pack-files.txt`）も、これと完全に一致させる。`tests/ts/pack.test.ts` が、`src/io` が `../../` で指す先が、すべて公開物に入ることを確かめる。
+- 公開するのは `package.json` の `files`（`bin/sft.js`・`dist/`・`lib/apexlog.js`・`lib/metasync.js`・`lib/typecheck.js`・`lib/package.json`・`lib/postinstall.js`・`config/`・`templates/`・`doc/ai-dev-loop.md`）だけ。8 章の「決めた一覧」（`tests/ts/pack-files.txt`）も、これと完全に一致させる。`tests/ts/pack.test.ts` が、`src/io` が `../../` で指す先が、すべて公開物に入ることを確かめる。
 - npm は `README.md` と `LICENSE` を必ず入れる。npm の画面の説明は、README になる。
 
 ### 4.2 入れ方（force-* ごとに版を固定する）
@@ -431,8 +431,8 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | コマンドのテスト | サブコマンドを、偽物の道具の箱（7.2）で動かす。画面・ログ・ファイル・終了コードを見る | 同上 |
 | 起動のテスト | `io/run` を、本物の起動で（7.2） | 同上（3 つの OS の CI） |
 | 結合テスト | 本物の git ＋ 偽物の sf・gh で、流れを通す | 同上 |
-| e2e | 本物の GitHub・Salesforce で、作成・リリース・削除を通す（`tests/e2e/`）。**npm に公開した版（`next`）を、作った force-* に固定して**動かす（4.5）。**安定版の公開の前に 1 回だけ**動かす | `e2e.yml` |
-| 版をまたぐテスト | 4.7 の両方の向き: 古い版が書いたものを、新しい版が読める／新しい版が書いたものを、古い版が読める | 同上 |
+| e2e | 本物の GitHub・Salesforce で、作成・リリース・削除を通す（`tests/e2e/`）。**npm に公開した版（`next`）を、作った force-* に固定して**動かす（4.5）。**安定版の公開の前に 1 回だけ**動かす（ほかに、月 1 回の定期の実行） | `e2e.yml` |
+| 版をまたぐテスト | 4.7 の両方の向き: 古い版が書いたものを、新しい版が読める／新しい版が書いたものを、古い版が読める（**未整備**） | 同上 |
 | 静的な検査 | `tsc`・Prettier・Biome・雛形とフックと文書に `npx sft` がない・`child_process` が `src/io/` の外にない・`src/core/` が `src/core/` の外を読み込まない・同期の起動がない | CI |
 | 公開物の検査 | `npm pack` の中のファイルの一覧が、`tests/ts/pack-files.txt` と**完全に一致**する（許したフォルダの中に紛れ込んだファイルも見つける）。`files` のフォルダの中で Git が追跡しているファイルが、すべて入る（npm が黙って外す `.gitignore` を見つける）。`README.md`（npm の画面に出る）のリンクが、すべて絶対の URL | CI |
 

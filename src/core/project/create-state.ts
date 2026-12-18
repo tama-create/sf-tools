@@ -51,6 +51,8 @@ export type CreateDeps = EcaDeps & {
     openBrowser: (url: string) => Promise<void>;
     pid: number;
     pidAlive: (pid: number) => boolean;
+    /** ファイルがないときだけ作る（あれば false）。ロックに使う。省くと、ふつうに書く（テスト） */
+    createExclusive?: (path: string, text: string) => boolean;
     /** 標準入力が端末か（動作の確認を聞くか） */
     interactive: boolean;
     /** この sft の版（進捗に書く。版が違えば、続きから再開しない） */
@@ -163,4 +165,11 @@ export async function must(
 export function minuteText(d: Date): string {
     const p = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** JWT の鍵の置き場所（~/.sf-jwt/<リポジトリ名>/）のうち、リンクになっているもの。なければ null（リンクの先の鍵を、登録しないため） */
+export function linkedKeyPath(box: Toolbox, home: string, repoName: string): string | null {
+    const dir = `${home}/.sf-jwt/${repoName}`;
+    const paths = [`${home}/.sf-jwt`, dir, `${dir}/server.key`, `${dir}/server.crt`];
+    return paths.find((p) => box.files.isLink?.(p)) ?? null;
 }

@@ -52,7 +52,9 @@ export function runReleaseInfo(box: Toolbox): number {
             `| リリース先 | ${label} |`,
             `| ブランチ | \`${base}\` |`,
         ];
-        if (number !== "") rows.push(`| PR | #${number} ${title} |`);
+        // PR のタイトルは利用者が決められる。Markdown・HTML として解釈させない（外の画像を読み込ませない）
+        if (number !== "")
+            rows.push(`| PR | #${number} ${title.replace(/[\r\n]+/g, " ").replace(/[\\`*_[\]<>!|]/g, "\\$&")} |`);
         rows.push(`| 実行日時 | ${jst(box.clock.now())} |`);
         box.files.appendText(summary, `${rows.join("\n")}\n`);
     }
@@ -169,18 +171,23 @@ export function releaseSlackText(input: {
 export async function postSlack(box: Toolbox, channel: string, token: string, text: string): Promise<void> {
     const payload = JSON.stringify({ channel: slackEscape(channel), text });
     const r = await box
-        .run("curl", [
-            "-sS",
-            "-X",
-            "POST",
-            "https://slack.com/api/chat.postMessage",
-            "-H",
-            `Authorization: Bearer ${token}`,
-            "-H",
-            "Content-Type: application/json",
-            "-d",
-            payload,
-        ])
+        // トークンは、引数（ほかのプロセスから見える）でなく、設定として標準入力で渡す
+        .run(
+            "curl",
+            [
+                "-sS",
+                "-X",
+                "POST",
+                "https://slack.com/api/chat.postMessage",
+                "-K",
+                "-",
+                "-H",
+                "Content-Type: application/json",
+                "-d",
+                payload,
+            ],
+            { input: `header = "Authorization: Bearer ${token.replace(/["\\\r\n]/g, "")}"\n` }, // 設定の書式を壊す文字は除く
+        )
         .catch(() => null);
     const response = r?.stdout ?? "";
     box.output.out(`Slack の応答: ${response}`);

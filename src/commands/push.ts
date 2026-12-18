@@ -28,7 +28,7 @@ export const pushCommand: Command = {
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、-m がない）" }],
     questions: ["push.message"],
-    menu: { label: "Push & PR", order: 4, description: "変更をコミット・プッシュして、PR を出す", group: 1 },
+    menu: { label: "Push & PR", order: 5, description: "変更をコミット・プッシュして、PR を出す", group: 2 },
     run: (args, box) =>
         runPush(args, box, {
             ...realTempDeps("sf-push-"),

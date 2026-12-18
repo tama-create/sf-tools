@@ -155,6 +155,11 @@ export async function checkVisibility(c: Ctx): Promise<void> {
 /** main へ切り替え（手元の変更は退避）、リモートの内容を取り込む */
 export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
     const { log, git, gitOk, must } = c;
+    // 進行中のマージ・リベースは、触らずに止める（stash で MERGE_HEAD が消えたり、rebase --abort で人の作業を捨てたりしないように）。
+    // git の場所は聞く（linked worktree では .git がファイル）
+    const gitDir = (await git("rev-parse", "--git-dir").catch(() => null))?.stdout.trim() || ".git";
+    if (["MERGE_HEAD", "rebase-merge", "rebase-apply"].some((n) => c.box.files.exists(`${gitDir}/${n}`)))
+        throw new Stop(EXIT.failure, "マージかリベースが途中です。済ませるか取りやめてから、実行してください。");
     if (c.originalBranch !== "main") {
         log("INFO", `main ブランチへ切り替えます（現在: ${c.originalBranch}）...`);
         if (!(await gitOk("diff-index", "--quiet", "HEAD", "--"))) {
@@ -189,7 +194,7 @@ export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
         if (untracked.length > 0)
             throw new Stop(
                 EXIT.failure,
-                `main ブランチに、追跡していないファイルがあります（同期のコミットに含まれてしまうため中止します）: ${untracked.join(" ")}`,
+                `main ブランチに、追跡していないファイルがあります（同期のコミットに含まれてしまうため中止します。除外の設定を直した直後なら、前の同期で残ったファイルです。消してから実行してください（取得し直してコミットします））: ${untracked.join(" ")}`,
             );
     }
     if (!(await gitOk("fetch", "origin"))) log("WARNING", "git fetch に失敗しました。ローカルキャッシュで続行します。");
@@ -198,6 +203,9 @@ export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
         throw new Stop(EXIT.failure, "Git 更新に失敗しました。");
     }
     log("SUCCESS", "Git 更新完了");
+    const base = await git("rev-parse", "HEAD").catch(() => null);
+    if (base === null || base.code !== 0) throw new Stop(EXIT.failure, "main の HEAD を確かめられません。");
+    c.baseHead = base.stdout.trim();
 }
 
 /** 取得先の一時プロジェクトを作る（sfdx-project.json・.forceignore・パッケージのフォルダ） */

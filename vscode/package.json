@@ -18,14 +18,20 @@
         },
         "mcpServerDefinitionProviders": [{ "id": "sftools.mcp", "label": "sf-tools（sft）" }],
         "views": {
-            "sftools": [{ "id": "sftools.menu", "name": "操作" }]
+            "sftools": [
+                { "id": "sftools.status", "name": "状況", "initialSize": 1 },
+                { "id": "sftools.menu", "name": "コマンド", "initialSize": 2 }
+            ]
         },
         "commands": [
             { "command": "sftools.run", "title": "sf-tools: 操作を実行する" },
             { "command": "sftools.refresh", "title": "sf-tools: 項目を読み直す", "icon": "$(refresh)" }
         ],
         "menus": {
-            "view/title": [{ "command": "sftools.refresh", "when": "view == sftools.menu", "group": "navigation" }]
+            "view/title": [
+                { "command": "sftools.refresh", "when": "view == sftools.status", "group": "navigation" },
+                { "command": "sftools.refresh", "when": "view == sftools.menu", "group": "navigation" }
+            ]
         }
     },
     "scripts": {

@@ -21,6 +21,7 @@ import { menuCommand } from "./menu.ts";
 import { metasyncCommand } from "./metasync.ts";
 import { prCommand } from "./pr.ts";
 import { projectCommand } from "./project.ts";
+import { pullCommand } from "./pull.ts";
 import { pushCommand } from "./push.ts";
 import { releaseCommand } from "./release.ts";
 import { statusCommand } from "./status.ts";
@@ -46,6 +47,7 @@ export const commands: readonly Command[] = [
     metasyncCommand,
     logged(prCommand),
     projectCommand,
+    logged(pullCommand),
     logged(pushCommand),
     logged(releaseCommand),
     statusCommand,

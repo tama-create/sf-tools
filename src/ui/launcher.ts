@@ -62,9 +62,12 @@ export type LauncherDeps = {
     confirmBeforeRun?: boolean;
     /**
      * 端末の画面（端末のときだけ渡す）。あれば、メニューを描き直すとき、カーソルを戻して同じ場所に描く（下へ流さない）。
-     * なければ・メニューが画面に収まらないとき（幅が足りない・行が多い）は、下へ流す。raw は、改行を足さずに文字を出す
+     * 端末の幅より長い行は、折り返した行数で数える。なければ・メニューが画面に収まらないとき（行が多い・折り返すかどうかが読めない）は、下へ流す。
+     * raw は、改行を足さずに文字を出す
      */
     screen?: { columns: () => number; rows: () => number; raw: (text: string) => void };
+    /** 裏で動く手元の準備。終わるまで、選んだ項目は動かさずに待つ。出す行（警告）があれば、終わったあとに出す */
+    background?: { done: () => boolean; wait: () => Promise<void>; take: () => string[] };
 };
 
 /** 裏の判定を、この時間ごとにやり直す（60 秒） */
@@ -172,15 +175,22 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
      * -1 は、位置が分からない（まだ描いていない・項目を動かして出力が入った・画面に収まらなかった）→ 戻らずに下へ流す
      */
     let cursorRow = -1;
-    /** メニューが画面に収まるか（どの行も端末の幅に収まり、入力の行まで入る高さがある）。収まらないと、折り返しで行数がずれる */
-    const fitsScreen = (block: readonly string[]): boolean => {
+    /** メニューが端末で占める行数（折り返した分を含む）。画面に収まらない・折り返すかどうかが読めないときは -1 */
+    const screenRows = (block: readonly string[]): number => {
         const screen = deps.screen;
-        if (screen === undefined) return false;
+        if (screen === undefined) return -1;
         const columns = screen.columns();
         const rows = screen.rows();
-        if (columns <= 0 || rows <= 0) return false;
-        const widest = Math.max(displayWidth(prompt), ...block.map((l) => displayWidth(l)));
-        return widest + 2 < columns && block.length + 3 < rows;
+        if (columns <= 0 || rows <= 0 || displayWidth(prompt) + 2 >= columns) return -1;
+        let total = 0;
+        for (const line of block) {
+            const width = displayWidth(line);
+            const rest = width % columns;
+            // 右端の近くで終わる行は、記号の幅の違い・全角の送りで、行数が変わりうる
+            if (width + 2 >= columns && (rest <= 2 || rest >= columns - 2)) return -1;
+            total += Math.max(1, Math.ceil(width / columns));
+        }
+        return total + 3 < rows ? total : -1;
     };
 
     /**
@@ -275,13 +285,14 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
             return "none";
         lastDrawn = same;
         lastRaw = raw;
-        const fits = fitsScreen(block);
+        const height = screenRows(block);
+        const fits = height >= 0;
         const screen = deps.screen;
         // 前のメニューが画面に残っていて、位置が分かるときは、その一番上まで戻って、下を消してから描く（同じメニューを流さない）
         const inPlace = fits && screen !== undefined && cursorRow >= 0 && cursorRow + 1 < screen.rows();
         if (inPlace) screen.raw(`${cursorRow > 0 ? `${ESC}[${cursorRow}A` : ""}\r${ESC}[J`);
         for (const l of block) err(l);
-        cursorRow = fits ? block.length : -1; // 描き終えたカーソルは、メニューの下の行（そこに入力の行が出る）
+        cursorRow = height; // 描き終えたカーソルは、メニューの下の行（そこに入力の行が出る）
         return inPlace ? "place" : "flow";
     };
     for (;;) {
@@ -304,7 +315,16 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
                     recheck = true;
                     lastCheckAt = box.clock.now().getTime(); // 判定が始まらない場合（環境ブランチなど）に、毎回描き直さない
                 }
-                if (logChanged || checkDone || stale) {
+                const notes = deps.background?.take() ?? [];
+                if (notes.length > 0) {
+                    // 裏の準備の警告。メニューの下に出し、その下にメニューを描き直す
+                    err("");
+                    for (const l of notes) err(l);
+                    cursorRow = -1;
+                    lastDrawn = "";
+                    lastRaw = "";
+                }
+                if (logChanged || checkDone || stale || notes.length > 0) {
                     checkDone = false;
                     const printed = await draw(true); // 表示が変わらなければ、何も出さない（判定の更新中の点灯・消灯だけでは、描き直さない）
                     shown = now;
@@ -369,6 +389,15 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         err("");
         err(paint.green(`  ▶ sft ${chosen.name}`));
         err("");
+        const background = deps.background;
+        if (background !== undefined) {
+            // 準備の途中（npm install など）に、項目を重ねて動かさない
+            if (!background.done()) {
+                err("[INFO] 手元の準備の終わりを待っています...");
+                await background.wait();
+            }
+            for (const l of background.take()) err(l);
+        }
         let rc: number;
         try {
             rc = await chosen.run();

@@ -140,7 +140,8 @@ export function codeShim(
 // ------------------------------------------------------------------------------
 
 /** main への git push かどうか（push と main が、引数にある） */
-export const isMainPush = (args: readonly string[]): boolean => args.includes("push") && args.includes("main");
+export const isMainPush = (args: readonly string[]): boolean =>
+    args.includes("push") && args.some((a) => a === "main" || a.endsWith(":refs/heads/main"));
 
 /** 差し替えの git。戻り値は、終了コード。本物の git は、E2E_REAL_GIT */
 export async function gitShim(args: readonly string[], env: ShimEnv, deps: ShimDeps): Promise<number> {

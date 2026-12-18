@@ -76,7 +76,13 @@ test("同じプロジェクトを実行中（PID が生きている）なら止�
 });
 
 test("--resume 2: 成功した Phase ごとに、進捗（Phase・日時・sft の版）を書く。失敗したら、続きをやる案内を出して止める", async () => {
-    const s = setup({}, []);
+    // 偽物の clone はファイルを作らないので、クローン先と .git を作る（Phase 4 以降は、クローンにだけ書く）
+    const s: ReturnType<typeof setup> = setup({
+        extra: (c) => {
+            if (c.args.includes("clone")) for (const p of [REPO, `${REPO}/.git`]) s.t.files.set(p, "");
+            return undefined;
+        },
+    });
     assert.equal(await s.run([...ID, "--resume", "2"]), 1);
     const p = parseKv(s.t.files.get(PROGRESS) ?? "");
     assert.deepEqual(p, { SF_INIT_DONE_PHASE: "4", SF_INIT_DONE_AT: "2026-12-01 09:05", SF_INIT_SFT_VERSION: "0.1.0" });
@@ -130,4 +136,14 @@ test("開始画面で q なら止める。完了済みなら選ばせ、--resume
     s.t.files.set(`${REPO}/.git`, "");
     assert.equal(await s.run([...ID, "--only", "3"]), 1);
     assert.match(s.text(), /--resume \/ --only は使えません/);
+});
+
+test("古いロックの引き継ぎ: 別の実行が引き継ぎ中なら、止める（古いロックは消さない）", async () => {
+    const s = setup();
+    s.t.files.set(LOCK, "999\n");
+    s.deps.createExclusive = (path) => !path.endsWith("takeover");
+    assert.equal(await s.run([...ID, "--only", "1"]), 1);
+    assert.match(s.text(), /別の実行が引き継いでいます/);
+    assert.match(s.text(), /takeover を消してください/);
+    assert.equal(s.t.files.get(LOCK), "999\n");
 });

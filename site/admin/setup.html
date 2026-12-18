@@ -278,9 +278,9 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <h3 id="admin-folder">admin フォルダと admin ブランチ</h3>
 <ul>
   <li><strong><code>admin</code> フォルダは、削除せず、残してください。</strong>ワークフローの更新（<a href="workflows.html">update-workflows</a>）・接続の確認（<a href="maintenance.html#status">status</a>）・接続先の付け替え（<a href="maintenance.html#reconnect">reconnect</a>）など、管理者のメンテナンスに使います。日々の開発には使いません（開発は、<code>sft job</code> の作業フォルダで行います）。</li>
-  <li><strong>管理者用のクローンは、セットアップの最後に、<code>admin</code> ブランチになります。</strong><code>main</code> から作って、GitHub にも <code>git push -u origin admin</code> で作ります（強制プッシュは、しません）。<code>main</code> は保護されたブランチなので、その上で作業しなくて済むようにするためです（<code>sft project update-workflows</code> も、保護ブランチの上では、実行を断ります）。</li>
+  <li><strong>管理者用のクローンは、セットアップの最後に、<code>admin</code> ブランチになります。</strong><code>main</code> から作って、GitHub にも <code>git push -u origin refs/heads/admin:refs/heads/admin</code> で作ります（強制プッシュは、しません）。<code>main</code> は保護されたブランチなので、その上で作業しなくて済むようにするためです（<code>sft project update-workflows</code> も、保護ブランチの上では、実行を断ります）。</li>
   <li>管理者の変更は、「<code>main</code> を取り込む → 変更する → プッシュ → PR」の順で、GitHub に反映します。<strong><code>admin</code> は、時間がたつと、<code>main</code> から遅れます。使う前に、<code>git pull origin main</code> で取り込んでください。</strong></li>
-  <li><code>admin</code> ブランチがすでにあるときは、作り直さずに、切り替えるだけです（作業が消えることは、ありません）。ブランチを作れなかったとき、またはプッシュできなかったときは、完了の画面に案内が出ます。その案内どおりに、管理者用フォルダで、次のコマンドを実行してください。セットアップ自体は、成功のままです。<ul><li>作れなかったとき: <code>git switch -c admin</code></li><li>プッシュできなかったとき: <code>git push -u origin admin</code></li></ul></li>
+  <li><code>admin</code> ブランチがすでにあるときは、作り直さずに、切り替えるだけです（作業が消えることは、ありません）。ブランチを作れなかったとき、またはプッシュできなかったときは、完了の画面に案内が出ます。その案内どおりに、管理者用フォルダで、次のコマンドを実行してください。セットアップ自体は、成功のままです。<ul><li>作れなかったとき: <code>git switch -c admin</code></li><li>プッシュできなかったとき: <code>git push -u origin refs/heads/admin:refs/heads/admin</code></li></ul></li>
 </ul>
 
 <h3 id="invite">開発者を迎える（セットアップが終わったら）</h3>
@@ -300,7 +300,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   </li>
   <li>
     <p><strong>PR のワークフロー:</strong> 作業フォルダで <code>sft job</code> を実行すると、起動の準備が、<code>sf-tools/release/&lt;ブランチ名&gt;/</code> の下に、空のターゲットファイル（説明のコメントだけのもの）を作ります。これがそのまま差分になるので、ほかの変更は要りません。続けて、ランチャーで、次の番号を押します（コマンドで打つなら、かっこの中）。</p>
-    <pre><code>[4] Push &amp; PR  （sft push）  # 自動で作られたファイルを、コミットして送り、PR を作る → GitHub でマージする</code></pre>
+    <pre><code>[5] Push &amp; PR  （sft push）  # 自動で作られたファイルを、コミットして送り、PR を作る → GitHub でマージする</code></pre>
     <p>ブランチが 3 階層なら、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<code>sft pr</code> で次の PR を出して、くり返します。PR を作ると、次の処理が、自動で動きます。</p>
     <ul>
       <li>[validate] デプロイ前の検証 — すべての PR で動く</li>
@@ -318,7 +318,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <tbody>
     <tr><td><code>--owner</code> / <code>--project</code></td><td>オーナーとプロジェクト名（XXXX）を指定します（その 2 つの質問を省きます。正しくない値なら、止まります）</td></tr>
     <tr><td><code>--resume N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）から、Phase 10 までを実行します。「続きをやる」の質問や、完了済みの画面は出ません（通常は、指定する必要はありません。止まったときは、オプションなしで実行して「続きをやる」を選びます）。N は 1〜10 の整数です（それ以外は、実行する前にエラーになります。N = 1 は、指定なしと同じです）。開始画面の確認は「続行しますか？」（Y/N/q）になります。<strong>完了済みのプロジェクトでは、使えません。</strong>動作の確認（最後のステップ）は、聞きません</td></tr>
-    <tr><td><code>--only N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）だけを実行します（デバッグ用）。N は 1〜10 の整数です。進み具合は更新しません。Phase 3 以降は、途中の状態（<code>admin/.sf-init-XXXX.env</code>）が必要です。メタデータの同期・動作の確認は、行いません。<strong>完了済みのプロジェクトでは、使えません。</strong></td></tr>
+    <tr><td><code>--only N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）だけを実行します（デバッグ用）。N は 1〜10 の整数です。進み具合は更新しません。Phase 8 は、コミットする一覧を見せて、確認してから進みます（通しの実行でも、送っていないコミットがあるときは確認します）。Phase 3 以降は、途中の状態（<code>admin/.sf-init-XXXX.env</code>）が必要です。メタデータの同期・動作の確認は、行いません。<strong>完了済みのプロジェクトでは、使えません。</strong></td></tr>
     <tr><td><code>-h</code> / <code>--help</code>（<code>sft project --help</code>）</td><td>使い方を表示して、終わります</td></tr>
   </tbody>
 </table>

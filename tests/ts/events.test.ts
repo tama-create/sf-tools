@@ -207,3 +207,10 @@ test("箱: 秘密鍵が何回かの出力にまたがっても、終わりの行
     assert.ok(!texts.join("\n").includes("MIIEvQ"), "鍵の本体は出さない");
     assert.equal(texts.at(-1), "あと");
 });
+
+test("question: 問い文の改行は残す（選択肢の一覧を行ごとに読めるように）。ほかの制御文字は除く", () => {
+    const q = questionEvent(1, "line", "題\n1. [x] A  d\u0007\n2. [ ] B  e");
+    assert.ok(q.type === "question" && q.prompt === "題\n1. [x] A  d\n2. [ ] B  e");
+    const wire = encodeEvent(q);
+    assert.ok(!wire.includes("\n"), "1 行の JSON のまま");
+});

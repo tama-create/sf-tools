@@ -7,8 +7,10 @@
  * 【安全ガード】（落とさないこと。doc/dev-reference.md の「共有環境の保護」）
  *   - 本物の GitHub Actions の外では、接続先が予約名（prod / staging / develop / main）なら、検証でも中断する。
  *     名前を付け替えた本番組織も止めるため、組織の種類も確認し、本番・種類を確認できない組織は、中断する（止める側に倒す）
- *   - 本物の Actions の外で、-r（リリース）のとき（SF_DEPLOY_CONFIRMED=1 でなければ）、確認（Y/N/q）を出す。
- *     AI 操作（SF_TOOLS_AI=1）では、確認の答えを受け取る仕組みが、まだないため、聞かずに終了コード 20（確認待ち）で止まる
+ *   - 本物の Actions の外で、-r（リリース）のとき（sft deploy で確認が済んでいなければ）、確認（Y/N/q）を出す。
+ *     確認の前に、ブランチと削除するものを表示する。
+ *     AI 操作（SF_TOOLS_AI=1）では、最後の守りとして答えを受け付けず、終了コード 20（確認待ち）で止まる
+ *   - 本物の Actions の外では（検証だけでも）、branch_name.txt のブランチが今のブランチと違えば中断する（sft deploy で確認が済んでいれば調べない）。
  *
  * 【処理の流れ】
  *   1. sf が動くことを確かめる 2. 接続先を決める（引数 > SF_TARGET_ORG > sf org display）3. 保護ガード 4. 確認
@@ -22,7 +24,7 @@
  * @packageDocumentation
  */
 
-import { isReservedOrgAlias } from "../shared/branches.ts";
+import { isReservedOrgAlias, releaseBranchName } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "../shared/org.ts";
 import { manifestDropPairs, manifestMissingInOrg, manifestOverlap, manifestPairs } from "../shared/package-xml.ts";
@@ -57,8 +59,25 @@ async function listOrgNames(box: Toolbox, org: string, type: string): Promise<st
     }
 }
 
+const BRANCH_FILE = "sf-tools/release/branch_name.txt";
+
+/** remove-target.txt の中身を、確認の前に見せるための行（種類の見出しつき。削除するものがなければ空） */
+export function removalLines(box: Toolbox, file: string): string[] {
+    const lines = (box.files.exists(file) ? box.files.readText(file) : "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l !== "" && !l.startsWith("#"));
+    return lines.some((l) => !l.startsWith("[")) ? lines : [];
+}
+
 /** sft release・sft ci release の本体。ターゲットファイルから、組織へ検証またはリリースする。終了コードを返す */
-export async function runRelease(args: readonly string[], box: Toolbox, deps: ReleaseDeps): Promise<number> {
+export async function runRelease(
+    args: readonly string[],
+    box: Toolbox,
+    deps: ReleaseDeps,
+    /** 呼び出し元（sft deploy）で確認が済んでいる。環境変数では渡せない（外から与えて、確認を飛ばせないように） */
+    confirmed = false,
+): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     const die = (text: string): number => {
         log("ERROR", text);
@@ -107,8 +126,30 @@ export async function runRelease(args: readonly string[], box: Toolbox, deps: Re
         if (kind === 2) return die(`${org} の組織の種類を確認できないため、ローカルから実行できません。`);
     }
 
+    // --- 対象のブランチ ---
+    if (!box.files.exists(BRANCH_FILE)) return die(`ブランチ情報ファイルが見つかりません (${BRANCH_FILE})。`);
+    const branch = releaseBranchName(box.files.readText(BRANCH_FILE));
+    if (branch === null) return die(`${BRANCH_FILE} のブランチ名が正しくありません。`);
+    const dir = `sf-tools/release/${branch}`;
+
+    // --- ローカル: 対象のブランチが今のブランチか（検証だけのときも） ---
+    if (!real && !confirmed) {
+        const head = await box.run("git", ["symbolic-ref", "--short", "HEAD"]).catch(() => null);
+        const current = head?.code === 0 ? head.stdout.trim() : "";
+        if (current !== branch)
+            return die(
+                `${BRANCH_FILE}（${branch}）が、今のブランチ（${current || "不明"}）と違います。sft doctor を実行してください。`,
+            );
+    }
+
     // --- ローカルでのリリースの確認 ---
-    if (!real && !validate && box.env("SF_DEPLOY_CONFIRMED") !== "1") {
+    if (!real && !validate && !confirmed) {
+        log("INFO", `反映先の組織: ${org}（ブランチ: ${branch}）`);
+        const removals = removalLines(box, `${dir}/remove-target.txt`);
+        if (removals.length > 0) {
+            log("WARNING", `組織から削除するもの（${dir}/remove-target.txt）:`);
+            for (const l of removals) log("WARNING", `  ${l}`);
+        }
         if (force)
             log("WARNING", "--force（--ignore-conflicts）が指定されています。コンフリクトは強制上書きされます。");
         if (box.env("SF_TOOLS_AI") === "1") {
@@ -122,10 +163,6 @@ export async function runRelease(args: readonly string[], box: Toolbox, deps: Re
     }
 
     // --- パス ---
-    const branchFile = "sf-tools/release/branch_name.txt";
-    if (!box.files.exists(branchFile)) return die(`ブランチ情報ファイルが見つかりません (${branchFile})。`);
-    const branch = box.files.readText(branchFile).replace(/[\r\n]/g, "");
-    const dir = `sf-tools/release/${branch}`;
     const deployList = `${dir}/deploy-target.txt`;
     const removeList = `${dir}/remove-target.txt`;
     const deployXml = `${dir}/package.xml`;

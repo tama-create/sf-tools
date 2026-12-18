@@ -8,7 +8,8 @@
  *   3. 開始画面（通しの実行は、作るもの・用意するもの・9 つのステップを出して Enter を待つ。--resume N（2 以上）・--only は「続行しますか？」）→
  *      gh の認証ユーザーがオーナー（組織なら有効な管理者）か
  *   4. admin/ を作る（ここから、admin/logs/project-create.log にも記録する: log-box.ts）。admin/force-XXXX が別のリポジトリのクローンなら止める。同時実行のロック（admin/.sf-init-XXXX.lock の中の PID。
- *      PID がもういなければ引き継ぐ）
+ *      PID がもういなければ引き継ぐ。
+ *      引き継ぎは、ロックの中に印（takeover）を作れた 1 つだけが行う）
  *   5. 前回の状態: 進捗が 2〜9 で同じリポジトリなら「続きをやる / 最初から / 中断」。完了済みなら「接続を見る / 動作を確かめる /
  *      最初から / 終了」（状態ファイルが残っていれば、先に後片付け）。完了済みで --resume・--only は止める
  *   6. 新しく始めるとき: クローンの完了の印を 0 にし、状態ファイルを消す
@@ -300,8 +301,23 @@ function takeLock(ctx: CreateCtx): () => void {
     const { admin, deps } = ctx;
     const dir = lockDirName(ctx.project);
     const pidFile = `${dir}/pid`;
-    if (admin.files.exists(pidFile)) {
-        const pid = Number(admin.files.readText(pidFile).trim());
+    admin.files.makeDir(dir);
+    // 「なければ作る」を 1 回の操作で行う（同時に起動した 2 つが、両方とも取れないように）
+    const create =
+        deps.createExclusive ??
+        ((path: string, text: string) => {
+            admin.files.writeText(path, text);
+            return true;
+        });
+    const started = () =>
+        new CreateStop(1, `同じプロジェクト（${ctx.project}）の sft project create が、いま始まりました。`);
+    const claim = () => {
+        if (!create(`${ctx.adminDir}/${pidFile}`, `${deps.pid}\n`)) throw started();
+    };
+    if (!admin.files.exists(pidFile)) claim();
+    else {
+        const stale = admin.files.readText(pidFile);
+        const pid = Number(stale.trim());
         if (Number.isInteger(pid) && pid > 0 && pid !== deps.pid && deps.pidAlive(pid))
             throw new CreateStop(
                 1,
@@ -310,11 +326,27 @@ function takeLock(ctx: CreateCtx): () => void {
         admin.output.err(
             `[WARNING] 前回の sft project create の、古いロックを引き継ぎます（実行中のプロセスは、ありません）: ${ctx.adminDir}/${dir}`,
         );
+        // 古いロックの引き継ぎは、引き継ぎの印を作れた 1 つだけが行う
+        const guard = `${ctx.adminDir}/${dir}/takeover`;
+        if (!create(guard, `${deps.pid}\n`))
+            throw new CreateStop(
+                1,
+                `古いロックを、別の実行が引き継いでいます。実行中の sft project create がないのに続くときは、${guard} を消してください。`,
+            );
+        try {
+            if (admin.files.exists(pidFile)) {
+                if (admin.files.readText(pidFile) !== stale) throw started();
+                admin.files.removeFile(pidFile);
+            }
+            claim();
+        } finally {
+            admin.files.removeFile(`${dir}/takeover`);
+        }
     }
-    admin.files.makeDir(dir);
-    admin.files.writeText(pidFile, `${deps.pid}\n`);
     return () => {
         try {
+            // 自分のロックだけを外す（pid のファイルがないのは、別の実行が取っている途中）
+            if (!admin.files.exists(pidFile) || admin.files.readText(pidFile).trim() !== String(deps.pid)) return;
             deps.removeDir(`${ctx.adminDir}/${dir}`);
         } catch {
             // 外せなくても、次回は PID がいないので引き継げる
@@ -342,7 +374,8 @@ async function ensureAdminBranch(box: Toolbox, dir: string): Promise<boolean> {
 }
 
 const pushAdminBranch = async (box: Toolbox, dir: string) =>
-    (await exec(box, "git", ["-C", dir, "push", "--no-verify", "-u", "origin", "admin"]))?.code === 0;
+    (await exec(box, "git", ["-C", dir, "push", "--no-verify", "-u", "origin", "refs/heads/admin:refs/heads/admin"]))
+        ?.code === 0;
 
 /** 前回、完了の直前で止まったときの後片付け（admin ブランチ・push・完了の印・状態ファイルの削除） */
 async function finishUnfinished(ctx: CreateCtx, dir: string): Promise<void> {
@@ -389,12 +422,6 @@ async function completed(ctx: CreateCtx): Promise<Completed | null> {
     if (!(await cloneSetupCompleted(box, dir, ctx.owner, repoName))) return null;
     return { repo: `${ctx.owner}/${repoName}`, dir, at: "" };
 }
-
-/** 環境変数を足した道具の箱（動作の確認に SF_VERIFY_CONFIRMED=1 を渡す） */
-const withEnv = (box: Toolbox, extra: Record<string, string>): Toolbox => ({
-    ...box,
-    env: (n) => extra[n] ?? box.env(n),
-});
 
 /** 最初のメタデータの同期（wf-metasync を起動して待ち、クローンに pull）。成功 = true */
 async function initialMetadataSync(box: Toolbox, repo: string, dir: string): Promise<boolean> {
@@ -467,6 +494,16 @@ async function create(args: readonly string[], root: Toolbox, deps: ProjectCreat
         ]);
     } else err("[HEADER] 新規 Salesforce プロジェクトの初期セットアップを開始します (sft project create)");
     adminWarning(root, ["新規 Salesforce リポジトリを GitHub に作成し", "初期セットアップを行います。"]);
+    // 前回の状態があれば、書き込む先（クローンの場所）を、確認の前に見せる
+    const saved = readKv(root, `${deps.cwd}/admin/${envFileName(project)}`).REPO_DIR ?? "";
+    if (saved !== "") {
+        const slashed = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+        err(`[INFO] 前回の状態のクローンの場所: ${saved}`);
+        if (slashed(saved) !== slashed(`${deps.cwd}/admin/force-${project}`))
+            err(
+                `[WARNING] ふつうの場所（${deps.cwd}/admin/force-${project}）と違います。書き込み先を確かめてください。`,
+            );
+    }
     if (fullStart) {
         out(root, [
             "",
@@ -651,10 +688,30 @@ async function afterLock(
     if (resumed) list.push(1);
     for (let n = start; n <= end; n++) list.push(n);
     let lastStep = 0;
+    let shownDir = "";
     for (const n of list) {
         if (a.only === null && PHASE_STEP[n] !== lastStep) {
             lastStep = PHASE_STEP[n] as number;
             stepHeader(admin, lastStep);
+        }
+        // 状態ファイルが指すリポジトリと、今回の指定が違えば、書き込む Phase を動かさない（--resume / --only）
+        if (n >= 3 && !stateMatchesRepo(admin, ctx.envFile, ctx.owner, repoName))
+            throw new CreateStop(
+                1,
+                `状態ファイル（${ctx.envFile}）が、${ctx.owner}/${repoName} のものではないか、ありません。指定を確かめるか、--resume / --only を付けずに実行してください。`,
+            );
+        // 状態ファイルのクローンの場所が、別のリポジトリのクローンなら、書き込む Phase を動かさない
+        if (n >= 4) {
+            const dir = readKv(admin, ctx.envFile).REPO_DIR ?? "";
+            if (dir !== "" && dir !== shownDir) {
+                shownDir = dir;
+                err(`[INFO] 書き込むクローン: ${dir}（${ctx.owner}/${repoName}）`);
+            }
+            if (
+                dir !== "" &&
+                !(admin.files.exists(`${dir}/.git`) && (await cloneMatchesRepo(admin, dir, ctx.owner, repoName)))
+            )
+                throw new CreateStop(1, `クローン先（${dir}）は、${ctx.owner}/${repoName} のクローンではありません。`);
         }
         try {
             await (PHASES[n] as (c: CreateCtx) => Promise<void>)(ctx);
@@ -738,11 +795,9 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
             err("  Enter を押すと、確認します。あとで確認する場合は、s を入力してください。");
         }
         if (run) {
-            const repoBox = withEnv(scopeBox(admin, dir || "."), { SF_VERIFY_CONFIRMED: "1" });
-            verify =
-                (await runProjectVerify([], repoBox, { folderName: `force-${ctx.project}` }, ctx.ask)) === 0
-                    ? "done"
-                    : "failed";
+            const repoBox = scopeBox(admin, dir || ".");
+            const folder = { folderName: `force-${ctx.project}`, confirmed: true };
+            verify = (await runProjectVerify([], repoBox, folder, ctx.ask)) === 0 ? "done" : "failed";
         } else verify = "skipped";
     }
     // d. admin ブランチ（動作の確認のあと）
@@ -765,7 +820,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         } else if (!(await pushAdminBranch(admin, dir))) {
             err(`[WARNING] admin ブランチを GitHub に push できませんでした: ${dir}`);
             branchLine =
-                "     ・admin ブランチは、このコンピューターだけにあります（GitHub に push できませんでした）。管理者用フォルダで、git push -u origin admin を実行してください";
+                "     ・admin ブランチは、このコンピューターだけにあります（GitHub に push できませんでした）。管理者用フォルダで、git push -u origin refs/heads/admin:refs/heads/admin を実行してください";
         }
     } else if (end !== 10) {
         branchLine = "     ・ブランチは、そのままです（途中までの実行のため）";

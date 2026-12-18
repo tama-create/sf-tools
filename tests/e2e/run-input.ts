@@ -5,7 +5,7 @@
 //   Phase 1 続行 Y → Phase 2 確認 Y（sf-tools の版は聞かない）→ Phase 5 ブランチの番号
 //   → Phase 6 PAT（先頭の改行は、直前の入力の残りを秘密の入力が空行として無視する。Token は、GitHub に問い合わせて検証される。値は、画面に出ない）
 //   → 空行（Phase 7 の Enter）→ Slack Token → チャンネル ID → 空行（招待の Enter）
-//   → Phase 10 ログイン先 1（login.salesforce.com。アプリの種類は聞かない: 既定は外部クライアントアプリ。ログイン先は、段階の数だけ聞かれる）
+//   → Phase 10（段階ごと） ログイン先 1・反映の確認 Y（login.salesforce.com。アプリの種類は聞かない: 既定は外部クライアントアプリ。ログイン先は、段階の数だけ聞かれる）
 //   Phase 5 の番号は、層数と逆（3 層 = 1、2 層 = 2、1 層 = 3）。
 
 /** 入力に使う鍵一式の値（Token など。値は、入力の中にだけ入り、ほかには出さない） */
@@ -20,7 +20,7 @@ export function makeInput(layout: number, secrets: InputSecrets): string[] | nul
     const lines: string[] = [];
     lines.push("Y", "Y");
     lines.push(choice, secrets.pat, "", secrets.slack, secrets.channel, "");
-    for (let i = 0; i < layout; i++) lines.push("1");
+    for (let i = 0; i < layout; i++) lines.push("1", "Y");
     return lines;
 }
 
@@ -49,10 +49,10 @@ export function makeIdentityInput(owner: string, project: string, candidates: re
 export const toStdin = (lines: readonly string[]): string => lines.map((l) => `${l}\n`).join("");
 
 /**
- * 中断→再開（--interrupt）の、再開の入力: [オーナーの選択・XXXX・確認] → 管理者向けの警告の確認 Y → 「続きをやる」1 → Phase 10 のログイン先（段階の数だけ 1）
+ * 中断→再開（--interrupt）の、再開の入力: [オーナーの選択・XXXX・確認] → 管理者向けの警告の確認 Y → 「続きをやる」1 → Phase 10 のログイン先 1・反映の確認 Y（段階の数だけ）
  */
 export function makeResumeInput(identity: readonly string[], layout: number): string[] {
     const lines = [...identity, "Y", "1"];
-    for (let i = 0; i < layout; i++) lines.push("1");
+    for (let i = 0; i < layout; i++) lines.push("1", "Y");
     return lines;
 }

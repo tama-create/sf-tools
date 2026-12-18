@@ -175,6 +175,30 @@ const envInt = (box: Toolbox, name: string, def: number, min: number) => {
     return /^[0-9]+$/.test(v) && Number(v) >= min ? Number(v) : def;
 };
 
+/** 組織に、同じ名前の外部クライアントアプリがあるか。確かめられなければ null */
+async function ecaExists(box: Toolbox, app: string, org: string): Promise<boolean | null> {
+    const r = await box
+        .run("sf", [
+            "org",
+            "list",
+            "metadata",
+            "--metadata-type",
+            "ExternalClientApplication",
+            "--target-org",
+            org,
+            "--json",
+        ])
+        .catch(() => null);
+    if (r === null || r.code !== 0) return null;
+    try {
+        const result = (JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))) as { result?: unknown }).result;
+        const list = result === undefined || result === null ? [] : Array.isArray(result) ? result : [result];
+        return list.some((x) => (x as { fullName?: unknown }).fullName === app);
+    } catch {
+        return null;
+    }
+}
+
 /** アプリを作り、JWT の認証情報を登録する。戻り値: 読めた組織の情報（読めなければ null）。止めるときは EcaStop */
 export async function registerJwtSecretEca(
     box: Toolbox,
@@ -279,7 +303,19 @@ export async function registerJwtSecretEca(
             box.files.makeDir(dir);
             box.files.writeText(`${work}/${f.path}`, f.text);
         }
-        err(`[INFO]   外部クライアントアプリ（${app}）を作成します（メタデータの deploy）...`);
+        // 反映の前に、どの組織に何をするかを示して確認する（同じ名前のアプリがあれば、上書きになる）
+        const exists = await ecaExists(box, app, tmpAlias);
+        const action =
+            exists === false
+                ? "作成します"
+                : exists
+                  ? "上書きします"
+                  : "作成します（すでにあるかを確かめられません。あれば上書きします）";
+        err(`[WARNING]   次の組織に、外部クライアントアプリ（${app}）を${action}。`);
+        err(`[WARNING]     組織: ${info?.name || "（名前不明）"}${info ? `（組織 ID ${info.id}）` : ""}`);
+        err(`[WARNING]     接続ユーザー: ${username} / 段階: ${o.tier} / 対象のリポジトリ: ${o.repo}`);
+        if ((await ask("", "  ▶ このまま反映してよろしいですか？")) !== "yes") throw new EcaStop(1, "中断しました。");
+        err("[INFO]   メタデータを deploy しています...");
         const dep = await box
             .run("sf", ["project", "deploy", "start", "--source-dir", "force-app", "--target-org", tmpAlias], {
                 cwd: work,

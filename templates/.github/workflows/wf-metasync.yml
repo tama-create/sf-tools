@@ -10,7 +10,7 @@
 # 【起動の条件】
 #   - schedule: cron "0 0 * * 1-5"（UTC の月〜金 0:00 = 日本時間の月〜金 9:00。毎日 1 回。--full 付き）と、
 #     cron "0 3-10/3 * * 1-5"（日本時間の月〜金 12:00・15:00・18:00）。既定のブランチ（main）にあるこのファイルで動く
-#   - workflow_dispatch（手動の実行。入力なし。--full 付き）。どのブランチで実行しても、main を取得して同期する
+#   - workflow_dispatch（手動の実行。入力なし。--full 付き）。main 以外を指定して実行すると、最初の手順で失敗する
 #   - 起動しない場合: PR・push などのイベント
 #
 # 【ジョブ】
@@ -47,12 +47,20 @@ jobs:
   sync:
     name: メタデータ同期
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     concurrency:
       group: metasync
       cancel-in-progress: false
     permissions:
       contents: write
     steps:
+      # 手動の実行は main だけ（ほかのブランチの古いワークフローで、Secrets を使って動かさないため）
+      - name: main で実行しているかを確かめる
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::wf-metasync は main ブランチで実行してください（今: ${GITHUB_REF}）"
+          exit 1
+
       # main を、完全な履歴付きで取得する（PAT_TOKEN を使う。以降の git push も、この PAT で行われる）
       - name: ソースコードを取得
         uses: actions/checkout@v7

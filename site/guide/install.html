@@ -157,6 +157,7 @@ $LASTEXITCODE</code></pre>
 <h3 id="path">コマンドを入れる</h3>
 <p>パソコンごとに、最初の 1 回だけです。今は正式な版の前のため、試しの版 <code>next</code> を指定します。</p>
 <pre><code>npm install -g @tama-create/sf-tools@next</code></pre>
+<p>LWC の lint・テストと整形（Prettier）の道具も、一緒に入ります（<code>~/.sft/tools/</code>。3〜7 分かかります）。<code>sft job</code> で作る作業フォルダは、これにつなぐので、ジョブのたびに入れ直す待ち時間はありません。</p>
 <p>どこからでも <code>sft</code> と打てるようになります。確かめます。</p>
 <pre><code>sft --version</code></pre>
 <div class="box warn">
@@ -176,7 +177,7 @@ $LASTEXITCODE</code></pre>
   </tbody>
 </table>
 <p>新しい版（sf-tools・Salesforce CLI）があると、<code>sft</code> の起動のときに 1 行で知らせます（問い合わせは 24 時間に 1 回まで。環境変数 <code>SFT_NO_UPDATE_CHECK=1</code> で省けます）。</p>
-<p><code>sft</code> を起動するたびに、手元の準備（<code>sft doctor</code>）が、次を確かめます。</p>
+<p><code>sft</code> を起動するたびに、手元の準備（<code>sft doctor</code>）が、次を確かめます。<code>sf</code>・Java の確認と部品の準備は、ランチャーの裏で続くので、メニューは待たずに出ます（終わる前に項目を選ぶと、終わるまで待ちます）。</p>
 <ul>
   <li>プロジェクトの設定ファイル（<code>sf-tools/config/</code> の <code>metadata.txt</code>・<code>branches.txt</code>）があるか。</li>
   <li><code>sf</code> と Java の状態（問題があれば警告）。</li>

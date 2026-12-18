@@ -27,6 +27,7 @@
 import type { Ask } from "../shared/ai-answers.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { linkedKeyPath } from "./create-state.ts";
 import { type EcaDeps, EcaStop, registerJwtSecretEca } from "./eca.ts";
 import { tierSwitchWfProblems } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
@@ -110,6 +111,8 @@ async function ownerCheck(c: Ctx): Promise<void> {
 
 async function clean(box: Toolbox): Promise<void> {
     const r = await run(box, "git", ["status", "--porcelain"]);
+    if (!r.ok)
+        throw new Stop(1, "git status に失敗しました。未コミットの変更がないことを確かめられないため、中止します。");
     if (r.out.trim() !== "")
         throw new Stop(1, "未コミットの変更があります。コミットまたは退避してから、実行してください。");
 }
@@ -169,12 +172,12 @@ async function branchesPr(c: Ctx, kind: "add" | "remove", text: string, title: s
             : `[SUCCESS] branches.txt から ${c.t.tier} の行を消しました。`,
     );
     await must(box, "git", ["add", BRANCHES_REL], "git add に失敗しました。");
-    await must(box, "git", ["commit", "--no-verify", "-m", title], "git commit に失敗しました。");
+    await must(box, "git", ["commit", "--no-verify", "-m", title, "--", BRANCHES_REL], "git commit に失敗しました。");
     // --no-verify: 作業用ブランチへの、管理者による自動の操作のため、pre-push フック（検証の実行）を省く
     await must(
         box,
         "git",
-        ["push", "--no-verify", "-u", "origin", prBranch],
+        ["push", "--no-verify", "-u", "origin", `refs/heads/${prBranch}:refs/heads/${prBranch}`],
         `git push に失敗しました（作業用ブランチ: ${prBranch}${kind === "add" ? "。Salesforce への接続は、完了しています" : ""}）。`,
     );
     const url = await must(
@@ -258,6 +261,8 @@ async function addTier(args: readonly string[], box: Toolbox, deps: TierDeps, as
     }
     if (!skip) {
         const jwtDir = `${deps.home}/.sf-jwt/${c.repoName}`;
+        const linked = linkedKeyPath(box, deps.home, c.repoName);
+        if (linked !== null) throw new Stop(1, `鍵の置き場所がリンクです。実体のフォルダにしてください: ${linked}`);
         if (!box.files.exists(`${jwtDir}/server.key`))
             throw new Stop(
                 1,
@@ -294,7 +299,7 @@ async function addTier(args: readonly string[], box: Toolbox, deps: TierDeps, as
         await must(
             box,
             "git",
-            ["push", "--no-verify", "-u", "origin", t.tier],
+            ["push", "--no-verify", "-u", "origin", `refs/heads/${t.tier}:refs/heads/${t.tier}`],
             `${t.tier} ブランチのプッシュに失敗しました。`,
         );
         await must(box, "git", ["checkout", "main"], "main ブランチへの切り替えに失敗しました。");

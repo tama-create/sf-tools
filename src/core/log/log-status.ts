@@ -123,6 +123,17 @@ export function otherRuntime(
     return { rt, src: "collector" };
 }
 
+/**
+ * 同じ環境（node）の取得役が生きているか: PID が生きていて、合図（HEARTBEAT）が 30 分以内・起動（STARTED）から 12 時間以内。
+ * 合図が長く途絶えた記録は、PID を別のプロセスが使っているとみなす（読めない時刻は、生きている側に倒す）
+ */
+export function nodeCollectorAlive(collector: string, nowSec: number, pidAlive: (pid: number) => boolean): boolean {
+    const pid = kvGet(collector, "PID");
+    if (kvGet(collector, "RUNTIME") !== RUNTIME_SELF || !/^[0-9]+$/.test(pid) || !pidAlive(Number(pid))) return false;
+    const within = (at: string, sec: number) => !/^[0-9]+$/.test(at) || nowSec - Number(at) <= sec;
+    return within(kvGet(collector, "HEARTBEAT"), MIX_STALE) && within(kvGet(collector, "STARTED"), MAX_RUN);
+}
+
 /** 表示用の環境の名前 */
 export const runtimeLabel = (rt: string) => (rt === "" ? "不明（古い形の記録）" : rt);
 
@@ -148,9 +159,17 @@ export function collectorLine(
     if (collector !== "" && !(/^[0-9]+$/.test(pid) && /^[0-9]+$/.test(kvGet(collector, "STARTED"))))
         return "  取得役: 状態不明（logs/apex/.collector の形が正しくありません）";
     // 別の環境の PID は、この環境では確かめない（たまたま同じ番号の、関係のないプロセスがある）。環境の記録のない古い形は確かめる
-    if (collector !== "" && (cRt === RUNTIME_SELF || cRt === "") && pidAlive(Number(pid)))
+    // 環境の記録のない古い形も、起動から 12 時間・合図から 30 分を過ぎたら、動作中と言わない
+    const running = nodeCollectorAlive(
+        cRt === "" ? `${collector}\nRUNTIME=${RUNTIME_SELF}` : collector,
+        nowSec,
+        pidAlive,
+    );
+    if (collector !== "" && running)
         return `  取得役: 動作中（PID ${pid}・組織 ${kvGet(collector, "ORG")}・間隔 ${interval} 秒）`;
-    if (claim !== "" && kvGet(claim, "RUNTIME") === RUNTIME_SELF)
+    const claimAt = kvGet(claim, "AT");
+    const claimOld = /^[0-9]+$/.test(claimAt) && nowSec - Number(claimAt) > MIX_STALE;
+    if (claim !== "" && kvGet(claim, "RUNTIME") === RUNTIME_SELF && !claimOld)
         return `  取得役: 取得役の起動待ち（この環境・名乗りは ${ago(kvGet(claim, "AT"))}）`;
     return "  取得役: 動いていません";
 }

@@ -68,6 +68,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
                 add("wf-validate.yml", branch, base);
                 return result({ stdout: `https://github.com/acme/force-x/pull/${n}\n` });
             }
+            if (a[0] === "pr" && a[1] === "view") return result({ stdout: `${"a".repeat(40)}\n` });
             if (a[0] === "pr" && a[1] === "merge") {
                 if (w.mergeFails) return result({ code: 1 });
                 const p = prs.get(a[2] as string);
@@ -221,8 +222,8 @@ test("止める: 環境の NG・マージの失敗（残った段階の案内）
     assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
     s = setup({ branches: ["main"], vars: VARS, files: new Set() }, ["need"]);
     assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 20);
-    s = setup({ branches: ["main"], vars: VARS, files: new Set() }, [], { SF_VERIFY_CONFIRMED: "1" });
-    assert.equal(await runProjectVerify(["--no-metasync"], s.box, s.deps, s.ask), 0);
+    s = setup({ branches: ["main"], vars: VARS, files: new Set() }, []);
+    assert.equal(await runProjectVerify(["--no-metasync"], s.box, { ...s.deps, confirmed: true }, s.ask), 0);
 
     s = setup({ branches: ["main"], vars: VARS, files: new Set(), user: "someone" });
     assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);

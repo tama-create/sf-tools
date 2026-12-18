@@ -43,8 +43,8 @@ export async function runSequenceBranch(box: Toolbox): Promise<number> {
     const shown = await box.run("git", ["show", "FETCH_HEAD:sf-tools/config/branches.txt"]).catch(() => null);
     const envBranches = (shown?.code === 0 ? shown.stdout : "")
         .split("\n")
-        .map((l) => l.replace(/\r/g, ""))
-        .filter((l) => !/^\s*#/.test(l) && !/^\s*$/.test(l));
+        .map((l) => l.trim()) // BOM・前後の空白があっても、環境ブランチと分かるように
+        .filter((l) => l !== "" && !l.startsWith("#"));
     if (envBranches.includes(head)) {
         setOutput(box, "skip", "false");
         box.output.out(`環境ブランチ（${head}）からの PR のため、デプロイ対象がなくても、順序チェックを実行します。`);

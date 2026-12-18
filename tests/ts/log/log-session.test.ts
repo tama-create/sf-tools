@@ -142,6 +142,9 @@ test("自動の規則: sf-tools の TraceFlag は引き継ぐ。それ以外は�
 
     s = setup({ flags: [flag("7tf000000000003", "SFDC_DevConsole")] }, ["y"]);
     session = await beginLog(s.box, s.deps, "dev");
+    // 裏の準備が判断するまで待つ（先に閉じると、何もせずに終わる）
+    for (let i = 0; i < 2000 && !(s.files.get("sf-tools/logs/sf-log.log") ?? "").includes("取りません"); i++)
+        await new Promise((r) => setImmediate(r));
     await session?.leave();
     assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /取りません（sf-tools 以外のログ設定があるため/);
     assert.equal(
@@ -234,4 +237,182 @@ test("掃除: 別の取得役の有効な TraceFlag は、消さない（引き�
     const active = s.calls.filter((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009"));
     assert.equal(active.length, 0); // 動いているあいだに、自分の有効な TraceFlag を消さない
     await session?.leave();
+});
+
+test("sf の更新を待つあいだに sft log stop（持ち主の一覧が後始末中）になったら、TraceFlag を作らない", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    let upgrading = true;
+    s.deps.upgradeRunning = () => upgrading;
+    s.deps.wait = async () => {
+        s.files.set("logs/apex/.owners", "CLOSING=1:1:node\n");
+        upgrading = false;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    for (let i = 0; i < 200; i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(
+        s.calls.some((c) => c.args.includes("TraceFlag") && c.args[1] === "create"),
+        false,
+    );
+});
+
+test("TraceFlag を作っているあいだに sft log stop されたら、作ったものを消す", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", "CLOSING=1:1:node\n");
+        return r;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    const deleted = () => s.calls.some((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009"));
+    for (let i = 0; i < 2000 && !deleted(); i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(deleted(), true);
+});
+
+test("終了の後始末の印は、起動の時刻ではなく、今の時刻で作る", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    const run = s.box.run;
+    let closing = "";
+    s.box.run = async (command, args, options) => {
+        if (args[1] === "delete" && args.includes("TraceFlag")) closing = s.files.get("logs/apex/.owners") ?? "";
+        return run(command, args, options);
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    const created = () => /^STATE=collecting$/m.test(s.files.get("logs/apex/.status") ?? "");
+    for (let i = 0; i < 2000 && !created(); i++) await new Promise((r) => setImmediate(r));
+    s.box.clock.now = () => new Date(NOW + 3600_000);
+    await session?.leave();
+    assert.match(closing, new RegExp(`^CLOSING=42:${SEC + 3600}:node$`, "m"));
+});
+
+test("終了の後始末のあいだに新しい TraceFlag が記録されたら、その記録を消さない", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        if (args[1] === "delete" && args.includes("TraceFlag"))
+            s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+        return run(command, args, options);
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    const created = () => /^STATE=collecting$/m.test(s.files.get("logs/apex/.status") ?? "");
+    for (let i = 0; i < 2000 && !created(); i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.match(s.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000002$/m);
+    assert.doesNotMatch(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+});
+
+test("取得役が立たなかったとき: 終了の後始末のあいだに新しい記録ができたら、名乗りと取得役の印を消さない", async () => {
+    const s = setup({ flags: [], dlFails: true }, ["y"]);
+    s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        if (args[1] === "delete" && args.includes("TraceFlag")) {
+            s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+            s.files.set("logs/apex/.collector", "PID=7\nRUNTIME=node\n");
+        }
+        return run(command, args, options);
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    for (let i = 0; i < 200; i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(s.files.has("logs/apex/.claim"), true);
+    assert.equal(s.files.has("logs/apex/.collector"), true);
+});
+
+test("裏の準備の取り消し: ほかの持ち主がいれば、TraceFlag を消さない", async () => {
+    const s = setup({ flags: [] }, ["y"], { alive: [999] });
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", `999:${SEC}:node\n`);
+        return r;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    for (let i = 0; i < 2000; i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(
+        s.calls.some((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009")),
+        false,
+    );
+});
+
+test("自動で取らない答えでも、手動の start が取得中（記録がある）なら、表示を上書きしない", async () => {
+    const s = setup({ flags: [] }, ["n"]);
+    s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    s.files.set("logs/apex/.status", "STATE=collecting\n");
+    assert.equal(await beginLog(s.box, s.deps, "dev"), null);
+    assert.match(s.files.get("logs/apex/.status") ?? "", /^STATE=collecting$/m);
+});
+
+/** 裏が落ち着くまで進める */
+const settleAll = async () => {
+    for (let i = 0; i < 2000; i++) await new Promise((r) => setImmediate(r));
+};
+const written = (files: Map<string, string>) => [...files.values()].join("\n");
+
+test("裏の準備の取り消し: 消すあいだに別の記録ができたら残す。最後のロックが取れなければ知らせる", async () => {
+    for (const lockFails of [false, true]) {
+        const s = setup({ flags: [] }, ["y"]);
+        let deleted = false;
+        if (lockFails) s.deps.lock = { take: async () => !deleted, drop: () => {} };
+        const run = s.box.run;
+        s.box.run = async (command, args, options) => {
+            const r = await run(command, args, options);
+            if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", "");
+            if (args[1] === "delete" && args.includes("TraceFlag")) {
+                deleted = true;
+                s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+            }
+            return r;
+        };
+        const session = await beginLog(s.box, s.deps, "dev");
+        await settleAll();
+        await session?.leave();
+        assert.equal(deleted, true);
+        assert.match(s.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000002$/m);
+        if (lockFails) assert.match(written(s.files), /後始末の印を残しました/);
+    }
+});
+
+test("終了の後始末: 取得役の印を消すロックが取れなければ知らせる", async () => {
+    const s = setup({ flags: [], dlFails: true }, ["y"]);
+    s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    let deleted = false;
+    s.deps.lock = { take: async () => !deleted, drop: () => {} };
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        if (args[1] === "delete" && args.includes("TraceFlag")) deleted = true;
+        return run(command, args, options);
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    await settleAll();
+    await session?.leave();
+    assert.match(written(s.files), /取得役の印を残しました/);
+});
+
+test("裏の準備の取り消し: 記録を消したあとに別の start が記録したら、表示を stopped にしない", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    let deleted = false;
+    s.deps.lock = {
+        take: async () => {
+            if (deleted && /^TRACE_FLAG_ID=$/m.test(s.files.get("logs/apex/.state") ?? ""))
+                s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+            return true;
+        },
+        drop: () => {},
+    };
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", "");
+        if (args[1] === "delete" && args.includes("TraceFlag")) deleted = true;
+        return r;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    await settleAll();
+    await session?.leave();
+    assert.equal(deleted, true);
+    assert.doesNotMatch(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
 });

@@ -164,3 +164,15 @@ test("Java: 成功を記録し、同じ java・PATH なら 24 時間は確かめ
     await runDoctor([], old.t.box, { ...old.deps, javaCheckStamp: STAMP });
     assert.equal(old.t.files.has(STAMP), false);
 });
+
+test("共有の道具をつなげたら npm install しない。つなげなければ、今までどおり npm install", async () => {
+    for (const [linked, npmRuns] of [
+        [true, 0],
+        [false, 1],
+    ] as const) {
+        const s = setup({ branch: "feature/x" });
+        s.t.files.set("package.json", "{}");
+        assert.equal(await runDoctor([], s.t.box, { ...s.deps, linkTools: async () => linked }), 0);
+        assert.equal(s.t.calls.filter((c) => c.command === "npm").length, npmRuns, String(linked));
+    }
+});

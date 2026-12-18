@@ -45,6 +45,7 @@
 </ol>
 <ul>
   <li>オーナーである必要はありません。リポジトリを読み書きする権限は、GitHub が確かめます。</li>
+  <li>ブランチを新しく作ったときは、始めた日時とコミットを、クローンの git の設定に残します（<a href="#sf-pull"><code>sft pull</code></a> が、対象の期間に使います）。</li>
   <li>途中で止まっても、作ったブランチ・フォルダは消しません。</li>
   <li><strong>AI が動かすとき</strong>（<code>SF_TOOLS_AI=1</code>）は、クローンまでで終わります。質問の名前は <code>job.existing</code>・<code>job.create</code> で、答えがなければ終了コード 20 で止まります。</li>
 </ul>
@@ -64,21 +65,23 @@
   <li>新しい版（sf-tools・Salesforce CLI）があれば、1 行で知らせます（自動では更新しません。<code>SFT_NO_UPDATE_CHECK=1</code> で省略）。</li>
   <li>組織に接続済みならログインを省きます。未接続・認証が切れているときは、エイリアスとログイン先を聞いて、ブラウザでログインします（環境変数 <code>SF_INIT_LOGIN_URL_START</code> でログイン先を指定できます）。</li>
   <li>接続の設定を書き、VS Code を開きます。AI 向けの案内の行がプロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> になければ警告します（書き換えません）。</li>
-  <li><code>sft doctor</code>（手元の準備）を動かします。</li>
+  <li><code>sft doctor</code>（手元の準備）を動かします。時間のかかる分（<code>sf</code>・Java の確認と部品の準備）は、ランチャーの裏で動きます。</li>
   <li>デバッグログを取るなら、裏で取り始めます（<a href="#sf-log"><code>sft log</code></a>）。</li>
   <li>ランチャーを開きます。閉じるときに、デバッグログの後始末をします。</li>
 </ol>
 
 <h2 id="launcher">ランチャー</h2>
 <p><strong>毎日の操作は、これで足ります。</strong>使い方は、<a href="../guide/daily.html#launcher">日々の開発の流れ</a>にあります。</p>
-<pre><code>  [1] Check        ターゲットファイルの構文チェック
-  [2] Dryrun       現在接続中の組織へリリース検証
-  [3] Deploy       現在接続中の組織へリリース
+<pre><code>  [1] Pull         組織で作った部品を取り込む
   ──────────
-  [4] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  [2] Check        ターゲットファイルの構文チェック
+  [3] Dryrun       現在接続中の組織へリリース検証
+  [4] Deploy       現在接続中の組織へリリース
   ──────────
-  [5] SwitchOrg    接続組織を切り替える
-  [6] Start        開発環境を起動</code></pre>
+  [5] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  ──────────
+  [6] SwitchOrg    接続組織を切り替える
+  [7] Start        開発環境を起動</code></pre>
 <ul>
   <li>番号を 1 文字押すと実行し、終わるとメニューに戻ります。<code>q</code> で終了、何も打たずに Enter で描き直し（段階の状況も確かめ直します）。メニューの中の Ctrl+C は無視します。</li>
   <li>VS Code のターミナルでは、Start は出ません（SwitchOrg は出ます）。</li>
@@ -107,7 +110,7 @@
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>
   <tbody>
     <tr><td><code>--validate</code> / <code>--dry-run</code></td><td>検証だけ（既定）</td></tr>
-    <tr><td><code>-r</code> / <code>--release</code></td><td>実際にリリースする（手元では確認が出ます）</td></tr>
+    <tr><td><code>-r</code> / <code>--release</code></td><td>実際にリリースする（手元では、ブランチと削除するものを表示して確認します。<code>branch_name.txt</code> のブランチが今のブランチと違うと止まります。<code>-r</code> を付けない検証でも同じです）</td></tr>
     <tr><td><code>-n</code> / <code>--no-open</code></td><td>デプロイ状況の画面を開かない</td></tr>
     <tr><td><code>-f</code> / <code>--force</code></td><td>組織側の変更との衝突を無視して上書きする</td></tr>
     <tr><td><code>-t</code> / <code>--target ALIAS</code></td><td>接続先（省くと、環境変数 <code>SF_TARGET_ORG</code>、接続中の組織の順）</td></tr>
@@ -139,10 +142,33 @@
   <li>保護ブランチの上・ブランチの上にいないときは、何もせず止まります。</li>
   <li><code>origin/main</code> を取り込みます（ぶつかったら取り消して止まります）。</li>
   <li>カレントフォルダの下の変更を対象にし、ターゲットファイルを確かめます。</li>
-  <li>コミットメッセージを VS Code で入力します（<code>-m</code> でファイルから。空なら何もしません）。コミットして、push します。送れていないコミットだけがあるときは、push だけ行います。</li>
+  <li>コミットメッセージを VS Code で入力します（<code>-m</code> でファイルから。空なら何もしません）。コミットして、push します（上流が <code>origin</code> の同じ名前のブランチでなければ、同じ名前のブランチへ送り、上流を設定し直します）。送れていないコミットだけがあるときは、push だけ行います。</li>
   <li>次の段階へ PR を出すかを聞きます（<code>sft pr --auto</code>）。<code>Y</code> で <code>gh</code> が PR を作ります（題名はブランチ名・本文はコミットの一覧。<code>sf-tools/config/reviewers.txt</code> があればレビュアーを指定）。</li>
 </ol>
 <p>AI が動かすときは <code>-m</code> が必要です（ないと、終了コード 20）。</p>
+
+<h2 id="sf-pull"><code>sft pull</code></h2>
+<pre><code>sft pull [--since 日時] [--type 種類] [--dry-run] [--org エイリアス]</code></pre>
+<p>接続中の組織で<strong>自分が作った・直した部品</strong>を、ジョブのブランチに取り込み、<code>deploy-target.txt</code> の <code>[files]</code> に足します。組織は読み取りだけです。コミット・push はしません。</p>
+<ol>
+  <li>段階のブランチ（<code>main</code>・<code>staging</code>・<code>develop</code>）では止まります。最初に <code>git fetch origin</code> をします。</li>
+  <li>対象の期間は、<code>sft job</code> でジョブを始めた日時からです。記録がないブランチ（別の PC で作った・前からある）では、日付は聞かず、直近 3 日分で探します（それより前は <code>--since 2026-12-01</code> のように指定します。AI 操作は、<code>--since</code> が必須です）。</li>
+  <li><code>sf-tools/config/metadata.txt</code> の種類（と、項目・入力規則などの子の種類）を一覧し、接続中のユーザーが保存した部品を候補にします。調べない種類は、<code>sf-tools/config/pull-exclude.txt</code>（任意。1 行に 1 種類）に書きます。</li>
+  <li>取得して、<code>origin/main</code> や開始時と同じ内容のものは外します。開始後に手元で変えたファイルは、上書きせず「衝突」にします。</li>
+  <li>秘密の疑いがある内容は、取り込みません（<code>sf-tools/config/metasync-secret-allow.txt</code> の許可は、ここでも効きます）。</li>
+  <li>追記したあと、<code>sft check</code> と同じ確認をします。</li>
+</ol>
+<ul>
+  <li>表示だけ（取り込まない）: プロファイル・権限セットグループ・まとめの種類（カスタム表示ラベル・共有ルール・ワークフロー・各ルール）・設定・翻訳・<code>FlowDefinition</code>・すでにある権限セット（差分を表示します）・すでにあるオブジェクトの本体。</li>
+  <li>取り込む部品は、端末では、Enter で全部を取り込みます。一部だけ取り込むときは、番号を打ちます（<code>1,3</code> のように、カンマか空白で区切ります。その番号だけ取り込みます）。VS Code のサイドバーから動かすと、チェックボックスの画面になります（右上のボタンで、すべて選択・すべて外す。Enter で取り込みます）。</li>
+  <li>カスタムメタデータのレコードと、日時が動かなかった権限セットは、<code>--type CustomMetadata</code>・<code>--type PermissionSet</code> で選びます（期間より前のものは、未選択で並びます）。</li>
+  <li>下書きのフローは、下書きのまま取り込みます（警告を出します）。</li>
+  <li>削除と名前の変更は、分かりません。<code>remove-target.txt</code> に手で書きます。</li>
+  <li>LWC などのフォルダの中の、<code>.forceignore</code> に当たるファイルと <code>__tests__</code> は、上書きも削除もしません。</li>
+  <li>他の人が後から保存した部品（自分が作ったもの・ターゲットファイルやジョブのコミットにあるもの）は、警告します。</li>
+  <li><code>sfdx-project.json</code> のパッケージのフォルダが 2 つ以上あるプロジェクトは、対象外です。</li>
+  <li>終了コードは 6 = 衝突があった。AI の質問の名前は <code>pull.select</code>（<code>y</code> = 選択中の全部）です。</li>
+</ul>
 
 <h2 id="sf-pr"><code>sft pr</code></h2>
 <pre><code>sft pr [-v]

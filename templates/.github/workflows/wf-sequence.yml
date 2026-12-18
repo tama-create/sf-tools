@@ -58,6 +58,7 @@ jobs:
   check-branch:
     name: 対象ファイル確認
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     permissions:
@@ -87,6 +88,7 @@ jobs:
     needs: check-branch
     if: needs.check-branch.outputs.skip != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write   # 順序外・環境ブランチの ⛔ のコメントを、PR の会話欄に投稿するため（PR を読むのにも使う）

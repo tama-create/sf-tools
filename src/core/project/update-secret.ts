@@ -4,16 +4,18 @@
  *   2. メニュー: 1) 秘密鍵 2) コンシューマーキー 3) ユーザー名 4) すべて
  *   3. 2〜4 は、一時的なホームの中で JWT の接続テストをし（ユーザーの sf の認証・エイリアスは変わらない）、組織の種類を確かめてから登録する。
  *      本番組織と、種類を判定できない組織は、main（PROD）にしか、つながない（STG・DEV は、登録の前に止める）
+ *   秘密鍵のファイル自体か、~/.sf-jwt の下のフォルダがリンクなら、登録しない。手で入れるパスは、絶対パス（~/ も可）で .. なし
  *   値は、ログにも画面にも出さない（コンシューマーキーは伏せ字。秘密鍵とコンシューマーキーは、gh の標準入力で渡す）
  *
  * @packageDocumentation
  */
 
 import type { Ask } from "../shared/ai-answers.ts";
-import { contentLines } from "../shared/branches.ts";
+import { tierList } from "../shared/branches.ts";
 import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../shared/org.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { linkedKeyPath } from "./create-state.ts";
 import { chooseLoginUrl } from "./login-url.ts";
 import { base64 } from "./verify-gh.ts";
 
@@ -23,6 +25,8 @@ export { LOGIN_URL, TEST_URL } from "./login-url.ts";
 export type SecretPrompts = {
     /** 空でない 1 行（q で中断は "quit"） */
     text: (prompt: string) => Promise<string | "quit">;
+    /** 秘密の値（* で表示）。q で中断は "quit" */
+    secret: (prompt: string) => Promise<string | "quit">;
     /** 1 行（空も返す。入力の終わり・中断は null） */
     line: (prompt: string) => Promise<string | null>;
     choose: (title: string, items: readonly string[]) => Promise<number | "quit">;
@@ -72,11 +76,13 @@ export function orgGuardProblem(tier: string, label: string, kind: OrgKind): str
     return null;
 }
 
-/** branches.txt の有効な行数から、選べる組織（1 行: PROD・2 行: + STG・3 行以上: + DEV） */
+/** 有効な段階（tierList の決まり。staging のない develop は無効）で、選べる組織。無視した行は警告する */
 function availableOrgs(box: Toolbox): Org[] {
     const f = "sf-tools/config/branches.txt";
-    const n = box.files.exists(f) ? contentLines(box.files.readText(f)).length : 1;
-    return ORGS.slice(0, Math.min(3, Math.max(1, n)));
+    const r = tierList(box.files.exists(f) ? box.files.readText(f) : null);
+    if (!r.ok) throw new Stop(1, r.error);
+    for (const w of r.warnings) box.output.err(`[WARNING] ${w}`);
+    return ORGS.filter((o) => (r.tiers as readonly string[]).includes(o.tier));
 }
 
 function expandHome(path: string, home: string): string {
@@ -85,6 +91,12 @@ function expandHome(path: string, home: string): string {
 
 async function text(deps: UpdateSecretDeps, prompt: string): Promise<string> {
     const v = await deps.prompts.text(prompt);
+    if (v === "quit") throw new Stop(1, "中断しました。");
+    return v;
+}
+
+async function secret(deps: UpdateSecretDeps, prompt: string): Promise<string> {
+    const v = await deps.prompts.secret(prompt);
     if (v === "quit") throw new Stop(1, "中断しました。");
     return v;
 }
@@ -100,15 +112,46 @@ async function gh(box: Toolbox, args: string[], input?: string) {
     return box.run("gh", args, input === undefined ? undefined : { input }).catch(() => null);
 }
 
+/** 区切りを / にそろえ、//・. を畳む */
+function normalizePath(path: string): string {
+    return path
+        .replace(/\\/g, "/")
+        .split("/")
+        .filter((part, i) => part !== "." && (part !== "" || i === 0))
+        .join("/");
+}
+
+/** path が固定の置き場（base）の中なら、base から下のフォルダとファイルに、リンクがあるか */
+function linkedUnder(box: Toolbox, base: string, path: string): boolean {
+    if (!path.toLowerCase().startsWith(`${base.toLowerCase()}/`)) return false;
+    let at = path.slice(0, base.length);
+    const parts = path.slice(base.length + 1).split("/");
+    for (let i = 0; ; i++) {
+        if (box.files.isLink?.(at)) return true;
+        if (i >= parts.length) return false;
+        at += `/${parts[i]}`;
+    }
+}
+
 /** 秘密鍵ファイル（~/.sf-jwt/<リポジトリ名>/server.key があれば、それ。なければ入力） */
 async function keyFile(box: Toolbox, deps: UpdateSecretDeps, repo: string, always: boolean): Promise<string> {
     const fixed = `${deps.home}/.sf-jwt/${repo}/server.key`;
-    if (!always && box.files.exists(fixed)) return fixed;
+    if (!always && box.files.exists(fixed)) {
+        const linked = linkedKeyPath(box, deps.home, repo);
+        if (linked !== null) throw new Stop(1, `鍵の置き場所がリンクです。実体のフォルダにしてください: ${linked}`);
+        return fixed;
+    }
     const path = expandHome(
         await text(deps, `  秘密鍵ファイルのパスを入力してください（例: ~/.sf-jwt/${repo}/server.key）：`),
         deps.home,
     );
     if (!box.files.exists(path)) throw new Stop(1, `ファイルが存在しません: ${path}`);
+    // 打ち間違いと、たどり方の抜け道をなくす: 絶対パスだけ・.. は使えない
+    const typed = normalizePath(path);
+    if (!/^(\/|[A-Za-z]:\/)/.test(typed) || typed.split("/").includes(".."))
+        throw new Stop(1, `秘密鍵のパスは、絶対パス（~/ も可）で、.. を使わずに入力してください: ${path}`);
+    if (box.files.isLink?.(path) || linkedUnder(box, `${normalizePath(deps.home)}/.sf-jwt`, typed))
+        throw new Stop(1, `鍵の置き場所がリンクです。実体のファイルを指定してください: ${path}`);
     return path;
 }
 
@@ -254,11 +297,13 @@ async function currentUsername(box: Toolbox, full: string, org: Org): Promise<st
     return r !== null && r.code === 0 ? r.stdout.trim() : "";
 }
 
-/** gh の認証ユーザーが、オーナーか、オーナーの組織の有効な管理者か。違えば理由（認証ユーザーを読めなければ、確かめない） */
+/** gh の認証ユーザーが、オーナーか、オーナーの組織の有効な管理者か。違えば理由（認証ユーザーを読めないときも、理由を返して止める） */
 export async function ghOwnerProblem(box: Toolbox, owner: string): Promise<string | null> {
     const me = await gh(box, ["api", "user", "--jq", ".login"]);
     const user = me !== null && me.code === 0 ? me.stdout.trim() : "";
-    if (user === "" || user.toLowerCase() === owner.toLowerCase()) return null;
+    if (user === "")
+        return "gh の認証ユーザーを確かめられません（gh auth status で、ログインと通信を確かめてください）。";
+    if (user.toLowerCase() === owner.toLowerCase()) return null;
     const m = await gh(box, ["api", `user/memberships/orgs/${owner}`, "--jq", '.role + " " + .state']);
     if (m !== null && m.code === 0 && m.stdout.trim() === "admin active") {
         box.output.err(`[INFO] gh の認証ユーザー（${user}）は組織 ${owner} の管理者です。続行します。`);
@@ -306,7 +351,7 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
     } else if (menu === 1) {
         const org = await chooseOrg(box, deps);
         const key = await keyFile(box, deps, origin.repo, false);
-        const consumerKey = await text(deps, `  ${org.label}のコンシューマーキーを入力してください：`);
+        const consumerKey = await secret(deps, `  ${org.label}のコンシューマーキーを入力してください：`);
         let username = await currentUsername(box, full, org);
         if (username !== "") {
             err(`[INFO]   現在の接続ユーザー名: ${username}`);
@@ -323,7 +368,10 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
         const key = await keyFile(box, deps, origin.repo, false);
         const current = await currentUsername(box, full, org);
         if (current !== "") err(`[INFO]   現在の接続ユーザー名: ${current}`);
-        const consumerKey = await text(deps, `  ${org.label}のコンシューマーキーを入力してください（接続テスト用）：`);
+        const consumerKey = await secret(
+            deps,
+            `  ${org.label}のコンシューマーキーを入力してください（接続テスト用）：`,
+        );
         const username = await text(deps, `  ${org.label}の新しい接続ユーザー名を入力してください：`);
         const url = await loginUrl(box, deps, org);
         await testJwt(box, deps, full, org, consumerKey, username, url, key);
@@ -335,7 +383,7 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
         if (await yes(ask, "SF_PRIVATE_KEY を更新しますか？")) await setPrivateKey(box, full, key);
         for (const org of availableOrgs(box)) {
             err(`[HEADER]   ${org.label}（${org.suffix}）の設定`);
-            const consumerKey = await text(deps, "    コンシューマーキーを入力してください：");
+            const consumerKey = await secret(deps, "    コンシューマーキーを入力してください：");
             const username = await text(deps, "    接続ユーザー名を入力してください：");
             const url = await loginUrl(box, deps, org);
             await testJwt(box, deps, full, org, consumerKey, username, url, key);

@@ -21,10 +21,10 @@
 
 | 区分 | コマンド | AI の扱い |
 |---|---|---|
-| A 読むだけ | `sft check`・`sft dryrun -n`・`sft pr`（`pr.create=n` で、状況の表示だけ。PR の作成画面は開かない）・`sft log status` / `pull` | 言われたら、確認なしで動かす。`git fetch`・`gh pr list`・組織の問い合わせなど、読むだけの通信はする |
-| B 書き込む（自分の組織・Git・GitHub） | `sft deploy`（自分用の組織）・`sft push`・`sft pr`（`pr.create=y`。`--create` なら PR を作る。7.1）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない。7.2） | 会話で内容を示し、人の「はい」をもらってから、答えを渡して動かす（6 章） |
+| A 読むだけ | `sft check`・`sft dryrun -n`・`sft pr`（`pr.create=n` で、状況の表示だけ。PR の作成画面は開かない）・`sft log status` / `pull` / `summarize` | 言われたら、確認なしで動かす。`git fetch`・`gh pr list`・組織の問い合わせなど、読むだけの通信はする |
+| B 書き込む（自分の組織・Git・GitHub） | `sft deploy`（自分用の組織）・`sft push`・`sft pull`（組織の変更を手元に取り込む）・`sft pr`（`pr.create=y`。`--create` なら PR を作る。7.1）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない。7.2） | 会話で内容を示し、人の「はい」をもらってから、答えを渡して動かす（6 章） |
 | C 人が動かす | `sft`（起動）・`sft switch-org`（VS Code・ブラウザでのログイン。`sft job` のあとの起動も） | 人に頼む。ブラウザでのログインと組織の選択は人の操作で、AI が起動しても手間が減らない |
-| D 動かさない | 管理者向け（`sft project` など）・`sft log start` / `stop` / `auto`・自動で動くもの | 動かさない |
+| D 動かさない | 管理者向け（`sft project` など）・`sft log start` / `stop` / `auto`・自動で動くもの | 動かさない（`sft log start` だけは、人が明示して頼んだときに、答え `log.start` を付けて実行できる） |
 
 - 共有の環境の組織（予約名 `develop`・`staging`・`main`・`prod`）と本番には、コマンド側が手元からの反映を拒否する。AI の印があっても変わらない
 
@@ -37,6 +37,7 @@
 | 名前 | コマンド | 質問 |
 |---|---|---|
 | `deploy.force` | `sft deploy` | 強制デプロイ（--force）を実行します。続行しますか？ |
+| `pull.select` | `sft pull` | 選択中の N 件を取り込みますか？ |
 | `pr.create` | `sft pr` | 〜に PR を出しますか？ |
 | `job.existing` | `sft job` | （GitHub に同じ名前のブランチがあるとき）このブランチを使って、続けますか？ |
 | `job.create` | `sft job` | ▶ よろしいですか？（ジョブ名・ブランチ・クローン先の確認） |
@@ -62,6 +63,8 @@
 - AI は、この行を見たら、質問の文をそのまま人に聞き、答えを `SF_TOOLS_ANSWERS` に足して、同じコマンドを最初から動かし直す
 - 止める仕組みは、いちばん下の入力の部品に置く。名前の付け忘れがあっても、AI のときは必ず止まり、待ち続けない・標準入力を誤って読まない。名前のない入力は、`[確認待ち] (名前なし): <質問の文>` で止まる。これは「AI からは答えられない質問」として、人に頼む合図にする
 - Token などの秘密の入力は、AI のときは必ず止まる（AI に扱わせない。答えも受け取らない）
+- 区分 C・D のコマンドと指定（`sft log stop`・`log auto on/off`・`log start -y`・`hook install/remove` を含む。git が呼ぶ `hook run` は除く）は、始める前に確認待ちで止める（入口の `src/core/shared/ai-guard.ts`）
+- `SF_TOOLS_ANSWERS` は、子のプロセスに渡さない
 
 ### 4.4 止まる位置と、その前の処理（コマンドごと）
 

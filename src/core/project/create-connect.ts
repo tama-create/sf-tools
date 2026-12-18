@@ -4,7 +4,7 @@
  *      リポジトリの管理者）。3 回まで。Secret PAT_TOKEN に標準入力で登録し、Phase 8 の push のため、状態ファイルに PAT_TOKEN_VALUE を追記する
  *   7. Slack: App の作り方を出してページを開く → Bot Token（xoxb-。* で表示）→ Secret SLACK_BOT_TOKEN。チャンネル ID（C… / G…）→
  *      Variable SLACK_CHANNEL_ID。Bot の招待（/invite \@sf-notify-<XXXX>）を案内して Enter を待つ
- *   8. 初回のコミット: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
+ *   8. 初回のコミット（--only のとき、または送っていないコミットがあるときは、コミットの前に一覧を見せて確認する）: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
  *      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
  *      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
  *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
@@ -18,7 +18,7 @@
 
 import { requiredStatusCheckNames } from "../shared/branches.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { BRANCHES_REL, nonMainBranches, repoBox } from "./create-setup.ts";
+import { assertOnlyGeneratedChanges, BRANCHES_REL, nonMainBranches, repoBox } from "./create-setup.ts";
 import {
     appendState,
     type CreateCtx,
@@ -26,6 +26,7 @@ import {
     confirmYes,
     dropStateLines,
     exec,
+    linkedKeyPath,
     must,
     state,
 } from "./create-state.ts";
@@ -247,6 +248,25 @@ export const PUSH_AUTH = [
     'credential.helper=!f() { echo username=x-access-token; echo "password=$SF_INIT_PUSH_TOKEN"; }; f',
 ];
 
+/** push されるコミットを見せて確認する（withStatus か、送っていないコミットがあれば、未コミットの変更も。何もなければ聞かない） */
+async function confirmPush(ctx: CreateCtx, repo: Toolbox, withStatus: boolean): Promise<void> {
+    const err = (l: string) => repo.output.err(l);
+    const ahead = await exec(repo, "git", ["log", "--stat", "--oneline", "origin/main..HEAD"]);
+    // origin/main がまだない（初めての push）なら、手元の全部が対象
+    const commits = ahead?.code === 0 ? ahead : await exec(repo, "git", ["log", "--stat", "--oneline"]);
+    const lines = [
+        ...(commits?.code === 0 ? commits.stdout.split("\n") : []),
+        // 聞くとき（--only、または送っていないコミットがあるとき）は、未コミットの変更も見せる
+        ...(withStatus || (commits?.code === 0 && commits.stdout.trim() !== "")
+            ? ((await exec(repo, "git", ["status", "--short", "--untracked-files=all"]))?.stdout ?? "").split("\n")
+            : []),
+    ].filter((l) => l !== "");
+    if (lines.length === 0) return;
+    err("[INFO] コミット・push する内容:");
+    for (const l of lines) err(`  ${l}`);
+    if (!(await confirmYes(ctx.ask, "上記をコミットして push しますか？"))) throw new CreateStop(1, "中断しました。");
+}
+
 /** Phase 8: 初回のコミットを作り、main と各段階のブランチを push する */
 export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     const s = state(ctx, "REPO_DIR", "REPO_FULL_NAME");
@@ -257,6 +277,13 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     const err = (l: string) => repo.output.err(l);
     err("[HEADER] 初回コミット＆プッシュ");
     err("[INFO] 初回コミット＆プッシュを実行中...");
+    const head = await exec(repo, "git", ["symbolic-ref", "--short", "HEAD"]);
+    if (head?.stdout.trim() !== "main")
+        throw new CreateStop(1, `クローンが main ではありません（${head?.stdout.trim() || "不明"}）: ${s.REPO_DIR}`);
+    await assertOnlyGeneratedChanges(ctx, s.REPO_DIR as string);
+    // --only で Phase 8 だけを動かすときは、手で直した内容（コミット済みを含む）も入りうるので、確かめてから進む
+    // 通しの実行・再開でも、送っていないコミットがあれば確認する（手で足したコミットを、黙って push しないように）
+    await confirmPush(ctx, repo, !ctx.tierResume);
     await must(repo, "git", ["add", "-A"], "git add に失敗しました。");
     if ((await exec(repo, "git", ["diff", "--cached", "--quiet"]))?.code === 0)
         err("[INFO] コミットする変更がありません。コミットをスキップします。");
@@ -271,9 +298,15 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     }
     const env = { SF_INIT_PUSH_TOKEN: token, GIT_TERMINAL_PROMPT: "0" };
     // .github/workflows/ を含むため、workflow の権限を持つ PAT で push する（gh の OAuth は workflow の権限を持たない）
-    await must(repo, "git", [...PUSH_AUTH, "push", "--no-verify", "origin", "main"], "git push に失敗しました。", {
-        env,
-    });
+    await must(
+        repo,
+        "git",
+        [...PUSH_AUTH, "push", "--no-verify", "origin", "refs/heads/main:refs/heads/main"],
+        "git push に失敗しました。",
+        {
+            env,
+        },
+    );
     const text = repo.files.exists(BRANCHES_REL) ? repo.files.readText(BRANCHES_REL) : "";
     for (const b of nonMainBranches(text)) {
         if (
@@ -283,11 +316,20 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
             err(`[INFO] ${b} — スキップ（既に存在）`);
             continue;
         }
+        // 手元に同じ名前のブランチがあり、main にないコミットがあれば、止める（checkout -B で失わないように）
+        if (
+            (await exec(repo, "git", ["rev-parse", "--verify", "--quiet", `refs/heads/${b}`]))?.code === 0 &&
+            (await exec(repo, "git", ["merge-base", "--is-ancestor", b, "main"]))?.code !== 0
+        )
+            throw new CreateStop(
+                1,
+                `手元の ${b} ブランチに、main にないコミットがあります。確かめて、push するか消してから、実行してください。`,
+            );
         await must(repo, "git", ["checkout", "-B", b], `${b} ブランチの作成に失敗しました。`);
         await must(
             repo,
             "git",
-            [...PUSH_AUTH, "push", "--no-verify", "-u", "origin", b],
+            [...PUSH_AUTH, "push", "--no-verify", "-u", "origin", `refs/heads/${b}:refs/heads/${b}`],
             `${b} ブランチのプッシュに失敗しました。`,
             { env },
         );
@@ -342,7 +384,7 @@ export function rulesetBody(name: string, branch: string): string {
 }
 
 /** 同名の Ruleset を消す（再実行のため）。一覧を読めない・数字以外の行があれば、消さずに WARNING */
-export async function deleteExistingRuleset(box: Toolbox, repo: string, name: string): Promise<void> {
+export async function deleteExistingRuleset(box: Toolbox, repo: string, name: string): Promise<number> {
     const r = await exec(box, "gh", [
         "api",
         `repos/${repo}/rulesets`,
@@ -354,7 +396,7 @@ export async function deleteExistingRuleset(box: Toolbox, repo: string, name: st
         box.output.err(
             `[WARNING] 既存の ${name} を確認できなかったため、削除をスキップします（プランの制限などの可能性があります）。`,
         );
-        return;
+        return 0;
     }
     const ids = r.stdout
         .replace(/\r/g, "")
@@ -362,13 +404,16 @@ export async function deleteExistingRuleset(box: Toolbox, repo: string, name: st
         .filter((l) => l !== "");
     if (ids.some((id) => !/^[0-9]+$/.test(id))) {
         box.output.err(`[WARNING] 既存の ${name} を確認できなかったため、削除をスキップします（想定外の応答です）。`);
-        return;
+        return 0;
     }
+    let deleted = 0;
     for (const id of ids) {
-        if ((await exec(box, "gh", ["api", "--method", "DELETE", `repos/${repo}/rulesets/${id}`]))?.code === 0)
+        if ((await exec(box, "gh", ["api", "--method", "DELETE", `repos/${repo}/rulesets/${id}`]))?.code === 0) {
+            deleted++;
             box.output.err(`[INFO] 既存の ${name} (id: ${id}) を削除しました。`);
-        else box.output.err(`[WARNING] 既存の ${name} (id: ${id}) の削除に失敗しました。`);
+        } else box.output.err(`[WARNING] 既存の ${name} (id: ${id}) の削除に失敗しました。`);
     }
+    return deleted;
 }
 
 /** Phase 9: リポジトリの設定（既定のブランチ・マージの方法・Ruleset） */
@@ -403,11 +448,17 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     ] as const) {
         const name = `protect-${branch}`;
         err(`[INFO] [${i}/3] Ruleset: ${name} を作成中...`);
-        await deleteExistingRuleset(box, repo, name);
+        const deleted = await deleteExistingRuleset(box, repo, name);
         const r = await exec(box, "gh", ["api", "--method", "POST", `repos/${repo}/rulesets`, "--input", "-"], {
             input: rulesetBody(name, branch),
         });
         if (r?.code === 0) err(`[SUCCESS] ${name} を作成しました。`);
+        else if (deleted > 0)
+            // 消したのに作れないと、ブランチの保護がなくなったままになる
+            throw new CreateStop(
+                1,
+                `${name} を消したあと、作り直せませんでした（${branch} が保護されていません）。もう一度実行してください。`,
+            );
         else err(`[WARNING] ${name} の作成に失敗しました（無料プランでは利用不可の場合があります）。`);
     }
     err("[SUCCESS] 完了: GitHub リポジトリ設定・Ruleset の適用 OK。");
@@ -433,15 +484,17 @@ const issueCert = (box: Toolbox, key: string, crt: string, repoName: string) =>
         },
     );
 
-/** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の sf-tools の Mac・Linux の不具合の直し） */
+/** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の sf-tools の Mac・Linux の不具合の直し）。置き場がリンクなら止める */
 export async function ensureCertSubject(box: Toolbox, dir: string, repoName: string): Promise<void> {
     const crt = `${dir}/server.crt`;
+    if (box.files.isLink?.(crt)) throw new CreateStop(1, `証明書がリンクです。実体のファイルにしてください: ${crt}`);
     if ((await certSubject(box, crt)) !== "empty") return;
     box.output.err(
         "[WARNING] 既存の証明書の発行先（subject）が空です。このままでは、Salesforce が「証明書ではありません」と拒否します。",
     );
     box.output.err(`[WARNING]   秘密鍵はそのままで、証明書だけを作り直します: ${crt}`);
     const tmp = `${crt}.tmp`;
+    box.files.removeFile(tmp); // openssl は、リンクの先にも書く
     const r = await issueCert(box, `${dir}/server.key`, tmp, repoName);
     if (r === null || r.code !== 0) {
         box.files.removeFile(tmp);
@@ -481,6 +534,8 @@ export async function generateJwtCert(
     }
     err(`[INFO] JWT 用証明書を生成中: ${dir}/`);
     const tmp = `${key}.tmp`;
+    // openssl は、リンクの先にも書く。先に消して、新しいファイルを作らせる（どれも、これから作り直すもの）
+    for (const f of [tmp, key, crt]) box.files.removeFile(f);
     const g = await exec(box, "openssl", ["genrsa", "-out", tmp, "2048"], { env: OPENSSL_ENV });
     if (g === null || g.code !== 0)
         throw new CreateStop(1, "秘密鍵の生成に失敗しました。openssl がインストールされているか確認してください。");
@@ -520,7 +575,15 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
     const dir = `${ctx.deps.home}/.sf-jwt/${repoName}`;
     let tierResume = ctx.tierResume;
     err("[HEADER] JWT 認証情報の設定");
+    const linked = linkedKeyPath(box, ctx.deps.home, repoName);
+    if (linked !== null) throw new CreateStop(1, `鍵の置き場所がリンクです。実体のフォルダにしてください: ${linked}`);
     err("[HEADER] JWT 用証明書を生成します。");
+    // 鍵と証明書の片方だけがあるときは、作り直して上書きしない（残っているほうを使う組織があるかもしれない）
+    if (box.files.exists(`${dir}/server.key`) !== box.files.exists(`${dir}/server.crt`))
+        throw new CreateStop(
+            1,
+            `証明書の保存先に、秘密鍵（server.key）と証明書（server.crt）の片方だけがあります: ${dir}\n元の組を戻すか、両方を退避してから、実行してください。`,
+        );
     if (box.files.exists(`${dir}/server.key`) && box.files.exists(`${dir}/server.crt`)) {
         err(`[INFO] 既存の証明書が見つかりました: ${dir}/`);
         if (await confirmYes(ctx.ask, "  既存の証明書を再利用しますか？（N を選ぶと再生成します）")) {
@@ -529,6 +592,7 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
         } else {
             box.files.removeFile(`${dir}/server.key`);
             box.files.removeFile(`${dir}/server.crt`);
+            dropTierRecords(ctx);
             await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
             // 秘密鍵が新しくなる。前回完了した段階を飛ばすと、その組織のアプリに古い証明書が残るため、全部設定し直す
             if (tierResume) {
@@ -536,7 +600,10 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
                 err("[INFO]   証明書を作り直したため、前回、設定が完了した段階も、設定しなおします。");
             }
         }
-    } else await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
+    } else {
+        dropTierRecords(ctx);
+        await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
+    }
 
     err("[HEADER] 外部クライアントアプリケーションは自動で作成します。");
     err("[INFO]   各組織で、ブラウザでのログインが必要です（接続ユーザー＝管理者権限のユーザー）。");
@@ -580,6 +647,17 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
         }
     }
     err("[SUCCESS] 完了: JWT 認証情報の設定 OK。");
+}
+
+/** 鍵が新しくなるときは、段階の完了の記録を消す（中断をまたいでも、古い証明書の組織を飛ばさないように） */
+function dropTierRecords(ctx: CreateCtx): void {
+    const { files } = ctx.admin;
+    if (!files.exists(ctx.progressFile)) return;
+    try {
+        dropStateLines(ctx.admin, ctx.progressFile, /^SF_INIT_DONE_TIER_/);
+    } catch {
+        throw new CreateStop(1, `進捗ファイルを更新できません: ${ctx.adminDir}/${ctx.progressFile}`);
+    }
 }
 
 /** 前回、この段階を終えたか（進捗の記録があり、Secret SF_CONSUMER_KEY_<接尾辞> が今もある。一覧を読めなければ、やり直す） */

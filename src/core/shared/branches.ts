@@ -20,6 +20,16 @@ export function contentLines(text: string): string[] {
         .filter((line) => !/^\s*#/.test(line) && line.trim() !== "");
 }
 
+/**
+ * sf-tools/release/branch_name.txt の中身から、ブランチ名を取り出す。release/ の下を指せない値（空・絶対パス・\ 区切り・. や .. の部分）は null
+ */
+export function releaseBranchName(text: string): string | null {
+    const name = text.trim();
+    // 2 行以上は、つなげて別の名前にせず、誤りにする
+    if (/[\r\n]/.test(name) || name.includes("\\") || /^[A-Za-z]:/.test(name)) return null;
+    return name.split("/").some((part) => part === "" || part === "." || part === "..") ? null : name;
+}
+
 /** ブランチの一覧と、警告 */
 export type BranchList = { branches: string[]; warnings: string[] };
 
@@ -34,7 +44,8 @@ export function branchList(text: string | null, fileName = "sf-tools/config/bran
             warnings: [`ブランチ構成ファイルが見つかりません: ${fileName}（デフォルト: main のみ）`],
         };
     }
-    const branches = contentLines(text);
+    // 前後の空白と BOM は除く（保護ブランチの判定が、見えない文字で外れないように）
+    const branches = contentLines(text).map((line) => line.trim());
     if (branches.length === 0) {
         return { branches: ["main"], warnings: [`${fileName} にブランチが定義されていません。デフォルト: main のみ`] };
     }

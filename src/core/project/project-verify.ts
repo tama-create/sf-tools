@@ -12,7 +12,7 @@
  *      段階はリモートのブランチから（main は必須。staging があれば staging、develop と staging の両方があれば develop も。develop → staging → main）
  *   1. 診断（diag.ts の runDiag。不足があれば止める）。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める
  *   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
- *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。SF_VERIFY_CONFIRMED=1 なら省く（sft project create から呼ばれたとき）
+ *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。呼び出し元が確認済み（deps.confirmed）なら省く（sft project create から呼ばれたとき）
  *   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
  *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sf-tools の取得のステップも。--no-metasync で省く）。NG があれば止める
  *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
@@ -45,6 +45,8 @@ export type ProjectVerifyDeps = {
     folderName: string;
     /** セットアップの診断（✗ の数）。省くと diag.ts の runDiag */
     diag?: (box: Toolbox, repo: string, tiers: readonly string[]) => Promise<number>;
+    /** 呼び出し元（sft project create）で実行の確認が済んでいる。環境変数では渡せない */
+    confirmed?: boolean;
 };
 
 class Stop extends Error {
@@ -179,9 +181,13 @@ async function prFlow(
 ): Promise<number | null> {
     const bVal = await r.g.latestPrRun("wf-validate.yml", branch);
     const bRel = await r.g.latestPrRun("wf-release.yml", branch);
+    if (!check(r, `${label}: ワークフローの実行の一覧を読めた`, bVal !== null && bRel !== null)) return null;
+    if (bVal === null || bRel === null) return null;
     const pr = await r.g.prCreate(branch, title, `sft project verify による検証（${r.what}）。`, base);
     if (!check(r, `${label}: PR を作成した（${base} 向け）`, pr !== null) || pr === null) return null;
-    const val = await r.g.waitPrRun("wf-validate.yml", branch, bVal);
+    const head = await r.g.prHead(pr);
+    if (!check(r, `${label}: PR の先端のコミットを読めた`, head !== null) || head === null) return null;
+    const val = await r.g.waitPrRun("wf-validate.yml", branch, bVal, head);
     if (!check(r, `${label}: wf-validate（検証）が実行され、完了した`, val !== null) || val === null) return null;
     if (!check(r, `${label}: wf-validate が成功した`, await runOk(r, val, `${label}: wf-validate`))) return null;
     if (mode === "validate") {
@@ -193,9 +199,9 @@ async function prFlow(
             );
         return check(r, `${label}: PR を、マージせずに閉じた`, await r.g.prClose(pr)) ? val : null;
     }
-    if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr))) return null;
+    if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr, head))) return null;
     if (mode === "release" && !r.left.includes(base)) r.left.push(base); // マージした時点から、組織にクラスが入った可能性がある
-    const rel = await r.g.waitPrRun("wf-release.yml", branch, bRel);
+    const rel = await r.g.waitPrRun("wf-release.yml", branch, bRel, head);
     if (!check(r, `${label}: wf-release が実行され、完了した`, rel !== null) || rel === null) return null;
     if (!check(r, `${label}: wf-release が成功した`, await runOk(r, rel, `${label}: wf-release`))) return null;
     return rel;
@@ -421,7 +427,10 @@ async function resolveTarget(box: Toolbox, deps: ProjectVerifyDeps, f: Flags): P
             );
         tiers = ["develop"];
         // 既存の labels のファイルを上書きして消さない。サンプルのラベルだけのファイル（前回の検証の残り）は、サンプルとして扱う
-        if ((await g.fileSha("develop", SAMPLE_LABELS_PATH)) !== null) {
+        const found = await g.fileProbe("develop", SAMPLE_LABELS_PATH);
+        if (found === "unknown")
+            throw new Stop(1, `ファイルがあるかを確かめられないため、中止します（develop: ${SAMPLE_LABELS_PATH}）。`);
+        if (found === "present") {
             if (labelsFileIsOurs((await g.fileText("develop", SAMPLE_LABELS_PATH)) ?? "")) {
                 out(
                     "[INFO]   develop の labels のファイルは、サンプルのラベル（前回の検証の残り）だけです。サンプルの一部として扱います。",
@@ -445,7 +454,10 @@ async function diagnose(r: Run, deps: ProjectVerifyDeps, f: Flags, t: Target): P
     if (f.cleanup) return;
     for (const tier of t.tiers) {
         for (const p of r.set.paths("all")) {
-            if ((await t.g.fileSha(tier, p)) !== null) {
+            const state = await t.g.fileProbe(tier, p);
+            if (state === "unknown")
+                throw new Stop(1, `ファイルがあるかを確かめられないため、中止します（${tier}: ${p}）。`);
+            if (state === "present") {
                 out(`[ERROR]   ${tier} ブランチに、検証用と同じ名前のファイルが、すでにあります: ${p}`);
                 out(
                     `[WARNING]   このまま実行すると、そのファイルを、上書きして、削除します。前回の検証の残りであれば、${f.cleanupCmd} を実行してください。`,
@@ -540,9 +552,8 @@ async function showPlan(r: Run, f: Flags, t: Target): Promise<boolean> {
     return needProd;
 }
 
-/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sft project create から呼ばれたとき（SF_VERIFY_CONFIRMED=1）は、二重に聞かない） */
+/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sft project create から呼ばれたとき（deps.confirmed）は、二重に聞かない） */
 async function confirmStart(r: Run, f: Flags, repo: string, needProd: boolean, ask: Ask): Promise<void> {
-    if (r.box.env("SF_VERIFY_CONFIRMED") === "1") return;
     const out = (l: string) => err(r, l);
     const doing = f.validateOnly
         ? "サンプルを、検証します（反映はしません）"
@@ -735,7 +746,7 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
         err(r, "[INFO] --plan のため、ここで終了します（何も変更していません）。");
         return 0;
     }
-    await confirmStart(r, f, t.repo, needProd, ask);
+    if (deps.confirmed !== true) await confirmStart(r, f, t.repo, needProd, ask);
 
     const st = stamp(box);
     const kindName = f.components ? "comp" : "hello";

@@ -43,9 +43,31 @@ type Script = {
     dirty?: boolean;
     dirtyFirst?: boolean;
     untracked?: string;
+    /** git status --porcelain の応答（取得の間の変更） */
+    status?: string;
+    /** 反映のあとの git status（計画にない変更）。code が 0 以外なら、調べられない */
+    statusAfter?: { code?: number; stdout?: string };
     diff?: boolean;
     ahead?: string;
     head?: string;
+    /** git status --porcelain の応答を、呼ばれた順に（最後のものを繰り返す） */
+    statusSeq?: { code?: number; stdout?: string }[];
+    /** 除外の設定にかかる、追跡していないファイル */
+    ignored?: string;
+    /** git add が失敗する */
+    addFail?: boolean;
+    /** 状態ファイルを HEAD に戻せない */
+    restoreFail?: boolean;
+    ignoredFail?: boolean;
+    /** git diff --quiet（add のあとの未ステージの変更）が、違いありを返す */
+    unstaged?: boolean;
+    /** この回数だけ読んだあと、ブランチが変わったことにする */
+    branchMovedAfter?: number;
+    /** この回数だけ読んだあと、ステージの中身が変わったことにする */
+    treeMovedAfter?: number;
+    commitFail?: boolean;
+    /** この回数だけ読んだあと、HEAD が動いたことにする */
+    headMovedAfter?: number;
     fetchFail?: boolean;
     pullFail?: boolean;
     popFail?: boolean;
@@ -61,6 +83,11 @@ type Script = {
 function world(s: Script = {}, env: Record<string, string> = {}) {
     let staged = false;
     let diffCalls = 0;
+    let statusCalls = 0;
+    let branch = s.head;
+    let headReads = 0;
+    let branchReads = 0;
+    let treeReads = 0;
     const retrieve = [...(s.retrieve ?? [])];
     const sleeps: number[] = [];
     const t = fakeToolbox(
@@ -82,14 +109,43 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
             }
             if (c.command === "git") {
                 if (a[0] === "remote") return result({ stdout: "https://github.com/o/force-a.git\n" });
+                if (a[0] === "symbolic-ref" && s.branchMovedAfter !== undefined && branchReads++ >= s.branchMovedAfter)
+                    return result({ stdout: "other\n" });
+                if (a[0] === "write-tree")
+                    return result({
+                        stdout: s.treeMovedAfter !== undefined && treeReads++ >= s.treeMovedAfter ? "t2\n" : "t1\n",
+                    });
+                if (a[0] === "commit" && s.commitFail) return result({ code: 1 });
+                if (a[0] === "add" && s.addFail) return result({ code: 1 });
+                if (a[0] === "checkout" && a[1] === "HEAD" && s.restoreFail && a[3]?.endsWith(".json"))
+                    return result({ code: 1 });
                 if (a[0] === "symbolic-ref")
-                    return s.head === "" ? result({ code: 1 }) : result({ stdout: `${s.head ?? "main"}\n` });
+                    return branch === "" ? result({ code: 1 }) : result({ stdout: `${branch ?? "main"}\n` });
+                if (a[0] === "checkout" && a.length === 2) branch = a[1];
+                if (a[0] === "rev-parse" && a[1] === "HEAD")
+                    return result({
+                        stdout:
+                            s.headMovedAfter !== undefined && headReads++ >= s.headMovedAfter ? "moved\n" : "base\n",
+                    });
                 if (a[0] === "add") staged = true;
                 if (a[0] === "diff-index") {
                     diffCalls++;
                     const dirty = s.dirty || (s.dirtyFirst && diffCalls === 1) || (s.diff && staged);
                     return result({ code: dirty ? 1 : 0 });
                 }
+                if (a[0] === "status") {
+                    statusCalls++;
+                    if (s.statusSeq) {
+                        const r = s.statusSeq[Math.min(statusCalls, s.statusSeq.length) - 1];
+                        return result({ code: r?.code ?? 0, stdout: r?.stdout ?? "" });
+                    }
+                    if (statusCalls > 1 && s.statusAfter)
+                        return result({ code: s.statusAfter.code ?? 0, stdout: s.statusAfter.stdout ?? "" });
+                    return result({ stdout: s.status ?? "" });
+                }
+                if (a[0] === "ls-files" && a.includes("--ignored"))
+                    return result({ code: s.ignoredFail ? 1 : 0, stdout: s.ignored ?? "" });
+                if (a[0] === "diff" && s.unstaged) return result({ code: 1 });
                 if (a[0] === "ls-files") return result({ stdout: s.untracked ?? "" });
                 if (a[0] === "rev-list") return result({ stdout: `${s.ahead ?? "0"}\n` });
                 if (a[0] === "fetch") return result({ code: s.fetchFail ? 1 : 0 });
@@ -320,14 +376,12 @@ test("追加の取得（on）: 名前を集め（12 = 取る部品なし・0 = �
     };
     const none = await run({ code: 12 });
     assert.equal(retrieves(none).length, 1);
-    assert.match(
-        planArgs(none),
-        /--extra-config cfg\/metasync-extra\.txt --extra-json W\/extra\.retrieve\.json --extra-state ok/,
-    );
+    assert.match(planArgs(none), /--extra-config cfg\/metasync-extra\.txt --extra-state ok/);
+    assert.doesNotMatch(planArgs(none), /--extra-json/); // 取得していないので、応答は渡さない
     const ok = await run({ code: 0 }, [{ code: 0 }]);
     assert.equal(retrieves(ok).length, 2);
     assert.ok(retrieves(ok)[1]?.args.includes("--manifest"));
-    assert.match(planArgs(ok), /--extra-state ok/);
+    assert.match(planArgs(ok), /--extra-state ok --extra-json W\/extra\.retrieve\.json/);
     assert.match(logs(ok), /追加の取得: 完了/);
     const failedRetrieve = await run({ code: 0 }, [{ code: 1, stderr: "INVALID" }]);
     assert.match(planArgs(failedRetrieve), /--extra-state failed/);
@@ -486,4 +540,156 @@ test("管理者の警告と確認: 手元は警告を出して確認する（-y 
     const ad = deps();
     assert.equal(await runMetasync([], actionsBox(actions), ad), 0);
     assert.doesNotMatch(logs(actions), /このコマンドは管理者専用です/);
+});
+
+test("取得の間にパッケージのフォルダが変わったら、反映もコミットもせずに止める（後始末で消さない）", async () => {
+    const t = world({ plan: CHANGES, diff: true, status: "?? force-app/new.cls\n" });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.equal(nodeCalls(t, "apply").length, 0);
+    assert.equal(gitCalls(t, "add").length, 0);
+    assert.equal(gitCalls(t, "clean").length, 0);
+});
+
+test("反映のあとに計画にない変更がある・調べられないときは、add も消すこともせず、元のブランチへ戻らない", async () => {
+    for (const statusAfter of [{ stdout: "?? force-app/other.cls\0" }, { code: 128 }]) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", dirtyFirst: true, statusAfter });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(nodeCalls(t, "apply").length, 1);
+        if (statusAfter.stdout) assert.match(logs(t), /force-app\/other\.cls/);
+        assert.equal(gitCalls(t, "add").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+        assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+        assert.equal(gitCalls(t, "stash", "pop").length, 0);
+    }
+});
+
+test("反映の前後に HEAD が動いていたら、コミットせず、何も戻さない", async () => {
+    // 1 回読んだあと（反映の前）と、2 回読んだあと（反映のあと）
+    for (const [headMovedAfter, applied] of [
+        [1, 0],
+        [2, 1],
+    ] as const) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", headMovedAfter });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(nodeCalls(t, "apply").length, applied);
+        assert.equal(gitCalls(t, "add").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+        assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+    }
+});
+
+test("反映の前に状態を調べられない・add のあとに編集された: コミットも、元のブランチへ戻ることもしない", async () => {
+    const edited = { stdout: " M a\0" };
+    for (const [statusSeq, applied] of [
+        [[{ code: 128 }], 0],
+        [[{}, {}, edited], 1],
+    ] as const) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", dirtyFirst: true, statusSeq: [...statusSeq] });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(nodeCalls(t, "apply").length, applied);
+        assert.equal(gitCalls(t, "commit").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+        assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+        assert.equal(gitCalls(t, "stash", "pop").length, 0);
+    }
+});
+
+test("push だけの確認を待つあいだの編集は、後始末で消さない", async () => {
+    const t = world({ plan: CHANGES, head: "feature/x", ahead: "1", statusSeq: [{}, {}, {}, { stdout: " M a\0" }] });
+    assert.equal(await runMetasync([], t.box, deps()), 0);
+    assert.equal(gitCalls(t, "clean").length, 0);
+    assert.equal(gitCalls(t, "checkout", "HEAD").length, 0);
+    assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+});
+
+test("add のあとにブランチ・HEAD が動いたら、コミットしない", async () => {
+    // 読むのは: 開始のブランチ 1 回と、確認（反映の前・コミットの前・add のあと）
+    for (const moved of [{ branchMovedAfter: 3 }, { headMovedAfter: 3 }]) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", ...moved });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(gitCalls(t, "add").length, 1);
+        assert.equal(gitCalls(t, "commit").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+    }
+});
+
+test("add の失敗のあとに計画外のファイルがあれば、何も消さない", async () => {
+    const statusSeq = [{}, {}, { stdout: "?? force-app/x\0" }];
+    const t = world({ plan: CHANGES, diff: true, addFail: true, statusSeq });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.equal(gitCalls(t, "clean").length, 0);
+});
+
+test("コミットが失敗し、ステージが変わっていたら戻さない。変わっていなければ戻す", async () => {
+    for (const [treeMovedAfter, cleaned] of [
+        [1, 0],
+        [9, 1],
+    ] as const) {
+        const t = world({ plan: CHANGES, diff: true, commitFail: true, treeMovedAfter });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(gitCalls(t, "clean").length, cleaned);
+    }
+});
+
+test("取得した中身が除外の設定にかかるとき: push のあとに知らせて終了コード 3（計画になくても）。ファイルは消さない", async () => {
+    for (const plan of [CHANGES, ""]) {
+        const t = world(
+            { plan, diff: plan !== "", ignored: "a\0b\0" },
+            { SLACK_BOT_TOKEN: "x", SLACK_CHANNEL_ID: "C1" },
+        );
+        t.files.set("a", "x");
+        t.files.set("W/a", "x"); // 取得結果にあるもの。b は手元だけ
+        assert.equal(await runMetasync([], t.box, deps()), 3);
+        assert.match(logs(t), /コミットに入らないファイルが 1 件/);
+        assert.match(logs(t), /main に入れ.*残ったファイルは消してから/);
+        assert.equal(t.files.has("a"), true);
+        const curl = t.calls.find((c) => c.command === "curl");
+        assert.match(JSON.stringify([curl?.args, curl?.options]), /main に入れ/); // Slack の本文にも回復手順
+        const git = t.calls.filter((c) => c.command === "git").map((c) => c.args.join(" "));
+        if (plan !== "")
+            assert.ok(git.findIndex((a) => a.startsWith("push")) < git.findIndex((a) => a.includes("--ignored")));
+    }
+});
+
+test("除外の設定を調べられないときも、終了コード 3", async () => {
+    const t = world({ plan: CHANGES, diff: true, ignoredFail: true });
+    assert.equal(await runMetasync([], t.box, deps()), 3);
+    assert.match(logs(t), /確かめられませんでした/);
+});
+
+test("状態ファイルを add のあとに編集したら戻さない。コミットのあとのステージ済みの編集は、元のブランチへ運ばない", async () => {
+    let t = world({ plan: CHANGES, diff: true, commitFail: true, unstaged: true });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.equal(gitCalls(t, "clean").length, 0);
+    t = world({ plan: CHANGES, diff: true, head: "feature/x", statusSeq: [{}, {}, {}, { stdout: "M  a\0" }] });
+    assert.equal(await runMetasync([], t.box, deps()), 0);
+    assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+});
+
+test("コミットのあとの確認は、状態ファイルも調べる。状態ファイルを戻せなくても、後始末を続ける", async () => {
+    let t = world({ plan: CHANGES, diff: true });
+    assert.equal(await runMetasync([], t.box, deps()), 0);
+    const last = gitCalls(t, "status").at(-1)?.args ?? [];
+    assert.ok(last.includes(STATE) && last.includes(FP_STATE));
+    t = world(
+        { plan: CHANGES, diff: true, commitFail: true, restoreFail: true, node: { detect: { code: 10 } } },
+        { SF_METASYNC_DETECT: "on" },
+    );
+    t.files.set(CFG.detect, "x");
+    t.files.set("W/state.new.json", "{}");
+    t.box.files.removeFile = () => {
+        throw new Error("busy");
+    };
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.match(logs(t), /戻せませんでした/);
+});
+
+test("コミット前の確認は、状態ファイルも調べる。未追跡で止めるときは、残ったファイルの回復手順も出す", async () => {
+    let t = world({ plan: CHANGES, diff: true, commitFail: true });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    const diff = gitCalls(t, "diff", "--quiet").at(-1)?.args ?? [];
+    assert.ok(diff.includes(STATE) && diff.includes(FP_STATE));
+    t = world({ untracked: "force-app/x\n" });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.match(logs(t), /前の同期で残ったファイルです。消してから/);
 });

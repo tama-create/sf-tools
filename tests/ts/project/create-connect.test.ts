@@ -28,6 +28,15 @@ function ghPat(scopes: string, admin = "true") {
     };
 }
 
+/** 偽物の openssl はファイルを作らないので、置いておいた .tmp を、genrsa の前の片付けで消さないようにする */
+function keepKeyTmp(s: ReturnType<typeof makeCtx>) {
+    const remove = s.t.box.files.removeFile;
+    s.t.box.files.removeFile = (p) => {
+        if (p.endsWith("server.key.tmp") && !s.t.calls.some((c) => c.args[0] === "genrsa")) return;
+        remove(p);
+    };
+}
+
 test("verifyPat: Classic・repo と workflow・リポジトリの管理者を確かめる", async () => {
     const check = async (scopes: string, admin = "true", token = TOKEN) => {
         const s = makeCtx({ extra: ghPat(scopes, admin) });
@@ -95,7 +104,10 @@ test("Phase 8: コミットし、PAT を環境変数で渡して push し、な�
     const pushes = git.filter((c) => c.args.includes("push"));
     assert.deepEqual(
         pushes.map((c) => c.args.slice(4).join(" ")),
-        ["push --no-verify origin main", "push --no-verify -u origin develop"],
+        [
+            "push --no-verify origin refs/heads/main:refs/heads/main",
+            "push --no-verify -u origin refs/heads/develop:refs/heads/develop",
+        ],
     );
     for (const p of pushes) {
         assert.equal(p.options?.env?.SF_INIT_PUSH_TOKEN, TOKEN);
@@ -172,9 +184,24 @@ function sfWorld(subject = "subject=CN = sf-jwt-force-shop") {
     };
 }
 
-test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録し、前回終えた段階は飛ばす", async () => {
+test("Phase 10: 前回終えた段階は飛ばす（鍵が同じとき）", async () => {
     const s = makeCtx({ extra: sfWorld() }, [], async () => "yes", {
         SF_INIT_LOGIN_URL_STG: "test",
+        SF_INIT_JWT_RETRIES: "1",
+    });
+    s.t.files.set(ENV, `${stateText}BRANCH_COUNT="2"\n`);
+    s.t.files.set(PROGRESS, "SF_INIT_DONE_PHASE=9\nSF_INIT_DONE_TIER_PROD=1\n");
+    s.t.files.set("/home/u/.sf-jwt/force-shop/server.key", "K");
+    s.t.files.set("/home/u/.sf-jwt/force-shop/server.crt", "C");
+    await assert.rejects(phaseSfAuth(s.ctx), /コンシューマー鍵/);
+    const text = s.t.err.join("\n");
+    assert.match(text, /メイン組織（PROD）は、前回、設定が完了している/);
+    assert.match(text, /ステージング組織（SF_\*_STG）の設定/);
+});
+
+test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録する。新しい鍵のときは、前回の段階の記録を消す", async () => {
+    const s = makeCtx({ extra: sfWorld() }, [], async () => "yes", {
+        SF_INIT_LOGIN_URL_PROD: "login",
         SF_INIT_JWT_RETRIES: "1",
     });
     s.t.files.set(ENV, `${stateText}BRANCH_COUNT="2"\n`);
@@ -185,6 +212,7 @@ test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録し、前回�
         `${dir}/server.key.tmp`,
         "-----BEGIN RSA PRIVATE KEY-----\r\nAAA\r\n-----END RSA PRIVATE KEY-----\r\n",
     );
+    keepKeyTmp(s);
     await assert.rejects(phaseSfAuth(s.ctx), /外部クライアントアプリ/); // 偽物の openssl は証明書を書かないため、アプリの作成で止まる（STG まで進んだことを確かめる）
     const openssl = s.t.calls.filter((c) => c.command === "openssl").map((c) => c.args.join(" "));
     assert.ok(openssl.includes(`genrsa -out ${dir}/server.key.tmp 2048`));
@@ -199,8 +227,8 @@ test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録し、前回�
         Buffer.from("-----BEGIN RSA PRIVATE KEY-----\nAAA\n-----END RSA PRIVATE KEY-----\n").toString("base64"),
     );
     const text = s.t.err.join("\n");
-    assert.match(text, /メイン組織（PROD）は、前回、設定が完了している/);
-    assert.match(text, /ステージング組織（SF_\*_STG）の設定/);
+    assert.match(text, /メイン組織（SF_\*_PROD）の設定/);
+    assert.doesNotMatch(s.t.files.get(PROGRESS) ?? "", /SF_INIT_DONE_TIER_/);
 });
 
 test("Phase 10: 既存の鍵を作り直すと、前回終えた段階も設定し直す。発行先が空の証明書は作り直す", async () => {
@@ -213,6 +241,7 @@ test("Phase 10: 既存の鍵を作り直すと、前回終えた段階も設定�
     s.t.files.set(`${dir}/server.key`, "OLD");
     s.t.files.set(`${dir}/server.crt`, "OLD");
     s.t.files.set(`${dir}/server.key.tmp`, "NEWKEY");
+    keepKeyTmp(s);
     await assert.rejects(phaseSfAuth(s.ctx), /外部クライアントアプリ/);
     assert.match(s.t.err.join("\n"), /設定しなおします/);
     assert.match(s.t.err.join("\n"), /メイン組織（SF_\*_PROD）の設定/);

@@ -11,7 +11,7 @@ import { branchList, isProtectedBranch, isReservedOrgAlias } from "../shared/bra
 import { EXIT } from "../shared/exit-codes.ts";
 import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { type ReleaseDeps, runRelease } from "./release.ts";
+import { type ReleaseDeps, removalLines, runRelease } from "./release.ts";
 
 /** sft deploy の本体。接続先の組織へ強制リリースする（共有環境・本番は確認より前に拒否）。終了コードを返す */
 export async function runDeploy(args: readonly string[], box: Toolbox, deps: ReleaseDeps, ask: Ask): Promise<number> {
@@ -61,12 +61,23 @@ export async function runDeploy(args: readonly string[], box: Toolbox, deps: Rel
         if (kind === 2) return die(`${org} の組織の種類を確認できないため、ローカルから強制リリースできません。`);
     }
 
+    // リリースするのは branch_name.txt のブランチのターゲット。今のブランチと違えば、意図しないものを反映するので止める
+    const nameFile = "sf-tools/release/branch_name.txt";
+    const named = box.files.exists(nameFile) ? box.files.readText(nameFile).replace(/[\r\n]/g, "") : "";
+    if (named !== "" && named !== current)
+        return die(`${nameFile}（${named}）が、今のブランチ（${current}）と違います。sft doctor を実行してください。`);
+    log("INFO", `反映先の組織: ${org}（ブランチ: ${current}）`);
+    const removeFile = `sf-tools/release/${current}/remove-target.txt`;
+    const removals = removalLines(box, removeFile);
+    if (removals.length > 0) {
+        log("WARNING", `組織から削除するもの（${removeFile}）:`);
+        for (const l of removals) log("WARNING", `  ${l}`);
+    }
     log("WARNING", "--force（--ignore-conflicts）が指定されています。コンフリクトは強制上書きされます。");
     const answer = await ask("deploy.force", "強制デプロイ（--force）を実行します。続行しますか？");
     if (answer === "need") return EXIT.needAnswer;
     if (answer !== "yes") return die("中断しました。");
 
     // release 側の確認は、ここで済んだので省く（共有環境・本番の拒否は、release 自身が、確認より前に行う最後の守りのまま）
-    const confirmed: Toolbox = { ...box, env: (name) => (name === "SF_DEPLOY_CONFIRMED" ? "1" : box.env(name)) };
-    return runRelease(["--release", "--force", ...args], confirmed, deps);
+    return runRelease(["--release", "--force", ...args], box, deps, true);
 }

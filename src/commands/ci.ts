@@ -114,7 +114,7 @@ export const ciCommand: Command = {
         },
         { flag: "promote-check --plan [--json]", summary: "手元のブランチの、次に出してよい段階を計算する" },
     ],
-    users: ["actions", "human", "ai"],
+    users: ["actions", "human"],
     exitCodes: [
         { code: 1, summary: "promote-check: 一方通行の決まりを破っている" },
         { code: 1, summary: "check-branch: main を取得できない（段階を判定できない）" },

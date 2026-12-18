@@ -58,6 +58,7 @@ jobs:
   check-branch:
     name: 対象ファイル確認
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     permissions:
@@ -84,6 +85,7 @@ jobs:
     needs: check-branch
     if: needs.check-branch.outputs.skip != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     # PR へのコメント投稿・一方通行の確認（リリースの印と、印を付けた実行を読む）に必要
     permissions:
       pull-requests: write

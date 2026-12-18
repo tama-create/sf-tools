@@ -32,9 +32,9 @@
 <ol>
   <li><code>sf-tools/config/metadata.txt</code>・<code>branches.txt</code> を確かめます（なければ中断）。</li>
   <li><code>sf</code>（npm 版か）と Java 17 以上を確かめます（警告のみ。Java は成功すると 24 時間省きます。<code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> で省略）。</li>
-  <li>Git のフックが、この版のものと違えば入れ直します。</li>
+  <li>Git のフックが、この版のものと違えば入れ直します。<code>core.hooksPath</code>（husky など）や独自のフックがあるプロジェクトは、入れ替えずに知らせます（入れるときは <code>sft hook install</code>）。</li>
   <li><code>sf-tools/release/</code> と、作業用のブランチなら <code>release/&lt;ブランチ名&gt;/</code> の <code>deploy-target.txt</code>・<code>remove-target.txt</code>・<code>README.md</code> を用意し（あるものは上書きしません）、<code>release/branch_name.txt</code> を書きます。<code>main</code> では作りません。</li>
-  <li>プロジェクトの部品が古ければ <code>npm install</code> します。</li>
+  <li>プロジェクトの部品（LWC の lint・テストと整形の道具）がなければ、パソコンに 1 つだけ入れたもの（<code>~/.sft/tools/</code>）につなぎます。<code>package.json</code> の依存を雛形から変えているプロジェクトなど、つなげないときと、部品が古いときは、<code>npm install</code> します。</li>
 </ol>
 
 <h2 id="sf-update-cli"><code>sft update-cli</code></h2>
@@ -78,7 +78,7 @@
 <table>
   <thead><tr><th>コード</th><th>意味</th></tr></thead>
   <tbody>
-    <tr><td><code>3</code></td><td>同期したが、削除の保留（取得結果に問題がある・フォルダの中身が全部消える・削除の件数が多い）がある</td></tr>
+    <tr><td><code>3</code></td><td>同期したが、削除の保留（取得結果に問題がある・フォルダの中身が全部消える・削除の件数が多い）か、除外の設定でコミットに入らないファイルがある</td></tr>
     <tr><td><code>4</code></td><td>秘密の疑いで止めた（何もコミット・push していない）</td></tr>
     <tr><td><code>5</code></td><td>公開リポジトリ、または公開・非公開を確認できず、取得せずに止めた</td></tr>
   </tbody>

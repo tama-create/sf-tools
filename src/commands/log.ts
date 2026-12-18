@@ -51,7 +51,7 @@ export const logCommand: Command = {
         if (sub === "status") return runLogStatus(rest, box, { pidAlive });
         if (sub === "auto") return runLogAuto(rest, box, { lock: folderLock() });
         if (sub === "pull") return runLogPull(rest, box, realLogPullDeps(box));
-        if (sub === "stop") return runLogStop(rest, box, { lock: folderLock() });
+        if (sub === "stop") return runLogStop(rest, box, { lock: folderLock(), pidAlive, pid: process.pid });
         if (sub === "start") {
             let ask: ReturnType<typeof createAsk>;
             try {
@@ -60,7 +60,7 @@ export const logCommand: Command = {
                 box.output.err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
                 return 1;
             }
-            return runLogStart(rest, box, { lock: folderLock() }, ask);
+            return runLogStart(rest, box, { lock: folderLock(), pidAlive, pid: process.pid }, ask);
         }
         if (sub !== "summarize") {
             box.output.err(

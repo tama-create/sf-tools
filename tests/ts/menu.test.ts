@@ -56,11 +56,11 @@ test("sft menu --json: 1 つの JSON（v: 1）を標準出力に出す。引数�
     assert.match(t.err.join("\n"), /使い方: sft menu --json/);
 });
 
-test("本物の表: ランチャーの項目（Check・Dryrun・Deploy・Push & PR・SwitchOrg）が、同じ順で出る。menu と version は読み取りだけ", () => {
+test("本物の表: ランチャーの項目（Pull・Check・Dryrun・Deploy・Push & PR・SwitchOrg）が、同じ順で出る。menu と version は読み取りだけ", () => {
     const items = menuItems(commands);
     assert.deepEqual(
         items.map((i) => i.label),
-        ["Check", "Dryrun", "Deploy", "Push & PR", "SwitchOrg"],
+        ["Pull", "Check", "Dryrun", "Deploy", "Push & PR", "SwitchOrg"],
     );
     for (const name of ["menu", "version"]) assert.equal(commands.find((c) => c.name === name)?.readOnly, true, name);
     // 読み取りだけの印を付けるのは、何も書かず・確認も取らないものだけ（毎日のコマンドには付けない）

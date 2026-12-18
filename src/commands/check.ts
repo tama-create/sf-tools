@@ -22,6 +22,6 @@ export const checkCommand: Command = {
     users: ["human", "ai", "actions"],
     exitCodes: [{ code: 1, summary: "エラーがある（書式・パス・可否の ng）" }],
     questions: [],
-    menu: { label: "Check", order: 1, description: "ターゲットファイルの構文チェック", group: 0 },
+    menu: { label: "Check", order: 2, description: "ターゲットファイルの構文チェック", group: 1 },
     run: async (args, box) => runCheck(args, box, loadCapabilityTable(box.env)),
 };

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { releaseBranchName } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { checkTargets } from "./check-targets.ts";
@@ -29,6 +30,17 @@ export function runCheck(
     }
     let deploy: string;
     let remove: string;
+    if (paths.length > 2) {
+        box.output.err(
+            `[ERROR] 引数が多すぎます（確かめるファイルは、反映と削除の 2 つまで）: ${paths.slice(2).join(" ")}`,
+        );
+        return EXIT.failure;
+    }
+    const missing = paths.filter((p) => !box.files.exists(p));
+    if (missing.length > 0) {
+        box.output.err(`[ERROR] 指定したファイルがありません: ${missing.join(" ")}`);
+        return EXIT.failure;
+    }
     if (paths.length >= 1) {
         deploy = paths[0] as string;
         remove = paths[1] ?? "";
@@ -39,7 +51,18 @@ export function runCheck(
             );
             return EXIT.ok;
         }
-        const branch = box.files.readText(BRANCH_NAME_FILE).replace(/[\r\n]/g, "");
+        const text = box.files.readText(BRANCH_NAME_FILE);
+        const branch = releaseBranchName(text);
+        if (branch === null) {
+            if (text.trim() === "") {
+                box.output.err(
+                    `[WARNING] ${BRANCH_NAME_FILE} が空です。ターゲットファイルの構文チェックを、スキップしました。`,
+                );
+                return EXIT.ok;
+            }
+            box.output.err(`[ERROR] ${BRANCH_NAME_FILE} のブランチ名が正しくありません: ${text.trim()}`);
+            return EXIT.failure;
+        }
         deploy = `sf-tools/release/${branch}/deploy-target.txt`;
         remove = `sf-tools/release/${branch}/remove-target.txt`;
     }

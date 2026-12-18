@@ -17,7 +17,8 @@ export async function openBrowser(url: string): Promise<void> {
               ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
               : ["xdg-open", [url]];
     await new Promise<void>((resolve) => {
-        const child = spawn(command, args, { stdio: "ignore", detached: true });
+        const env = { ...process.env, SF_TOOLS_ANSWERS: undefined }; // AI 操作の答えは、子に渡さない
+        const child = spawn(command, args, { stdio: "ignore", detached: true, env });
         child.on("error", () => resolve());
         child.on("spawn", () => {
             child.unref();

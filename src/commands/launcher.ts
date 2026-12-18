@@ -8,6 +8,7 @@
 import { basename } from "node:path";
 import type { Command } from "../core/shared/command.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
+import type { LauncherDeps } from "../ui/launcher.ts";
 import { runLauncher } from "../ui/launcher.ts";
 
 /** ランチャーの項目を、menu を持つコマンドから order の順に作る */
@@ -81,6 +82,7 @@ export async function openLauncher(
     orgSwitched?: () => Promise<void>,
     startAgain?: () => Promise<number>,
     early?: EarlyCheck | null,
+    background?: LauncherDeps["background"],
 ): Promise<number> {
     const pr = commands.find((c) => c.name === "pr");
     const quiet = quietBox(box);
@@ -89,7 +91,7 @@ export async function openLauncher(
             name: "start",
             label: "Start",
             description: "組織の接続・VS Code・手元の準備をやり直す",
-            group: 2,
+            group: 3,
             confirm: true,
             run,
         })),
@@ -101,6 +103,7 @@ export async function openLauncher(
         tick: () => new Promise((resolve) => setTimeout(resolve, 5000).unref()),
         startPrStatus: pr ? () => pr.run(["--status"], quiet) : null,
         earlyCheck: early ?? undefined,
+        background,
         // 端末のときだけ、メニューを描き直すとき、カーソルを戻して同じ場所に描く（TERM=dumb は、制御の文字を解釈しない）
         screen:
             process.stderr.isTTY === true && process.stdin.isTTY === true && box.env("TERM") !== "dumb"

@@ -26,6 +26,8 @@ import {
     CHOICE_LABELS,
     cancelledMessage,
     cancelPattern,
+    checkAnswer,
+    checkItems,
     confirmMessage,
     confirmTarget,
     descendantsOf,
@@ -49,6 +51,7 @@ import {
 } from "./menu-model";
 import { showOrgForm } from "./org-form";
 
+/** 知らせの行（状況のパネル）・コマンドの項目（コマンドのパネル） */
 type Node = { kind: "item"; item: MenuItem } | { kind: "note"; text: string };
 
 /** 固定された sft の場所（プロジェクトの最初のフォルダの中）。なければ null */
@@ -59,6 +62,14 @@ function pinnedSft(): string | null {
     return existsSync(path) ? path : null;
 }
 
+/** 画面から動かす sft の環境変数。AI 操作の指定（親から引き継いだもの）は外す: 質問には、人が画面で答える */
+function userEnv(): NodeJS.ProcessEnv {
+    const env = { ...process.env };
+    delete env.SF_TOOLS_AI;
+    delete env.SF_TOOLS_ANSWERS;
+    return env;
+}
+
 /** 読み取りだけのサブコマンド（menu・status）を、同期でなく起動して、標準出力を返す（画面を止めない。プロジェクトのフォルダで動かす） */
 function readOnly(
     sft: string,
@@ -67,7 +78,7 @@ function readOnly(
     extra: readonly string[] = [],
 ): Promise<string | null> {
     return new Promise((resolve) => {
-        execFile("node", [sft, sub, "--json", ...extra], { cwd, timeout: 15_000 }, (err, stdout) =>
+        execFile("node", [sft, sub, "--json", ...extra], { cwd, env: userEnv(), timeout: 15_000 }, (err, stdout) =>
             resolve(err ? null : stdout),
         );
     });
@@ -79,14 +90,30 @@ function readOnly(
  */
 function runPrStatus(sft: string, cwd: string): Promise<void> {
     return new Promise((resolve) => {
-        execFile("node", [sft, "pr", "--status"], { cwd, timeout: 90_000 }, () => resolve());
+        execFile("node", [sft, "pr", "--status"], { cwd, env: userEnv(), timeout: 90_000 }, () => resolve());
     });
 }
 
-class MenuProvider implements vscode.TreeDataProvider<Node> {
+/**
+ * サイドバーの 2 つのパネル（「状況」と「コマンド」）の表示を、1 つの状態から作る。パネルごとに題の帯がつくので、境目が一目で分かる。
+ * 状況のパネルは知らせの行、コマンドのパネルは押せる項目の行を出す。読み直しは、2 つ同時に更新する
+ */
+class MenuProvider {
     private readonly changed = new vscode.EventEmitter<void>();
     readonly onDidChangeTreeData = this.changed.event;
-    private nodes: Node[] = [{ kind: "note", text: "確かめています…" }];
+    /** 状況のパネルの行 */
+    private statusNodes: Node[] = [{ kind: "note", text: "確かめています…" }];
+    /** コマンドのパネルの行（読み込むまでは、空） */
+    private commandNodes: Node[] = [];
+
+    /** 2 つのパネルの、行の出し元。どちらも同じ状態を読み、読み直しで同時に更新される */
+    view(kind: "status" | "commands"): vscode.TreeDataProvider<Node> {
+        return {
+            onDidChangeTreeData: this.changed.event,
+            getTreeItem: (node) => this.getTreeItem(node),
+            getChildren: () => (kind === "status" ? this.statusNodes : this.commandNodes),
+        };
+    }
     /** 読み直しの通し番号。判定を待つあいだに、別の読み直しが始まったら、古い結果で表示を上書きしない */
     private generation = 0;
     /** 最後に読み直したときの項目の行（状況の行だけを読み直すときに使う） */
@@ -97,8 +124,8 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         return this.menuNodes.flatMap((n) => (n.kind === "item" ? [n.item] : []));
     }
 
-    /** 状況の出力と、項目の行から、表示の並びを作る */
-    private compose(statusOut: string | null, menuNodes: Node[]): { nodes: Node[]; wantCheck: boolean } {
+    /** 状況の出力から、状況のパネルの行を作る */
+    private compose(statusOut: string | null): { nodes: Node[]; wantCheck: boolean } {
         const nodes: Node[] = [];
         const status = statusOut === null ? null : parseStatus(statusOut);
         if (status === null || "error" in status)
@@ -107,19 +134,19 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
                 text: status === null ? "状況を読めません（node と sft の状態を確かめてください）" : status.error,
             });
         else for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
-        nodes.push(...menuNodes);
         return { nodes, wantCheck: status !== null && !("error" in status) && status.status.wantCheck };
     }
 
     /** 読み直す。確かめている間は、前の値を出さない（古い情報で、組織やブランチを見せない） */
     async load(): Promise<void> {
         const gen = ++this.generation;
-        this.nodes = [{ kind: "note", text: "確かめています…" }];
+        this.statusNodes = [{ kind: "note", text: "確かめています…" }];
+        this.commandNodes = [];
         this.changed.fire();
         const sft = pinnedSft();
         const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
         if (sft === null || root === undefined) {
-            this.nodes = [
+            this.statusNodes = [
                 {
                     kind: "note",
                     text: "固定された sft が見つかりません（sf-tools/node_modules）。端末で sft を開いて、準備してください",
@@ -139,16 +166,17 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
             });
         else for (const item of visibleItems(menu.items)) menuNodes.push({ kind: "item", item });
         this.menuNodes = menuNodes;
-        const first = this.compose(statusOut, menuNodes);
-        this.nodes = first.nodes;
+        const first = this.compose(statusOut);
+        this.statusNodes = first.nodes;
+        this.commandNodes = menuNodes;
         this.changed.fire();
         // 次の PR 先の判定が要るときだけ、裏で動かして（1 回だけ）、終わったら読み直した状況に差し替える。ほかの表示は、先に出ている
         if (!first.wantCheck) return;
         await runPrStatus(sft, root);
         if (gen !== this.generation) return;
-        const after = this.compose(await readOnly(sft, root, "status", ["--after-check"]), menuNodes);
+        const after = this.compose(await readOnly(sft, root, "status", ["--after-check"]));
         if (gen !== this.generation) return;
-        this.nodes = after.nodes;
+        this.statusNodes = after.nodes;
         this.changed.fire();
     }
 
@@ -163,9 +191,9 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         const gen = this.generation;
         const out = await readOnly(sft, root, "status");
         if (gen !== this.generation) return; // 待つあいだに、読み直しが始まった（そちらを優先する）
-        const next = this.compose(out, this.menuNodes);
-        if (next.wantCheck || JSON.stringify(next.nodes) === JSON.stringify(this.nodes)) return;
-        this.nodes = next.nodes;
+        const next = this.compose(out);
+        if (next.wantCheck || JSON.stringify(next.nodes) === JSON.stringify(this.statusNodes)) return;
+        this.statusNodes = next.nodes;
         this.changed.fire();
     }
 
@@ -204,16 +232,44 @@ class MenuProvider implements vscode.TreeDataProvider<Node> {
         };
         return t;
     }
-
-    getChildren(): Node[] {
-        return this.nodes;
-    }
 }
 
 /** 動かしている項目の名前（なければ null）。1 つ動いているあいだは、ほかのものを始めない */
 let activeRun: string | null = null;
 /** 動かしている項目が変わったときに、サイドバーの表示を直す（activate が、本物を入れる） */
 let onBusyChange: (name: string | null) => void = () => {};
+
+/** チェックボックスの複数選択のダイアログ。Enter で、チェックの入った番号の全部を `=1,3` の形で返す。閉じたら undefined（やめる） */
+function pickChecks(spec: NonNullable<ReturnType<typeof checkItems>>): Promise<string | undefined> {
+    type Row = vscode.QuickPickItem & { n: number };
+    const pick = vscode.window.createQuickPick<Row>();
+    pick.title = spec.title;
+    pick.placeholder = "チェックを入れて Enter で取り込みます（右上のボタン: すべて選択・すべて外す）";
+    pick.canSelectMany = true;
+    pick.ignoreFocusOut = true;
+    pick.matchOnDescription = true;
+    pick.items = spec.items.map((i) => ({ label: i.label, description: i.detail, n: i.n }));
+    pick.selectedItems = pick.items.filter((_, k) => spec.items[k]?.checked === true);
+    const all = { iconPath: new vscode.ThemeIcon("check-all"), tooltip: "すべて選択" };
+    const none = { iconPath: new vscode.ThemeIcon("clear-all"), tooltip: "すべて外す" };
+    pick.buttons = [all, none];
+    pick.onDidTriggerButton((b) => {
+        pick.selectedItems = b === all ? pick.items : [];
+    });
+    return new Promise((resolve) => {
+        let accepted = false;
+        pick.onDidAccept(() => {
+            accepted = true;
+            resolve(checkAnswer(pick.selectedItems.map((r) => r.n)));
+            pick.hide();
+        });
+        pick.onDidHide(() => {
+            if (!accepted) resolve(undefined);
+            pick.dispose();
+        });
+        pick.show();
+    });
+}
 
 /**
  * `sft <名前> --events` を動かし、出力を出力の欄に写し、問いを VS Code の入力画面に写す（設計: doc/design/events-protocol.md）。
@@ -243,7 +299,7 @@ function runWithEvents(
     };
     channel.show(true);
     channel.appendLine(`--- sft ${name} ---`);
-    const env = { ...process.env };
+    const env = userEnv();
     if (presetAnswer !== undefined) delete env.SF_INIT_LOGIN_URL_START; // 入力画面で選んだログイン元を使う
     const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] });
     // 実行中は、通知に最後の知らせを出し続け、「キャンセル」で中断できるようにする（ブラウザのログイン待ちなどで、先へ進まないとき用）
@@ -287,6 +343,9 @@ function runWithEvents(
                 { title: choice?.title, placeHolder: choice?.title, ignoreFocusOut: true },
             );
             answer(q.id, picked?.value);
+        } else if (q.kind === "line" && checkItems(q.prompt) !== null) {
+            // チェックボックスの質問（取り込む部品の選択）は、複数選択のダイアログにする（すべて選択・すべて外すのボタンつき）
+            answer(q.id, await pickChecks(checkItems(q.prompt) as NonNullable<ReturnType<typeof checkItems>>));
         } else {
             const text = await vscode.window.showInputBox({
                 title,
@@ -297,8 +356,9 @@ function runWithEvents(
             answer(q.id, text);
         }
     };
-    child.stdout.on("data", (chunk: Buffer) => {
-        buffered += chunk.toString("utf8");
+    // 文字の途中で切れないように、ストリームの側で UTF-8 にする
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+        buffered += chunk;
         for (let end = buffered.indexOf("\n"); end >= 0; end = buffered.indexOf("\n")) {
             const line = buffered.slice(0, end).replace(/\r$/, "");
             buffered = buffered.slice(end + 1);
@@ -322,7 +382,7 @@ function runWithEvents(
             }
         }
     });
-    child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => channel.append(chunk));
     child.on("error", (e) => {
         endProgress();
         channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`);
@@ -412,11 +472,17 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const sft = pinnedSft();
     if (root === undefined || sft === null) return;
-    let text: string;
-    try {
-        text = readFileSync(join(root, PENDING_RELATIVE), "utf8");
-    } catch {
-        return;
+    let text = "";
+    // 書きかけ（JSON として読めない）なら、少し待って読み直す
+    for (let i = 0; i < 2; i++) {
+        try {
+            text = readFileSync(join(root, PENDING_RELATIVE), "utf8");
+            JSON.parse(text);
+            break;
+        } catch {
+            if (i === 1) return;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+        }
     }
     const parsed = parsePending(text, Date.now());
     if ("ignore" in parsed) return;
@@ -427,6 +493,19 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
         return;
     shownPending.add(request.at);
     const choice = await vscode.window.showWarningMessage(pendingText(request), "画面で実行", "無視");
+    if (choice === "画面で実行" && "ignore" in parsePending(text, Date.now())) {
+        // 通知を出したまま、期限（15 分）が過ぎた依頼は、実行しない
+        void vscode.window.showInformationMessage("依頼の期限が切れています。もう一度、依頼してください。");
+        return;
+    }
+    if (choice === "画面で実行" && activeRun !== null) {
+        // ほかの実行中に押された: 処理済みにせず、終わったあとに、もう一度通知できるようにする
+        shownPending.delete(request.at);
+        void vscode.window.showInformationMessage(
+            `「${activeRun}」を実行中です。終わってから、もう一度押してください。`,
+        );
+        return;
+    }
     if (choice !== undefined) await context.workspaceState.update("sftools.handledPending", request.at);
     if (choice !== "画面で実行") return;
     if (request.sub === "push") {
@@ -461,9 +540,14 @@ async function confirmRun(label: string, description: string): Promise<boolean> 
 export function activate(context: vscode.ExtensionContext): void {
     const channel = vscode.window.createOutputChannel("sf-tools");
     const provider = new MenuProvider();
-    onBusyChange = (name) => provider.setBusy(name);
+    onBusyChange = (name) => {
+        provider.setBusy(name);
+        // 実行中に押して、実行できなかった確認待ちの依頼を、終わったら、もう一度知らせる
+        if (name === null) void checkPending(context, channel);
+    };
     context.subscriptions.push(
-        vscode.window.registerTreeDataProvider("sftools.menu", provider),
+        vscode.window.registerTreeDataProvider("sftools.status", provider.view("status")),
+        vscode.window.registerTreeDataProvider("sftools.menu", provider.view("commands")),
         channel,
         vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
         vscode.commands.registerCommand("sftools.run", async (name: unknown) => {
@@ -506,11 +590,12 @@ export function activate(context: vscode.ExtensionContext): void {
     const root = vscode.workspace.workspaceFolders?.[0];
     if (root !== undefined) {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, PENDING_RELATIVE));
-        context.subscriptions.push(
-            watcher,
-            watcher.onDidCreate(() => void checkPending(context, channel)),
-            watcher.onDidChange(() => void checkPending(context, channel)),
-        );
+        let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+        const pendingSoon = () => {
+            if (pendingTimer !== undefined) clearTimeout(pendingTimer);
+            pendingTimer = setTimeout(() => void checkPending(context, channel), 500); // 書き終わってから読む
+        };
+        context.subscriptions.push(watcher, watcher.onDidCreate(pendingSoon), watcher.onDidChange(pendingSoon));
         void checkPending(context, channel);
         // デバッグログの取得役の状態ファイルが変わったら、状況の行だけを静かに読み直す（開いた直後の「準備中」が、取得中に変わるため）
         const logWatcher = vscode.workspace.createFileSystemWatcher(

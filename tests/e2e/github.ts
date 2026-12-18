@@ -38,8 +38,9 @@ export class E2eRepo {
         return this.gh.prCreate(head, title, PR_BODY, base);
     }
     /** PR をマージする（マージコミット） */
-    prMerge(n: string): Promise<boolean> {
-        return this.gh.prMerge(n);
+    async prMerge(n: string): Promise<boolean> {
+        const head = await this.gh.prHead(n);
+        return head !== null && this.gh.prMerge(n, head);
     }
     /** PR を、マージせずに閉じる（ブランチは残る）。wf-sequence の確認で、わざと順序外・環境ブランチからの PR を出したあとに使う */
     prClose(n: string): Promise<boolean> {

@@ -42,6 +42,7 @@ function setup(w: W, texts: string[], choices: number[], lines: string[] = [""],
     const deps = {
         prompts: {
             text: async () => texts.shift() ?? ("quit" as const),
+            secret: async () => texts.shift() ?? ("quit" as const),
             line: async () => lines.shift() ?? null,
             choose: async () => choices.shift() ?? ("quit" as const),
         },
@@ -143,4 +144,43 @@ test("警告の確認で N なら、何もせず 1。AI 操作で答えがなけ
         ),
         20,
     );
+});
+
+test("コンシューマーキーは、伏せ字の入力で聞く。固定の場所の鍵がリンクなら、登録しない", async () => {
+    const s = setup({}, ["admin@acme.stg"], [1, 1]);
+    const hidden: string[] = [];
+    s.deps.prompts.secret = async () => {
+        hidden.push("secret");
+        return CK;
+    };
+    await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes"));
+    assert.equal(hidden.length, 1);
+    // 手で入れたパス（//・. を含む書き方も）。親フォルダがリンクでも、登録しない
+    for (const typed of ["/home/u/.sf-jwt/force-shop/server.key", "/home/u//.sf-jwt/./force-shop/server.key"]) {
+        const linked = setup({}, [typed], [0]);
+        linked.t.files.set(typed, "-----BEGIN-----\nabc\n");
+        linked.t.box.files.isLink = (p) => p === "/home/u/.sf-jwt/force-shop";
+        const d = { ...linked.deps, folderName: "force-shop" };
+        assert.equal(await runUpdateSecret([], linked.t.box, d, always("yes")), 1);
+        assert.match(linked.t.err.join("\n"), /リンクです/);
+        assert.equal(
+            linked.t.calls.some((c) => c.args.join(" ").startsWith("secret set")),
+            false,
+        );
+    }
+});
+
+test("秘密鍵のパス: 別のリポジトリの置き場・途中のフォルダのリンクは登録しない。.. と相対パスは受け付けない", async () => {
+    for (const [typed, link, message] of [
+        ["/home/u/.sf-jwt/other/server.key", "/home/u/.sf-jwt/other", /リンクです/],
+        ["/home/u/.sf-jwt/force-shop/sub/server.key", "/home/u/.sf-jwt/force-shop/sub", /リンクです/],
+        ["/../home/u/.sf-jwt/force-shop/server.key", "", /絶対パス/],
+        ["keys/server.key", "", /絶対パス/],
+    ] as const) {
+        const s = setup({}, [typed], [0]);
+        s.t.files.set(typed, "-----BEGIN-----\nabc\n");
+        s.t.box.files.isLink = (p) => p === link;
+        assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes")), 1);
+        assert.match(s.t.err.join("\n"), message);
+    }
 });

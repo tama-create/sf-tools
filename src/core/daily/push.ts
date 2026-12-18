@@ -1,6 +1,6 @@
 /**
  * sft push: カレント配下をコミットしてプッシュする。
- * origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流のない新しいブランチは、git push -u origin <ブランチ> で上流を設定。失敗したら、git の出力を見せて 1）。
+ * origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流が origin の同じ名前のブランチでなければ、git push -u origin <ブランチ>（送り先は refs/heads/<ブランチ> まで指定）で上流を設定し直して送る。失敗したら、git の出力を見せて 1）。
  * カレント配下に変更がなく、未プッシュのコミットがあれば、push だけ行う。AI 操作（SF_TOOLS_AI=1）で -m がなければ、確認待ち（終了コード 20）で、取り込みの前に止める。
  * push が成功したら・コミットも push もするものがなかったときも（人が動かすときだけ）、最後に次の段階への PR を出すか聞き、Y なら gh で作る（sft pr --auto。GitHub の画面には触れない。PR が出せなくても、push の結果は成功のまま）。
  * 終了コード: 0 = 正常（何もせず終了した場合を含む）／ 1 = エラー／ 20 = 確認待ち
@@ -10,9 +10,14 @@
 
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { scopeBox } from "../shared/scoped-box.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
+
+/** 名前から、秘密の値を持つと分かるファイル（コミットしない） */
+const SECRET_FILE =
+    /(^|\/)(\.env(\.(?!example|sample)[^/]*)?|\.envrc|\.npmrc|credentials\.json|[^/]*\.(pem|key|p8|p12|pfx|jks)|id_(rsa|dsa|ecdsa|ed25519))$/i;
 
 /** sft push が使う部品（一時フォルダ・可否の表・push のあとの PR の案内） */
 export type PushDeps = {
@@ -115,10 +120,16 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         if (rc !== 0)
             log("WARNING", "PR は出していません（push は済んでいます）。出し直すときは sft pr を実行してください。");
     };
-    const hasUpstream = async (): Promise<boolean> =>
-        (await gitIn(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").catch(() => null))?.code === 0;
+    // 上流が origin の同じ名前のブランチか。別のブランチ（origin/develop など）が上流なら、そちらへは送らない
+    const hasUpstream = async (): Promise<boolean> => {
+        const r = await gitIn(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").catch(() => null);
+        return r?.code === 0 && r.stdout.trim() === `origin/${branch}`;
+    };
     const pushNow = async (): Promise<boolean> => {
-        const r = (await hasUpstream()) ? await gitIn(root, "push") : await gitIn(root, "push", "-u", "origin", branch);
+        // 宛先は、いつも明示する（push.default などの設定で、ほかのブランチまで送らないように）
+        const r = (await hasUpstream())
+            ? await gitIn(root, "push", "origin", `refs/heads/${branch}:refs/heads/${branch}`)
+            : await gitIn(root, "push", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`);
         if (r.code === 0) return true;
         if (r.output !== "") box.output.err(r.output.trimEnd());
         return false;
@@ -126,6 +137,24 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
 
     log("HEADER", "カレント配下のコミット・プッシュを開始します (sft push)");
     log("INFO", `対象: ${branch}`);
+
+    // git commit は、ステージ済みのものをすべて含める。対象のフォルダの外のステージは、始める前に止める
+    if (pathspec !== ".") {
+        const staged = await gitIn(root, "diff", "--cached", "--name-only", "--no-renames", "-z");
+        if (staged.code !== 0) return die("ステージの状態を確かめられません（git diff --cached）。");
+        const outside = staged.stdout.split("\0").filter((f) => f !== "" && !f.startsWith(`${pathspec}/`));
+        if (outside.length > 0) {
+            for (const f of outside) log("ERROR", `  ${f}`);
+            return die(
+                "今のフォルダの外に、ステージ済みの変更があります。まとめてコミットされるため、中止します（git restore --staged で外すか、リポジトリのルートで実行してください）。",
+            );
+        }
+    }
+
+    // 進行中のマージは、触らずに止める（失敗のときの merge --abort で、人の解決の途中を捨てないように）
+    const merging = await gitIn(root, "rev-parse", "-q", "--verify", "MERGE_HEAD").catch(() => null);
+    if (merging?.code === 0 && merging.stdout.trim() !== "")
+        return die("マージが途中です。コミットするか git merge --abort で取りやめてから、実行してください。");
 
     if (branch !== "main") {
         log("INFO", "origin/main を取り込みます。");
@@ -162,8 +191,30 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         return EXIT.ok;
     }
 
+    const listed = await gitIn(root, "diff", "--cached", "--name-status", "--no-renames", "-z");
+    if (listed.code !== 0) return die("ステージの状態を確かめられません（git diff --cached）。");
+    const fields = listed.stdout.split("\0").filter((f) => f !== "");
+    log("INFO", "コミットするファイル:");
+    const secrets: string[] = [];
+    for (let i = 0; i + 1 < fields.length; i += 2) {
+        const [state, file] = [fields[i] as string, fields[i + 1] as string];
+        box.output.err(`  ${state}\t${file}`);
+        if (state !== "D" && SECRET_FILE.test(file)) secrets.push(file);
+    }
+    if (secrets.length > 0) {
+        for (const f of secrets) log("ERROR", `  ${f}`);
+        return die(
+            "秘密の値を持つファイルに見えるものが、含まれています。中止します（git restore --staged で外し、.gitignore に足してください）。",
+        );
+    }
+
+    // 一覧と秘密の検査をしたあとに、ステージが変わっていないかを、コミットの直前に比べる
+    const tree = await gitIn(root, "write-tree");
+    if (tree.code !== 0) return die("ステージの状態を確かめられません（git write-tree）。");
+
     log("INFO", "ターゲットファイルを検証します（sft check）。");
-    if (runCheck([], box, deps.capability()) !== 0)
+    // サブフォルダから動かしても、リポジトリのルートのターゲットファイルを調べる（見つからずに、検証が飛ばないように）
+    if (runCheck([], prefix === "" ? box : scopeBox(box, root), deps.capability()) !== 0)
         return die("ターゲットファイルの検証に失敗しました。コミットを中止します。");
 
     const tmp = deps.makeTempDir();
@@ -186,6 +237,9 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
             return EXIT.ok;
         }
         box.files.writeText(file, `${message}\n`);
+        const now = await gitIn(root, "write-tree");
+        if (now.code !== 0 || now.stdout !== tree.stdout)
+            return die("入力のあいだに、ステージの内容が変わりました。もう一度実行してください。");
         log("INFO", "git commit を実行します。");
         if ((await gitIn(root, "commit", "-F", file)).code !== 0) return die("git commit に失敗しました。");
         log("INFO", "git push を実行します。");

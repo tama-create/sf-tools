@@ -348,15 +348,17 @@
   </li>
   <li>
     <p>作業を始めると、VS Code が開き、ターミナルには<strong>ランチャー（メニュー）</strong>が自動で開きます。変更を書いたら、番号のキーを押して進めます。コマンドを覚える必要は、ありません。</p>
-    <pre><code>  [1] Check        ターゲットファイルの構文チェック
-  [2] Dryrun       現在接続中の組織へリリース検証
-  [3] Deploy       現在接続中の組織へリリース
+    <pre><code>  [1] Pull         組織で作った部品を取り込む
   ──────────
-  [4] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  [2] Check        ターゲットファイルの構文チェック
+  [3] Dryrun       現在接続中の組織へリリース検証
+  [4] Deploy       現在接続中の組織へリリース
   ──────────
-  [5] SwitchOrg    接続組織を切り替える
-  [6] Start        開発環境を起動（VS Code のターミナルでは出ません）</code></pre>
-    <p>ふだんの順番は、<code>[1]</code> Check → <code>[2]</code> Dryrun（自分の組織で試す）→ <code>[4]</code> Push &amp; PR（送って、次の段階へ PR を出す）です。<code>[3]</code> Deploy は、自分の組織に実際に反映したいときに使います。</p>
+  [5] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  ──────────
+  [6] SwitchOrg    接続組織を切り替える
+  [7] Start        開発環境を起動（VS Code のターミナルでは出ません）</code></pre>
+    <p>ふだんの順番は、<code>[2]</code> Check → <code>[3]</code> Dryrun（自分の組織で試す）→ <code>[5]</code> Push &amp; PR（送って、次の段階へ PR を出す）です。組織の画面で作ったものがあれば、先に <code>[1]</code> Pull で取り込みます。<code>[4]</code> Deploy は、自分の組織に実際に反映したいときに使います。</p>
     <p>コマンドに慣れている方は、<code>sft push</code> のように、直接打つこともできます。翌日からは、プロジェクトのフォルダで <code>sft</code> と打つと、ランチャーが開きます（くわしくは<a href="guide/daily.html#launcher">日々の開発の流れ</a>）。</p>
   </li>
 </ol>

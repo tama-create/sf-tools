@@ -35,7 +35,7 @@ function world(s: S = {}, env: Record<string, string> = {}) {
             if (a.includes("diff --cached --quiet")) return result({ code: s.staged && added ? 1 : 0 });
             if (a.includes("@{u}") && a.startsWith("-C /repo rev-parse"))
                 return result({ code: s.noUpstream ? 128 : 0, stdout: "origin/feat\n" });
-            if (a.endsWith(" push") || a.includes(" push -u"))
+            if (c.args.includes("push"))
                 return result({ code: s.pushFail ? 1 : 0, stderr: s.pushFail ? "fatal: denied\n" : "" });
             if (a.includes("rev-list")) return result({ stdout: `${s.unpushed ?? "0"}\n` });
             return result();
@@ -119,14 +119,28 @@ test("上流のない新しいブランチ: push -u origin <ブランチ> で送
     const t = world({ staged: true, noUpstream: true });
     t.files.set("msg.txt", "件名");
     assert.equal(await runPush(["-m", "msg.txt"], t.box, t.deps), 0);
-    assert.deepEqual(gitCalls(t, "push")[0]?.args, ["-C", "/repo", "push", "-u", "origin", "feat"]);
+    assert.deepEqual(gitCalls(t, "push")[0]?.args, [
+        "-C",
+        "/repo",
+        "push",
+        "-u",
+        "origin",
+        "refs/heads/feat:refs/heads/feat",
+    ]);
     const fail = world({ staged: true, noUpstream: true, pushFail: true });
     fail.files.set("msg.txt", "件名");
     assert.equal(await runPush(["-m", "msg.txt"], fail.box, fail.deps), 1);
     assert.ok(fail.err.join("\n").includes("fatal: denied"));
     const again = world({ noUpstream: true, unpushed: "1" });
     assert.equal(await runPush([], again.box, again.deps), 0);
-    assert.deepEqual(gitCalls(again, "push")[0]?.args, ["-C", "/repo", "push", "-u", "origin", "feat"]);
+    assert.deepEqual(gitCalls(again, "push")[0]?.args, [
+        "-C",
+        "/repo",
+        "push",
+        "-u",
+        "origin",
+        "refs/heads/feat:refs/heads/feat",
+    ]);
 });
 
 test("push のあと: offerPr を呼ぶ（人の操作のときだけ）。PR が出せなくても、push の結果は 0", async () => {
@@ -170,4 +184,46 @@ test("変更も未プッシュもなくても、offerPr を呼ぶ（develop に�
     assert.equal(offered, 1);
     assert.equal(gitCalls(none, "commit").length, 0);
     assert.equal(gitCalls(none, "push").length, 0);
+});
+
+test("秘密の値を持つ名前のファイルが含まれれば、コミットしない", async () => {
+    const t = world({ staged: true });
+    const run = t.box.run;
+    t.box.run = async (command, args, options) =>
+        args.includes("--name-status")
+            ? result({ stdout: "A\0config/server.key\0M\0.env.example\0" })
+            : run(command, args, options);
+    t.files.set("msg", "件名");
+    assert.equal(await runPush(["-m", "msg"], t.box, t.deps), 1);
+    assert.equal(gitCalls(t, "commit").length, 0);
+    assert.match(t.err.join("\n"), /server\.key/);
+});
+
+test("入力のあいだにステージの内容が変わったら、コミットしない", async () => {
+    const t = world({ staged: true });
+    t.files.set("msg.txt", "件名\n");
+    const run = t.box.run;
+    let trees = 0;
+    t.box.run = async (command, args, options) =>
+        args.includes("write-tree") ? result({ stdout: `tree${++trees}\n` }) : run(command, args, options);
+    assert.equal(await runPush(["-m", "msg.txt"], t.box, t.deps), 1);
+    assert.equal(gitCalls(t, "commit").length, 0);
+    assert.match(t.err.join("\n"), /ステージの内容が変わりました/);
+});
+
+test("push の宛先はいつも明示する。上流が別のブランチなら、同じ名前のブランチへ送って上流を設定し直す", async () => {
+    const same = world({ unpushed: "1" });
+    assert.equal(await runPush([], same.box, same.deps), 0);
+    assert.deepEqual(gitCalls(same, "push")[0]?.args.slice(-3), ["push", "origin", "refs/heads/feat:refs/heads/feat"]);
+    const other = world({ unpushed: "1" });
+    const run = other.box.run;
+    other.box.run = async (command, args, options) =>
+        args.includes("@{u}") ? result({ stdout: "origin/develop\n" }) : run(command, args, options);
+    assert.equal(await runPush([], other.box, other.deps), 0);
+    assert.deepEqual(gitCalls(other, "push")[0]?.args.slice(-4), [
+        "push",
+        "-u",
+        "origin",
+        "refs/heads/feat:refs/heads/feat",
+    ]);
 });

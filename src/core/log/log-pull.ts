@@ -4,7 +4,7 @@
  *   1. 接続先（-o > SF_TARGET_ORG > sf org display）。予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID
  *   2. 取得役（node。log-collector.ts）が生きていれば、自分では取らず、依頼（requests/pull.<ID>）を置いて、応答（done.<ID>）を最大 90 秒待つ。
  *      別の環境が、このプロジェクトのログを扱っていれば止める（.claim の AT が 30 分以内で環境が
- *      node 以外・.collector の STARTED が 12 時間以内で HEARTBEAT が 30 分以内）
+ *      node 以外・.collector の記録の環境が node でなく、STARTED が 12 時間以内で HEARTBEAT が 30 分以内。環境の記録がなければ 12 時間以内）
  *   3. しおり（.state）が別の組織・ユーザーのものなら、今から取り直す（LAST_FETCH = 30 分前・要約のしおり = 今の目録の最後）
  *   4. 取得のロック（.fetch.lock。最大 90 秒）を持ち、しおり（LAST_FETCH・LAST_FETCH_ID）から古い順に取る（1 回 50 本・最大 4 回）。
  *      一覧は全ユーザーの見出し（画面・ログに出さない）、本文は自分のログだけを保存する。取りたいログより新しいログがすべて自分のもの
@@ -23,7 +23,7 @@ import { isReservedOrgAlias } from "../shared/branches.ts";
 import { getTargetOrg, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ID_RE, ISO_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select.ts";
-import { readOrgUser } from "./log-status.ts";
+import { nodeCollectorAlive, otherRuntime, readOrgUser } from "./log-status.ts";
 import { type LogSummarizeDeps, parseSummaryArgs, writeSummary } from "./log-summarize.ts";
 
 /** pull が使う部品（要約の部品に、ロック・一時フォルダ・フォルダの削除などを足したもの） */
@@ -48,8 +48,6 @@ const READ_LOCK = `${APEX}/.read.lock`;
 const LOG_FILE = "sf-tools/logs/sf-log.log";
 /** このプログラムの実行環境の名前（取得役の印に書く。別の環境と区別する） */
 export const RUNTIME_SELF = "node";
-const MIX_STALE = 1800;
-const MAX_RUN = 43200;
 const LATE_WINDOW = 1800;
 const LATE_PAGE = 200;
 const LATE_MAX_PAGES = 5;
@@ -181,6 +179,26 @@ export function note(box: Toolbox, level: "INFO" | "WARNING", message: string): 
 
 /** ファイルがあれば読み、なければ空の文字にする */
 export const read = (box: Toolbox, path: string): string => (box.files.exists(path) ? box.files.readText(path) : "");
+
+/** ロックの中で when が真のときだけ書く（ほかの実行が書き換えたあとに、古い内容で上書きしないように）。書けたら true */
+export async function stateSetIf(
+    ctx: { box: Toolbox; deps: Pick<LogPullDeps, "lock"> },
+    path: string,
+    when: () => boolean,
+    updates: Record<string, string>,
+): Promise<boolean> {
+    if (!(await ctx.deps.lock.take(LOCK_DIR, 50))) {
+        ctx.box.output.err(`[WARNING] 手元の状態のロックを取れず、${path} を書けませんでした。`);
+        return false;
+    }
+    try {
+        if (!when()) return false;
+        ctx.box.files.writeText(path, kvSet(read(ctx.box, path), updates));
+        return true;
+    } finally {
+        ctx.deps.lock.drop(LOCK_DIR);
+    }
+}
 
 /** .state などを、短いロックの中で書き換える */
 export async function stateSet(
@@ -407,20 +425,12 @@ export async function lateRecheck(ctx: Ctx): Promise<string> {
 /** 別の環境や別の取得役が、このプロジェクトのログを扱っているか。扱っていれば、その説明 */
 export function otherHandler(box: Toolbox): string | null {
     const now = Math.floor(box.clock.now().getTime() / 1000);
-    const recent = (at: string, sec: number) => !/^[0-9]+$/.test(at) || Number(at) > now || now - Number(at) <= sec;
-    const claim = read(box, CLAIM_F);
-    if (claim !== "") {
-        const rt = kvGet(claim, "RUNTIME");
-        if (rt !== RUNTIME_SELF && recent(kvGet(claim, "AT"), MIX_STALE))
-            return `別の環境（${rt || "不明"}）が、このプロジェクトのログを扱っています`;
-    }
-    const col = read(box, COLLECTOR_F);
-    if (col === "") return null;
-    const started = kvGet(col, "STARTED");
-    if (!/^[0-9]+$/.test(started) || (Number(started) <= now && now - Number(started) >= MAX_RUN)) return null;
-    if (recent(kvGet(col, "HEARTBEAT"), MIX_STALE))
-        return `取得役（${kvGet(col, "RUNTIME") || "別の環境"}）が動いています`;
-    return null;
+    // 同じ環境の取得役は、PID で生死を確かめて扱う（pull は頼む・stop は止める）ので、拒まない
+    const other = otherRuntime(read(box, COLLECTOR_F), read(box, CLAIM_F), now);
+    if (other === null) return null;
+    return other.src === "claim"
+        ? `別の環境（${other.rt || "不明"}）が、このプロジェクトのログを扱っています`
+        : `取得役（${other.rt || "別の環境"}）が動いています`;
 }
 
 const REQ_DIR = `${APEX}/requests`;
@@ -429,9 +439,9 @@ const PULL_WAIT = 90;
 /** 生きている取得役（node）の PID と組織。いなければ null */
 function liveNodeCollector(box: Toolbox, deps: LogPullDeps): { pid: string; org: string } | null {
     const col = read(box, COLLECTOR_F);
-    const pid = kvGet(col, "PID");
-    if (kvGet(col, "RUNTIME") !== RUNTIME_SELF || !/^[0-9]+$/.test(pid) || !deps.pidAlive?.(Number(pid))) return null;
-    return { pid, org: kvGet(col, "ORG") };
+    const now = Math.floor(box.clock.now().getTime() / 1000);
+    if (!nodeCollectorAlive(col, now, (pid) => deps.pidAlive?.(pid) ?? false)) return null;
+    return { pid: kvGet(col, "PID"), org: kvGet(col, "ORG") };
 }
 
 /** 取得役に取得を頼み、自分の ID の応答を最大 90 秒待つ（依頼は ID つきのファイル）。ok / error / timeout */

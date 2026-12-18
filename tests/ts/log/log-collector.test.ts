@@ -7,6 +7,7 @@ import {
     claimCollector,
     collectorStep,
     REQ_DIR,
+    releaseCollector,
     runCollector,
 } from "../../../src/core/log/log-collector.ts";
 import { fmtZ, runLogPull } from "../../../src/core/log/log-pull.ts";
@@ -75,9 +76,9 @@ test("名乗り: 印と名乗りを書く。.state がない・生きている n
     assert.match(String(await claimCollector(s.box, s.deps)), /すでに動いています（PID 7/);
 
     s = setup({ flags: [] });
-    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nHEARTBEAT=${SEC - 10}\n`);
-    assert.match(String(await claimCollector(s.box, s.deps)), /取得役（gitbash）/);
-    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nHEARTBEAT=${SEC - 4000}\n`);
+    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nSTARTED=${SEC - 4000}\nHEARTBEAT=${SEC - 10}\n`);
+    assert.match(String(await claimCollector(s.box, s.deps)), /別の環境（gitbash）/);
+    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nSTARTED=${SEC - 4000}\nHEARTBEAT=${SEC - 4000}\n`);
     assert.equal(typeof (await claimCollector(s.box, s.deps)), "object"); // 古い印は無視する
 
     s = setup({ flags: [] });
@@ -201,4 +202,33 @@ test("sf の更新が動いているあいだは、取らずに次に回す（�
     upgrading = false;
     await collectorStep(c);
     assert.match(s.files.get(`${REQ_DIR}/done.1_2_5`) ?? "", /^RESULT=ok$/m);
+});
+
+test("取得役が止まるとき: 別の生きている起動の名乗りは残す。12 時間で止まれば、「取得中」のままにしない", async () => {
+    const s = setup({ flags: [] }, (pid) => pid === 77);
+    const c = await claimCollector(s.box, s.deps);
+    if (typeof c === "string") throw new Error(c);
+    s.files.set("logs/apex/.claim", `RUNTIME=node\nOWNER=77:${SEC}:node\nAT=${SEC}\n`);
+    c.started = SEC - 43200; // 12 時間たったことにする
+    await runCollector(c, new AbortController().signal, async () => {});
+    assert.equal(s.files.has("logs/apex/.claim"), true);
+    assert.equal(s.files.has("logs/apex/.collector"), false);
+    assert.match(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+    assert.match(s.files.get("logs/apex/.status") ?? "", /12 時間/);
+});
+
+test("名乗り: 起動から 12 時間を過ぎた別の環境の記録は、扱っていないものとして取得役になる", async () => {
+    const s = setup({ flags: [] });
+    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nSTARTED=${SEC - 43200}\nHEARTBEAT=${SEC}\n`);
+    assert.equal(typeof (await claimCollector(s.box, s.deps)), "object");
+});
+
+test("取得役が止まるとき: ロックが取れなければ、印と名乗りを残して知らせる", async () => {
+    const s = setup({ flags: [] });
+    const c = await claimCollector(s.box, s.deps);
+    if (typeof c === "string") throw new Error(c);
+    s.deps.lock = { take: async () => false, drop: () => {} };
+    await releaseCollector(c);
+    assert.equal(s.files.has("logs/apex/.collector"), true);
+    assert.match([...s.files.values()].join("\n"), /印と名乗りを残しました/);
 });

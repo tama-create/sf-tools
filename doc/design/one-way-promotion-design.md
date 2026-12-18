@@ -154,3 +154,13 @@ sft ci promote-check --plan [--json] [--quick]                                  
 - 順序外: develop に出したあと変えて staging へ PR → wf-sequence の「順序チェック」が失敗する
 - 最後の守り: 順序外の PR をマージする → wf-release が組織へ出さない（組織に Hello World が増えない）
 - 積み重ね: develop に 2 回出し、2 回目で 1 回目の部品を抜く → wf-validate の「デプロイ検証」が失敗する
+
+## 4. 残る危険（分かっていて、直していないもの）
+
+- **リリースの印の段階:** 印（commit status）を信じる条件は、印を付けた実行の確認まで。実行と PR の base の段階の対応は確かめていない（書き込み権限のある人が、わざと別の段階の印を作る場合が残る。印の説明には PR 番号と段階が残るので、あとから確かめられる）。
+- **PR の先端の sft（悪意のある変更には耐えない）:** 順序・積み重ねの確認（`wf-validate`・`wf-release`・`wf-sequence`）は、PR の先端の版の sft を動かす。
+  - 組織にログインする前のステップで動かすが、同じジョブの中なので、隔離ではない。あとのステップ（`SF_PRIVATE_KEY` を使うステップを含む）に、`$GITHUB_ENV`・`$GITHUB_PATH`・sft の置き換え・裏に残したプロセスで影響できる。
+  - このステップには `GH_TOKEN` を渡す。`actions/checkout` は既定で token を `.git/config` に残すので、`GH_TOKEN` を渡していないステップからも読める。確認が `git fetch` をするため、残している。
+  - `wf-sequence` の Slack の通知のステップは、この sft に `SLACK_BOT_TOKEN` を渡す。
+  - `wf-release` の印だけのジョブは、この sft に `statuses: write` の `GH_TOKEN` を渡すので、次の段階の印を偽造できる。
+  - 防ぐには、PR の先端のコードを動かすジョブを、Secrets と書き込み権限のないジョブに分け、判定は base の版で行う。脅威は「誤操作」を前提にしているため、分けていない（`sf-tools/package.json` の版を変える PR は、人がレビューしてからマージする）。

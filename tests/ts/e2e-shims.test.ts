@@ -133,15 +133,20 @@ test("code の差し替え: 拡張の一覧には Salesforce 拡張を返す。-
 });
 
 test("git の差し替え: main への push を 1 回だけ失敗させる。印がなければ作る。それ以外は、本物の git に渡す", async () => {
-    assert.equal(isMainPush(["push", "-u", "origin", "main"]), true);
-    assert.equal(isMainPush(["push", "origin", "admin"]), false);
+    assert.equal(isMainPush(["push", "-u", "origin", "refs/heads/main:refs/heads/main"]), true);
+    assert.equal(isMainPush(["push", "origin", "refs/heads/admin:refs/heads/admin"]), false);
     assert.equal(isMainPush(["commit", "-m", "main"]), false);
+    assert.equal(isMainPush(["push", "origin", "main"]), true);
     const t = deps(() => 0);
     const env = { E2E_REAL_GIT: "/usr/bin/git", E2E_GIT_FAIL_MARK: "MARK" };
-    assert.equal(await gitShim(["push", "-u", "origin", "main"], env, t.d), 128);
+    assert.equal(await gitShim(["push", "-u", "origin", "refs/heads/main:refs/heads/main"], env, t.d), 128);
     assert.equal(t.files.has("MARK"), true);
     assert.equal(t.calls.length, 0);
-    assert.equal(await gitShim(["push", "-u", "origin", "main"], env, t.d), 0, "2 回目は、本物に渡す");
+    assert.equal(
+        await gitShim(["push", "-u", "origin", "refs/heads/main:refs/heads/main"], env, t.d),
+        0,
+        "2 回目は、本物に渡す",
+    );
     assert.equal(t.calls[0]?.command, "/usr/bin/git");
     const other = deps(() => 5);
     assert.equal(await gitShim(["clone", "x"], env, other.d), 5);
@@ -149,7 +154,10 @@ test("git の差し替え: main への push を 1 回だけ失敗させる。印
     assert.equal(await gitShim(["status"], {}, noReal.d), 1);
     // 印の設定がなければ、失敗させない
     const noMark = deps(() => 0);
-    assert.equal(await gitShim(["push", "origin", "main"], { E2E_REAL_GIT: "g" }, noMark.d), 0);
+    assert.equal(
+        await gitShim(["push", "origin", "refs/heads/main:refs/heads/main"], { E2E_REAL_GIT: "g" }, noMark.d),
+        0,
+    );
 });
 
 test("入口と起動ファイル: 入口は shimMain を呼ぶ。Windows の .cmd は、npm の起動ファイルと同じ形（dp0 と node）", () => {

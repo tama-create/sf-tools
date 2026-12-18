@@ -1,7 +1,7 @@
 /**
- * AI 操作（SF_TOOLS_AI=1）の、確認の答えの受け取りと、確認待ちの停止（仕様の正本は doc/design/ai-operation-design.md の 4 章）。
+ * AI 操作（SF_TOOLS_AI=1）の、確認の答えの受け取りと、確認待ちの停止（設計の考え方と理由は doc/design/ai-operation-design.md の 4 章）。
  * SF_TOOLS_ANSWERS は「名前=y|n」の空白区切り。名前は <コマンド>.<質問>。形の誤り・同じ名前が 2 つ → 中断（推測で読まない）。
- * 自分のコマンドの先頭の名前（と update.）の答えだけを使い、1 回の実行で 1 回だけ使う。答えがない質問は、確認待ち（終了コード 20）で止まる
+ * 自分のコマンドの先頭の名前（と update.）の答えだけを使い、1 回の実行（プロセス）で 1 回だけ使う（同じコマンドを続けて動かしても、使い回さない）。子のプロセスには渡さない（src/io/run.ts）。答えがない質問は、確認待ち（終了コード 20）で止まる
  *
  * @packageDocumentation
  */
@@ -9,6 +9,14 @@ import type { Toolbox } from "./toolbox.ts";
 
 /** 確認の答え（画面の部品 src/ui/confirm.ts の Answer と同じ。core は ui を読み込まないため、ここにも書く） */
 export type Answer = "yes" | "no" | "quit" | "interrupted";
+
+/** この実行（プロセス）で使った答えの名前 */
+const used = new Set<string>();
+
+/** 使った記録を消す。テストだけが使う（テストは、1 つのプロセスで、何回もの実行をまねるため） */
+export function forgetSpentAnswers(): void {
+    used.clear();
+}
 
 const ITEM = /^([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)=([yn])$/;
 
@@ -48,7 +56,6 @@ export function createAsk(box: Toolbox, command: string, human: (question: strin
     );
     if (mine.size > 0)
         box.output.err(`  （AI 経由の答えを受け取りました: ${[...mine].map(([k, v]) => `${k}=${v}`).join(" ")}）`);
-    const used = new Set<string>();
     return async (name, question) => {
         const answer = name === "" || used.has(name) ? undefined : mine.get(name);
         if (answer === undefined) {

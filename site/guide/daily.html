@@ -33,9 +33,9 @@
   <div class="flow">
     <div class="node dev"><span class="who">① 書く</span><strong>ターゲットファイル</strong><small>何を反映・削除するか</small></div>
     <div class="arrow">→</div>
-    <div class="node dev"><span class="who">② ランチャー [2]</span><strong>Dryrun</strong><small>反映できるか確かめる</small></div>
+    <div class="node dev"><span class="who">② ランチャー [3]</span><strong>Dryrun</strong><small>反映できるか確かめる</small></div>
     <div class="arrow">→</div>
-    <div class="node dev"><span class="who">③ ランチャー [4]</span><strong>Push &amp; PR</strong><small>変更を送り、次の段階へ PR を作る</small></div>
+    <div class="node dev"><span class="who">③ ランチャー [5]</span><strong>Push &amp; PR</strong><small>変更を送り、次の段階へ PR を作る</small></div>
     <div class="arrow">→</div>
     <div class="node auto"><span class="who">🤖 自動</span><strong>検証・反映</strong><small>PR を作ると検証、マージすると反映</small></div>
   </div>
@@ -84,16 +84,18 @@
   <span class="hl">&gt;&gt; LAUNCHER &lt;&lt;</span>   JOB-20261127 @ myorg ／ 変更 2 件 ／ Log: 取得中 (15:30/3本)
                    Branch: <span class="hl">▸ develop (次のPR)</span> ⇒ × staging ⇒ × main
 <span class="dim">  ──────────────────────────────────────────────────</span>
-  [<span class="num">1</span>] Check        ターゲットファイルの構文チェック
-  [<span class="num">2</span>] Dryrun       現在接続中の組織へリリース検証
-  [<span class="num">3</span>] Deploy       現在接続中の組織へリリース
+  [<span class="num">1</span>] Pull         組織で作った部品を取り込む
   ──────────
-  [<span class="num">4</span>] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  [<span class="num">2</span>] Check        ターゲットファイルの構文チェック
+  [<span class="num">3</span>] Dryrun       現在接続中の組織へリリース検証
+  [<span class="num">4</span>] Deploy       現在接続中の組織へリリース
   ──────────
-  [<span class="num">5</span>] SwitchOrg    接続組織を切り替える
-  [<span class="num">6</span>] Start        開発環境を起動
+  [<span class="num">5</span>] Push &amp; PR    変更をコミット・プッシュして、PR を出す
+  ──────────
+  [<span class="num">6</span>] SwitchOrg    接続組織を切り替える
+  [<span class="num">7</span>] Start        開発環境を起動
 <span class="dim">  ──────────────────────────────────────────────────</span>
-  番号を入力 (1-6 / Enter で再表示 / q で終了):</div>
+  番号を入力 (1-7 / Enter で再表示 / q で終了):</div>
   <figcaption>ランチャーの画面です。上の 2 行に今の状況と、段階の並びの中の「次」が出て、番号のキーを 1 つ押すと（Enter は不要）、そのコマンドが動きます。</figcaption>
 </figure>
 <p>メニューの上の 2 行に、<strong>今の状況</strong>が出ます（読み取りだけです）。</p>
@@ -108,21 +110,33 @@
 <table>
   <thead><tr><th>やりたいこと</th><th>押す番号</th><th>コマンドで打つなら</th></tr></thead>
   <tbody>
-    <tr><td>ターゲットファイルの書き方を確かめる</td><td><strong>1</strong> Check</td><td><code>sft check</code></td></tr>
-    <tr><td>自分専用の組織に、反映できるか確かめる（dry-run）</td><td><strong>2</strong> Dryrun</td><td><code>sft dryrun</code></td></tr>
-    <tr><td>自分専用の組織に、実際に反映する</td><td><strong>3</strong> Deploy</td><td><code>sft deploy</code></td></tr>
-    <tr><td>変更を GitHub に送り、次の段階へ PR を出す</td><td><strong>4</strong> Push &amp; PR</td><td><code>sft push</code></td></tr>
-    <tr><td>接続先の組織を切り替える</td><td><strong>5</strong> SwitchOrg</td><td><code>sft switch-org</code></td></tr>
-    <tr><td>組織の接続・手元の準備をやり直す</td><td><strong>6</strong> Start</td><td><code>sft</code></td></tr>
+    <tr><td>組織の画面で作ったものを、手元に取り込む</td><td><strong>1</strong> Pull</td><td><code>sft pull</code></td></tr>
+    <tr><td>ターゲットファイルの書き方を確かめる</td><td><strong>2</strong> Check</td><td><code>sft check</code></td></tr>
+    <tr><td>自分専用の組織に、反映できるか確かめる（dry-run）</td><td><strong>3</strong> Dryrun</td><td><code>sft dryrun</code></td></tr>
+    <tr><td>自分専用の組織に、実際に反映する</td><td><strong>4</strong> Deploy</td><td><code>sft deploy</code></td></tr>
+    <tr><td>変更を GitHub に送り、次の段階へ PR を出す</td><td><strong>5</strong> Push &amp; PR</td><td><code>sft push</code></td></tr>
+    <tr><td>接続先の組織を切り替える</td><td><strong>6</strong> SwitchOrg</td><td><code>sft switch-org</code></td></tr>
+    <tr><td>組織の接続・手元の準備をやり直す</td><td><strong>7</strong> Start</td><td><code>sft</code></td></tr>
   </tbody>
 </table>
 <ul>
   <li>終わると、メニューに戻ります。<code>q</code> で終了します。コマンドが失敗しても、ランチャーは終わりません（エラーを読んで、直して、もう一度押せます）。メニューにない数字や文字を押しても、何も起きません。</li>
   <li>ランチャーから実行するコマンドには、オプションは付きません。オプションを付けたいときは、コマンドを直接打ちます。</li>
   <li>ランチャーの中では、Ctrl+C は効きません。終了は <code>q</code> です。</li>
-  <li><strong>VS Code のターミナルでは、Start は表示されません</strong>（VS Code が、二重に開かないようにするためです）。SwitchOrg は表示されます（1〜5 を使います）。VS Code では、サイドバーの「sf-tools」に、SwitchOrg も並びます。押すと、エイリアスの入力欄・ログイン元のラジオボタン・「実行」ボタンが 1 つの画面に並び、「実行」を押すと切り替えを始めます。動かしているあいだは、右下の通知に今の様子が出て、「キャンセル」で中断できます。</li>
-  <li>Dryrun・Deploy・Start・SwitchOrg は、番号を押すと、動かす前に「<code>「Deploy」を実行しますか？ [Y/N]</code>」と聞かれます。<code>Y</code> のときだけ動きます（誤って押したときのためです）。Check と Push &amp; PR は聞かれません（Push &amp; PR は、動かしたあとの質問で聞きます）。VS Code のサイドバーも、同じ決まりです。</li>
+  <li><strong>VS Code のターミナルでは、Start は表示されません</strong>（VS Code が、二重に開かないようにするためです）。SwitchOrg は表示されます（1〜6 を使います）。VS Code では、サイドバーの「sf-tools」に、SwitchOrg も並びます。押すと、エイリアスの入力欄・ログイン元のラジオボタン・「実行」ボタンが 1 つの画面に並び、「実行」を押すと切り替えを始めます。動かしているあいだは、右下の通知に今の様子が出て、「キャンセル」で中断できます。</li>
+  <li>Dryrun・Deploy・Start・SwitchOrg は、番号を押すと、動かす前に「<code>「Deploy」を実行しますか？ [Y/N]</code>」と聞かれます。<code>Y</code> のときだけ動きます（誤って押したときのためです）。Check・Push &amp; PR・Pull は聞かれません（Push &amp; PR と Pull は、動かしたあとの質問で聞きます）。VS Code のサイドバーも、同じ決まりです。</li>
   <li><code>sft job</code>（新しい作業を始める）は、メニューにありません。<code>force-*</code> フォルダの外の、<strong>作業フォルダ</strong>で実行するためです（<a href="basics.html#job">基本の使い方</a>）。</li>
+</ul>
+
+<h2 id="pull">組織で作ったものを取り込む</h2>
+<p>組織の画面（設定・フロービルダー・開発者コンソールなど）で作った Apex やフローは、ランチャーの <strong>1 Pull</strong>（<code>sft pull</code>）で、手元のブランチに取り込めます。取り込んだものは、<code>deploy-target.txt</code> にも自動で足されます。</p>
+<ul>
+  <li><strong>取り込むのは、接続中のユーザーが、ジョブを始めたあとに保存したものだけ</strong>です。他の人が保存したものは、取り込みません。</li>
+  <li>一覧が出たら、<strong>Enter</strong> で取り込みます。番号を打つと、外せます。<code>q</code> で中止します。</li>
+  <li>手元でも直したファイルは、上書きせず、「衝突」と表示します。</li>
+  <li>プロファイル・まとめの種類（カスタム表示ラベルなど）・すでにある権限セットは、表示だけです。手で取り込みます。</li>
+  <li><strong>コミットする前に、差分を確かめてください。</strong>コミットと push は、自動では行いません。</li>
+  <li>詳しくは、<a href="../reference/commands-dev.html#sf-pull"><code>sft pull</code></a>。</li>
 </ul>
 
 <h2 id="target">ターゲットファイルを書く</h2>
@@ -137,11 +151,11 @@
 <p>書き方は、<a href="../reference/target-files.html">ターゲットファイルの書き方</a>を見てください。</p>
 
 <h2 id="dryrun">反映できるか確かめる（dry-run）</h2>
-<p><span class="badge">🎛️ ランチャーの [2] Dryrun</span> コマンドで打つなら:</p>
+<p><span class="badge">🎛️ ランチャーの [3] Dryrun</span> コマンドで打つなら:</p>
 <pre><code>sft dryrun</code></pre>
 <p>実際には反映せずに、接続中の<strong>自分用の組織</strong>で「反映できるか」だけを確かめます。組織の中身は変わらないので、安心して試せます。共有の環境の組織と本番の組織では、dry-run も、手元からはできません（<a href="#own-org-only">上の囲み</a>）。共有の環境への検証は、PR を作ったときに、GitHub 上で自動で行われます。</p>
 <ul>
-  <li><strong>流れ:</strong> まず、ターゲットファイルの書き方を確かめます（ランチャーの 1 Check と同じ確認）。そのあと、組織の「デプロイ状況」の画面をブラウザで開き、dry-run を実行します。Apex のテストクラス（<code>@isTest</code> が付いたクラス）をターゲットファイルに書いていれば、そのテストも、自動で実行されます。</li>
+  <li><strong>流れ:</strong> まず、ターゲットファイルの書き方を確かめます（ランチャーの 2 Check と同じ確認）。そのあと、組織の「デプロイ状況」の画面をブラウザで開き、dry-run を実行します。Apex のテストクラス（<code>@isTest</code> が付いたクラス）をターゲットファイルに書いていれば、そのテストも、自動で実行されます。</li>
   <li><strong>結果の見方:</strong> 成功か失敗かが、ターミナルに表示されます。ブラウザの「デプロイ状況」の画面でも、確かめられます。</li>
   <li><strong>失敗したとき:</strong> エラーの内容が表示されます。ターゲットファイルや、変更の内容を直して、もう一度実行してください。ログは、<code>force-*</code> フォルダの中の <code>sf-tools/logs/</code>（<code>dryrun.log</code>）にも残ります。</li>
   <li>ターゲットファイルに、反映も削除も 1 つも書いていないときは、「デプロイ対象なし」と表示して、何もせずに終わります。</li>
@@ -149,7 +163,7 @@
 <p><code>sft dryrun -r</code> のように <code>-r</code> を付けると、検証ではなく<strong>実際の反映</strong>になる（確認が出ます）ので、検証だけなら付けないでください。</p>
 
 <h2 id="deploy">自分の組織で、実際に反映する（sft deploy）</h2>
-<p><span class="badge">🎛️ ランチャーの [3] Deploy</span> コマンドで打つなら:</p>
+<p><span class="badge">🎛️ ランチャーの [4] Deploy</span> コマンドで打つなら:</p>
 <pre><code>sft deploy</code></pre>
 <p>接続中の、<strong>自分専用の組織</strong>（個人用の Sandbox・Developer Edition・Scratch Org）に、変更を実際に反映します。自分の環境で動きを確かめたいときや、Sandbox を乗り換えたときに、今の開発物をまとめて入れ直すときに使います。</p>
 <ul>
@@ -163,14 +177,14 @@
 </div>
 
 <h2 id="push">変更を送る（sft push）</h2>
-<p><span class="badge">🎛️ ランチャーの [4] Push &amp; PR</span> コマンドで打つなら:</p>
+<p><span class="badge">🎛️ ランチャーの [5] Push &amp; PR</span> コマンドで打つなら:</p>
 <pre><code>sft push</code></pre>
 <p>カレントフォルダ（ランチャーから実行したときは、<code>force-*</code> フォルダ全体）の下の変更を、まとめてコミットして、GitHub に送ります。次の順に進みます。</p>
 <ol class="steps">
   <li><p>今いるブランチを確かめます（下の「コミットする前に止まる場合」）。</p></li>
   <li><p>GitHub の <code>main</code> の最新を取ってきて、今のブランチに取り込みます（マージ）。ほかの人の変更が、先に <code>main</code> に入っていても、ここで合わせられます。取り込みでぶつかり（コンフリクト）が起きたときは、理由を表示し、取り込みを取り消して止まります。</p></li>
   <li><p>カレントフォルダの下の変更を、コミットの対象にします（<code>git add</code>）。変更がなく、まだ送っていないコミットだけがあるときは、それを送って終わります。何もなければ、何もせずに終わります。</p></li>
-  <li><p>ターゲットファイルの書き方を確かめます（ランチャーの 1 Check と同じ）。エラーがあれば、どの行がなぜ悪いかを表示して止まります。</p></li>
+  <li><p>ターゲットファイルの書き方を確かめます（ランチャーの 2 Check と同じ）。エラーがあれば、どの行がなぜ悪いかを表示して止まります。</p></li>
   <li><p>VS Code が、新しいウィンドウで開きます。コミットメッセージ（何を変えたかの説明）を書いて、保存して、<strong>そのタブ（ウィンドウ）を閉じます</strong>。閉じるまで、先に進みません。<code>#</code> で始まる行は、メッセージに入りません。何も書かずに閉じると、コミットもプッシュもせずに終わります。</p></li>
   <li><p>コミットして、GitHub に送ります（プッシュ）。このとき、<a href="#hooks">Git のフック</a>も自動で動きます。</p></li>
   <li><p>続けて、<a href="#next">次の段階へ PR を出すか</a>を聞かれます。<code>Y</code> を押すと、PR が作られます（題名はブランチ名・本文はコミットの一覧。<code>sf-tools/config/reviewers.txt</code> があれば、レビュアーも指定します）。</p></li>
@@ -230,7 +244,7 @@
     </td></tr>
   </tbody>
 </table>
-<p>pre-push は、Salesforce の組織への検証（dry-run）は、行いません。組織で反映できるかは、ランチャーの 2 Dryrun（自分用の組織）と、PR を作ったときの自動の検証で確かめます。</p>
+<p>pre-push は、Salesforce の組織への検証（dry-run）は、行いません。組織で反映できるかは、ランチャーの 3 Dryrun（自分用の組織）と、PR を作ったときの自動の検証で確かめます。</p>
 
 <div class="box next">
   <div class="title">困ったときは</div>

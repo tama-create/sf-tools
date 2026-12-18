@@ -10,6 +10,7 @@
 
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { scopeBox } from "../shared/scoped-box.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
@@ -201,7 +202,8 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     }
 
     log("INFO", "ターゲットファイルを検証します（sft check）。");
-    if (runCheck([], box, deps.capability()) !== 0)
+    // サブフォルダから動かしても、リポジトリのルートのターゲットファイルを調べる（見つからずに、検証が飛ばないように）
+    if (runCheck([], prefix === "" ? box : scopeBox(box, root), deps.capability()) !== 0)
         return die("ターゲットファイルの検証に失敗しました。コミットを中止します。");
 
     const tmp = deps.makeTempDir();

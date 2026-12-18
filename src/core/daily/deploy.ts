@@ -61,6 +61,21 @@ export async function runDeploy(args: readonly string[], box: Toolbox, deps: Rel
         if (kind === 2) return die(`${org} の組織の種類を確認できないため、ローカルから強制リリースできません。`);
     }
 
+    // リリースするのは branch_name.txt のブランチのターゲット。今のブランチと違えば、意図しないものを反映するので止める
+    const nameFile = "sf-tools/release/branch_name.txt";
+    const named = box.files.exists(nameFile) ? box.files.readText(nameFile).replace(/[\r\n]/g, "") : "";
+    if (named !== "" && named !== current)
+        return die(`${nameFile}（${named}）が、今のブランチ（${current}）と違います。sft doctor を実行してください。`);
+    log("INFO", `反映先の組織: ${org}（ブランチ: ${current}）`);
+    const removeFile = `sf-tools/release/${current}/remove-target.txt`;
+    const removals = (box.files.exists(removeFile) ? box.files.readText(removeFile) : "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l !== "" && !l.startsWith("#") && !l.startsWith("["));
+    if (removals.length > 0) {
+        log("WARNING", `組織から削除するもの（${removeFile}）:`);
+        for (const l of removals) log("WARNING", `  ${l}`);
+    }
     log("WARNING", "--force（--ignore-conflicts）が指定されています。コンフリクトは強制上書きされます。");
     const answer = await ask("deploy.force", "強制デプロイ（--force）を実行します。続行しますか？");
     if (answer === "need") return EXIT.needAnswer;

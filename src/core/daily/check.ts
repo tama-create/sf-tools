@@ -29,6 +29,17 @@ export function runCheck(
     }
     let deploy: string;
     let remove: string;
+    if (paths.length > 2) {
+        box.output.err(
+            `[ERROR] 引数が多すぎます（確かめるファイルは、反映と削除の 2 つまで）: ${paths.slice(2).join(" ")}`,
+        );
+        return EXIT.failure;
+    }
+    const missing = paths.filter((p) => !box.files.exists(p));
+    if (missing.length > 0) {
+        box.output.err(`[ERROR] 指定したファイルがありません: ${missing.join(" ")}`);
+        return EXIT.failure;
+    }
     if (paths.length >= 1) {
         deploy = paths[0] as string;
         remove = paths[1] ?? "";

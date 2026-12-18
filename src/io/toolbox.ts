@@ -13,6 +13,7 @@ import {
     statSync,
     writeFileSync,
 } from "node:fs";
+import { maskSecrets } from "../core/shared/mask.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { terminalInput } from "./keys.ts";
 import { isLink } from "./no-link.ts";
@@ -82,8 +83,9 @@ export function realToolbox(): Toolbox {
         },
         clock: { now: () => new Date(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
         output: {
-            out: (line) => console.log(line),
-            err: (line) => console.error(line),
+            // 知っている形の秘密は、どのコマンドの出力でも伏せる（外のコマンドの応答を、そのまま出す所があるため）
+            out: (line) => console.log(maskSecrets(line)),
+            err: (line) => console.error(maskSecrets(line)),
         },
         input: terminalInput(process.stdin, process.stderr, { stdinSecret: process.env.SFT_SECRET_STDIN === "1" }),
     };

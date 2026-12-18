@@ -12,7 +12,7 @@ import { askYesNo } from "../ui/confirm.ts";
 /** sft dryrun のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const dryrunCommand: Command = {
     name: "dryrun",
-    summary: "組織への検証（dry-run。反映はしない）を動かす",
+    summary: "組織への検証（dry-run）を動かす。-r を付けると、実際に反映する",
     options: [
         { flag: "-n, --no-open", summary: "ブラウザを開かない" },
         { flag: "-t, --target ALIAS", summary: "接続先組織のエイリアス" },

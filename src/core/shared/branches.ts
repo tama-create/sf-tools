@@ -34,7 +34,8 @@ export function branchList(text: string | null, fileName = "sf-tools/config/bran
             warnings: [`ブランチ構成ファイルが見つかりません: ${fileName}（デフォルト: main のみ）`],
         };
     }
-    const branches = contentLines(text);
+    // 前後の空白と BOM は除く（保護ブランチの判定が、見えない文字で外れないように）
+    const branches = contentLines(text).map((line) => line.trim());
     if (branches.length === 0) {
         return { branches: ["main"], warnings: [`${fileName} にブランチが定義されていません。デフォルト: main のみ`] };
     }

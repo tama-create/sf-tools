@@ -348,8 +348,9 @@ function runWithEvents(
             answer(q.id, text);
         }
     };
-    child.stdout.on("data", (chunk: Buffer) => {
-        buffered += chunk.toString("utf8");
+    // 文字の途中で切れないように、ストリームの側で UTF-8 にする
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+        buffered += chunk;
         for (let end = buffered.indexOf("\n"); end >= 0; end = buffered.indexOf("\n")) {
             const line = buffered.slice(0, end).replace(/\r$/, "");
             buffered = buffered.slice(end + 1);
@@ -373,7 +374,7 @@ function runWithEvents(
             }
         }
     });
-    child.stderr.on("data", (chunk: Buffer) => channel.append(chunk.toString("utf8")));
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => channel.append(chunk));
     child.on("error", (e) => {
         endProgress();
         channel.appendLine(`[ERROR] sft を起動できません: ${e.message}`);

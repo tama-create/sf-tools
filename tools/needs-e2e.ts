@@ -39,6 +39,8 @@ export const E2E_TARGET_PATHS: readonly string[] = [
     "templates",
     "config",
     "src",
+    "package.json",
+    "tsconfig.build.json",
     "tests/e2e",
     ".github/workflows/e2e.yml",
 ];

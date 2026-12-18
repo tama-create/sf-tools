@@ -61,6 +61,7 @@ jobs:
   check-branch:
     name: リリース対象確認
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       skip: ${{ steps.check.outputs.skip }}
       mark_only: ${{ steps.check.outputs.mark_only }}
@@ -94,6 +95,7 @@ jobs:
     # PR がマージされたときだけ、リリースする
     if: github.event.pull_request.merged == true && needs.check-branch.outputs.skip != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     # 一方通行の確認（PR・コミットの状態・Actions の実行を読む）と、リリースの印（commit status）を付けるための権限
     permissions:
       contents: read
@@ -215,6 +217,7 @@ jobs:
     # デプロイ対象がなく、版・ワークフローだけを変える PR（組織へは何も出さない）。印がないと、次の段階の PR が R1 で止まる
     if: github.event.pull_request.merged == true && needs.check-branch.outputs.skip == 'true' && needs.check-branch.outputs.mark_only == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # 一方通行の確認（PR・コミットの状態・Actions の実行を読む）と、リリースの印（commit status）を付けるための権限
     permissions:
       contents: read

@@ -355,7 +355,7 @@ export function rulesetBody(name: string, branch: string): string {
 }
 
 /** 同名の Ruleset を消す（再実行のため）。一覧を読めない・数字以外の行があれば、消さずに WARNING */
-export async function deleteExistingRuleset(box: Toolbox, repo: string, name: string): Promise<void> {
+export async function deleteExistingRuleset(box: Toolbox, repo: string, name: string): Promise<number> {
     const r = await exec(box, "gh", [
         "api",
         `repos/${repo}/rulesets`,
@@ -367,7 +367,7 @@ export async function deleteExistingRuleset(box: Toolbox, repo: string, name: st
         box.output.err(
             `[WARNING] 既存の ${name} を確認できなかったため、削除をスキップします（プランの制限などの可能性があります）。`,
         );
-        return;
+        return 0;
     }
     const ids = r.stdout
         .replace(/\r/g, "")
@@ -375,13 +375,16 @@ export async function deleteExistingRuleset(box: Toolbox, repo: string, name: st
         .filter((l) => l !== "");
     if (ids.some((id) => !/^[0-9]+$/.test(id))) {
         box.output.err(`[WARNING] 既存の ${name} を確認できなかったため、削除をスキップします（想定外の応答です）。`);
-        return;
+        return 0;
     }
+    let deleted = 0;
     for (const id of ids) {
-        if ((await exec(box, "gh", ["api", "--method", "DELETE", `repos/${repo}/rulesets/${id}`]))?.code === 0)
+        if ((await exec(box, "gh", ["api", "--method", "DELETE", `repos/${repo}/rulesets/${id}`]))?.code === 0) {
+            deleted++;
             box.output.err(`[INFO] 既存の ${name} (id: ${id}) を削除しました。`);
-        else box.output.err(`[WARNING] 既存の ${name} (id: ${id}) の削除に失敗しました。`);
+        } else box.output.err(`[WARNING] 既存の ${name} (id: ${id}) の削除に失敗しました。`);
     }
+    return deleted;
 }
 
 /** Phase 9: リポジトリの設定（既定のブランチ・マージの方法・Ruleset） */
@@ -416,11 +419,17 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     ] as const) {
         const name = `protect-${branch}`;
         err(`[INFO] [${i}/3] Ruleset: ${name} を作成中...`);
-        await deleteExistingRuleset(box, repo, name);
+        const deleted = await deleteExistingRuleset(box, repo, name);
         const r = await exec(box, "gh", ["api", "--method", "POST", `repos/${repo}/rulesets`, "--input", "-"], {
             input: rulesetBody(name, branch),
         });
         if (r?.code === 0) err(`[SUCCESS] ${name} を作成しました。`);
+        else if (deleted > 0)
+            // 消したのに作れないと、ブランチの保護がなくなったままになる
+            throw new CreateStop(
+                1,
+                `${name} を消したあと、作り直せませんでした（${branch} が保護されていません）。もう一度実行してください。`,
+            );
         else err(`[WARNING] ${name} の作成に失敗しました（無料プランでは利用不可の場合があります）。`);
     }
     err("[SUCCESS] 完了: GitHub リポジトリ設定・Ruleset の適用 OK。");

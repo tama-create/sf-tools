@@ -3,7 +3,7 @@ name: テスト（TypeScript 版）
 # sf-tools の検査（doc/design/architecture.md 8 章）。
 # 3 つの OS で、型の確認・書き方の検査・組み立て・テスト（静的な検査と公開物の検査を含む）を動かす。中身は npm run check と同じ。
 # 実際の GitHub / Salesforce には触れない（Secrets は使わない）。
-# このワークフローのジョブは、main の必須チェックに、まだ入れていない（切り替えの前に入れる）。
+# このワークフローのジョブは、main の必須チェック（Ruleset protect-main）です。ジョブ名を変えるときは、Ruleset も合わせる。
 # paths で絞らない（公開物の一覧は、templates/・config/ の変更でも変わるため）
 on:
   pull_request:
@@ -43,3 +43,10 @@ jobs:
 
       - name: 型・書き方・組み立て・テスト
         run: npm run check
+
+      # VS Code の拡張機能は別のパッケージなので、ここで型を確かめる
+      - name: VS Code の拡張機能の型の確認
+        if: runner.os == 'Linux'
+        run: |
+          npm ci --prefix vscode --ignore-scripts --no-audit --no-fund
+          npm --prefix vscode run build

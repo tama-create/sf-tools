@@ -23,7 +23,7 @@
 | `sft ci` | GitHub Actions から呼ぶ手順（promote-check など） | GitHub Actions・人 |  |
 | `sft deploy` | 現在の開発物を、接続先の組織へ強制リリースする（個人用の組織） | 人・AI | Deploy（現在接続中の組織へリリース） |
 | `sft doctor` | 手元の準備と確認（sf・Java・フック・リリース管理ディレクトリ・npm install） | 人 |  |
-| `sft dryrun` | 組織への検証（dry-run。反映はしない）を動かす | 人・AI | Dryrun（現在接続中の組織へリリース検証） |
+| `sft dryrun` | 組織への検証（dry-run）を動かす。-r を付けると、実際に反映する | 人・AI | Dryrun（現在接続中の組織へリリース検証） |
 | `sft hook` | git フックの本体（フックから呼ばれる）と、フックの入れ替え（install・remove） | 人・GitHub Actions |  |
 | `sft job` | 作業用のブランチを main から作り、ジョブフォルダにクローンして、ランチャーを開く | 人・AI |  |
 | `sft log` | デバッグログを組織から取り、AI 向けの要約を作る（log pull。組織には書き込まない） | AI・人 |  |
@@ -141,7 +141,7 @@ GitHub Actions から呼ぶ手順（promote-check など）
 
 ### 3.6 `sft dryrun`
 
-組織への検証（dry-run。反映はしない）を動かす
+組織への検証（dry-run）を動かす。-r を付けると、実際に反映する
 
 **オプション**
 

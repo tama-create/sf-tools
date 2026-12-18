@@ -108,8 +108,19 @@ export async function loginOrg(box: Toolbox, deps: Pick<StartDeps, "prompts">): 
 export function writeOrgConfig(box: Toolbox, alias: string): void {
     box.files.makeDir(".sf");
     box.files.makeDir(".sfdx");
-    box.files.writeText(".sf/config.json", `${JSON.stringify({ "target-org": alias })}\n`);
-    box.files.writeText(".sfdx/sfdx-config.json", `${JSON.stringify({ defaultusername: alias })}\n`);
+    // ほかの設定は残して、接続先だけを書き換える
+    const merge = (path: string, key: string) => {
+        let data: Record<string, unknown> = {};
+        try {
+            const read: unknown = box.files.exists(path) ? JSON.parse(box.files.readText(path)) : {};
+            if (typeof read === "object" && read !== null && !Array.isArray(read)) data = read as typeof data;
+        } catch {
+            // 壊れた設定は、作り直す
+        }
+        box.files.writeText(path, `${JSON.stringify({ ...data, [key]: alias })}\n`);
+    };
+    merge(".sf/config.json", "target-org");
+    merge(".sfdx/sfdx-config.json", "defaultusername");
 }
 
 /** 起動の準備（組織への接続の確認・手元の準備）を行う。終了コードを返す */

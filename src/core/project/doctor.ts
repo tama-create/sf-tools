@@ -173,6 +173,16 @@ export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath"
         return box.files.exists(p) && box.files.readText(p) === hookScript(w, deps.nodePath);
     });
     if (same) return;
+    // sft が入れたのではないフックは、勝手に上書きしない
+    const custom = (["pre-commit", "pre-push"] as const)
+        .map((w) => `.git/hooks/${w}`)
+        .filter((p) => box.files.exists(p) && !box.files.readText(p).includes("sf-tools"));
+    if (custom.length > 0) {
+        box.output.err(
+            `[WARNING] 独自の Git フックがあるため、sft のフックは入れません: ${custom.join("・")}（上書きしてよければ sft hook install）`,
+        );
+        return;
+    }
     if ((await runHookInstall(box, deps)) !== 0)
         box.output.err("[WARNING] Git フックのインストールに失敗しました（続行します）");
 }

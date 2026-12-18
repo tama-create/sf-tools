@@ -131,6 +131,8 @@ export async function runRelease(
     const branchFile = "sf-tools/release/branch_name.txt";
     if (!box.files.exists(branchFile)) return die(`ブランチ情報ファイルが見つかりません (${branchFile})。`);
     const branch = box.files.readText(branchFile).replace(/[\r\n]/g, "");
+    if (/(^|\/)\.\.(\/|$)|^\/|\\|^[A-Za-z]:/.test(branch))
+        return die(`${branchFile} のブランチ名が正しくありません: ${branch}`);
     const dir = `sf-tools/release/${branch}`;
     const deployList = `${dir}/deploy-target.txt`;
     const removeList = `${dir}/remove-target.txt`;

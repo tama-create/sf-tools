@@ -30,6 +30,8 @@ concurrency:
 jobs:
   deploy:
     name: 文書サイトを公開
+    # 手動の実行でも、公開するのは main だけ
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

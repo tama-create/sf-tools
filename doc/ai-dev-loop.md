@@ -53,6 +53,7 @@
 | `deploy.force` | `sft deploy` | 強制デプロイ（--force）を実行します。続行しますか？ |
 | `pull.select` | `sft pull` | 選択中の N 件を取り込みますか？ |
 | `pr.create` | `sft pr` | 〜にPRを出しますか？（staging・main へは、前の段階の組織で確かめたかも聞く） |
+| `log.start`・`log.replace` | `sft log start` | デバッグログの取得の開始・置き換え（区分 D のため、AI は通常動かさない） |
 | `job.existing` | `sft job` | （GitHub に同じ名前のブランチがあるとき）このブランチを使って、続けますか？（表示された最後のコミットの作者・日時も、人に伝える） |
 | `job.create` | `sft job` | ▶ よろしいですか？（ジョブ名・ブランチ・クローン先の確認） |
 

@@ -47,6 +47,7 @@ jobs:
   sync:
     name: メタデータ同期
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     concurrency:
       group: metasync
       cancel-in-progress: false

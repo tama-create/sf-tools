@@ -37,6 +37,7 @@
 | `project update-secret` / `update-workflows` | `update-secret.ts` / `update-workflows.ts` |
 | `admin test-types` | `test-types.ts`（部品は `lib/typecheck.js`） |
 | `update-cli` | `update-cli.ts` |
+| `status` / `menu` / `mcp` / `version` | `shared/launcher-status.ts`・`commands/status.ts` / `commands/menu.ts` / `shared/mcp.ts`・`io/mcp-server.ts` / `commands/version.ts` |
 | `ci <手順>`（ワークフロー専用） | `ci-*.ts`・`promote-check.ts`・`promote.ts` |
 
 `ci` の引数と終了コードは、版をまたいで変えません（古い雛形のワークフローが呼ぶため）。

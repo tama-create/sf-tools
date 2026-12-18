@@ -169,18 +169,23 @@ export function releaseSlackText(input: {
 export async function postSlack(box: Toolbox, channel: string, token: string, text: string): Promise<void> {
     const payload = JSON.stringify({ channel: slackEscape(channel), text });
     const r = await box
-        .run("curl", [
-            "-sS",
-            "-X",
-            "POST",
-            "https://slack.com/api/chat.postMessage",
-            "-H",
-            `Authorization: Bearer ${token}`,
-            "-H",
-            "Content-Type: application/json",
-            "-d",
-            payload,
-        ])
+        // トークンは、引数（ほかのプロセスから見える）でなく、設定として標準入力で渡す
+        .run(
+            "curl",
+            [
+                "-sS",
+                "-X",
+                "POST",
+                "https://slack.com/api/chat.postMessage",
+                "-K",
+                "-",
+                "-H",
+                "Content-Type: application/json",
+                "-d",
+                payload,
+            ],
+            { input: `header = "Authorization: Bearer ${token}"\n` },
+        )
         .catch(() => null);
     const response = r?.stdout ?? "";
     box.output.out(`Slack の応答: ${response}`);

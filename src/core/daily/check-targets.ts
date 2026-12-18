@@ -24,10 +24,11 @@ const stripDot = (p: string): string => (p.startsWith("./") ? p.slice(2) : p);
 
 type Section = "files" | "members";
 
-function isOutsideRepo(p: string): boolean {
+function isOutsideRepo(path: string): boolean {
+    const p = path.replaceAll("\\", "/"); // Windows の区切り・UNC も、同じ形で調べる
     return (
         /^\//.test(p) ||
-        /^[A-Za-z]:[\\/]/.test(p) ||
+        /^[A-Za-z]:/.test(p) ||
         p === ".." ||
         p.startsWith("../") ||
         p.includes("/../") ||

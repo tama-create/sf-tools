@@ -206,7 +206,9 @@ export function renderCommandsMd(list: readonly Command[]): string {
 
 /** 枠を持つ、git が追跡している文書 */
 function documents(root: string): string[] {
-    const files = execFileSync("git", ["-C", root, "ls-files", "*.md", "*.html"], { encoding: "utf8" }).split("\n");
+    const files = execFileSync("git", ["-C", root, "ls-files", "-z", "*.md", "*.html"], { encoding: "utf8" }).split(
+        "\0",
+    );
     return files.filter((f) => f !== "" && f !== COMMANDS_MD && !f.startsWith("typedoc/") && existsSync(join(root, f)));
 }
 

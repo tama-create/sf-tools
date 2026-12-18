@@ -22,6 +22,7 @@ import type { Ask } from "../shared/ai-answers.ts";
 import { contentLines } from "../shared/branches.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { linkedKeyPath } from "./create-state.ts";
 import { type EcaDeps, EcaStop, type EcaTarget, ecaName, registerJwtSecretEca } from "./eca.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
@@ -107,6 +108,8 @@ async function reconnect(args: readonly string[], box: Toolbox, deps: ReconnectD
 
     // 3. 鍵と証明書
     const jwtDir = `${deps.home}/.sf-jwt/${origin.repo}`;
+    const linked = linkedKeyPath(box, deps.home, origin.repo);
+    if (linked !== null) throw new Stop(1, `鍵の置き場所がリンクです。実体のフォルダにしてください: ${linked}`);
     for (const [file, what] of [
         ["server.key", "秘密鍵"],
         ["server.crt", "証明書"],

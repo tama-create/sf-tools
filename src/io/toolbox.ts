@@ -65,6 +65,7 @@ export function realToolbox(): Toolbox {
                     return false;
                 }
             },
+            isLink,
             walkFiles: (root) => {
                 const found: string[] = [];
                 const walk = (rel: string): void => {

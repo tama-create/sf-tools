@@ -11,8 +11,8 @@
  *   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
  *      組織のログの量を表示し、700MB を超えていれば WARNING
  * stop:
- *   別の環境の取得役が動いていれば、何もせずに 1 で終わる（別の環境のプロセスには触れない）。持ち主の一覧（.owners）を先に消す
- *   （待っている・準備中の裏の処理が、取り始め直さないように）。同じ環境の取得役が生きていれば、停止の依頼
+ *   別の環境の取得役が動いていれば、何もせずに 1 で終わる（別の環境のプロセスには触れない）。先に持ち主の一覧（.owners）を
+ *   後始末の印（CLOSING）だけにし（待っている・準備中の裏の処理が、取り始め直さないように。新しい起動は待つ）、終わったら消す。同じ環境の取得役が生きていれば、停止の依頼
  *   （requests/stop）を書いて、止まるのを最大 90 秒待つ（止まらなければ、TraceFlag を消さずに 1 で終わる）。.state の TRACE_FLAG_ID の TraceFlag を消す
  *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.claim（自分の環境のもの）を消す。
  *   DebugLevel・手元のログは消さない
@@ -30,7 +30,7 @@ import { ID_RE, indexMark, kvGet, parseIndex } from "./log-select.ts";
 import { parseTraceFlags, readOrgUser } from "./log-status.ts";
 
 /** start・stop が使う部品（取得のロックと、取得役の生死の確認。pidAlive を省くと、取得役はいないとみなす） */
-export type LogStartDeps = Pick<LogPullDeps, "lock" | "pidAlive">;
+export type LogStartDeps = Pick<LogPullDeps, "lock" | "pidAlive"> & { pid?: number };
 
 const APEX = "logs/apex";
 const STATE_F = `${APEX}/.state`;
@@ -472,13 +472,26 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
     }
     const other = otherHandler(box);
     if (other !== null) throw new Stop(1, `${other}。そちらで止めてください（sft log stop）。`);
-    // 持ち主の一覧は、止める前に消す（待っている・準備中の裏の処理が、取り始め直さないように）
-    const locked = await deps.lock.take(LOCK_DIR, 50);
+    // 後始末の印（CLOSING）を書いてから止める。待っている・準備中の裏の処理は、自分の印がないので取り始めない。
+    // 新しく起動する sft は、後始末が終わるまで登録を待つ
+    if (!(await deps.lock.take(LOCK_DIR, 50)))
+        throw new Stop(1, `手元の状態のロックを取れませんでした（${LOCK_DIR}）。もう一度実行してください。`);
     try {
-        box.files.removeFile(OWNERS_F);
+        box.files.makeDir(APEX);
+        const now = Math.floor(box.clock.now().getTime() / 1000);
+        box.files.writeText(OWNERS_F, `CLOSING=${deps.pid ?? 0}:${now}:${RUNTIME_SELF}\n`);
     } finally {
-        if (locked) deps.lock.drop(LOCK_DIR);
+        deps.lock.drop(LOCK_DIR);
     }
+    try {
+        return await finishStop(orgArg, box, deps);
+    } finally {
+        box.files.removeFile(OWNERS_F);
+    }
+}
+
+/** stop の後始末（取得役を止める → TraceFlag を消す → 記録を stopped にする） */
+async function finishStop(orgArg: string, box: Toolbox, deps: LogStartDeps): Promise<number> {
     if (!(await stopCollector(box, deps))) {
         // 残った取得役が TraceFlag を延ばし直すおそれがあるので、消さない
         throw new Stop(1, "取得役が止まらないため、TraceFlag は残しました（最大 2 時間で切れます）。");

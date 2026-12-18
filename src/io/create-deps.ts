@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { chmodSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ProjectCreateDeps } from "../core/project/project-create.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
@@ -50,6 +50,16 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
                 if ((e as { code?: string }).code !== "EEXIST") throw e; // 権限などの失敗は、「実行中」と取り違えない
                 return false;
             }
+        },
+        removeStale: (path, expected) => {
+            const moved = `${path}.${process.pid}.stale`;
+            try {
+                renameSync(path, moved); // 名前を替えられるのは、同時に動く中の 1 つだけ
+            } catch {
+                return;
+            }
+            if (readFileSync(moved, "utf8") !== expected && !existsSync(path)) renameSync(moved, path);
+            else rmSync(moved, { force: true });
         },
         interactive: process.stdin.isTTY === true,
         version: readVersion(),

@@ -24,10 +24,12 @@ const MAX_LINES = 500;
 
 /** 要約を上限に収める（先頭に重いものが並ぶので、後ろから省く） */
 export function capSummary(text: string): string {
-    const lines = text.split("\n").map((l) => (l.length > MAX_LINE ? `${l.slice(0, MAX_LINE)}…（長いので省略）` : l));
+    const cut = "…（長いので省略）";
+    const lines = text.split("\n").map((l) => (l.length > MAX_LINE ? `${l.slice(0, MAX_LINE - cut.length)}${cut}` : l));
     if (lines.length <= MAX_LINES) return lines.join("\n");
-    const rest = lines.length - MAX_LINES;
-    return `${lines.slice(0, MAX_LINES).join("\n")}\n（ほか ${rest} 行は省略しました。本文は ${APEX_DIR}/ の各ログを見てください）\n`;
+    const keep = MAX_LINES - 1; // 省いたことを書く 1 行を含めて、上限に収める
+    const rest = lines.length - keep;
+    return `${lines.slice(0, keep).join("\n")}\n（ほか ${rest} 行は省略しました。本文は ${APEX_DIR}/ の各ログを見てください）\n`;
 }
 
 /** 要約のオプション（本数の上限・この時刻以降）を読む。誤りがあれば、画面に出す文を返す */
@@ -38,7 +40,8 @@ export function parseSummaryArgs(args: readonly string[]): { max: number; since:
         const a = args[i] as string;
         const v = args[i + 1] ?? "";
         if (a === "--max" || a === "--since") {
-            if (!/^[0-9]+$/.test(v) || Number(v) < 1) return `${a} は 1 以上の整数です: ${v}`;
+            if (!/^[0-9]+$/.test(v) || Number(v) < 1 || Number(v) > 10_000_000)
+                return `${a} は 1〜10000000 の整数です: ${v}`;
             if (a === "--max") max = Number(v);
             else since = Number(v);
             i++;
@@ -104,7 +107,7 @@ export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: S
     for (const w of sel.warnings) box.output.err(`[WARNING] ${w}`);
     const notes = [...opts.notes, ...sel.notes];
 
-    const listPath = `${APEX_DIR}/.summarize.list`;
+    const listPath = `${APEX_DIR}/.summarize.${box.clock.now().getTime()}.${Math.floor(Math.random() * 1_000_000)}.list`;
     files.writeText(listPath, sel.entries.map((l) => `${l}\n`).join(""));
     let r: Awaited<ReturnType<Toolbox["run"]>>;
     try {

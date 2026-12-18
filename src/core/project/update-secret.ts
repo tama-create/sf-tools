@@ -14,6 +14,7 @@ import { tierList } from "../shared/branches.ts";
 import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../shared/org.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { linkedKeyPath } from "./create-state.ts";
 import { chooseLoginUrl } from "./login-url.ts";
 import { base64 } from "./verify-gh.ts";
 
@@ -113,6 +114,8 @@ async function gh(box: Toolbox, args: string[], input?: string) {
 /** 秘密鍵ファイル（~/.sf-jwt/<リポジトリ名>/server.key があれば、それ。なければ入力） */
 async function keyFile(box: Toolbox, deps: UpdateSecretDeps, repo: string, always: boolean): Promise<string> {
     const fixed = `${deps.home}/.sf-jwt/${repo}/server.key`;
+    const linked = linkedKeyPath(box, deps.home, repo);
+    if (linked !== null) throw new Stop(1, `鍵の置き場所がリンクです。実体のフォルダにしてください: ${linked}`);
     if (!always && box.files.exists(fixed)) return fixed;
     const path = expandHome(
         await text(deps, `  秘密鍵ファイルのパスを入力してください（例: ~/.sf-jwt/${repo}/server.key）：`),

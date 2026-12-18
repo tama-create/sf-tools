@@ -472,11 +472,17 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const sft = pinnedSft();
     if (root === undefined || sft === null) return;
-    let text: string;
-    try {
-        text = readFileSync(join(root, PENDING_RELATIVE), "utf8");
-    } catch {
-        return;
+    let text = "";
+    // 書きかけ（JSON として読めない）なら、少し待って読み直す
+    for (let i = 0; i < 2; i++) {
+        try {
+            text = readFileSync(join(root, PENDING_RELATIVE), "utf8");
+            JSON.parse(text);
+            break;
+        } catch {
+            if (i === 1) return;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+        }
     }
     const parsed = parsePending(text, Date.now());
     if ("ignore" in parsed) return;

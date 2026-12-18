@@ -26,6 +26,7 @@ import {
     confirmYes,
     dropStateLines,
     exec,
+    linkedKeyPath,
     must,
     state,
 } from "./create-state.ts";
@@ -247,6 +248,22 @@ export const PUSH_AUTH = [
     'credential.helper=!f() { echo username=x-access-token; echo "password=$SF_INIT_PUSH_TOKEN"; }; f',
 ];
 
+/** push されるコミットと、未コミットの変更を見せて確認する（何もなければ聞かない） */
+async function confirmPush(ctx: CreateCtx, repo: Toolbox): Promise<void> {
+    const err = (l: string) => repo.output.err(l);
+    const ahead = await exec(repo, "git", ["log", "--stat", "--oneline", "origin/main..HEAD"]);
+    // origin/main がまだない（初めての push）なら、手元の全部が対象
+    const commits = ahead?.code === 0 ? ahead : await exec(repo, "git", ["log", "--stat", "--oneline"]);
+    const lines = [
+        ...(commits?.code === 0 ? commits.stdout.split("\n") : []),
+        ...((await exec(repo, "git", ["status", "--short", "--untracked-files=all"]))?.stdout ?? "").split("\n"),
+    ].filter((l) => l !== "");
+    if (lines.length === 0) return;
+    err("[INFO] コミット・push する内容:");
+    for (const l of lines) err(`  ${l}`);
+    if (!(await confirmYes(ctx.ask, "上記をコミットして push しますか？"))) throw new CreateStop(1, "中断しました。");
+}
+
 /** Phase 8: 初回のコミットを作り、main と各段階のブランチを push する */
 export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     const s = state(ctx, "REPO_DIR", "REPO_FULL_NAME");
@@ -261,6 +278,8 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     if (head?.stdout.trim() !== "main")
         throw new CreateStop(1, `クローンが main ではありません（${head?.stdout.trim() || "不明"}）: ${s.REPO_DIR}`);
     await assertOnlyGeneratedChanges(ctx, s.REPO_DIR as string);
+    // --only で Phase 8 だけを動かすときは、手で直した内容（コミット済みを含む）も入りうるので、確かめてから進む
+    if (!ctx.tierResume) await confirmPush(ctx, repo);
     await must(repo, "git", ["add", "-A"], "git add に失敗しました。");
     if ((await exec(repo, "git", ["diff", "--cached", "--quiet"]))?.code === 0)
         err("[INFO] コミットする変更がありません。コミットをスキップします。");
@@ -270,9 +289,6 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
             .split("\n")
             .filter((x) => x !== ""))
             err(`  ${l}`);
-        // --only で Phase 8 だけを動かすときは、手で直した内容も入りうるので、確かめてから進む
-        if (!ctx.tierResume && !(await confirmYes(ctx.ask, "上記をコミットして push しますか？")))
-            throw new CreateStop(1, "中断しました。");
         // --no-verify を付けない（Phase 4 で入れた pre-commit フックを動かす）
         await must(repo, "git", ["commit", "-m", "chore: sf-tools 初期セットアップ"], "git commit に失敗しました。");
     }
@@ -548,6 +564,8 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
     const dir = `${ctx.deps.home}/.sf-jwt/${repoName}`;
     let tierResume = ctx.tierResume;
     err("[HEADER] JWT 認証情報の設定");
+    const linked = linkedKeyPath(box, ctx.deps.home, repoName);
+    if (linked !== null) throw new CreateStop(1, `鍵の置き場所がリンクです。実体のフォルダにしてください: ${linked}`);
     err("[HEADER] JWT 用証明書を生成します。");
     // 鍵と証明書の片方だけがあるときは、作り直して上書きしない（残っているほうを使う組織があるかもしれない）
     if (box.files.exists(`${dir}/server.key`) !== box.files.exists(`${dir}/server.crt`))

@@ -44,6 +44,8 @@ export function lockIsStale(line: string, nowSec: number, alive: (pid: number) =
 
 /** 印のフォルダのロック */
 export function folderLock(): LogPullDeps["lock"] {
+    /** 自分が取ったロックの pid ファイルの内容（同じ内容のときだけ外す） */
+    const mine = new Map<string, string>();
     return {
         take: async (dir, tries) => {
             for (let i = 0; ;) {
@@ -52,8 +54,10 @@ export function folderLock(): LogPullDeps["lock"] {
                     mkdirSync(dir); // 作れたら自分のもの（すでにあれば失敗する）
                     try {
                         const tmp = join(dir, `pid.tmp.${process.pid}`);
-                        writeFileSync(tmp, `${process.pid} ${RUNTIME_SELF} ${Math.floor(Date.now() / 1000)}\n`);
+                        const line = `${process.pid} ${RUNTIME_SELF} ${Math.floor(Date.now() / 1000)}\n`;
+                        writeFileSync(tmp, line);
                         renameSync(tmp, join(dir, "pid"));
+                        mine.set(dir, line);
                     } catch {
                         rmSync(dir, { recursive: true, force: true }); // pid のないロックを残さない（残ると、以後ずっと取れない）
                         return false;
@@ -92,7 +96,9 @@ export function folderLock(): LogPullDeps["lock"] {
             } catch {
                 line = "";
             }
-            if (!line.startsWith(`${process.pid} ${RUNTIME_SELF} `)) return;
+            const own = mine.get(dir);
+            if (own === undefined ? !line.startsWith(`${process.pid} ${RUNTIME_SELF} `) : line !== own) return;
+            mine.delete(dir);
             rmSync(dir, { recursive: true, force: true });
         },
     };

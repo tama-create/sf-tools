@@ -312,7 +312,9 @@ function takeLock(ctx: CreateCtx): () => void {
             `[WARNING] 前回の sft project create の、古いロックを引き継ぎます（実行中のプロセスは、ありません）: ${ctx.adminDir}/${dir}`,
         );
         // 消す直前に読み直す（同時に引き継いだ別の実行が作ったロックを、消さないように）
-        if (admin.files.exists(pidFile) && admin.files.readText(pidFile) === stale) admin.files.removeFile(pidFile);
+        if (deps.removeStale) deps.removeStale(`${ctx.adminDir}/${pidFile}`, stale);
+        else if (admin.files.exists(pidFile) && admin.files.readText(pidFile) === stale)
+            admin.files.removeFile(pidFile);
     }
     admin.files.makeDir(dir);
     // 「なければ作る」を 1 回の操作で行う（同時に起動した 2 つが、両方とも取れないように）
@@ -326,8 +328,8 @@ function takeLock(ctx: CreateCtx): () => void {
         throw new CreateStop(1, `同じプロジェクト（${ctx.project}）の sft project create が、いま始まりました。`);
     return () => {
         try {
-            // 自分のロックだけを外す
-            if (admin.files.exists(pidFile) && admin.files.readText(pidFile).trim() !== String(deps.pid)) return;
+            // 自分のロックだけを外す（pid のファイルがないのは、別の実行が取っている途中）
+            if (!admin.files.exists(pidFile) || admin.files.readText(pidFile).trim() !== String(deps.pid)) return;
             deps.removeDir(`${ctx.adminDir}/${dir}`);
         } catch {
             // 外せなくても、次回は PID がいないので引き継げる
@@ -658,6 +660,7 @@ async function afterLock(
     if (resumed) list.push(1);
     for (let n = start; n <= end; n++) list.push(n);
     let lastStep = 0;
+    let shownDir = "";
     for (const n of list) {
         if (a.only === null && PHASE_STEP[n] !== lastStep) {
             lastStep = PHASE_STEP[n] as number;
@@ -672,6 +675,10 @@ async function afterLock(
         // 状態ファイルのクローンの場所が、別のリポジトリのクローンなら、書き込む Phase を動かさない
         if (n >= 4) {
             const dir = readKv(admin, ctx.envFile).REPO_DIR ?? "";
+            if (dir !== "" && dir !== shownDir) {
+                shownDir = dir;
+                err(`[INFO] 書き込むクローン: ${dir}（${ctx.owner}/${repoName}）`);
+            }
             if (
                 dir !== "" &&
                 !(admin.files.exists(`${dir}/.git`) && (await cloneMatchesRepo(admin, dir, ctx.owner, repoName)))

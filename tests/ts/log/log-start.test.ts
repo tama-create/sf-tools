@@ -168,11 +168,13 @@ test("stop: 取得役に停止を頼み、止まってから TraceFlag を消す
             pidAlive: () => {
                 const req = t.files.has("logs/apex/requests/stop");
                 asked ||= req;
-                if (req) owners ||= t.files.has("logs/apex/.owners");
+                // 停止の依頼の時点で、持ち主の一覧には、後始末の印（CLOSING）だけがある
+                if (req) owners ||= !/^CLOSING=\S+\n$/.test(t.files.get("logs/apex/.owners") ?? "");
                 return !(stops && req);
             },
         });
-        assert.equal(owners, false); // 持ち主の一覧は、停止の依頼より先に消す
+        assert.equal(owners, false);
+        assert.equal(t.files.has("logs/apex/.owners"), false); // 終わったら消す
         return { code, asked, deleted: t.calls.some((c) => c.args[1] === "delete"), err: t.err.join("\n") };
     };
     const ok = await run(true);

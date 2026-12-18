@@ -148,7 +148,7 @@ const GENERATED_FILES = [
 ];
 
 /** ブランチごとのリリースのファイル（Phase 4 が、今のブランチの分を置く） */
-const RELEASE_FILE = /^sf-tools\/release\/[^/]+\/(deploy-target\.txt|remove-target\.txt|README\.md)$/;
+const RELEASE_FILE = /^sf-tools\/release\/.+\/(deploy-target\.txt|remove-target\.txt|README\.md)$/;
 
 /**
  * クローンの未コミットの変更が、sft project create が作るファイル（雛形の置き先・GENERATED_FILES）だけかを確かめる。

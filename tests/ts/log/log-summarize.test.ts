@@ -38,7 +38,7 @@ test("古い .state（LAST_READ・LAST_READ_IDS）は、新しいしおりに移
     let list = "";
     const t = fakeToolbox((c) => {
         if (c.command === "node") {
-            list = t.files.get("logs/apex/.summarize.list") ?? "";
+            list = t.files.get(String(c.args[c.args.indexOf("--list") + 1])) ?? "";
             return result({ stdout: "# 要約\n" });
         }
         return result();

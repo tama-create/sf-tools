@@ -58,6 +58,18 @@ async function gitConfig(box: Toolbox, args: string[]): Promise<string> {
     return r !== null && r.code === 0 ? r.stdout.trim() : "";
 }
 
+/** git が .git/hooks を使わない設定（core.hooksPath）なら、その値。使う（設定がない・.git/hooks を指す）なら "" */
+export async function foreignHooksPath(box: Toolbox): Promise<string> {
+    const value = await gitConfig(box, ["core.hooksPath"]);
+    if (value === "") return "";
+    const slashed = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+    const v = slashed(value);
+    if (v === ".git/hooks") return "";
+    const top = await box.run("git", ["rev-parse", "--show-toplevel"]).catch(() => null);
+    const root = top?.code === 0 ? slashed(top.stdout.trim()) : "";
+    return root !== "" && v === `${root}/.git/hooks` ? "" : value;
+}
+
 /** sft hook install の本体。git の pre-push フックを入れる。入口がまだないプロジェクトには入れない。終了コードを返す */
 export async function runHookInstall(box: Toolbox, deps: HookInstallDeps): Promise<number> {
     const err = (s: string): void => box.output.err(s);
@@ -80,7 +92,7 @@ export async function runHookInstall(box: Toolbox, deps: HookInstallDeps): Promi
             return 1;
         }
     }
-    const other = await gitConfig(box, ["core.hooksPath"]);
+    const other = await foreignHooksPath(box);
     if (other !== "") {
         err(
             `[WARNING] core.hooksPath が '${other}' に設定されているため、git は .git/hooks/ を使いません。入れたフックは、動きません。`,

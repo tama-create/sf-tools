@@ -27,6 +27,7 @@
 import type { Ask } from "../shared/ai-answers.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { linkedKeyPath } from "./create-state.ts";
 import { type EcaDeps, EcaStop, registerJwtSecretEca } from "./eca.ts";
 import { tierSwitchWfProblems } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
@@ -260,6 +261,8 @@ async function addTier(args: readonly string[], box: Toolbox, deps: TierDeps, as
     }
     if (!skip) {
         const jwtDir = `${deps.home}/.sf-jwt/${c.repoName}`;
+        const linked = linkedKeyPath(box, deps.home, c.repoName);
+        if (linked !== null) throw new Stop(1, `鍵の置き場所がリンクです。実体のフォルダにしてください: ${linked}`);
         if (!box.files.exists(`${jwtDir}/server.key`))
             throw new Stop(
                 1,

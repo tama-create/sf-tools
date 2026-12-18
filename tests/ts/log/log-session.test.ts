@@ -142,6 +142,9 @@ test("自動の規則: sf-tools の TraceFlag は引き継ぐ。それ以外は�
 
     s = setup({ flags: [flag("7tf000000000003", "SFDC_DevConsole")] }, ["y"]);
     session = await beginLog(s.box, s.deps, "dev");
+    // 裏の準備が判断するまで待つ（先に閉じると、何もせずに終わる）
+    for (let i = 0; i < 2000 && !(s.files.get("sf-tools/logs/sf-log.log") ?? "").includes("取りません"); i++)
+        await new Promise((r) => setImmediate(r));
     await session?.leave();
     assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /取りません（sf-tools 以外のログ設定があるため/);
     assert.equal(
@@ -234,4 +237,21 @@ test("掃除: 別の取得役の有効な TraceFlag は、消さない（引き�
     const active = s.calls.filter((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009"));
     assert.equal(active.length, 0); // 動いているあいだに、自分の有効な TraceFlag を消さない
     await session?.leave();
+});
+
+test("sf の更新を待つあいだに sft log stop（持ち主の一覧が後始末中）になったら、TraceFlag を作らない", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    let upgrading = true;
+    s.deps.upgradeRunning = () => upgrading;
+    s.deps.wait = async () => {
+        s.files.set("logs/apex/.owners", "CLOSING=1:1:node\n");
+        upgrading = false;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    for (let i = 0; i < 200; i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(
+        s.calls.some((c) => c.args.includes("TraceFlag") && c.args[1] === "create"),
+        false,
+    );
 });

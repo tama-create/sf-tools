@@ -33,6 +33,7 @@ export function scopeBox(box: Toolbox, dir: string): Toolbox {
             removeFile: (p) => f.removeFile(at(p)),
             isDir: (p) => f.isDir(at(p)),
             walkFiles: (p) => f.walkFiles(at(p)),
+            isLink: (p) => f.isLink?.(at(p)) ?? false,
             listDir: (p) => f.listDir(at(p)),
         },
     };

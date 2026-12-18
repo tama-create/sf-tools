@@ -51,7 +51,7 @@ export const logCommand: Command = {
         if (sub === "status") return runLogStatus(rest, box, { pidAlive });
         if (sub === "auto") return runLogAuto(rest, box, { lock: folderLock() });
         if (sub === "pull") return runLogPull(rest, box, realLogPullDeps(box));
-        if (sub === "stop") return runLogStop(rest, box, { lock: folderLock(), pidAlive });
+        if (sub === "stop") return runLogStop(rest, box, { lock: folderLock(), pidAlive, pid: process.pid });
         if (sub === "start") {
             let ask: ReturnType<typeof createAsk>;
             try {

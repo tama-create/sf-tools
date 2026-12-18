@@ -16,7 +16,7 @@
  */
 
 import type { Toolbox } from "../shared/toolbox.ts";
-import { HOOK_ENTRY, HOOK_MARKER, hookScript, runHookInstall } from "./hook-install.ts";
+import { foreignHooksPath, HOOK_ENTRY, HOOK_MARKER, hookScript, runHookInstall } from "./hook-install.ts";
 
 /** sft doctor が使う部品（雛形の場所・OS・実行できるかの確認など） */
 export type DoctorDeps = {
@@ -173,9 +173,8 @@ export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath"
         return box.files.exists(p) && box.files.readText(p) === hookScript(w, deps.nodePath);
     });
     // 独自のフックの置き場所（husky など）を設定しているプロジェクトは、勝手に外さない（入れてあっても、動かないことは知らせる）
-    const hooksPath = await box.run("git", ["config", "--local", "core.hooksPath"]).catch(() => null);
-    const configured = hooksPath?.code === 0 ? hooksPath.stdout.trim() : "";
-    if (configured !== "" && !/(^|[\\/])\.git[\\/]hooks[\\/]?$/.test(configured)) {
+    const configured = await foreignHooksPath(box);
+    if (configured !== "") {
         box.output.err(
             `[WARNING] core.hooksPath（${configured}）があるため、sft のフックは動きません（使うときは sft hook install）。`,
         );

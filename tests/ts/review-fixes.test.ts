@@ -9,12 +9,15 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { validateCommentBody } from "../../src/core/ci/ci-validate-steps.ts";
 import { capSummary, writeSummary } from "../../src/core/log/log-summarize.ts";
+import { phaseInitialCommit } from "../../src/core/project/create-connect.ts";
 import { assertOnlyGeneratedChanges } from "../../src/core/project/create-setup.ts";
+import { linkedKeyPath } from "../../src/core/project/create-state.ts";
 import { VerifyGh } from "../../src/core/project/verify-gh.ts";
 import { createAsk, forgetSpentAnswers } from "../../src/core/shared/ai-answers.ts";
 import { releaseBranchName } from "../../src/core/shared/branches.ts";
+import { folderLock } from "../../src/io/log-deps.ts";
 import { realToolbox } from "../../src/io/toolbox.ts";
-import { makeCtx, REPO } from "./create-fixture.ts";
+import { ENV, makeCtx, REPO, stateText } from "./create-fixture.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 test("branch_name.txt: release/ の下を指せない値は使わない", () => {
@@ -132,4 +135,44 @@ test("project verify: 実行は、PR の先端のコミットで絞って待つ"
         interval: 0,
     } as never).waitPrRun("wf-validate.yml", "b", 1, "abc123");
     assert.ok(t.calls.some((c) => c.args.join(" ").includes("--commit abc123")));
+});
+
+test("project create --only 8: コミット済みの変更だけでも、見せて確認し、No なら add も push もしない", async () => {
+    const s = makeCtx(
+        {
+            extra: (c) =>
+                c.args[0] === "log" ? result({ stdout: "abc123 手で足した変更\n secret.txt | 1 +\n" }) : undefined,
+        },
+        [],
+        async () => "no",
+    );
+    s.ctx.tierResume = false;
+    s.t.files.set(ENV, `${stateText}PAT_TOKEN_VALUE="x"\n`);
+    await assert.rejects(phaseInitialCommit(s.ctx), /中断しました/);
+    assert.match(s.t.err.join("\n"), /secret\.txt/);
+    assert.equal(
+        s.t.calls.some((c) => c.args.includes("add") || c.args.includes("push")),
+        false,
+    );
+});
+
+test("JWT の鍵の置き場所: 途中や鍵がリンクなら、知らせる", () => {
+    const t = fakeToolbox();
+    assert.equal(linkedKeyPath(t.box, "/h", "r"), null);
+    t.box.files.isLink = (p) => p === "/h/.sf-jwt/r/server.key";
+    assert.equal(linkedKeyPath(t.box, "/h", "r"), "/h/.sf-jwt/r/server.key");
+});
+
+test("ロック: 自分が取った内容でなければ、外さない", async () => {
+    const base = mkdtempSync(join(tmpdir(), "sft-lock-"));
+    try {
+        const dir = join(base, "lock");
+        const lock = folderLock();
+        assert.equal(await lock.take(dir, 1), true);
+        writeFileSync(join(dir, "pid"), `${process.pid} node 1\n`); // 別の取り直し
+        lock.drop(dir);
+        assert.equal(existsSync(dir), true);
+    } finally {
+        rmSync(base, { recursive: true, force: true });
+    }
 });

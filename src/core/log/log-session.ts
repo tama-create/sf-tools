@@ -18,6 +18,9 @@
  *   .status の WARNING に、待っていることを書く。待つあいだに中断されたら、準備をやめる）
  * 組織の切り替え（ランチャーの中の sft switch-org）は、start.ts が、leave のあと新しい組織で beginLog し直す
  *
+ * 裏の準備は、組織に何かを作る前に、持ち主の一覧に自分の印が残っているかを確かめる（sft log stop のあとは作らない。作っているあいだに
+ * 止められたら、作った TraceFlag を消す）。登録の前には、名乗りと取得役の記録の両方で、別の環境が扱っていないかを見る。
+ *
  * @packageDocumentation
  */
 import { isReservedOrgAlias } from "../shared/branches.ts";
@@ -28,7 +31,7 @@ import { type CollectorDeps, claimCollector, runCollector, TICK_MS } from "./log
 import { fmtZ, note, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
 import { ID_RE, kvGet, kvSet } from "./log-select.ts";
 import { ensureDebugLevel, ensureTraceFlag, errName, isGone, NOTICE_TEXT, recordStart, Stop, sf } from "./log-start.ts";
-import { parseTraceFlags, readOrgUser } from "./log-status.ts";
+import { otherRuntime, parseTraceFlags, readOrgUser } from "./log-status.ts";
 
 /** 自動のデバッグログが使う部品（取得役の部品に、端末かの確認を足したもの） */
 export type SessionDeps = CollectorDeps & {
@@ -49,7 +52,6 @@ const OWNERS_F = `${APEX}/.owners`;
 const CLAIM_F = `${APEX}/.claim`;
 const COLLECTOR_F = `${APEX}/.collector`;
 const LOCK_DIR = `${APEX}/.lock`;
-const MIX_STALE = 1800;
 const CLOSING_TRIES = 300; // 0.2 秒ごと・60 秒
 const RETRY_MS = 30_000;
 const STANDBY_MS = 30_000;
@@ -125,10 +127,9 @@ async function registerOwner(
         if (!(await deps.lock.take(LOCK_DIR, 50))) return "busy";
         try {
             const claim = read(box, CLAIM_F);
-            const rt = kvGet(claim, "RUNTIME");
-            const at = kvGet(claim, "AT");
-            if (claim !== "" && rt !== RUNTIME_SELF && (!/^[0-9]+$/.test(at) || nowSec(box) - Number(at) <= MIX_STALE))
-                return { other: rt || "不明" };
+            // 名乗りだけでなく、取得役の記録も見る（名乗りが消えた・古くなった別の環境の取得役も）
+            const other = otherRuntime(read(box, COLLECTOR_F), claim, nowSec(box));
+            if (other !== null) return { other: other.rt || "不明" };
             const o = readOwners(box);
             if (o.closing === "" || !markAlive(o.closing, deps)) {
                 box.files.makeDir(APEX);
@@ -166,7 +167,17 @@ function quietBox(box: Toolbox): Toolbox {
 }
 
 /** 裏の準備（start --auto）。成功 = true。取らない判断・失敗は .status に書いて false */
-async function autoStart(box: Toolbox, deps: SessionDeps, org: string, ownerPresent: () => boolean): Promise<boolean> {
+async function autoStart(
+    box: Toolbox,
+    deps: SessionDeps,
+    org: string,
+    ownerPresent: () => boolean,
+    stopped: () => boolean,
+): Promise<boolean> {
+    // sft の終了・sft log stop のあとは、組織に何も作らない
+    const stillWanted = () => {
+        if (!ownerPresent()) throw new Stop(10, "sft が終了したか、sft log stop で止めたため");
+    };
     try {
         const kind = await orgLocalReleaseCheck(box, org);
         if (kind === 1) throw new Stop(10, `${org} は本番組織のため`);
@@ -184,7 +195,9 @@ async function autoStart(box: Toolbox, deps: SessionDeps, org: string, ownerPres
         }
         if (oid === "") box.files.writeText(CONSENT_F, kvSet(c, { ORG_ID: user.orgId }));
         const state = read(box, STATE_F);
+        stillWanted();
         const dlId = await ensureDebugLevel(box, org, "standard");
+        stillWanted();
         const tf = await ensureTraceFlag(box, async () => "no", {
             org,
             userId: user.userId,
@@ -194,10 +207,12 @@ async function autoStart(box: Toolbox, deps: SessionDeps, org: string, ownerPres
             auto: { ownerPresent },
         });
         await recordStart(box, deps, { org, userId: user.userId, state, tf });
+        if (stopped()) await undoStart(box, deps, org, tf.id); // 作っているあいだに、sft log stop された
         await sweepStaleTraceFlags(box, org, user.userId); // 前に取り残された、期限切れの TraceFlag
         return true;
     } catch (e) {
         if (!(e instanceof Stop)) throw e;
+        if (stopped()) throw e; // sft log stop が書いた状態を、上書きしない
         if (e.code === 10) {
             note(box, "INFO", `自動の取り始め: デバッグログは取りません（${e.message}）`);
             await stateSet({ box, deps }, STATUS_F, { STATE: "skipped", REASON: e.message, ORG: org });
@@ -207,6 +222,34 @@ async function autoStart(box: Toolbox, deps: SessionDeps, org: string, ownerPres
         }
         throw e;
     }
+}
+
+/** 取り始めたあとで、止められていたと分かったとき: いま作った TraceFlag を消して、止まった状態にする */
+async function undoStart(box: Toolbox, deps: SessionDeps, org: string, tf: string): Promise<void> {
+    const d = await sf(box, [
+        "data",
+        "delete",
+        "record",
+        "--use-tooling-api",
+        "--sobject",
+        "TraceFlag",
+        "--record-id",
+        tf,
+        "--target-org",
+        org,
+        "--json",
+    ]);
+    if (!d.ok && !isGone(errName(d.json))) {
+        note(box, "WARNING", `TraceFlag（${tf}）を消せませんでした（${errName(d.json)}）。最大 2 時間で切れます`);
+        return;
+    }
+    await stateSet({ box, deps }, STATE_F, { TRACE_FLAG_ID: "" });
+    await stateSet({ box, deps }, STATUS_F, {
+        STATE: "stopped",
+        EXPIRES: "",
+        EXPIRES_AT: "",
+        REASON: "sft log stop で止めました",
+    });
 }
 
 const UPGRADE_WAIT_MS = 600_000;
@@ -247,10 +290,13 @@ async function background(
 ): Promise<void> {
     // 自分の sft が動いていて、持ち主の一覧に残っているか（sft log stop は一覧を消すので、裏の準備も取り始めない）
     const present = () => !signal.aborted && readOwners(box).marks.includes(mark);
+    // 持ち主の一覧から消えた = sft log stop（sft の終了は、裏が終わるのを待ってから一覧を直す）
+    const stopped = () => !readOwners(box).marks.includes(mark);
     if (!(await waitSfUpgrade(box, deps, org, signal))) return;
     for (let attempt = 0; ; attempt++) {
+        if (!present()) return;
         try {
-            await autoStart(box, deps, org, present);
+            await autoStart(box, deps, org, present, stopped);
             break;
         } catch (e) {
             if (!(e instanceof Stop)) {
@@ -258,7 +304,7 @@ async function background(
                 await stateSet({ box, deps }, STATUS_F, { STATE: "error", REASON: "思わぬ失敗のため", ORG: org });
                 return;
             }
-            if (e.code === 10 || attempt >= 1 || signal.aborted) return;
+            if (e.code === 10 || attempt >= 1 || !present()) return;
             await stateSet({ box, deps }, STATUS_F, {
                 STATE: "starting",
                 ORG: org,

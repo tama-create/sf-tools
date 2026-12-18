@@ -1,6 +1,6 @@
 /**
  * sft push: カレント配下をコミットしてプッシュする。
- * origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流のない新しいブランチは、git push -u origin <ブランチ> で上流を設定。失敗したら、git の出力を見せて 1）。
+ * origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流が origin の同じ名前のブランチでなければ、git push -u origin <ブランチ> で上流を設定し直して送る。失敗したら、git の出力を見せて 1）。
  * カレント配下に変更がなく、未プッシュのコミットがあれば、push だけ行う。AI 操作（SF_TOOLS_AI=1）で -m がなければ、確認待ち（終了コード 20）で、取り込みの前に止める。
  * push が成功したら・コミットも push もするものがなかったときも（人が動かすときだけ）、最後に次の段階への PR を出すか聞き、Y なら gh で作る（sft pr --auto。GitHub の画面には触れない。PR が出せなくても、push の結果は成功のまま）。
  * 終了コード: 0 = 正常（何もせず終了した場合を含む）／ 1 = エラー／ 20 = 確認待ち
@@ -120,8 +120,11 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         if (rc !== 0)
             log("WARNING", "PR は出していません（push は済んでいます）。出し直すときは sft pr を実行してください。");
     };
-    const hasUpstream = async (): Promise<boolean> =>
-        (await gitIn(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").catch(() => null))?.code === 0;
+    // 上流が origin の同じ名前のブランチか。別のブランチ（origin/develop など）が上流なら、そちらへは送らない
+    const hasUpstream = async (): Promise<boolean> => {
+        const r = await gitIn(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").catch(() => null);
+        return r?.code === 0 && r.stdout.trim() === `origin/${branch}`;
+    };
     const pushNow = async (): Promise<boolean> => {
         const r = (await hasUpstream()) ? await gitIn(root, "push") : await gitIn(root, "push", "-u", "origin", branch);
         if (r.code === 0) return true;

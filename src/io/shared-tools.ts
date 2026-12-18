@@ -26,10 +26,11 @@ import {
     writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { maskSecrets } from "../core/shared/mask.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
+import { isLink } from "./no-link.ts";
 
 /** 道具の置き場所・雛形・Node の版（テストでは差し替える） */
 export type SharedToolsPaths = {
@@ -91,6 +92,12 @@ export async function prepareSharedTools(box: Toolbox, paths: SharedToolsPaths):
     const key = toolsKey(template, paths.nodeMajor);
     if (key === null) return null;
     const dir = join(paths.root, key);
+    // リンクの先に入れたり、リンクの先の道具をプロジェクトにつないだりしない
+    const linked = [dirname(paths.root), paths.root, dir].find((p) => isLink(p));
+    if (linked !== undefined) {
+        box.output.err(`[WARNING] 道具の置き場所がリンクのため、使いません: ${linked}`);
+        return null;
+    }
     if (existsSync(join(dir, ".ready"))) return dir;
     box.output.err(`[INFO] LWC の lint・テストと整形の道具を入れています（この PC で初回だけ・5〜7 分）: ${dir}`);
     // 作業用のフォルダに入れてから、名前を替える（同時に 2 つ動いても、相手の書きかけを壊さない）

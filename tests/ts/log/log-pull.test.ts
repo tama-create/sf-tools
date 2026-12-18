@@ -174,6 +174,9 @@ test("別の取得役の判定と、ロックの古さ", () => {
     t.files.set("logs/apex/.collector", `PID=1\nSTARTED=${now - 100}\nHEARTBEAT=${now - 30}\nRUNTIME=node\n`);
     assert.equal(otherHandler(t.box), null);
     t.files.set("logs/apex/.collector", `PID=1\nSTARTED=${now - 100}\nHEARTBEAT=${now - 4000}\n`);
+    // 環境の記録のない古い取得役は、合図が古くても「環境不明が扱っている」（設計 5.6。起動から 12 時間まで）
+    assert.match(otherHandler(t.box) ?? "", /取得役（別の環境）/);
+    t.files.set("logs/apex/.collector", `PID=1\nSTARTED=${now - 100}\nHEARTBEAT=${now - 4000}\nRUNTIME=gitbash\n`);
     assert.equal(otherHandler(t.box), null);
     t.files.set("logs/apex/.claim", `RUNTIME=node\nAT=${now}\n`);
     assert.equal(otherHandler(t.box), null);

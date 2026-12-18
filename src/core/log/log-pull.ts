@@ -23,7 +23,7 @@ import { isReservedOrgAlias } from "../shared/branches.ts";
 import { getTargetOrg, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ID_RE, ISO_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select.ts";
-import { readOrgUser } from "./log-status.ts";
+import { otherRuntime, readOrgUser } from "./log-status.ts";
 import { type LogSummarizeDeps, parseSummaryArgs, writeSummary } from "./log-summarize.ts";
 
 /** pull が使う部品（要約の部品に、ロック・一時フォルダ・フォルダの削除などを足したもの） */
@@ -49,7 +49,6 @@ const LOG_FILE = "sf-tools/logs/sf-log.log";
 /** このプログラムの実行環境の名前（取得役の印に書く。別の環境と区別する） */
 export const RUNTIME_SELF = "node";
 const MIX_STALE = 1800;
-const MAX_RUN = 43200;
 const LATE_WINDOW = 1800;
 const LATE_PAGE = 200;
 const LATE_MAX_PAGES = 5;
@@ -407,21 +406,12 @@ export async function lateRecheck(ctx: Ctx): Promise<string> {
 /** 別の環境や別の取得役が、このプロジェクトのログを扱っているか。扱っていれば、その説明 */
 export function otherHandler(box: Toolbox): string | null {
     const now = Math.floor(box.clock.now().getTime() / 1000);
-    const recent = (at: string, sec: number) => !/^[0-9]+$/.test(at) || Number(at) > now || now - Number(at) <= sec;
-    const claim = read(box, CLAIM_F);
-    if (claim !== "") {
-        const rt = kvGet(claim, "RUNTIME");
-        if (rt !== RUNTIME_SELF && recent(kvGet(claim, "AT"), MIX_STALE))
-            return `別の環境（${rt || "不明"}）が、このプロジェクトのログを扱っています`;
-    }
-    const col = read(box, COLLECTOR_F);
-    // 同じ環境の取得役は、PID で生死を確かめて扱う（pull は頼む・stop は止める）ので、ここでは拒まない
-    if (col === "" || kvGet(col, "RUNTIME") === RUNTIME_SELF) return null;
-    const started = kvGet(col, "STARTED");
-    if (!/^[0-9]+$/.test(started) || (Number(started) <= now && now - Number(started) >= MAX_RUN)) return null;
-    if (recent(kvGet(col, "HEARTBEAT"), MIX_STALE))
-        return `取得役（${kvGet(col, "RUNTIME") || "別の環境"}）が動いています`;
-    return null;
+    // 同じ環境の取得役は、PID で生死を確かめて扱う（pull は頼む・stop は止める）ので、拒まない
+    const other = otherRuntime(read(box, COLLECTOR_F), read(box, CLAIM_F), now);
+    if (other === null) return null;
+    return other.src === "claim"
+        ? `別の環境（${other.rt || "不明"}）が、このプロジェクトのログを扱っています`
+        : `取得役（${other.rt || "別の環境"}）が動いています`;
 }
 
 const REQ_DIR = `${APEX}/requests`;
@@ -432,6 +422,8 @@ function liveNodeCollector(box: Toolbox, deps: LogPullDeps): { pid: string; org:
     const col = read(box, COLLECTOR_F);
     const pid = kvGet(col, "PID");
     if (kvGet(col, "RUNTIME") !== RUNTIME_SELF || !/^[0-9]+$/.test(pid) || !deps.pidAlive?.(Number(pid))) return null;
+    const hb = kvGet(col, "HEARTBEAT"); // 合図が長く途絶えた記録は、PID を別のプロセスが使っているとみなす
+    if (/^[0-9]+$/.test(hb) && Math.floor(box.clock.now().getTime() / 1000) - Number(hb) > MIX_STALE) return null;
     return { pid, org: kvGet(col, "ORG") };
 }
 

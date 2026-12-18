@@ -167,6 +167,7 @@ node tools/docs-stamp.ts --list
 
 | OS | Node | sft の版 | sf-tools のコミット | 日付 | 結果 |
 |---|---|---|---|---|---|
+| Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.2-dev.15 | 8cc0ce5 | 2026-12-18 | e2e 全部とシナリオ 10 本が成功（Windows）・クライアント側が成功（macOS）。この内容を 1.4.2（`latest`）として公開（`gitHead` は記録されていない） |
 | macOS 27.2.1（実機・arm64。Mac mini M4） | 26.5.0（npm 12.2.3） | 1.4.0-dev.17（`status` は dev.18・MCP は dev.24 で確認） | b69abda | 2026-12-12〜13 | `npm run check` が成功（761 件。npm 12 の出力の形の不具合は 85775b7 で修正）。force-test-mac で、起動・ログイン・ランチャー・`status`・`check`・`dryrun`（組織は Developer Edition）・フック（通常の PATH と、Homebrew のない PATH）・改行（LF）・`code`・ブラウザの起動が成功。MCP は、Claude Code から読むだけの道具が動き、`sft_push` が確認待ち（終了コード 20）で止まり、何も push されなかった。VS Code 1.148・1.101.0（最低版）の拡張機能（サイドバー・端末実行・画面で実行・確認の質問と中止・MCP の依頼の通知）が成功。e2e の通しは、実機の macOS では動かしていない |
 | Windows 11（実機） | 24.14.0 | 1.4.0-dev.18 | 55eab56 | 2026-12-12 | e2e 3 層: 179 件成功 / 0 件失敗（63 分 43 秒） |
 | Windows 11（実機） | 24.14.0 | 開発中の版（手元の sf-tools へのリンク） | - | 2026-12-11〜12 | MCP: Claude Code 2.1.332 から、読むだけの道具が動き、`sft_deploy` が確認待ちで止まった。VS Code の拡張機能（拡張機能開発ホスト・Copilot）で、MCP の自動登録・確認待ちの通知・「画面で実行」・`sft_push` の commit と push まで確認（force-test-ts・組織は tama-dev。出典: 2026-12-11〜12 の作業記録。コミットは記録していない） |

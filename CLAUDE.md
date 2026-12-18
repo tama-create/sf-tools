@@ -72,7 +72,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 
 1. 公開する版の番号を決める（TAMAさんが言った版。言われなければ、`npm view @tama-create/sf-tools dist-tags` を見て、次の番号を提案し、確認を取る。**同じ版の番号は、二度と使えない**）
 2. **安定版（印なし。`latest`）の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI（`test-ts.yml`）が緑・下の 3 の e2e。**試験版（印あり。`next`）**は、`development` のコミットでもよく、e2e は要らない。`main`（安定版）か `development`（試験版）の最新を取り込み、作業ツリーに未コミットの変更がないことを確かめる
-3. **安定版の e2e**（試験版の公開では動かさない）。`gitHead` は、公開した版の元のコミット（`npm view @tama-create/sf-tools@<版> gitHead`）
+3. **安定版の e2e**（試験版の公開では動かさない）。`gitHead` は、公開した版の元のコミット（`npm view @tama-create/sf-tools@<版> gitHead`）。**`latest` の 1.4.2 は `gitHead` がない**（別の作業ツリー（worktree）から公開したため）。元のコミットは `8cc0ce5`。worktree は `.git` がファイルなので、npm が `gitHead` を記録しない。公開は、本体の作業ツリーから行う
     1. 要否: `node tools/needs-e2e.ts <latest の gitHead> origin/main`。1（前の安定版から、対象のパスの変更なし）なら不要。対象のパスの定義の正本は `tools/needs-e2e.ts`
     2. 試す版: `node tools/needs-e2e.ts <next の gitHead> origin/main` が 1（出るファイルが `tests/e2e/`・`e2e.yml` だけの 0 も可）なら、今の `next`。それ以外は、`main` から試験版を公開する（番号は、安定版の番号と一緒に確認を取る）
     3. `gh workflow run e2e.yml --ref main -f sft_version=<試す版の番号>` を動かし、`gh run watch <実行ID> --exit-status` で待つ。**版は番号で指定する**（実行の名前が `e2e <版>` になり、何を試したかが残る）

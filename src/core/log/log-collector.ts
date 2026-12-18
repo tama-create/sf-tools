@@ -1,7 +1,7 @@
 /**
  * 取得役: ランチャーが開いているあいだ、同じプロセスの中で、デバッグログを組織から取り続ける（architecture.md 6.3。別のプロセスを起こさない）。
  *   1. 印（logs/apex/.collector: PID・STARTED・ORG・RUNTIME=node・HEARTBEAT）と名乗り（.claim）を、手元の状態のロックの中で書く。
- *      別の環境が扱っていれば・同じ組織の node の取得役が生きていれば、動かない
+ *      別の環境が扱っていれば・node の取得役が生きていれば（組織が違っても）、動かない
  *   2. 5 秒ごとに目を覚まし、次を繰り返す（collectorStep）:
  *      a. 生きている合図（30 秒ごとに HEARTBEAT・.claim の AT）
  *      b. 止まる: 停止の依頼（requests/stop）・印の入れ替わり（PID が自分でない）・.state の組織の入れ替わり・12 時間
@@ -29,6 +29,7 @@ import {
     RUNTIME_SELF,
     read,
     stateSet,
+    stateSetIf,
 } from "./log-pull.ts";
 import { ID_RE, ISO_RE, kvGet, kvSet } from "./log-select.ts";
 import { countToday } from "./log-start.ts";
@@ -371,18 +372,28 @@ export async function collectorStep(c: Collector): Promise<void> {
 export async function releaseCollector(c: Collector): Promise<void> {
     // 停止の依頼で止まるときは、状態も止まったことにする（stop が待ちきれずに終わっても、「取得中」のままにしない）。
     // 印を消す前に書く（stop が、あとから自分の結果で上書きできるように）
-    if (c.quit === STOPPED && kvGet(read(c.box, COLLECTOR_F), "PID") === String(c.deps.pid))
-        await stateSet(c, STATUS_F, {
-            STATE: "stopped",
-            EXPIRES: "",
-            EXPIRES_AT: "",
-            REASON: "停止の依頼で取得役が止まりました",
-        });
+    // 印が自分のもののときだけ（確かめるのと書くのは、同じロックの中。新しい取得役の表示を上書きしない）
+    const mine = () => kvGet(read(c.box, COLLECTOR_F), "PID") === String(c.deps.pid);
+    const reason =
+        c.quit === STOPPED
+            ? "停止の依頼で取得役が止まりました"
+            : c.quit.startsWith("12 時間") || c.quit.startsWith("思わぬ失敗")
+              ? `取得役が${c.quit}`
+              : "";
+    if (reason !== "")
+        await stateSetIf(c, STATUS_F, mine, { STATE: "stopped", EXPIRES: "", EXPIRES_AT: "", REASON: reason });
     if (await c.deps.lock.take(LOCK_DIR, 50)) {
         try {
             if (kvGet(read(c.box, COLLECTOR_F), "PID") === String(c.deps.pid)) {
                 c.box.files.removeFile(COLLECTOR_F);
-                if (kvGet(read(c.box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) c.box.files.removeFile(CLAIM_F);
+                // 名乗りは、あとから登録した別の起動（生きている）のものなら、残す
+                const claim = read(c.box, CLAIM_F);
+                const owner = Number(kvGet(claim, "OWNER").split(":")[0]);
+                if (
+                    kvGet(claim, "RUNTIME") === RUNTIME_SELF &&
+                    (!owner || owner === c.deps.pid || !c.deps.pidAlive(owner))
+                )
+                    c.box.files.removeFile(CLAIM_F);
             }
         } finally {
             c.deps.lock.drop(LOCK_DIR);

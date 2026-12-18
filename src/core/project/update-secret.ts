@@ -4,6 +4,7 @@
  *   2. メニュー: 1) 秘密鍵 2) コンシューマーキー 3) ユーザー名 4) すべて
  *   3. 2〜4 は、一時的なホームの中で JWT の接続テストをし（ユーザーの sf の認証・エイリアスは変わらない）、組織の種類を確かめてから登録する。
  *      本番組織と、種類を判定できない組織は、main（PROD）にしか、つながない（STG・DEV は、登録の前に止める）
+ *   秘密鍵の置き場所がリンクなら（手で入れたパスも）、登録しない
  *   値は、ログにも画面にも出さない（コンシューマーキーは伏せ字。秘密鍵とコンシューマーキーは、gh の標準入力で渡す）
  *
  * @packageDocumentation
@@ -111,6 +112,17 @@ async function gh(box: Toolbox, args: string[], input?: string) {
     return box.run("gh", args, input === undefined ? undefined : { input }).catch(() => null);
 }
 
+/** 区切りを / にそろえ、//・.・.. を畳む */
+function normalizePath(path: string): string {
+    const out: string[] = [];
+    for (const part of path.replace(/\\/g, "/").split("/")) {
+        if (part === "." || (part === "" && out.length > 0)) continue;
+        if (part === "..") out.pop();
+        else out.push(part);
+    }
+    return out.join("/");
+}
+
 /** 秘密鍵ファイル（~/.sf-jwt/<リポジトリ名>/server.key があれば、それ。なければ入力） */
 async function keyFile(box: Toolbox, deps: UpdateSecretDeps, repo: string, always: boolean): Promise<string> {
     const fixed = `${deps.home}/.sf-jwt/${repo}/server.key`;
@@ -124,11 +136,13 @@ async function keyFile(box: Toolbox, deps: UpdateSecretDeps, repo: string, alway
         deps.home,
     );
     if (!box.files.exists(path)) throw new Stop(1, `ファイルが存在しません: ${path}`);
-    const slashed = (p: string) => p.replace(/\\/g, "/").toLowerCase();
-    if (
-        box.files.isLink?.(path) ||
-        (slashed(path).startsWith(slashed(`${deps.home}/.sf-jwt/`)) && linkedKeyPath(box, deps.home, repo) !== null)
-    )
+    // //・.・.. を畳んでから、固定の置き場の中かを調べる（中なら、そのフォルダがリンクでないかも）
+    const base = `${normalizePath(`${deps.home}/.sf-jwt`)}/`;
+    const typed = normalizePath(path);
+    const inside = typed.toLowerCase().startsWith(base.toLowerCase())
+        ? (typed.slice(base.length).split("/")[0] ?? "")
+        : "";
+    if (box.files.isLink?.(path) || (inside !== "" && linkedKeyPath(box, deps.home, inside) !== null))
         throw new Stop(1, `鍵の置き場所がリンクです。実体のファイルを指定してください: ${path}`);
     return path;
 }

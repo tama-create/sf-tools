@@ -2,7 +2,8 @@
  * sft hook install / remove: force-* の git フックの入れ替え（architecture.md 5.7）。
  * 入れるフックは、node で、凍結した入口（sf-tools/node_modules/\@tama-create/sf-tools/bin/sft.js）の `hook run` を呼ぶだけの数行。
  * 守り: 入口がまだないプロジェクトには入れない（入れると、すべてのコミットが止まるため。止める側に倒す）。
- * remove は、sf-tools が入れた pre-push だけを消す（目印の行で見分ける。pre-commit は残す）
+ * remove は、sf-tools が入れた pre-push だけを消す（目印の行で見分ける。pre-commit は残す）。
+ * core.hooksPath で .git/hooks が使われないとき（空の値・読めない設定を含む）は、警告する（foreignHooksPath）
  *
  * @packageDocumentation
  */
@@ -62,9 +63,13 @@ async function gitConfig(box: Toolbox, args: string[]): Promise<string> {
 export async function foreignHooksPath(box: Toolbox): Promise<string> {
     const set = await box.run("git", ["config", "core.hooksPath"]).catch(() => null);
     // 設定がなければ、git は 1 で終わる。空の値の設定は、改行だけを出す（この場合も、.git/hooks は使われない）
-    if (set === null || set.code !== 0 || set.stdout === "") return "";
-    const value = set.stdout.trim();
-    if (value === "") return "（空の値）";
+    if (set === null || set.code === 1) return "";
+    if (set.code !== 0) return "（git config を読めません）";
+    if (set.stdout === "") return "";
+    const value = set.stdout.replace(/\r?\n$/, "");
+    if (value.trim() === "") return "（空の値）";
+    // 前後の空白は、パスの一部（git は .git/hooks を使わない）
+    if (value !== value.trim()) return `"${value}"`;
     // 書き方の違い（大文字小文字・~・相対）は、git に絶対パスにさせて比べる
     const absolute = async (what: string[]) => {
         const r = await box.run("git", ["rev-parse", "--path-format=absolute", ...what]).catch(() => null);
@@ -72,7 +77,8 @@ export async function foreignHooksPath(box: Toolbox): Promise<string> {
     };
     const used = await absolute(["--git-path", "hooks"]);
     const common = await absolute(["--git-common-dir"]);
-    const folded = (p: string) => (/^[A-Za-z]:/.test(p) ? p.toLowerCase() : p);
+    // Windows のドライブと、macOS の場所は、大文字小文字を区別しない
+    const folded = (p: string) => (/^([A-Za-z]:|\/Users\/|\/Volumes\/)/.test(p) ? p.toLowerCase() : p);
     if (used !== "" && common !== "" && folded(used) === folded(`${common}/hooks`)) return "";
     const slashed = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
     const v = slashed(value);

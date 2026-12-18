@@ -155,14 +155,17 @@ test("コンシューマーキーは、伏せ字の入力で聞く。固定の�
     };
     await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes"));
     assert.equal(hidden.length, 1);
-    const linked = setup({}, [], [0]);
-    linked.t.box.files.isLink = (p) => p.endsWith("/server.key");
-    assert.equal(
-        await runUpdateSecret([], linked.t.box, { ...linked.deps, folderName: "force-shop" }, always("yes")),
-        1,
-    );
-    assert.equal(
-        linked.t.calls.some((c) => c.args.join(" ").startsWith("secret set")),
-        false,
-    );
+    // 手で入れたパス（//・. を含む書き方も）。親フォルダがリンクでも、登録しない
+    for (const typed of ["/home/u/.sf-jwt/force-shop/server.key", "/home/u//.sf-jwt/./force-shop/server.key"]) {
+        const linked = setup({}, [typed], [0]);
+        linked.t.files.set(typed, "-----BEGIN-----\nabc\n");
+        linked.t.box.files.isLink = (p) => p === "/home/u/.sf-jwt/force-shop";
+        const d = { ...linked.deps, folderName: "force-shop" };
+        assert.equal(await runUpdateSecret([], linked.t.box, d, always("yes")), 1);
+        assert.match(linked.t.err.join("\n"), /リンクです/);
+        assert.equal(
+            linked.t.calls.some((c) => c.args.join(" ").startsWith("secret set")),
+            false,
+        );
+    }
 });

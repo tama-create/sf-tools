@@ -1,6 +1,6 @@
 /**
  * sft metasync の、段階をまたいで共有するもの（状態・道具・後始末）。metasync.ts の本体を、段階ごとの関数に分けたときの土台。
- * 状態（applied・committed・stashUsed・stateWritten・fpWritten・workDir・pkgPath・originalBranch）は、後始末（cleanup）が使うため、
+ * 状態（applied・committed・stashUsed・stateWritten・fpWritten・workDir・pkgPath・originalBranch・leaveTree・baseHead・planned・staged）は、後始末（cleanup）が使うため、
  * 1 つの箱（Ctx）にまとめて、各段階が書き込む。止める（Stop）は、いちばん外（metasync.ts）で受けて、後始末のあとに、終了コードにする。
  *
  * @packageDocumentation
@@ -96,6 +96,8 @@ export type Ctx = {
     baseHead: string;
     /** 同期の計画にあるファイル（反映する前は null） */
     planned: Set<string> | null;
+    /** git add のあとの確認が済んだ（これ以降の未ステージの変更は、ほかの人の編集） */
+    staged: boolean;
     /** 手元の origin の owner/repo（Actions では GITHUB_REPOSITORY） */
     repoFull: string;
     /** main の組織（sf のエイリアスかユーザー名） */
@@ -243,6 +245,7 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
         leaveTree: false,
         baseHead: "",
         planned: null,
+        staged: false,
         repoFull: "",
         targetOrg: "",
         log,
@@ -259,8 +262,8 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
 /** 後始末: コミット前なら反映を元に戻し・書いた状態ファイルを戻し・元のブランチへ戻って、退避を戻し・一時フォルダを消す */
 export async function cleanup(c: Ctx): Promise<void> {
     const { git, log, box } = c;
-    // 戻す前に、計画にないファイルがないかを確かめる（あれば、何も消さない）
-    if (c.applied && !c.committed && c.pkgPath !== "" && c.planned !== null) {
+    // 戻す・ブランチを切り替える前に、計画にないファイルと、git add のあとの編集がないかを確かめる（あれば、何も消さない）
+    if (c.planned !== null && c.pkgPath !== "" && !c.leaveTree) {
         const r = await git(
             "status",
             "--porcelain",
@@ -271,7 +274,11 @@ export async function cleanup(c: Ctx): Promise<void> {
             c.pkgPath,
         ).catch(() => null);
         const paths = (r?.stdout ?? "").split("\0").filter((l) => l !== "");
-        if (r === null || r.code !== 0 || paths.some((l) => !c.planned?.has(l.slice(3)))) {
+        if (
+            r === null ||
+            r.code !== 0 ||
+            paths.some((l) => !c.planned?.has(l.slice(3)) || (c.staged && l[1] !== " "))
+        ) {
             c.applied = false;
             c.leaveTree = true;
         }

@@ -1,7 +1,7 @@
 /**
  * sft metasync の反映の段階: 計画を作業ツリーに反映し、状態ファイルを書き、Git へコミット・push する。
- * 反映の前に、パッケージのフォルダが取得の間に変わっていないかを確かめる（変わっていれば、何もせずに止める）。
- * 反映のあと・コミットの前に、計画にない変更があれば、何も消さずに止める。
+ * 反映の直前・反映のあと・git add のあとに、ブランチと HEAD、パッケージのフォルダの変更を確かめる。だめなら、何も消さず、
+ * ブランチも切り替えずに止める（c.leaveTree）。計画のファイルが除外の設定にかかるときは、知らせる。
  * 反映を始めたら c.applied を立てる（コミット前に止まったとき、後始末が元に戻す）。
  *
  * @packageDocumentation
@@ -26,7 +26,8 @@ async function statusEntries(c: Ctx): Promise<string[]> {
 /** 取得や確認の待ちのあいだに、ブランチや HEAD が変わっていたら、何も戻さずに止める */
 async function requireSameHead(c: Ctx): Promise<void> {
     const branch = (await c.git("symbolic-ref", "-q", "--short", "HEAD").catch(() => null))?.stdout.trim() ?? "";
-    const head = c.baseHead === "" ? "" : ((await c.git("rev-parse", "HEAD").catch(() => null))?.stdout.trim() ?? "");
+    const r = await c.git("rev-parse", "HEAD").catch(() => null);
+    const head = r?.code === 0 ? r.stdout.trim() : null; // 調べられなければ、止める
     if (branch === "main" && head === c.baseHead) return;
     c.applied = false;
     c.leaveTree = true;
@@ -69,6 +70,19 @@ async function refuseUnplanned(c: Ctx, staged: boolean): Promise<void> {
         EXIT.failure,
         `同期の計画にない変更が、${c.pkgPath} にあります。コミットせずに止めます（反映した変更は残っています。git status で確かめてください）。`,
     );
+}
+
+/** 計画のファイルが、除外の設定（.gitignore など）にかかると、git add は黙って飛ばすので、知らせる */
+async function warnIgnored(c: Ctx): Promise<void> {
+    const r = await c
+        .git("ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", c.pkgPath)
+        .catch(() => null);
+    const ignored = (r?.stdout ?? "").split("\0").filter((p) => c.planned?.has(p));
+    if (ignored.length === 0) return;
+    for (const p of ignored) c.box.output.err(`  ${p}`);
+    const why = `除外の設定（.gitignore など）にかかるため、コミットに入らないファイルが ${ignored.length} 件あります`;
+    c.log("WARNING", `${why}。必要なら、除外の設定を直してください。`);
+    await c.notifySlack(`:warning: [metasync] ${why}`, ignored.slice(0, 10).join("\n"));
 }
 
 /** 計画を作業ツリーへ反映し、検知・指紋の状態ファイルを書く */
@@ -128,8 +142,12 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
     if (c.planned !== null) await refuseUnplanned(c, false);
     await must("Git への同期中にエラーが発生しました（git add）。", "add", "-A", "--", ...addPaths);
     if (c.planned !== null) await refuseUnplanned(c, true);
+    await requireSameHead(c);
+    c.staged = true;
+    await warnIgnored(c);
     // 同期の対象だけを比べて、コミットする（ほかにステージされたものを、巻き込まない）
     if (await gitOk("diff-index", "--quiet", "HEAD", "--", ...addPaths)) {
+        c.applied = false; // コミットするものがないので、戻すものもない（確認待ちの間の編集を消さない）
         const ahead = (await git("rev-list", "--count", "origin/main..HEAD").catch(() => null))?.stdout.trim() ?? "0";
         if (/^\d+$/.test(ahead) && Number(ahead) > 0) {
             log(

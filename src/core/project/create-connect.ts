@@ -484,7 +484,7 @@ const issueCert = (box: Toolbox, key: string, crt: string, repoName: string) =>
         },
     );
 
-/** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の sf-tools の Mac・Linux の不具合の直し） */
+/** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の sf-tools の Mac・Linux の不具合の直し）。置き場がリンクなら止める */
 export async function ensureCertSubject(box: Toolbox, dir: string, repoName: string): Promise<void> {
     const crt = `${dir}/server.crt`;
     if (box.files.isLink?.(crt)) throw new CreateStop(1, `証明書がリンクです。実体のファイルにしてください: ${crt}`);

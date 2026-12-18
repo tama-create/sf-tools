@@ -50,6 +50,10 @@ type Script = {
     diff?: boolean;
     ahead?: string;
     head?: string;
+    /** git status --porcelain の応答を、呼ばれた順に（最後のものを繰り返す） */
+    statusSeq?: { code?: number; stdout?: string }[];
+    /** 除外の設定にかかる、追跡していないファイル */
+    ignored?: string;
     /** この回数だけ読んだあと、HEAD が動いたことにする */
     headMovedAfter?: number;
     fetchFail?: boolean;
@@ -107,10 +111,15 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
                 }
                 if (a[0] === "status") {
                     statusCalls++;
+                    if (s.statusSeq) {
+                        const r = s.statusSeq[Math.min(statusCalls, s.statusSeq.length) - 1];
+                        return result({ code: r?.code ?? 0, stdout: r?.stdout ?? "" });
+                    }
                     if (statusCalls > 1 && s.statusAfter)
                         return result({ code: s.statusAfter.code ?? 0, stdout: s.statusAfter.stdout ?? "" });
                     return result({ stdout: s.status ?? "" });
                 }
+                if (a[0] === "ls-files" && a.includes("--ignored")) return result({ stdout: s.ignored ?? "" });
                 if (a[0] === "ls-files") return result({ stdout: s.untracked ?? "" });
                 if (a[0] === "rev-list") return result({ stdout: `${s.ahead ?? "0"}\n` });
                 if (a[0] === "fetch") return result({ code: s.fetchFail ? 1 : 0 });
@@ -541,4 +550,34 @@ test("反映の前後に HEAD が動いていたら、コミットせず、何�
         assert.equal(gitCalls(t, "clean").length, 0);
         assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
     }
+});
+
+test("反映の前に状態を調べられない・add のあとに編集された: コミットも、元のブランチへ戻ることもしない", async () => {
+    const edited = { stdout: " M a\0" };
+    for (const [statusSeq, applied] of [
+        [[{ code: 128 }], 0],
+        [[{}, {}, edited], 1],
+    ] as const) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", dirtyFirst: true, statusSeq: [...statusSeq] });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(nodeCalls(t, "apply").length, applied);
+        assert.equal(gitCalls(t, "commit").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+        assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+        assert.equal(gitCalls(t, "stash", "pop").length, 0);
+    }
+});
+
+test("push だけの確認を待つあいだの編集は、後始末で消さない", async () => {
+    const t = world({ plan: CHANGES, head: "feature/x", ahead: "1", statusSeq: [{}, {}, {}, { stdout: " M a\0" }] });
+    assert.equal(await runMetasync([], t.box, deps()), 0);
+    assert.equal(gitCalls(t, "clean").length, 0);
+    assert.equal(gitCalls(t, "checkout", "HEAD").length, 0);
+    assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+});
+
+test("計画のファイルが除外の設定にかかるときは、知らせる", async () => {
+    const t = world({ plan: CHANGES, diff: true, ignored: "a\0other\0" });
+    assert.equal(await runMetasync([], t.box, deps()), 0);
+    assert.match(logs(t), /コミットに入らないファイルが 1 件/);
 });

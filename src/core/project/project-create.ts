@@ -820,7 +820,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         } else if (!(await pushAdminBranch(admin, dir))) {
             err(`[WARNING] admin ブランチを GitHub に push できませんでした: ${dir}`);
             branchLine =
-                "     ・admin ブランチは、このコンピューターだけにあります（GitHub に push できませんでした）。管理者用フォルダで、git push -u origin admin を実行してください";
+                "     ・admin ブランチは、このコンピューターだけにあります（GitHub に push できませんでした）。管理者用フォルダで、git push -u origin refs/heads/admin:refs/heads/admin を実行してください";
         }
     } else if (end !== 10) {
         branchLine = "     ・ブランチは、そのままです（途中までの実行のため）";

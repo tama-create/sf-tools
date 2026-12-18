@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,32 +43,36 @@ export function lockIsStale(line: string, nowSec: number, alive: (pid: number) =
 }
 
 /**
- * 残ったロックを回収する。名前を替えられた 1 つだけが、中身を確かめる。
- * 読んだあとに別のプロセスが取り直していた（中身が違う）ら、元に戻す
+ * 残ったロックを回収する。回収の印（<dir>.reclaim）を作れた 1 つだけが、中身を確かめ直して消す。
+ * ロックのフォルダがある間は、ほかは取り直せないので、生きたロックを消すことはない。進められなかったら false
  */
-function reclaim(dir: string, line: string): void {
-    const moved = `${dir}.stale.${process.pid}`;
+function reclaim(dir: string, line: string): boolean {
+    const guard = `${dir}.reclaim`;
     try {
-        rmSync(moved, { recursive: true, force: true }); // 前の回収の残り（あると、名前を替えられない）
-        renameSync(dir, moved);
+        mkdirSync(guard);
     } catch {
-        return;
-    }
-    let now = "";
-    try {
-        now = readFileSync(join(moved, "pid"), "utf8");
-    } catch {
-        now = "";
-    }
-    if (now !== line) {
         try {
-            renameSync(moved, dir);
-            return;
+            // 回収の途中で終わったプロセスの印は、1 分で捨てる
+            if (Date.now() - statSync(guard).mtimeMs > 60_000) rmSync(guard, { recursive: true, force: true });
         } catch {
-            // ほかが取り直していれば、捨てる
+            // ほかが消した
         }
+        return false;
     }
-    rmSync(moved, { recursive: true, force: true });
+    try {
+        let now = "";
+        try {
+            now = readFileSync(join(dir, "pid"), "utf8");
+        } catch {
+            now = "";
+        }
+        if (now === line) rmSync(dir, { recursive: true, force: true });
+        return true;
+    } catch {
+        return false;
+    } finally {
+        rmSync(guard, { recursive: true, force: true });
+    }
 }
 
 /** 印のフォルダのロック */
@@ -102,8 +106,7 @@ export function folderLock(): LogPullDeps["lock"] {
                     line = "";
                 }
                 if (lockIsStale(line, Math.floor(Date.now() / 1000))) {
-                    reclaim(dir, line);
-                    continue;
+                    if (reclaim(dir, line)) continue;
                 }
                 i++;
                 if (i >= tries) return false;

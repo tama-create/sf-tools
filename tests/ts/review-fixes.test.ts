@@ -313,3 +313,38 @@ test("core.hooksPath: 空の値は問題にする。Windows のドライブの�
     assert.equal(await foreignHooksPath(box("\n", "/")), "（空の値）");
     assert.equal(await foreignHooksPath(box("x\n", "c:/R/.git/hooks")), "");
 });
+
+test("core.hooksPath: 前後の空白は値の一部。読めない設定は、問題にする", async () => {
+    const box = (code: number, value: string) =>
+        fakeToolbox((c) => {
+            if (c.args[0] === "config") return result({ code, stdout: value });
+            return result({ code: 1 });
+        }).box;
+    assert.equal(await foreignHooksPath(box(0, ".git/hooks \n")), '".git/hooks "');
+    assert.match(await foreignHooksPath(box(3, "")), /読めません/);
+    assert.equal(await foreignHooksPath(box(1, "")), "");
+});
+
+test("ロック: 持ち主のいないロックは回収して取る。回収中の印があるあいだは取らない（空回りしない）", async () => {
+    const base = mkdtempSync(join(tmpdir(), "sft-lock-"));
+    try {
+        const dir = join(base, "lock");
+        const stale = () => {
+            mkdirSync(dir);
+            writeFileSync(join(dir, "pid"), "999999999 node 1\n");
+        };
+        stale();
+        mkdirSync(`${dir}.reclaim`);
+        assert.equal(await folderLock().take(dir, 2), false);
+        rmSync(`${dir}.reclaim`, { recursive: true });
+        assert.equal(await folderLock().take(dir, 1), true);
+        assert.equal(existsSync(`${dir}.reclaim`), false);
+    } finally {
+        rmSync(base, { recursive: true, force: true });
+    }
+});
+
+test("ログの要約の上限: ちょうど 500 行（末尾の改行つき）は、省かない", () => {
+    const text = "y\n".repeat(500);
+    assert.equal(capSummary(text), text);
+});

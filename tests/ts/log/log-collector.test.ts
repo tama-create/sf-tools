@@ -202,3 +202,22 @@ test("sf の更新が動いているあいだは、取らずに次に回す（�
     await collectorStep(c);
     assert.match(s.files.get(`${REQ_DIR}/done.1_2_5`) ?? "", /^RESULT=ok$/m);
 });
+
+test("取得役が止まるとき: 別の生きている起動の名乗りは残す。12 時間で止まれば、「取得中」のままにしない", async () => {
+    const s = setup({ flags: [] }, (pid) => pid === 77);
+    const c = await claimCollector(s.box, s.deps);
+    if (typeof c === "string") throw new Error(c);
+    s.files.set("logs/apex/.claim", `RUNTIME=node\nOWNER=77:${SEC}:node\nAT=${SEC}\n`);
+    c.started = SEC - 43200; // 12 時間たったことにする
+    await runCollector(c, new AbortController().signal, async () => {});
+    assert.equal(s.files.has("logs/apex/.claim"), true);
+    assert.equal(s.files.has("logs/apex/.collector"), false);
+    assert.match(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+    assert.match(s.files.get("logs/apex/.status") ?? "", /12 時間/);
+});
+
+test("名乗り: 起動から 12 時間を過ぎた別の環境の記録は、扱っていないものとして取得役になる", async () => {
+    const s = setup({ flags: [] });
+    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nSTARTED=${SEC - 43200}\nHEARTBEAT=${SEC}\n`);
+    assert.equal(typeof (await claimCollector(s.box, s.deps)), "object");
+});

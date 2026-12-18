@@ -154,7 +154,8 @@
   <li>このプッシュは PR ではないので、<code>wf-release</code> は動かず、組織へのリリースは行われません。</li>
   <li>変更がなければ、何もせずに成功します。</li>
   <li><strong>削除の安全の守り:</strong> 組織で削除されたものは、<code>main</code> からも消えます。ただし、削除が多すぎるとき・フォルダごと消えたとき・取得に問題の報告があったときは、削除だけを<strong>保留</strong>（ファイルを残す）にして、追加・変更だけを反映し、ジョブを<strong>失敗として表示</strong>します（<a href="troubleshooting.html#metasync-hold">対処</a>）。</li>
-  <li><strong>Slack には、成功・失敗のどちらも通知しません。</strong>失敗に気づくには、Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」を見ます。</li>
+  <li><strong>除外の設定:</strong> 取得した中身が <code>.gitignore</code> などにかかると、コミットに入らないので、知らせて、ジョブを<strong>失敗として表示</strong>します。</li>
+  <li><strong>Slack には、成功・失敗は通知しません</strong>（秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときだけ通知します）。失敗に気づくには、Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」を見ます。</li>
   <li>定期の実行と手動の実行が重なっても、1 つずつ動きます（待っている実行は、新しい実行に置き換えられます）。手元で実行した <code>sft metasync</code> と重なってプッシュが拒まれたときは、失敗するので、もう一度実行してください。</li>
 </ul>
 

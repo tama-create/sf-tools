@@ -1,7 +1,7 @@
 /**
  * sft metasync の反映の段階: 計画を作業ツリーに反映し、状態ファイルを書き、Git へコミット・push する。
  * 反映の直前・反映のあと・git add のあとに、ブランチと HEAD、パッケージのフォルダの変更を確かめる。だめなら、何も消さず、
- * ブランチも切り替えずに止める（c.leaveTree）。計画のファイルが除外の設定にかかるときは、知らせる。
+ * ブランチも切り替えずに止める（c.leaveTree）。取得した中身が除外の設定にかかるときは、知らせる（終了コード 3）。
  * 反映を始めたら c.applied を立てる（コミット前に止まったとき、後始末が元に戻す）。
  *
  * @packageDocumentation
@@ -103,7 +103,10 @@ async function warnIgnored(c: Ctx): Promise<boolean> {
     if (ignored.length === 0) return false;
     for (const p of ignored) c.box.output.err(`  ${p}`);
     const why = `除外の設定（.gitignore など）にかかるため、コミットに入らないファイルが ${ignored.length} 件あります`;
-    c.log("WARNING", `${why}。必要なら、除外の設定を直してください。`);
+    c.log(
+        "WARNING",
+        `${why}。ファイルは作業ツリーに残ります（元のブランチにも残ります）。Git に入れるなら、除外の設定を直し、残ったファイルを消してから（または git add してから）、もう一度実行してください。`,
+    );
     await c.notifySlack(`:warning: [metasync] ${why}`, ignored.slice(0, 10).join("\n"));
     return true;
 }

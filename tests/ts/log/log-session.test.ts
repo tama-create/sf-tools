@@ -302,3 +302,46 @@ test("終了の後始末のあいだに新しい TraceFlag が記録されたら
     assert.match(s.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000002$/m);
     assert.doesNotMatch(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
 });
+
+test("取得役が立たなかったとき: 終了の後始末のあいだに新しい記録ができたら、名乗りと取得役の印を消さない", async () => {
+    const s = setup({ flags: [], dlFails: true }, ["y"]);
+    s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        if (args[1] === "delete" && args.includes("TraceFlag")) {
+            s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+            s.files.set("logs/apex/.collector", "PID=7\nRUNTIME=node\n");
+        }
+        return run(command, args, options);
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    for (let i = 0; i < 200; i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(s.files.has("logs/apex/.claim"), true);
+    assert.equal(s.files.has("logs/apex/.collector"), true);
+});
+
+test("裏の準備の取り消し: ほかの持ち主がいれば、TraceFlag を消さない", async () => {
+    const s = setup({ flags: [] }, ["y"], { alive: [999] });
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", `999:${SEC}:node\n`);
+        return r;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    for (let i = 0; i < 2000; i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(
+        s.calls.some((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009")),
+        false,
+    );
+});
+
+test("自動で取らない答えでも、手動の start が取得中（記録がある）なら、表示を上書きしない", async () => {
+    const s = setup({ flags: [] }, ["n"]);
+    s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    s.files.set("logs/apex/.status", "STATE=collecting\n");
+    assert.equal(await beginLog(s.box, s.deps, "dev"), null);
+    assert.match(s.files.get("logs/apex/.status") ?? "", /^STATE=collecting$/m);
+});

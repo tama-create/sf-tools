@@ -345,7 +345,7 @@ export async function recordStart(
     const prevOrg = kvGet(state, "ORG");
     const prevUser = kvGet(state, "USER_ID");
     const prevTf = kvGet(state, "TRACE_FLAG_ID");
-    // 組織を切り替えた: 前の組織の、自分が作った TraceFlag を消す（消せなければ、最大 2 時間で切れる）
+    // 組織を切り替えた: 前の組織の、自分が作った TraceFlag を消す（消せなければ、期限が来れば切れる）
     if (prevOrg !== "" && prevOrg !== org && ID_RE.test(prevTf)) {
         const d = await sf(box, [
             "data",

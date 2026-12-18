@@ -233,3 +233,41 @@ test("stop: 後始末のあいだに新しい TraceFlag が記録されたら、
     assert.match(u.err.join("\n"), /\.state を書けませんでした/);
     assert.match(u.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000001$/m);
 });
+
+test("手動 start の中止: 記録を消したあとに別の start が記録していたら、表示を stopped にしない", async () => {
+    const t = setup({ debugLevels: 0, flags: [] });
+    const run = t.box.run;
+    let deleted = false;
+    t.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) t.files.set("logs/apex/.state", "STOP_SEQ=1\n");
+        if (args[1] === "delete") deleted = true;
+        return r;
+    };
+    const lock = {
+        take: async () => {
+            const state = t.files.get("logs/apex/.state") ?? "";
+            if (deleted && /^TRACE_FLAG_ID=$/m.test(state))
+                t.files.set("logs/apex/.state", "TRACE_FLAG_ID=7tf000000000002\n");
+            return true;
+        },
+        drop: () => {},
+    };
+    assert.equal(await runLogStart(["-o", "dev", "-y"], t.box, { ...deps, lock }, answers()), 1);
+    assert.doesNotMatch(t.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+});
+
+test("stop: 名乗りを消すロックが取れなければ知らせる", async () => {
+    const t = setup({ debugLevels: 0, flags: [] });
+    t.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    t.files.set("logs/apex/.claim", "RUNTIME=node\n");
+    const run = t.box.run;
+    let deleted = false;
+    t.box.run = async (command, args, options) => {
+        if (args[1] === "delete") deleted = true;
+        return run(command, args, options);
+    };
+    const lock = { take: async () => !deleted, drop: () => {} };
+    await runLogStop([], t.box, { ...deps, lock });
+    assert.match(t.err.join("\n"), /名乗り（\.claim）を残しました/);
+});

@@ -56,6 +56,8 @@ type Script = {
     ignored?: string;
     /** git add が失敗する */
     addFail?: boolean;
+    /** 状態ファイルを HEAD に戻せない */
+    restoreFail?: boolean;
     ignoredFail?: boolean;
     /** git diff --quiet（add のあとの未ステージの変更）が、違いありを返す */
     unstaged?: boolean;
@@ -115,6 +117,8 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
                     });
                 if (a[0] === "commit" && s.commitFail) return result({ code: 1 });
                 if (a[0] === "add" && s.addFail) return result({ code: 1 });
+                if (a[0] === "checkout" && a[1] === "HEAD" && s.restoreFail && a[3]?.endsWith(".json"))
+                    return result({ code: 1 });
                 if (a[0] === "symbolic-ref")
                     return branch === "" ? result({ code: 1 }) : result({ stdout: `${branch ?? "main"}\n` });
                 if (a[0] === "checkout" && a.length === 2) branch = a[1];
@@ -658,4 +662,22 @@ test("状態ファイルを add のあとに編集したら戻さない。コミ
     t = world({ plan: CHANGES, diff: true, head: "feature/x", statusSeq: [{}, {}, {}, { stdout: "M  a\0" }] });
     assert.equal(await runMetasync([], t.box, deps()), 0);
     assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+});
+
+test("コミットのあとの確認は、状態ファイルも調べる。状態ファイルを戻せなくても、後始末を続ける", async () => {
+    let t = world({ plan: CHANGES, diff: true });
+    assert.equal(await runMetasync([], t.box, deps()), 0);
+    const last = gitCalls(t, "status").at(-1)?.args ?? [];
+    assert.ok(last.includes(STATE) && last.includes(FP_STATE));
+    t = world(
+        { plan: CHANGES, diff: true, commitFail: true, restoreFail: true, node: { detect: { code: 10 } } },
+        { SF_METASYNC_DETECT: "on" },
+    );
+    t.files.set(CFG.detect, "x");
+    t.files.set("W/state.new.json", "{}");
+    t.box.files.removeFile = () => {
+        throw new Error("busy");
+    };
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.match(logs(t), /戻せませんでした/);
 });

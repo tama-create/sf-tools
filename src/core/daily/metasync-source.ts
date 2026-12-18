@@ -194,7 +194,7 @@ export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
         if (untracked.length > 0)
             throw new Stop(
                 EXIT.failure,
-                `main ブランチに、追跡していないファイルがあります（同期のコミットに含まれてしまうため中止します）: ${untracked.join(" ")}`,
+                `main ブランチに、追跡していないファイルがあります（同期のコミットに含まれてしまうため中止します。除外の設定を直した直後なら、前の同期で残ったファイルです。消すか git add してから実行してください）: ${untracked.join(" ")}`,
             );
     }
     if (!(await gitOk("fetch", "origin"))) log("WARNING", "git fetch に失敗しました。ローカルキャッシュで続行します。");

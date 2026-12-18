@@ -90,7 +90,7 @@
 <p>どの場合も、リポジトリのオーナー（組織の場合は、その組織の管理者）のアカウントで、新しい Token（Classic。<code>repo</code>・<code>workflow</code>）を発行し、リポジトリの Secrets の <code>PAT_TOKEN</code> を登録し直してください（手順は<a href="secrets.html#other">そのほかの情報の登録し直し</a>）。<code>sft project create</code> は、登録のときに、Token の有効性・権限・持ち主が Admin であることを確かめますが、そのあとで Token を無効にしたり、期限が切れたり、持ち主の権限が変わったりすると、この状態になります。<code>sft project update-secret</code> では、<code>PAT_TOKEN</code> は更新できません。</p>
 <div class="box warn">
   <div class="title">この失敗は、Slack に通知されません</div>
-  <p><code>wf-metasync</code> は、成功も失敗も通知しません。Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」で、ときどき確かめてください。</p>
+  <p><code>wf-metasync</code> は、成功も失敗も、ふつうは通知しません（秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときは、通知します）。Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」で、ときどき確かめてください。</p>
 </div>
 <p>手元で <code>sft metasync</code> を実行した時刻と重なって、<code>wf-metasync</code> のプッシュが拒まれることもあります。このときは、Actions の画面から、もう一度実行してください。</p>
 

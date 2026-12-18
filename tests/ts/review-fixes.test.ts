@@ -1,7 +1,16 @@
 // 独立レビューで直した欠陥の、再発を防ぐテスト（どのファイルにも属さない小さなものをまとめる）
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    symlinkSync,
+    utimesSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -354,7 +363,8 @@ test("ログの要約の上限: ちょうど 500 行（末尾の改行つき）�
 test("core.hooksPath: git を起動できなければ問題にする。大文字小文字は core.ignorecase で決める", async () => {
     const box = (ignoreCase: string) =>
         fakeToolbox((c) => {
-            if (c.args.includes("core.ignorecase")) return result({ stdout: ignoreCase });
+            if (c.args.includes("core.ignorecase"))
+                return result({ stdout: c.args.includes("--bool") ? ignoreCase : "yes\n" });
             if (c.args[0] === "config") return result({ stdout: "x\n" });
             if (c.args.includes("--git-path")) return result({ stdout: "/r/.GIT/hooks\n" });
             return result({ stdout: "/r/.git\n" });
@@ -378,5 +388,22 @@ test("package.xml の判定: 空白つき・複数の name・コメントの中�
     assert.equal(has(types(" Flow ")), false);
     assert.equal(has("<types><members>a</members><name>A</name><name>B</name></types>"), false);
     assert.equal(has("<types><members> a </members><name>A</name></types>"), false);
+    assert.equal(has("<types><members></members><members>a</members><name>A</name></types>"), false);
     assert.equal(has(`<!--${types("Flow")}-->`), false);
+});
+
+test("ロック: 回収の印が 10 分より古ければ、PID が生きていても次の番号で回収する", async () => {
+    const base = mkdtempSync(join(tmpdir(), "sft-lock-"));
+    try {
+        const dir = join(base, "lock");
+        mkdirSync(dir);
+        writeFileSync(join(dir, "pid"), "999999999 node 1\n");
+        const guard = `${dir}.reclaim.999999999-node-1.0`;
+        writeFileSync(guard, String(process.pid));
+        const old = new Date(Date.now() - 11 * 60_000);
+        utimesSync(guard, old, old);
+        assert.equal(await folderLock().take(dir, 1), true);
+    } finally {
+        rmSync(base, { recursive: true, force: true });
+    }
 });

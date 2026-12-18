@@ -187,7 +187,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
     <tr><td>順序外・環境ブランチからの PR（wf-sequence）</td><td>理由（どの段階に出ていないか）・PR の情報</td></tr>
   </tbody>
 </table>
-<p><code>wf-validate</code> の結果は、Slack ではなく、PR のコメントで知らせます。<code>wf-metasync</code> は、失敗しても Slack には通知しません（Actions の画面で、失敗として表示されます）。</p>
+<p><code>wf-validate</code> の結果は、Slack ではなく、PR のコメントで知らせます。<code>wf-metasync</code> は、秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときだけ、Slack に通知します（ほかの失敗は、Actions の画面で、失敗として表示されます）。</p>
 
 <h2 id="each">各ワークフローの動き</h2>
 

@@ -19,7 +19,8 @@ export const adminCommand: Command = {
     options: [
         {
             flag: "test-types --org ALIAS",
-            summary: "個人用の組織に、実際にリリースして削除する（本番・予約名・Actions の上は拒否）",
+            summary:
+                "個人用の組織に、実際にリリースして削除する（--org は、--list・--coverage 以外で必須。本番・予約名・Actions の上は拒否）",
         },
         { flag: "test-types --validate-only", summary: "検証だけ行う（何も反映しない）" },
         { flag: "test-types --only A,B", summary: "指定した種類だけ確認する" },
@@ -28,7 +29,10 @@ export const adminCommand: Command = {
             flag: "test-types --list / --coverage",
             summary: "確認する種類の一覧 / 変更セット対応の種類の、確認の進み具合（組織には接続しない）",
         },
-        { flag: "test-types -y", summary: "冒頭の確認を省く（警告は表示する）" },
+        {
+            flag: "test-types -y, --yes",
+            summary: "確認を省く（冒頭の確認と、接続先を示した確認の両方。警告は表示する）",
+        },
     ],
     users: ["human"],
     exitCodes: [],

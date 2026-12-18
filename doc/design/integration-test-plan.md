@@ -1,5 +1,6 @@
 # sft 結合テスト計画
 
+> **状態:** 観点の洗い出しと方針の文書です。表に書いた観点が、すべてテストになっているわけではありません（実装の状況は `tests/` を見る）。
 > **本ドキュメントの範囲:** コマンドを連動させて動かす「結合レベル」のテストの、観点の洗い出しと、作り方の方針・判断の理由。
 > 個々の関数・コマンドの単体テストは `tests/ts/`（`doc/dev-reference.md` 5 章）。実環境の通しの確認（e2e）の使い方は `doc/dev-guide.md` 4 章。公開前の最終テストの計画は `doc/final-test-plan.md`。
 
@@ -244,6 +245,11 @@
 | `sft deploy` | `--force` の確認は**省かない**。省かれるのは、予約名の組織への拒否と、本番組織の拒否（組織の種類の判定）だけ |
 | `sft metasync` / `sft project update-secret` / `sft release --release` | 確認を**省いて**、先へ進む（Actions で動かす前提）。ただし、`metasync --allow-mass-delete` は中断する |
 | `sft project create` / `verify` | 管理者の確認は省かない。`verify` は、Actions 上では拒否 |
+
+「Actions 上」の判定は 2 通りあります。
+
+- **本物の Actions のときだけ緩める**（`isRealGithubActions`。環境変数だけでは緩まない）: `deploy`・`metasync`・`update-secret`・`release`。
+- **環境変数 `GITHUB_ACTIONS=true` だけで拒否する**（厳しくする側なので、そのまま）: `admin test-types`・`project verify`。
 
 ### 5.7 X7. 秘密情報（異常系でこそ漏れる）
 

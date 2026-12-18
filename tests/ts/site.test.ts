@@ -62,3 +62,17 @@ test("「sft <名前>」のサブコマンドが、実在する", () => {
     }
     assert.deepEqual(unknown, []);
 });
+
+test("見出しの階層を飛ばさない（h2 の次は h3、h3 の次は h4。番号は site.js が付ける）", () => {
+    const skipped: string[] = [];
+    for (const page of pages) {
+        let level = 2;
+        const html = read(`site/${page}`).replace(/<pre[\s\S]*?<\/pre>/g, "");
+        for (const m of html.matchAll(/<h([234])\b/g)) {
+            const next = Number(m[1]);
+            if (next > level + 1) skipped.push(`${page}: h${level} の次に h${next}`);
+            level = next;
+        }
+    }
+    assert.deepEqual(skipped, []);
+});

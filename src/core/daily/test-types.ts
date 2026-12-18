@@ -2,9 +2,10 @@
  * sft admin test-types: メタデータの種類ごとに、リリースと削除ができるかを、実際の組織で確かめる（管理者向け）。
  * 種類ごとの最小のサンプル・作成・削除の本体は、これまでどおり Node の lib/typecheck.js を node で動かす（名前に SfToolsE2eMin を
  * 含むものだけを作って消す判定も、そちらにある）。ここでは、その前の安全の確認と、--coverage の突き合わせをする。
- * 安全の確認（緩めないこと: CLAUDE.md 2.4）: GitHub Actions の上・--org がない・予約名（prod・staging・develop・main）・
+ * 安全の確認（緩めないこと: CLAUDE.md 2.4。下の警告と確認の質問のあと、組織に何かする前に行う）: GitHub Actions の上・--org がない・予約名（prod・staging・develop・main）・
  *   sf の終了コードが 0 でない・組織の情報を読めない・本番・種類を判定できない → 何もせずに止める
- * 警告と確認は、--list・--coverage（読み取りのみ）でも出す（-y で確認だけを省ける）
+ * 警告と確認は、--list・--coverage（読み取りのみ）でも出す。組織を使うときは、安全の確認を通ったあと、接続先の名前と種類を示して、もう一度確認する
+ * （-y で確認だけを省ける）
  *
  * @packageDocumentation
  */
@@ -201,6 +202,12 @@ async function testTypes(args: readonly string[], box: Toolbox, deps: TestTypesD
         );
     if (kind === "unknown") throw new Stop(1, `${org} の種類を判定できません。実行しません（推測しません）。`);
     err(`[INFO]   接続先: ${org} / ${info.name || "（名前なし）"} / ${KIND_LABEL[kind]}`);
+    // 冒頭の確認は、接続先が分かる前のもの。組織に何かする前に、接続先を示して、もう一度聞く
+    if (!assumeYes) {
+        const a = await ask("", "この組織で実行しますか？");
+        if (a === "need") throw new Stop(20, "");
+        if (a !== "yes") throw new Stop(1, "中断しました。");
+    }
 
     const work = deps.makeTempDir();
     let rc: number;

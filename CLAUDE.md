@@ -12,7 +12,7 @@
 - **sf-tools の `main` へのマージは「rr」のときだけ。「mm」では `main` に触れない**
 - `force-*` 側の `main` へのマージは、明示的な指示なしで行わないこと
 - **npm への公開（`npm publish`・`npm stage publish`・`npm dist-tag`・`npm unpublish`）と、公開のワークフローの起動は、その回の明示的な指示なしで行わないこと**（公開は取り消しにくく、同じ版の番号は二度と使えない。「mm」や GO を任されていても含まない。npm へのログインと 2 段階認証の承認はユーザーの操作）。`package.json` の `private` を外すのも、公開の直前に指示を受けてから
-- **公開するときの手順の正本は、1.3.3。** 手元からの手順（Windows）: 作業ツリーだけで `version` と `private` を変え（コミットしない）、**Git Bash から** `npm publish --tag next`（PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。認証はブラウザで TAMAさんが承認する。公開後、`.tgz` が 200 になり `dist-tags.next` が変わるまで待ってから e2e を動かす。終わったら `package.json` を元に戻す
+- **公開するときの手順の正本は、1.3.3。** （手順はここに書き写さない。認証はブラウザで TAMAさんが承認する）
 - 思い込みで実行しないこと。必ずコード・文脈・既存仕様を確認してから実行すること
 - **ファイル変更は、ユーザーが「GO」を出してから始めること。変更前に方針・内容を提示して確認を取ること**
 - ユーザーの指示は疑うこと。確定的な指示でも、まずコードや文脈を調べて本当に正しいか確認してから実行すること
@@ -72,7 +72,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 
 1. 公開する版の番号を決める（TAMAさんが言った版。言われなければ、`npm view @tama-create/sf-tools dist-tags` を見て、次の番号を提案し、確認を取る。**同じ版の番号は、二度と使えない**）
 2. **安定版（印なし。`latest`）の前提**: rr 済み（`development` の内容が `origin/main` に入っている）・`main` の最新のコミットの CI（`test-ts.yml`）が緑・下の 3 の e2e。**試験版（印あり。`next`）**は、`development` のコミットでもよく、e2e は要らない。`main`（安定版）か `development`（試験版）の最新を取り込み、作業ツリーに未コミットの変更がないことを確かめる
-3. **安定版の e2e**（試験版の公開では動かさない）。`gitHead` は、公開した版の元のコミット（`npm view @tama-create/sf-tools@<版> gitHead`）
+3. **安定版の e2e**（試験版の公開では動かさない）。`gitHead` は、公開した版の元のコミット（`npm view @tama-create/sf-tools@<版> gitHead`）。**`latest` の 1.4.2 は `gitHead` がない**（別の作業ツリー（worktree）から公開したため）。元のコミットは `8cc0ce5`。worktree は `.git` がファイルなので、npm が `gitHead` を記録しない。公開は、本体の作業ツリーから行う
     1. 要否: `node tools/needs-e2e.ts <latest の gitHead> origin/main`。1（前の安定版から、対象のパスの変更なし）なら不要。対象のパスの定義の正本は `tools/needs-e2e.ts`
     2. 試す版: `node tools/needs-e2e.ts <next の gitHead> origin/main` が 1（出るファイルが `tests/e2e/`・`e2e.yml` だけの 0 も可）なら、今の `next`。それ以外は、`main` から試験版を公開する（番号は、安定版の番号と一緒に確認を取る）
     3. `gh workflow run e2e.yml --ref main -f sft_version=<試す版の番号>` を動かし、`gh run watch <実行ID> --exit-status` で待つ。**版は番号で指定する**（実行の名前が `e2e <版>` になり、何を試したかが残る）
@@ -105,6 +105,9 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 |---|---|
 | `CLAUDE.md` | AI 向けのルール・判断基準。**軽く保ち**、詳細は dev-reference へ |
 | `doc/dev-reference.md` | AI 向けの実装の地図と検証の記録 |
+| `doc/dev-guide.md` | 開発の手順（手元の確認・e2e） |
+| `doc/reference/commands.md` | コマンドの一覧（道具が生成。手で直さない） |
+| `SECURITY.md`・`vscode/README.md`・`templates/` の文書 | セキュリティの連絡先・拡張機能の説明・force-* に置く雛形 |
 | `README.md` | 人間向けの入口（短く） |
 | `site/` | 人間向けの詳細（使い方・管理者・リファレンス） |
 | `doc/doc-style.md` | 文書の 3 階層の決まり（コードの冒頭コメント → 技術者向け → 一般向け。情報は上から下へ） |
@@ -153,7 +156,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 
 - **各ファイル先頭の TSDoc の冒頭コメント（`/** ... @packageDocumentation */`）が仕様の正本。**変えたら必ず連動して直す。技術者向け・一般向けの文書は、ここを読んで書く。書式は標準の TSDoc に従い（`doc/doc-style.md` 3 章。`@` は `\@` に退避、export したものには `/** */` の説明を付ける）、`tests/ts/tsdoc.test.ts` が検査する。`npm run docs:api` で、TypeDoc が API リファレンスを作る
 - コードを変えたら、冒頭コメント・変えた関数の説明・近くの「なぜ」のコメントを読み直し、mm 依頼の報告に「コメントの見直し済み」と書く
-- コマンドの定義（`Command` の名前・説明・オプション・終了コード）や `exit-codes.ts` を変えたら、`node tools/docs-gen.ts --update` で生成物（`doc/reference/commands.md` と文書の中の `gen:` の枠）を書き直す（古いとテストが落ちる）。冒頭コメントが変わると文書の印が合わなくなる。`node tools/docs-stamp.ts --check`・`--diff <文書>`・`--update <文書> [<コード>]`（H の書き直しが終わるまで、印は未見直し）
+- コマンドの定義（`Command` の名前・説明・オプション・終了コード）や `exit-codes.ts` を変えたら、`node tools/docs-gen.ts --update` で生成物（`doc/reference/commands.md` と文書の中の `gen:` の枠）を書き直す（古いとテストが落ちる）。冒頭コメントが変わると文書の印が合わなくなる。`node tools/docs-stamp.ts --check`・`--diff <文書>`・`--update <文書> [<コード>]`（`--update` は、文書を読み直して直してから。読んでいない文書の印は更新しない）
 
 ### 2.4 安全ガード（管理者向けの操作）
 

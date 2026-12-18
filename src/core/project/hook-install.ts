@@ -1,6 +1,7 @@
 /**
  * sft hook install / remove: force-* の git フックの入れ替え（architecture.md 5.7）。
  * 入れるフックは、node で、凍結した入口（sf-tools/node_modules/\@tama-create/sf-tools/bin/sft.js）の `hook run` を呼ぶだけの数行。
+ * install は、pre-commit と pre-push の両方を、今あるフック（独自のものも）の上に書く。リポジトリの設定の core.hooksPath が husky のときだけ外す。
  * 守り: 入口がまだないプロジェクトには入れない（入れると、すべてのコミットが止まるため。止める側に倒す）。
  * remove は、sf-tools が入れた pre-push だけを消す（目印の行で見分ける。pre-commit は残す）。
  * core.hooksPath で .git/hooks が使われないとき（空の値・読めない設定を含む）は、警告する（foreignHooksPath）
@@ -89,7 +90,7 @@ export async function foreignHooksPath(box: Toolbox): Promise<string> {
     return root !== "" && v === `${root}/.git/hooks` ? "" : value;
 }
 
-/** sft hook install の本体。git の pre-push フックを入れる。入口がまだないプロジェクトには入れない。終了コードを返す */
+/** sft hook install の本体。git の pre-commit・pre-push フックを入れる。入口がまだないプロジェクトには入れない。終了コードを返す */
 export async function runHookInstall(box: Toolbox, deps: HookInstallDeps): Promise<number> {
     const err = (s: string): void => box.output.err(s);
     if (!box.files.isDir(".git")) {

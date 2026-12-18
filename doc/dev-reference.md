@@ -49,10 +49,10 @@
 | 終了コード | `exit-codes.ts`: 0 成功・1 失敗・20 AI 操作の確認待ち・130 中断 |
 | 文書の生成 | `tools/docs-gen.ts`: `Command`・`EXIT` から `doc/reference/commands.md`（全部を生成）と、文書の中の `gen:` の枠を作る。`--check`（テストも検査）・`--update`・`--list`。設計は `doc/design/docs-generation-design.md`。API リファレンスは `npm run docs:api`（TypeDoc。`typedoc/` に分けてある） |
 | ログ | `log-box.ts`。成否は終了コードで判断。ファイルに残すのは `log-box.ts` を通すコマンドだけ（失敗時は `[ENV]` の版の行も）。|
-| 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せるので、秘密を含む応答は `logOutput: false` |
+| 伏せ字 | `mask.ts`・`lines.ts`。知っている形だけを伏せる。秘密を含みうる外部コマンドの出力は記録しない（毎日のコマンドのログは `screenOnly` = 画面に出した行だけ。ほかの `fileLoggedBox` は伏せ字を通して書く） |
 | 外部コマンド | `io/run.ts`（非同期・シェルを通さない）・`io/resolve.ts`（Windows の `.cmd`） |
 | 確認と入力 | `ui/confirm.ts`・`ui/prompt.ts`・`io/keys.ts` |
-| AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。正本は `doc/design/ai-operation-design.md`） |
+| AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。設計は `doc/design/ai-operation-design.md`） |
 | 版の固定と引き継ぎ | `delegate.ts`・`io/pinned-project.ts`（`SFT_DELEGATED`） |
 | 版の知らせ | `new-version.ts`・`cli-update-notice.ts`（`SFT_NO_UPDATE_CHECK=1` で省く） |
 
@@ -60,9 +60,9 @@
 
 - 本物の GitHub Actions（`org.ts` の `isRealGithubActions`。`GITHUB_ACTIONS=true` だけでは認めない）の外では、予約名（`prod`・`staging`・`develop`・`main`。`branches.ts` の `RESERVED_ORG_ALIASES`）への検証・リリースを中断する。
 - 名前を変えた本番も止めるため、組織の種類も確かめる。本番と、種類を確認できない組織は中断する。
-- `deploy`・`log` も同じ拒否をする。確認の質問より**前**に拒否する。
-- 一方通行のリリースの規則の正本は `doc/design/one-way-promotion-design.md`（判定は `promote.ts`）。
-- 管理者向けのコマンドは、警告と確認（Y/N/q）を出してから進む（`CLAUDE.md` 2.4）。
+- `deploy` も同じ拒否をする（確認の質問より**前**）。`log` で拒否するのは、主に `log pull`・`log start` と自動の取得（`stop`・`status`・`summarize`・`auto` は同じではない）。
+- 一方通行のリリースの規則の定義は `doc/design/one-way-promotion-design.md`（判定は `promote.ts`。実際の動きはコードが正）。
+- 管理者向けのコマンドは、警告と確認（Y/N/q）を出してから進む（`CLAUDE.md` 2.4）。ただし、読み取りだけの `project status` と `update-workflows --check` は、警告も確認もない。
 
 ## 5. テスト
 
@@ -71,7 +71,7 @@ npm test
 ```
 
 ```powershell
-node --test tests/ts/release.test.ts
+node --test tests/ts/daily/release.test.ts
 ```
 
 ```powershell
@@ -167,6 +167,7 @@ node tools/docs-stamp.ts --list
 
 | OS | Node | sft の版 | sf-tools のコミット | 日付 | 結果 |
 |---|---|---|---|---|---|
+| Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.2-dev.15 | 8cc0ce5 | 2026-12-18 | e2e 全部とシナリオ 10 本が成功（Windows）・クライアント側が成功（macOS）。この内容を 1.4.2（`latest`）として公開（`gitHead` は記録されていない） |
 | macOS 27.2.1（実機・arm64。Mac mini M4） | 26.5.0（npm 12.2.3） | 1.4.0-dev.17（`status` は dev.18・MCP は dev.24 で確認） | b69abda | 2026-12-12〜13 | `npm run check` が成功（761 件。npm 12 の出力の形の不具合は 85775b7 で修正）。force-test-mac で、起動・ログイン・ランチャー・`status`・`check`・`dryrun`（組織は Developer Edition）・フック（通常の PATH と、Homebrew のない PATH）・改行（LF）・`code`・ブラウザの起動が成功。MCP は、Claude Code から読むだけの道具が動き、`sft_push` が確認待ち（終了コード 20）で止まり、何も push されなかった。VS Code 1.148・1.101.0（最低版）の拡張機能（サイドバー・端末実行・画面で実行・確認の質問と中止・MCP の依頼の通知）が成功。e2e の通しは、実機の macOS では動かしていない |
 | Windows 11（実機） | 24.14.0 | 1.4.0-dev.18 | 55eab56 | 2026-12-12 | e2e 3 層: 179 件成功 / 0 件失敗（63 分 43 秒） |
 | Windows 11（実機） | 24.14.0 | 開発中の版（手元の sf-tools へのリンク） | - | 2026-12-11〜12 | MCP: Claude Code 2.1.332 から、読むだけの道具が動き、`sft_deploy` が確認待ちで止まった。VS Code の拡張機能（拡張機能開発ホスト・Copilot）で、MCP の自動登録・確認待ちの通知・「画面で実行」・`sft_push` の commit と push まで確認（force-test-ts・組織は tama-dev。出典: 2026-12-11〜12 の作業記録。コミットは記録していない） |

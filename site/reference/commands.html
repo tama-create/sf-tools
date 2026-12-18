@@ -52,7 +52,7 @@
     <tr><td><a href="../admin/setup.html"><code>sft project create</code></a></td><td>🔑 新規プロジェクトの初期セットアップ（作業フォルダで実行）</td></tr>
     <tr><td><a href="../admin/maintenance.html#add-tier"><code>sft project add-tier</code></a></td><td>🔑 段階（staging・develop）を足す</td></tr>
     <tr><td><a href="../admin/maintenance.html#remove-tier"><code>sft project remove-tier</code></a></td><td>🔑 段階を外す</td></tr>
-    <tr><td><a href="../admin/maintenance.html#status"><code>sft project status</code></a></td><td>診断と接続先の一覧（読み取りのみ）</td></tr>
+    <tr><td><a href="../admin/maintenance.html#status"><code>sft project status</code></a></td><td>診断と接続先の一覧（組織や設定は変更しない）</td></tr>
     <tr><td><a href="../admin/maintenance.html#reconnect"><code>sft project reconnect</code></a></td><td>🔑 段階の接続先を付け替える</td></tr>
     <tr><td><a href="../admin/verify.html"><code>sft project verify</code></a></td><td>🔑 実際の組織で、リリースと削除が動くことを確かめる</td></tr>
     <tr><td><a href="../admin/secrets.html#update"><code>sft project update-secret</code></a></td><td>🔑 JWT 認証の Secrets / Variables を再登録する</td></tr>
@@ -73,17 +73,17 @@
     <tr><td><code>sft project create</code></td><td>開始画面で Enter（<code>--resume</code> / <code>--only</code> は Y/N/q）</td><td>省略しない</td><td>する</td></tr>
     <tr><td><code>sft project add-tier</code> / <code>remove-tier</code></td><td>内容を表示してから Y/N/q</td><td>省略しない</td><td>する</td></tr>
     <tr><td><code>sft project reconnect</code></td><td>いまの接続を表示してから Y/N/q</td><td>省略しない</td><td>する</td></tr>
-    <tr><td><code>sft project verify</code></td><td>実行内容を表示してから Enter（<code>--plan</code> は表示だけ）</td><td>実行を拒否する</td><td>する</td></tr>
+    <tr><td><code>sft project verify</code></td><td>実行内容を表示してから Y/N/q（Enter では進みません。<code>--plan</code> は表示だけ）</td><td>実行を拒否する</td><td>する</td></tr>
     <tr><td><code>sft project update-secret</code></td><td>Y/N/q</td><td>警告・確認を省いて実行する</td><td>する</td></tr>
     <tr><td><code>sft project update-workflows</code></td><td>Y/N/q と、上書きの直前の確認（<code>--check</code> は確認なし）</td><td>省略しない</td><td>しない</td></tr>
     <tr><td><code>sft project upgrade</code></td><td>Y/N/q（<code>--check</code> は表示だけ）</td><td>省略しない</td><td>しない</td></tr>
-    <tr><td><code>sft admin test-types</code></td><td>Y/N/q（<code>-y</code> で省略。警告は表示）</td><td>実行を拒否する</td><td>しない</td></tr>
+    <tr><td><code>sft admin test-types</code></td><td>Y/N/q（<code>-y</code> で省略。警告は表示）</td><td>実行を拒否する（<code>--list</code>・<code>--coverage</code> は除く）</td><td>しない</td></tr>
     <tr><td><code>sft metasync</code></td><td>Y/N/q（プッシュの前にも、計画を表示して確認）</td><td>警告・確認を省いて実行する</td><td>しない</td></tr>
   </tbody>
 </table>
 <ul>
-  <li><strong>gh のユーザーの確認:</strong> gh でログインしているユーザーが、リポジトリのオーナーと同じかを確かめます（大文字・小文字は区別しません）。違っていれば、そこで止まります。ただし、オーナーが GitHub 組織（例: <code>tamashimon-org</code>）で、認証ユーザーがその組織の有効な管理者（admin・active）なら、そのまま続行します。組織の一般メンバーや、組織の情報を取得できない場合は中断します（<code>gh auth switch</code> で正しいアカウントに切り替えてから、もう一度実行してください）。gh から認証ユーザーを取得できないとき（ネットワークの障害など）は、確かめずに進みます。</li>
-  <li>表で「しない」のコマンドと、<code>sft project status</code>（読み取りのみ。警告・確認も出しません）、開発者向けのコマンド（<code>sft job</code> を含む）は、gh のユーザーを確かめません。リポジトリを読み書きする権限は、GitHub が確認します。</li>
+  <li><strong>gh のユーザーの確認:</strong> gh でログインしているユーザーが、リポジトリのオーナーと同じかを確かめます（大文字・小文字は区別しません）。違っていれば、そこで止まります。ただし、オーナーが GitHub 組織（例: <code>tamashimon-org</code>）で、認証ユーザーがその組織の有効な管理者（admin・active）なら、そのまま続行します。組織の一般メンバーや、組織の情報を取得できない場合は中断します（<code>gh auth switch</code> で正しいアカウントに切り替えてから、もう一度実行してください）。gh から認証ユーザーを取得できないとき（ネットワークの障害など）も、中断します（<code>gh auth status</code> で、ログインと通信を確かめてください）。</li>
+  <li>表で「しない」のコマンドと、<code>sft project status</code>（組織や設定は変更しません。警告・確認も出しません）、開発者向けのコマンド（<code>sft job</code> を含む）は、gh のユーザーを確かめません。リポジトリを読み書きする権限は、GitHub が確認します。</li>
 </ul>
 
 <div class="box danger">

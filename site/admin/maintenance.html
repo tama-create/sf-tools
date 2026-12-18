@@ -18,7 +18,7 @@
 
 <div class="box">
   <div class="title">まず困ったら、診断から</div>
-  <p>「どこで間違えたか分からない」というときは、<a href="#status"><code>sft project status</code></a> から始めてください。何も変更せずに、足りないものと、直し方を教えてくれます。</p>
+  <p>「どこで間違えたか分からない」というときは、<a href="#status"><code>sft project status</code></a> から始めてください。組織や設定は変更せずに、足りないものと、直し方を教えてくれます。</p>
 </div>
 
 <h2 id="which">どのコマンドを使うか</h2>
@@ -26,7 +26,7 @@
 <table>
   <thead><tr><th>やりたいこと</th><th>コマンド</th><th>説明</th></tr></thead>
   <tbody>
-    <tr><td>いまの状態を調べたい（何も変えない）</td><td><code>sft project status</code></td><td><a href="#status">セットアップを診断する</a></td></tr>
+    <tr><td>いまの状態を調べたい（組織や設定は変えない）</td><td><code>sft project status</code></td><td><a href="#status">セットアップを診断する</a></td></tr>
     <tr><td>段階（staging・develop）を足したい・外した段階を戻したい</td><td><code>sft project add-tier</code></td><td><a href="#add-tier">段階を足す</a></td></tr>
     <tr><td>段階を外したい（その組織を、別の用途に回したいなど）</td><td><code>sft project remove-tier</code></td><td><a href="#remove-tier">段階を外す</a></td></tr>
     <tr><td>接続先の Salesforce 組織を、付け替えたい</td><td><code>sft project reconnect</code></td><td><a href="#reconnect">接続先を付け替える</a></td></tr>
@@ -36,6 +36,16 @@
     <tr><td>実際に動くことを、確かめたい</td><td><code>sft project verify</code></td><td><a href="verify.html">動作の確認</a></td></tr>
   </tbody>
 </table>
+
+<div class="box">
+  <div class="title">どの branches.txt を見るか</div>
+  <p>コマンドによって、見る版が違います。作業の前に、<code>main</code> の最新を手元に取り込んでください。</p>
+  <ul>
+    <li><strong>GitHub の <code>main</code>（<code>origin/main</code>）:</strong> <code>add-tier</code>・<code>remove-tier</code>（<code>--purge-secrets</code> を含む）・<code>status</code> の「段階の切り替え」・ワークフロー</li>
+    <li><strong>手元のファイル:</strong> <code>status</code> の診断の対象・<code>reconnect</code>・<code>update-secret</code></li>
+    <li><strong>GitHub のブランチがあるか:</strong> <code>verify</code></li>
+  </ul>
+</div>
 
 <h2 id="org">Salesforce 組織の接続の考え方</h2>
 <p>段階（main / staging / develop）と、組織の種類は、<strong>結びつけていません</strong>。どの段階にも、Sandbox・Developer Edition などを、自由につなげられます（<code>main</code> に Sandbox や Developer Edition をつないでも構いません）。ただし、本番の組織だけは、次のルールがあります。</p>
@@ -174,6 +184,8 @@ npm ci --prefix sf-tools --ignore-scripts  # 新しい版を入れる
 sft project update-workflows               # ワークフローを新しい版の雛形に合わせる
 sft push                                   # コミットして、PR を出す</code></pre>
 <ul>
+  <li><code>--check</code> は、公開されている版の一覧（npm）を取れないとき、終了コード 2 で終わります。</li>
+  <li>古い版を指定すると、版を下げることもできます（画面に警告が出ます）。</li>
   <li><code>upgrade</code> は、ファイルを書き換えるだけです（コミット・プッシュはしません）。環境ブランチの上では動かず、未コミットの変更があると止まります。公開されていない版には、書き換えません。</li>
   <li>版とワークフローの変更も、ふつうの変更と同じく、<code>develop</code> → <code>staging</code> → <code>main</code> の順に上げます（<a href="workflows.html#one-way">一方通行の決まり</a>）。</li>
   <li>各パソコンでは、次に <code>sft</code> を打ったときに、固定された版を入れるかを聞かれます。</li>
@@ -182,7 +194,7 @@ sft push                                   # コミットして、PR を出す</
 
 <h2 id="status">セットアップを診断する（<code>status</code>）</h2>
 <pre><code>sft project status</code></pre>
-<p><span class="badge safe">🔍 読み取りのみ</span> 何も変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、作業フォルダで <code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
+<p><span class="badge safe">🔍 読み取りのみ</span> 組織や設定は変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、作業フォルダで <code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
 <p>調べる段階は、<code>main</code> と、<code>branches.txt</code> にある <code>staging</code> / <code>develop</code> です。項目ごとに、次の記号で示します。</p>
 <table>
   <thead><tr><th>記号</th><th>意味</th><th>不足に数えるか</th></tr></thead>

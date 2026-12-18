@@ -14,6 +14,7 @@
  *
  * 【補足】
  *   - 入力は、コードの実物（src/commands/index.ts の commands と、exit-codes.ts）。冒頭コメントは解析しない
+ *   - REQUIRED_BLOCKS の枠が文書から消えていると、--check・--update は失敗する
  *   - 枠の対象は、git が追跡している .md と .html（node_modules と、出力先の typedoc/out は除く）
  *   - 使い手（users）とメニュー（menu）は、画面に出す名前に直して表にする
  *
@@ -204,6 +205,17 @@ export function renderCommandsMd(list: readonly Command[]): string {
     return `${out.join("\n")}\n`;
 }
 
+/** なくなってはいけない枠（手で書いた表に戻すと、事実がずれても気づけないため） */
+export const REQUIRED_BLOCKS: readonly (readonly [string, string])[] = [
+    ["site/reference/commands-auto.html", "command-exit-codes:metasync"],
+    ["site/reference/commands-dev.html", "exit-codes"],
+];
+
+/** REQUIRED_BLOCKS のうち、文書から消えているもの */
+export function missingBlocks(read: (path: string) => string): string[] {
+    return REQUIRED_BLOCKS.filter(([f, name]) => !blocksIn(read(f)).includes(name)).map(([f, name]) => `${f}: ${name}`);
+}
+
 /** 枠を持つ、git が追跡している文書 */
 function documents(root: string): string[] {
     const files = execFileSync("git", ["-C", root, "ls-files", "-z", "*.md", "*.html"], { encoding: "utf8" }).split(
@@ -245,6 +257,11 @@ export function main(
     }
     if (cmd === "--check" || cmd === "--update") {
         const stale = targets(root).filter((t) => t.next !== t.current);
+        const missing = missingBlocks((f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : ""));
+        if (missing.length > 0) {
+            console.log(`必要な枠がありません（枠の印を戻してください）:\n${missing.map((m) => `  ${m}`).join("\n")}`);
+            return 1;
+        }
         if (cmd === "--check") {
             if (stale.length === 0) return 0;
             console.log(

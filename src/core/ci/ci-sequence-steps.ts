@@ -3,7 +3,8 @@
  * 入力は環境変数（利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る: 雛形の決まり）。
  * 結果は GITHUB_OUTPUT に書く（なければ、画面に出す）。
  * sequence-branch は、対象が空でも、環境ブランチと、版・ワークフローを変える PR（REPOSITORY・PR_NUMBER で変更の一覧を読む。読めなければ素通りさせない）は、
- * 順序チェックを行う（skip=false。architecture.md 4.3 の R1）
+ * 順序チェックを行う（skip=false。architecture.md 4.3 の R1）。
+ * 終了コード: 0 = 成功／ 1 = sequence-check で決まりを破っている・判断できない、または必要な情報が読めない（slack-sequence は、常に 0）
  *
  * @packageDocumentation
  */

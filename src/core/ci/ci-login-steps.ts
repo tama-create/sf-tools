@@ -1,7 +1,8 @@
 /**
  * wf-validate.yml・wf-release.yml・wf-metasync.yml の「接続先組織を選択」「Salesforce 組織にログイン」の手順（sft ci select-org・login）。
  * 秘密（秘密鍵・コンシューマーキー）は、環境変数でだけ受け取り、画面にもログにも出さない。
- * 秘密鍵のファイルは、本人だけが読める権限で作り、ログインの成否にかかわらず（失敗しても・例外でも）、必ず消す
+ * 秘密鍵のファイルは、本人だけが読める権限で作り、ログインの成否にかかわらず（失敗しても・例外でも）、必ず消す。
+ * select-org は、結果を GITHUB_ENV に書く。終了コード: 0 = 成功／ 1 = 失敗（GITHUB_ENV がない・秘密鍵が空か base64 でない・ログインの失敗）
  *
  * @packageDocumentation
  */

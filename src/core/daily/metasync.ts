@@ -1,5 +1,5 @@
 /**
- * sft metasync: 組織のメタデータを、main ブランチへ同期する（仕様の正本は doc/design/sf-metasync-redesign.md）。
+ * sft metasync: 組織のメタデータを、main ブランチへ同期する（設計と考え方は doc/design/sf-metasync-redesign.md。実際の動きの正本は、このコメントとコード）。
  * 計画・反映・検知・指紋・秘密の検査の本体は、すでに Node の lib/metasync.js（そのまま引き継ぐ）。ここは、順序・Git・確認・終了コードを受け持つ。
  * 外との出入りは、道具の箱（git・sf・gh・curl・node・ファイル）と、渡された部品（一時フォルダ・確認・設定の場所）だけを通す。
  *
@@ -7,9 +7,11 @@
  *   metasync-context.ts（共有する状態・道具・後始末）／ metasync-source.ts（引数・接続先・公開範囲・main への切り替え・一時プロジェクト）／
  *   metasync-detect.ts（変更の検知・一覧の指紋・取得を省く判断）／ metasync-retrieve.ts（取得・追加の取得）／
  *   metasync-plan.ts（計画・指紋の影の比較・秘密情報の検査）／ metasync-sync.ts（反映・コミット・push）
- * 終了コード: 0 = 同期した・変更がなかった／ 1 = 中断／ 3 = 同期したが、削除の保留（S2・S3・S4）か、除外の設定でコミットに
- *   入らないファイルがある／
- *   4 = 秘密の疑いで止めた／ 5 = 公開リポジトリ（または確認できない）で止めた
+ * 終了コード: 0 = 同期した・変更がなかった・--dry-run の計画を表示した（保留があっても 0）／
+ *   1 = 中断（追加の取得が on なのに、その表がないときも、計画を作らずに止まる）／
+ *   3 = 同期したが、削除の保留（S2・S3・S4）か、除外の設定でコミットに入らないファイルがある（除外を確かめられないときも 3）／
+ *   4 = 秘密の検査が on で、疑いがある（または検査そのものが失敗した）ため止めた。既定の shadow は、警告と Slack の通知だけで、止めない／
+ *   5 = 公開リポジトリ（または確認できない）で止めた
  *
  * @packageDocumentation
  */
@@ -66,7 +68,7 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
         if (c.opts.dryRun) {
             c.log(
                 "SUCCESS",
-                "完了: --dry-run のため、計画の表示までで終了します（作業ツリー・コミット・push は行いません）。",
+                "完了: --dry-run のため、計画の表示までで終了します（反映・コミット・push はしていません。main への切り替えと取り込みは行いました）。",
             );
             return EXIT.ok;
         }

@@ -1,15 +1,17 @@
 /**
  * sft doctor: 手元の準備と確認（architecture.md 2.4.1）。止めるのは設定ファイルがないときだけで、ほかは警告して続ける。
  *   1. sf-tools/config/metadata.txt・branches.txt がなければ止める（プロジェクトの破損。生成はしない）
- *   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ。Actions 上は省く）。
+ *   2. sf の確認（npm 版か: sf --version の終了コード。入れ替えが途中で切れた印も表示）・Java 17 以上の確認（警告のみ）。どちらも Actions 上は省く。
+ *      sf が入っていないときは、何も出さない（使うコマンドの側で失敗する）。
  *      Java の成功は、記録のファイル（~/.sf-tools-java-check）に、調べたもの（java の場所と PATH）を書き、同じなら 24 時間は確認を省く
  *      （失敗は記録せず、毎回確認する）。sf は、毎回確かめる
  *   3. フック: 入っているものが、この版のフックと違えば入れ直す（sft の凍結した入口がない・core.hooksPath や独自のフックがあるときは、入れない）
  *   4. release/ と release/<ブランチ>/（deploy-target.txt・remove-target.txt・README.md。あるものは上書きしない）と branch_name.txt。
- *      main・detached HEAD では、release/<ブランチ>/ を作らない
+ *      main では release/<ブランチ>/ を作らず、branch_name.txt も書き換えない（前のブランチ名が残る）。detached HEAD では、何も作らない
  *   5. LWC の部品（force-* の package.json）: node_modules/.package-lock.json が package-lock.json より古ければ、PC に 1 つの共有の道具をつなぐ
  *      （条件は src/io/shared-tools.ts。新しいクローンで、依存が雛形のままのとき）。つなげなければ npm install
  * sft（引数なし）の起動では、フックと release/ だけを先に済ませ（runDoctorQuick）、sf・Java の確認と 5 は、ランチャーの裏で並べて動かす（runDoctorSlow）。
+ * 不明なオプションは、終了コード 1（-v・--verbose は受け付けるだけ）。
  * 版は固定: sft 自身の更新・CLI の自動の更新はしない（architecture.md 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation

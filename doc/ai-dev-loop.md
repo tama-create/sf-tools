@@ -2,7 +2,7 @@
 
 > この手順書は、force-* のプロジェクトで Salesforce の開発を手伝う AI（Claude Code・Codex など）が読む。
 > force-* の `CLAUDE.md`・`AGENTS.md` は、この文書を指す行だけを持つ（sf-tools の `templates/` から入る。その行は消さない）。
-> この手順書は sft と一緒に配られ、プロジェクトに固定した版のものを読む。設計の正本は、GitHub の [sf-log-design](https://github.com/tama-create/sf-tools/blob/main/doc/design/sf-log-design.md)（11 章）と [ai-operation-design](https://github.com/tama-create/sf-tools/blob/main/doc/design/ai-operation-design.md)。
+> この手順書は sft と一緒に配られ、プロジェクトに固定した版のものを読む。設計の考え方は、GitHub の [sf-log-design](https://github.com/tama-create/sf-tools/blob/main/doc/design/sf-log-design.md)（11 章）と [ai-operation-design](https://github.com/tama-create/sf-tools/blob/main/doc/design/ai-operation-design.md)（リンク先は `main` の最新で、固定した版と違うことがある。動きは、この手順書と `sft <名前> --help` に従う）。
 
 ## 1. 前提
 
@@ -15,7 +15,10 @@
 
 人は、ランチャーの番号の代わりに、言葉（「チェックして」「反映して」「PR を出して」）で頼める。AI は、ランチャーを使わず、コマンド（`sft <名前>`）を直接動かす。
 
-- **書き込むコマンド（2.1 の B）を動かすときは、必ず環境変数 `SF_TOOLS_AI=1` を付ける**（PowerShell では `$env:SF_TOOLS_AI='1'`）。付けると、コマンドの確認（Y/N）は、標準入力を読まず、`SF_TOOLS_ANSWERS` の答えだけを使い、答えがなければ止まる（2.3）。付けないで動かすと、人の端末の入力を待って止まる・意図しない答えを読むことがある
+- **コマンドを動かすときは、読むだけのものも含めて、必ず環境変数 `SF_TOOLS_AI=1` を付ける**。付けると、コマンドの確認（Y/N）は、標準入力を読まず、`SF_TOOLS_ANSWERS` の答えだけを使い、答えがなければ止まる（2.3）。付けないで動かすと、人の端末の入力を待って止まる・意図しない答えを読むことがある
+  - この手順書の例は、POSIX のシェル（Git Bash・Mac）の書き方。PowerShell では、設定・実行・削除を 1 組で行う（残すと、次のコマンドに答えが引き継がれる）:
+    `$env:SF_TOOLS_AI='1'; sft check; Remove-Item Env:SF_TOOLS_AI`
+    答え（`SF_TOOLS_ANSWERS`）を付けるのは、内容を人に示して「はい」をもらったあとだけ（2.3）
 - `printf 'y' |` のように、標準入力に答えを流し込まない（どの質問に使われるか分からない。人が見ていない質問にも答えてしまう）
 - **言葉で頼まれてコマンドを動かすときは、必ず、人が見られるターミナル（タブ・画面）で動かし、そのターミナルを自動で人の画面に出す**（読むだけの短いコマンドも同じ）。裏で動かして結果だけを伝えると、人には、何をしているのか・動いているのかが分からない。ターミナルを画面に出せない AI のときは、動かすコマンドと、途中の出力を、こまめに会話に書く
 
@@ -23,7 +26,7 @@
 
 | 区分 | コマンド | AI の扱い |
 |---|---|---|
-| A 読むだけ | `sft check`・`sft dryrun -n`（`-r` は付けない。付けると実際の反映）・`sft pr`（`SF_TOOLS_ANSWERS="pr.create=n"` で、状況の表示だけ）・`sft log status` / `pull` / `summarize` | 言われたら、確認なしで動かす |
+| A 読むだけ | `sft check`・`sft dryrun -n`（`-r` は付けない。付けると実際の反映）・`sft pr`（`SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="pr.create=n"` で、状況の表示だけ）・`sft log status` / `pull` / `summarize` | 言われたら、確認なしで動かす |
 | B 書き込む（自分の組織・Git・GitHub） | `sft deploy -n`（自分用の組織への反映）・`sft push -m <ファイル>`（コミットと push）・`sft pr --create`（`pr.create=y` で、PR を作る）・`sft pull`（組織の変更を、手元のファイルに取り込む）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない） | 2.2 のとおり、内容を示して、人の「はい」をもらってから動かす |
 | C 人が動かす | `sft`（引数なし）・`sft switch-org`（作業の開始・組織の切り替え。VS Code・ブラウザでのログインがある） | 人に頼む（ランチャーの SwitchOrg など） |
 | D 動かさない | `sft log start`（人が明示して頼んだときだけは、答え `log.start` を付けて実行できる） / `stop` / `auto`（組織や設定に書き込む）・管理者向け（`sft project`・`sft admin`・`sft update-cli`）・自動で動くもの（`sft doctor`・`sft hook`・`sft release`・`sft metasync`・`sft ci`） | 動かさない（人に頼む） |
@@ -73,10 +76,11 @@
 
 | ランチャーの名前 | ふつうの言葉（例） | コマンド | 区分 |
 |---|---|---|---|
+| Pull | 「組織で作ったものを取り込んで」 | `sft pull`（先に `--dry-run` で一覧を見せる） | B |
 | Check | 「チェックして」「ターゲットファイルを確かめて」 | `sft check` | A |
 | Dryrun | 「反映できるか試して」「dry-run して」 | `sft dryrun -n` | A |
 | Deploy | 「反映して」「デプロイして」 | `sft deploy -n`（自分用の組織） | B |
-| Push | 「コミットして」「プッシュして」 | `sft push -m <ファイル>` | B |
+| Push & PR | 「コミットして」「プッシュして」 | `sft push -m <ファイル>` | B |
 | PR（`sft pr`。ランチャーの項目ではない） | 「次はどこに PR？」「状況を見て」 | `sft pr`（`pr.create=n`。状況の表示だけ） | A |
 | PR を出す（`sft pr`） | 「PR を出して」 | `sft pr --create --title … --body-file …`（`pr.create=y`） | B |
 | （なし） | 「ログを見て」 | `sft log pull` → `logs/apex/latest.md` | A |
@@ -86,7 +90,7 @@
 - 「PR」だけと言われたら、まず状況の表示（`pr.create=n`）を見せ、PR を出すかは、あらためて聞く（PR を作るのは B のため）
 - 「作業を始めて」が、新しいジョブ（ブランチとクローン）のことか、今のフォルダでランチャーを開くことか分からないときは、聞き返す
 - Claude Code のスキル（`/sf` など）は、配っていない。この手順書が正本
-- 番号（「3 番」など）で頼まれたら、ランチャーの名前に直して確かめる（「3 は Deploy です。反映してよいですか？」）。番号の並びは、ランチャーの版で変わることがあるため、番号だけで動かさない
+- 番号（「3 番」など）で頼まれたら、人の画面の表示で、その番号の名前を確かめてから、名前で聞き返す（「Dryrun でよいですか？」）。番号の並びは、ランチャーの版で変わることがあるため、番号だけで動かさない
 - 合うものがないとき・どちらとも取れるときは、聞き返す（推測で、書き込む操作をしない）
 
 ## 3. 開発のサイクル
@@ -113,7 +117,7 @@
 - 消すものは、`remove-target.txt` の `[members]` に、`種類:名前` で書く（例: `ApexClass:HelloWorldTwo`・`ApexClass:HelloWorldTwoTest`）。消す部品の `-meta.xml` は、名前に含まれるので、別に書かない
 - リポジトリのファイル（`force-app/` の `.cls`・`-meta.xml` など）は、消してよい。**消したあとは、`[files]` にパスで書かない**（ファイルがないと、sft がマニフェストを作れない）。名前（`[members]`）で書く
 - 消す部品を、`deploy-target.txt` に残さない（反映と削除の両方にあると、止まる）。前に反映した部品は、`deploy-target.txt` から外し、`remove-target.txt` に移す（外すだけだと、上の段階の検証が止まる）
-- **`package.xml` と `destructiveChanges.xml` は、sft が `sft check`・`sft dryrun`・`sft deploy` のたびに、ターゲットファイルから作り直す。手で書き換えない**（書き換えても、次に消える。「マニフェストを直した」では、何も直っていない）。直すのは、ターゲットファイルだけ
+- **`package.xml` と `destructiveChanges.xml` は、sft が `sft dryrun`・`sft deploy` のたびに、ターゲットファイルから作り直す（`sft check` は、書き方を確かめるだけで、作り直さない）。手で書き換えない**（書き換えても、次に消える。「マニフェストを直した」では、何も直っていない）。直すのは、ターゲットファイルだけ
 - 組織にない名前は、自動で外れて WARNING に出る（名前の書き間違いも、ここに出る）。WARNING の一覧に、消したい名前が入っていないかを、必ず見る
 - 反映は、これまでと同じく、`sft dryrun -n` → 人の「はい」→ `sft deploy -n`（2.2）。**人に見せる要点に、消す部品の一覧を入れる**（削除は元に戻せない。項目なら、中のデータも消える）。`sf project deploy` や `sf project delete` を、直接動かさない
 

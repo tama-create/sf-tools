@@ -8,7 +8,7 @@
  *   3. Variables: SLACK_CHANNEL_ID / 段階ごとの SF_USERNAME_* / SF_INSTANCE_URL_*（SF_ORG_ID_* がなければ ！）
  *   4. ブランチ保護: Ruleset protect-main / protect-staging の必須チェックの名前が、requiredStatusCheckNames と過不足なく一致するか
  *      （Ruleset がない・読めないときは ？）
- *   5. 直近の実行: wf-metasync / wf-release / wf-validate の直近 1 回（成功 ✓、成功以外の完了 ！、未実行・実行中・失敗 ？）
+ *   5. 直近の実行: wf-metasync / wf-release / wf-validate の直近 1 回（成功 ✓、成功以外の完了 ！、未実行・実行中・確認に失敗 ？）
  * Salesforce 側（JWT 接続）は、ログインが必要なため、ここでは確かめない。表示は、すべて標準エラー（色は付けない）
  *
  * @packageDocumentation

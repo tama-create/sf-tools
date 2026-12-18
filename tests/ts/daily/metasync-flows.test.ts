@@ -432,11 +432,12 @@ test("秘密の疑い(10): on なら 4 で止め、報告の先頭を Slack へ�
     const env = { SF_METASYNC_SECRET_SCAN: "on", SLACK_BOT_TOKEN: "tok", SLACK_CHANNEL_ID: "C1" };
     const t = world({ plan: CHANGES, diff: true, node: { scan: { code: 10 } } }, env);
     t.files.set("./sf-tools/config/metasync-secret-allow.txt", "x");
-    t.files.set("W/scan.report.tsv", "rule1\tpath/a\tk\tdetail\n");
+    t.files.set("W/scan.report.tsv", "rule1\tpath/a\tghp_abcdefghij0123456789\tdetail\n");
     assert.equal(await runMetasync([], t.box, deps()), 4);
     assert.ok(nodeCalls(t, "scan")[0]?.args.includes("--allow"));
     const slack = t.calls.find((c) => c.command === "curl");
     assert.match(slack?.args.join(" ") ?? "", /rule1/);
+    assert.doesNotMatch(slack?.args.join(" ") ?? "", /abcdefghij0123456789/); // 本文は、伏せ字を通してから送る
     const dry = world({ plan: CHANGES, node: { scan: { code: 10 } } }, env);
     assert.equal(await runMetasync(["--dry-run", "-y"], dry.box, deps()), 4);
     assert.equal(

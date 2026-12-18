@@ -8,7 +8,7 @@
  *   （architecture.md 4.3 の「古い版から新しい版への受け渡し --finish」は、ない）。続きの手順を表示する:
  *   npm ci --prefix sf-tools --ignore-scripts → sft project update-workflows → 同じ作業ブランチで sft push → PR（develop → staging → main の順。一方通行の規則）
  * 終わりに、CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
- * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし）
+ * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
  *
  * @packageDocumentation
  */

@@ -23,7 +23,8 @@
     <tr><td><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code></td><td><code>force-XXXX/sf-tools/logs/&lt;名前&gt;.log</code>（追記。大きくなると新しい側の約半分を残します）</td></tr>
     <tr><td><code>sft project</code>（<code>create</code>・<code>status</code> 以外）</td><td><code>force-XXXX/sf-tools/logs/project-&lt;名前&gt;.log</code>（実行のたびに作り直します）</td></tr>
     <tr><td><code>sft project create</code></td><td><code>作業フォルダ/admin/logs/project-create.log</code></td></tr>
-    <tr><td><code>sft log</code>・ランチャーの裏のデバッグログの取得</td><td><code>force-XXXX/sf-tools/logs/sf-log.log</code></td></tr>
+    <tr><td><code>sft log</code>・ランチャーの裏のデバッグログの取得の、動作の記録</td><td><code>force-XXXX/sf-tools/logs/sf-log.log</code></td></tr>
+    <tr><td>取得した<strong>デバッグログ本体と要約</strong></td><td><code>force-XXXX/logs/apex/</code></td></tr>
     <tr><td>そのほか（<code>job</code>・<code>switch-org</code>・<code>doctor</code>・<code>metasync</code>・<code>admin</code> など）</td><td>ログのファイルは作りません（画面の表示を控えてください。Actions では実行の画面に残ります）</td></tr>
   </tbody>
 </table>
@@ -66,6 +67,7 @@
 ├── eslint.config.js
 ├── force-app/                           ← Salesforce のメタデータ本体
 ├── jest.config.js
+├── logs/apex/                           ☆   取得したデバッグログと要約
 ├── package.json                         ← LWC の部品
 ├── README.md                            ★ プロジェクトの README の雛形
 ├── scripts/

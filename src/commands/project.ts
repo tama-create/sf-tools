@@ -32,7 +32,7 @@ export const projectCommand: Command = {
         {
             flag: "create [--owner OWNER] [--project XXXX] [--resume N | --only N]",
             summary:
-                "新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる）",
+                "新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く）",
         },
         {
             flag: "update-workflows",
@@ -43,7 +43,7 @@ export const projectCommand: Command = {
         {
             flag: "status",
             summary:
-                "セットアップの診断と、段階ごとの Salesforce の接続先を表示する（読み取りのみ。不足・違反があれば 1）",
+                "セットアップの診断と、段階ごとの Salesforce の接続先を表示する（組織や設定は変更しない。git fetch はする。不足・違反があれば 1）",
         },
         {
             flag: "verify [--plan] [--no-metasync] [--cleanup] [--components [--with-objects | --validate-only]]",
@@ -67,16 +67,19 @@ export const projectCommand: Command = {
         {
             flag: "upgrade <版> | upgrade --check",
             summary:
-                "force-* に固定した sft の版を上げる（package.json・ロックを書き換える。コミットはしない）。--check は、固定している版と npm の札を表示する",
+                "force-* に固定した sft の版を上げる（package.json・ロックを書き換える。コミットはしない）。--check は、固定している版と npm の札を表示する（札を取れなければ、終了コード 2）",
         },
         {
             flag: "update-secret",
-            summary: "GitHub Actions の JWT 認証の Secrets・Variables を、接続テストのうえで更新する",
+            summary:
+                "GitHub Actions の JWT 認証の Secrets・Variables を更新する（秘密鍵だけの更新は、接続テストなし。ほかは接続テストのうえ）",
         },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["human"],
     exitCodes: [
         { code: 1, summary: "中断、--check で違いあり、status で不足・違反あり、または verify で失敗した確認がある" },
+        { code: 2, summary: "upgrade --check で、npm の札を取れない" },
         { code: 20, summary: "AI 操作で、人の確認が要る（SF_TOOLS_AI=1）" },
     ],
     questions: [],

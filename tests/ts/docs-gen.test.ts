@@ -1,8 +1,17 @@
 // tools/docs-gen.ts のテスト（枠の置き換え・表の形・生成物が最新であること。最後の 1 件は、実際のリポジトリの生成物を確かめる）
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Command } from "../../src/core/shared/command.ts";
-import { applyBlocks, blocksIn, exitCodesTable, main, renderCommandsMd } from "../../tools/docs-gen.ts";
+import {
+    applyBlocks,
+    blocksIn,
+    exitCodesTable,
+    main,
+    missingBlocks,
+    REQUIRED_BLOCKS,
+    renderCommandsMd,
+} from "../../tools/docs-gen.ts";
 
 const cmd = (name: string, extra: Partial<Command> = {}): Command => ({
     name,
@@ -81,4 +90,20 @@ test("枠: 文章の中の例・閉じ忘れ・字下げした囲み・プロト
     assert.equal(applyBlocks(fenced, "md", list), fenced);
     // Object の名前は、枠の名前ではない
     assert.throws(() => applyBlocks("<!-- gen:constructor -->\n<!-- /gen:constructor -->", "md", list), /知らない枠/);
+});
+
+test("必要な枠: 文書から消えていれば、知らせる", () => {
+    // 期待する一覧は、字面で固定する（道具の一覧から枠を消す変更も、ここで気づく）
+    assert.deepEqual(REQUIRED_BLOCKS, [
+        ["site/reference/commands-auto.html", "command-exit-codes:metasync"],
+        ["site/reference/commands-dev.html", "exit-codes"],
+    ]);
+    assert.deepEqual(
+        missingBlocks(() => ""),
+        REQUIRED_BLOCKS.map(([f, name]) => `${f}: ${name}`),
+    );
+    assert.deepEqual(
+        missingBlocks((f) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")),
+        [],
+    );
 });

@@ -12,7 +12,7 @@ import { realDoctorDeps } from "../io/doctor-deps.ts";
 export const doctorCommand: Command = {
     name: "doctor",
     summary: "手元の準備と確認（sf・Java・フック・リリース管理ディレクトリ・npm install）",
-    options: [{ flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" }],
+    options: [{ flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" }],
     users: ["human"],
     exitCodes: [],
     questions: [],

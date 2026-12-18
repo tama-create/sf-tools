@@ -4,11 +4,12 @@
  *      リポジトリの管理者）。3 回まで。Secret PAT_TOKEN に標準入力で登録し、Phase 8 の push のため、状態ファイルに PAT_TOKEN_VALUE を追記する
  *   7. Slack: App の作り方を出してページを開く → Bot Token（xoxb-。* で表示）→ Secret SLACK_BOT_TOKEN。チャンネル ID（C… / G…）→
  *      Variable SLACK_CHANNEL_ID。Bot の招待（/invite \@sf-notify-<XXXX>）を案内して Enter を待つ
- *   8. 初回のコミット（--only のとき、または送っていないコミットがあるときは、コミットの前に一覧を見せて確認する）: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
+ *   8. 初回のコミット（生成物でない未コミットの変更があれば止める。--only のとき、または送っていないコミットがあるときは、コミットの前に一覧を見せて確認する）: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
  *      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
  *      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
  *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
- *      必須のチェックは、ジョブ名だけ）。失敗は WARNING で続ける
+ *      必須のチェックは、ジョブ名だけ）。使えないプランなどの失敗は WARNING で続けるが、
+ *      同名の Ruleset を消したあとの作成に失敗したら、止める
  *  10. Salesforce の接続: ~/.sf-jwt/<REPO_NAME>/server.key・server.crt（あれば再利用を聞く。発行先が空なら証明書だけ作り直す）→
  *      SF_PRIVATE_KEY（base64 の 1 行。標準入力）→ 段階ごとに registerJwtSecretEca（eca.ts）。前回完了した段階は飛ばす（進捗の記録と、
  *      Secret SF_CONSUMER_KEY_<接尾辞> があるとき。鍵を作り直したときは飛ばさない）

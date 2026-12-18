@@ -7,7 +7,8 @@
  * 【仕組み】
  *   doc/doc-stamps.txt に、「どの文書が、どのコードの冒頭コメントに基づくか」と、見直した時点の冒頭コメントのチェックサムを、1 行ずつ書く。
  *   書式: 文書 | コード | チェックサム | 見直した時点のコミット   （チェックサムが - なら、まだ見直していない）
- *   冒頭コメントは、ファイルの先頭の TSDoc（`@packageDocumentation` の付いたブロック）。古い形（先頭から続く // の行）も、同じ本文として読む。
+ *   冒頭コメントは、ファイルの先頭の TSDoc（`@packageDocumentation` の付いたブロック）。古い形（先頭から続く // の行。ワークフローの
+ *   雛形などは、先頭から続く # の行）も、同じ本文として読む。
  *
  * 【使い方】
  *   node tools/docs-stamp.ts --check               # 印が合っているかを調べる（問題があれば一覧を出して終了コード 1）
@@ -17,6 +18,8 @@
  *
  * 【補足】
  *   ・src/commands/ の .ts（index.ts を除く）が、1 つも文書の基になっていないとき、--check は失敗する（新しいコマンドの文書を忘れないため）
+ *   ・文書サイト（site/ の .html すべて）と REQUIRED_DOCS の文書に、行が 1 つもないときも、--check は失敗する。
+ *     検出するのは、文書の行がすべてなくなったときだけ。一部の行を消しても通るので、行を減らすときは、理由をコミットに書く
  *   ・--update は「文書を読み直して、必要な修正をした」という意味。<コード> を付けると、その 1 本の印だけを付け直す
  *
  * @packageDocumentation
@@ -35,7 +38,7 @@ export type Row = { doc: string; code: string; stamp: string; commit: string };
  * 冒頭コメントの本文（印のチェックサムの対象）。次の 2 つの形を、同じ本文として読む。
  *
  * - TSDoc: ファイルの先頭の `/** ... @packageDocumentation *\/`（Markdown の記号と衝突する `@`・`[`・`]` は `\@`・`\[`・`\]`、`*\/` は `*\\/` と書いてあるので、戻す）
- * - 古い形: ファイルの先頭から続く `//` の行
+ * - 古い形: ファイルの先頭から続く `//` の行（または `#` の行）
  *
  * 先頭の `#!` の行と `"use strict";` の行は飛ばす。本文は、行頭の飾り（`//`・` * `）を除いた行を、改行でつないだもの
  */
@@ -56,10 +59,11 @@ export function headerOf(text: string): string {
             );
         }
     } else {
+        const mark = lines[i]?.startsWith("#") ? "#" : "//";
         for (; i < lines.length; i++) {
             const line = lines[i] ?? "";
-            if (!line.startsWith("//")) break;
-            out.push(line.slice(2).replace(/^ /, ""));
+            if (!line.startsWith(mark)) break;
+            out.push(line.slice(mark.length).replace(/^ /, ""));
         }
     }
     while (out.length > 0 && out[out.length - 1] === "") out.pop();
@@ -80,7 +84,22 @@ export function parseStamps(text: string): Row[] {
         });
 }
 
-export type Fs = { exists: (p: string) => boolean; read: (p: string) => string; commands: () => string[] };
+/** site/ の .html のほかに、印の行が必要な文書 */
+export const REQUIRED_DOCS = [
+    "README.md",
+    "doc/ai-dev-loop.md",
+    "doc/dev-guide.md",
+    "doc/dev-reference.md",
+    "vscode/README.md",
+];
+
+export type Fs = {
+    exists: (p: string) => boolean;
+    read: (p: string) => string;
+    commands: () => string[];
+    /** 印の行が必要な文書（省略は、確かめない） */
+    docs?: () => string[];
+};
 
 /** 問題の一覧（なければ空） */
 export function check(rows: readonly Row[], fs: Fs): string[] {
@@ -105,6 +124,10 @@ export function check(rows: readonly Row[], fs: Fs): string[] {
     for (const c of fs.commands()) {
         if (!rows.some((r) => r.code === c))
             problems.push(`${c}: どの文書の基にもなっていません → ${STAMPS_FILE} に、対応する文書を足してください`);
+    }
+    for (const d of fs.docs?.() ?? []) {
+        if (!rows.some((r) => r.doc === d))
+            problems.push(`${d}: ${STAMPS_FILE} に行がありません → 基になるコードの行を足してください`);
     }
     return problems;
 }
@@ -137,6 +160,12 @@ function realFs(root: string): Fs {
             readdirSync(join(root, "src", "commands"))
                 .filter((f) => f.endsWith(".ts") && f !== "index.ts")
                 .map((f) => `src/commands/${f}`),
+        docs: () => [
+            ...readdirSync(join(root, "site"), { recursive: true, encoding: "utf8" })
+                .filter((f) => f.endsWith(".html"))
+                .map((f) => `site/${f.replaceAll("\\", "/")}`),
+            ...REQUIRED_DOCS,
+        ],
     };
 }
 

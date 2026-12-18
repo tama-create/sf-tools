@@ -1,5 +1,5 @@
 /**
- * sft ci promote-check: 一方通行のリリース（develop → staging → main）の確認（規則の正本は doc/design/one-way-promotion-design.md 2.2）。読み取りのみ（組織・GitHub を変えない）。
+ * sft ci promote-check: 一方通行のリリース（develop → staging → main）の確認（規則の定義と考え方は doc/design/one-way-promotion-design.md 2.2。実際の動きはコードが正）。読み取りのみ（組織・GitHub を変えない）。
  * 判定は promote.ts。ここは、gh・git から事実を集めて、判定に渡す（外との出入りは、道具の箱だけを通す: 7.2）。
  * 用法: --pr <番号> [--only sequence|stack] [--tooling] [--json] ／ --plan [--json] [--quick]
  * --quick: 表示用。R2（積み重ね。マージ済みの PR ごとに gh・git を呼ぶため遅い）を省く。直近 60 秒以内に取得していれば、git fetch も省く（sf-tools/logs/last-fetch.txt）。次の段階・PR の有無・対象が空かだけを求める

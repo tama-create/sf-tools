@@ -115,13 +115,14 @@
     <tr><td><code>-f</code> / <code>--force</code></td><td>組織側の変更との衝突を無視して上書きする</td></tr>
     <tr><td><code>-t</code> / <code>--target ALIAS</code></td><td>接続先（省くと、環境変数 <code>SF_TARGET_ORG</code>、接続中の組織の順）</td></tr>
     <tr><td><code>-j</code> / <code>--json</code></td><td><code>sf</code> に <code>--json</code> を付ける</td></tr>
+    <tr><td><code>-v</code> / <code>--verbose</code></td><td>受け付けるだけで、表示は変わらない</td></tr>
   </tbody>
 </table>
 <ol>
   <li>接続先を決め、共有環境の保護を確かめます（下記）。</li>
   <li>ターゲットファイルを確かめ、マニフェストを作ります。対象が 1 件もなければ、何もせず成功です。反映と削除の両方に同じものがあれば止めます。</li>
-  <li>削除の対象のうち、組織にもうないものを外します（<code>remove-target.txt</code> に <code># @ignore-missing</code> があれば外しません）。</li>
-  <li><code>@isTest</code> のクラスがあれば、そのテストを指定して、反映（または検証）します。</li>
+  <li>削除の対象のうち、組織にもうないものを外します（<code>remove-target.txt</code> に <code># @ignore-missing</code> があれば外さず、<code>--ignore-warnings</code> を付けて実行します）。</li>
+  <li><code>@isTest</code> のクラスがあれば、そのテストを指定して、反映（または検証）します。<code>-n</code> を付けなければ、先にブラウザで組織のデプロイ状況の画面を開きます。</li>
 </ol>
 <div class="box danger">
   <div class="title">共有環境と本番の組織には、手元から実行できません（検証も含む）</div>
@@ -133,19 +134,20 @@
 <ul>
   <li>保護ブランチの上では動きません。共有環境・本番の拒否は、確認より前に行います。</li>
   <li>確認（Y/N/q）で <code>Y</code> のときだけ反映します。AI の質問の名前は <code>deploy.force</code> です。</li>
-  <li>オプションは <code>-n</code>・<code>-t</code>・<code>-j</code>・<code>-v</code> です。</li>
+  <li>オプションは <code>-n</code>・<code>-t</code>・<code>-j</code> です（<code>-v</code>・<code>-f</code>・<code>-r</code> は、受け付けるだけです）。</li>
+  <li>拒否するのは、共有環境（予約名）・本番・種類を確認できない組織です。Trial の組織は通ります。</li>
 </ul>
 
 <h2 id="sf-push"><code>sft push</code></h2>
 <pre><code>sft push [-m ファイル] [-v]</code></pre>
 <ol>
-  <li>保護ブランチの上・ブランチの上にいないときは、何もせず止まります。</li>
+  <li>保護ブランチの上・ブランチの上にいないとき・今のフォルダの外にステージ済みの変更があるとき・マージの途中は、何もせず止まります。</li>
   <li><code>origin/main</code> を取り込みます（ぶつかったら取り消して止まります）。</li>
-  <li>カレントフォルダの下の変更を対象にし、ターゲットファイルを確かめます。</li>
-  <li>コミットメッセージを VS Code で入力します（<code>-m</code> でファイルから。空なら何もしません）。コミットして、push します（上流が <code>origin</code> の同じ名前のブランチでなければ、同じ名前のブランチへ送り、上流を設定し直します）。送れていないコミットだけがあるときは、push だけ行います。</li>
-  <li>次の段階へ PR を出すかを聞きます（<code>sft pr --auto</code>）。<code>Y</code> で <code>gh</code> が PR を作ります（題名はブランチ名・本文はコミットの一覧。<code>sf-tools/config/reviewers.txt</code> があればレビュアーを指定）。</li>
+  <li>カレントフォルダの下の変更を対象にし、秘密の値を持つファイルに見える名前があれば中止して、ターゲットファイルを確かめます。</li>
+  <li>コミットメッセージを VS Code で入力します（<code>-m</code> でファイルから。空なら何もしません）。コミットして、push します（上流が <code>origin</code> の同じ名前のブランチでなければ、同じ名前のブランチへ送り、上流を設定し直します）。送れていないコミットだけがあるときは、（<code>main</code> の取り込みのあと）push だけ行います。</li>
+  <li>次の段階へ PR を出すかを聞きます（<code>sft pr --auto</code>）。<code>Y</code> で <code>gh</code> が PR を作ります（題名はブランチ名・本文はコミットの一覧。<code>sf-tools/config/reviewers.txt</code> があればレビュアーを指定）。<code>gh</code> が使えなければ、ブラウザで PR の作成画面を開きます。</li>
 </ol>
-<p>AI が動かすときは <code>-m</code> が必要です（ないと、終了コード 20）。</p>
+<p>AI が動かすときは <code>-m</code> が必要です（push だけになる場合も。ないと、終了コード 20）。</p>
 
 <h2 id="sf-pull"><code>sft pull</code></h2>
 <pre><code>sft pull [--since 日時] [--type 種類] [--dry-run] [--org エイリアス]</code></pre>
@@ -160,14 +162,14 @@
 </ol>
 <ul>
   <li>表示だけ（取り込まない）: プロファイル・権限セットグループ・まとめの種類（カスタム表示ラベル・共有ルール・ワークフロー・各ルール）・設定・翻訳・<code>FlowDefinition</code>・すでにある権限セット（差分を表示します）・すでにあるオブジェクトの本体。</li>
-  <li>取り込む部品は、端末では、Enter で全部を取り込みます。一部だけ取り込むときは、番号を打ちます（<code>1,3</code> のように、カンマか空白で区切ります。その番号だけ取り込みます）。VS Code のサイドバーから動かすと、チェックボックスの画面になります（右上のボタンで、すべて選択・すべて外す。Enter で取り込みます）。</li>
+  <li>取り込む部品は、端末では、Enter で <code>*</code> の付いた選択中のものを取り込みます。一部だけ取り込むときは、番号を打ちます（<code>1,3</code> のように、カンマか空白で区切ります。その番号だけ取り込みます）。VS Code のサイドバーから動かすと、チェックボックスの画面になります（右上のボタンで、すべて選択・すべて外す。Enter で取り込みます）。</li>
   <li>カスタムメタデータのレコードと、日時が動かなかった権限セットは、<code>--type CustomMetadata</code>・<code>--type PermissionSet</code> で選びます（期間より前のものは、未選択で並びます）。</li>
   <li>下書きのフローは、下書きのまま取り込みます（警告を出します）。</li>
   <li>削除と名前の変更は、分かりません。<code>remove-target.txt</code> に手で書きます。</li>
   <li>LWC などのフォルダの中の、<code>.forceignore</code> に当たるファイルと <code>__tests__</code> は、上書きも削除もしません。</li>
   <li>他の人が後から保存した部品（自分が作ったもの・ターゲットファイルやジョブのコミットにあるもの）は、警告します。</li>
   <li><code>sfdx-project.json</code> のパッケージのフォルダが 2 つ以上あるプロジェクトは、対象外です。</li>
-  <li>終了コードは 6 = 衝突があった。AI の質問の名前は <code>pull.select</code>（<code>y</code> = 選択中の全部）です。</li>
+  <li>終了コードは 6 = 衝突があった（手元の変更があるもの・手元で別の場所にあるもの）。取得できない部品や秘密の疑いで飛ばした部品があるだけなら 0 です。取り込み後の確認に失敗したら 1 です。AI の質問の名前は <code>pull.select</code>（<code>y</code> = 選択中の全部）です。</li>
 </ul>
 
 <h2 id="sf-pr"><code>sft pr</code></h2>
@@ -191,13 +193,14 @@ sft pr --create --title 題名 --body-file 本文のファイル</code></pre>
 
 <h2 id="sf-promote-check">一方通行の確認（<code>sft ci promote-check</code>）</h2>
 <p>決まり（R0〜R3）の判定の本体です。<code>sft pr</code> とワークフローが呼びます。読み取りのみで、人が打つ必要はありません。終了コードは 0 = 満たす・1 = 破っている・2 = 判断できない、です。</p>
-<p>主なオプションは、<code>--pr 番号</code>（確かめる PR）・<code>--only sequence|stack</code>（確かめる決まりを絞る）・<code>--json</code>（結果を JSON で出す）・<code>--plan</code>（手元のブランチの、次に出してよい段階を計算する）です。<code>--tooling</code> は、PR の対象が空でも、版・ワークフローだけを変える PR として、前の段階の印を求めます（マージ後に「印だけ付ける」ジョブが使います）。</p>
+<p>主なオプションは、<code>--pr 番号</code>（確かめる PR）・<code>--only sequence|stack</code>（確かめる決まりを絞る）・<code>--json</code>（結果を JSON で出す）・<code>--plan</code>（手元のブランチの、次に出してよい段階を計算する）です。<code>--tooling</code> は、PR の対象が空でも、版・ワークフローだけを変える PR として、前の段階の印を求めます（マージ後に「印だけ付ける」ジョブが使います）。<code>--quick</code> は <code>--plan</code> と一緒にだけ使えます。同じブランチの前のリリースの部品の確認（R2）と、直近 60 秒以内の取得を省きます。</p>
 
 <h2 id="sf-switch-org"><code>sft switch-org</code></h2>
-<p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗したら、元の設定に戻します。</p>
+<p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗して、新しい接続設定が書かれていなければ、元の設定に戻します。</p>
 
 <h2 id="sf-log"><code>sft log</code></h2>
-<pre><code>sft log pull   [-o ALIAS] [--max N] [--since 分]
+<pre><code>sft log pull      [-o ALIAS] [--max N] [--since 分]
+sft log summarize [--max N] [--since 分]
 sft log start  [-o ALIAS] [--level standard|detail] [--hours N] [-y]
 sft log stop   [-o ALIAS]
 sft log status [-o ALIAS]
@@ -209,7 +212,9 @@ sft log auto on|off [-o ALIAS]</code></pre>
 </div>
 <ul>
   <li><strong>ふだんは、ランチャーを開いている間、自動で取ります</strong>（初めてのときだけ「自動で取るか」を聞きます）。AI は、必要なときに <code>sft log pull</code> を実行するだけです。<code>pull</code> は組織に書き込みません。</li>
-  <li><code>start</code> は、ログを出させる設定（TraceFlag）を作るか延ばします。<code>stop</code> は、sft が作ったものだけを消します（手元のログは残します）。</li>
+  <li><code>summarize</code> は、手元に保存済みのログから、要約を作り直します。</li>
+  <li><code>start</code> は、ログを出させる設定（TraceFlag）を作るか延ばします（<code>--level</code> の既定は <code>standard</code>、<code>--hours</code> の既定は 2 で、1〜23）。<code>stop</code> は、sft が作ったものだけを消します（手元のログは残します）。</li>
+  <li>AI が動かすときは、<code>stop</code>・<code>auto on|off</code>・<code>start -y</code> は動きません（終了コード 20。<code>start</code> は、人の確認で止まります）。</li>
   <li>取るのは自分のユーザーのログだけです。組織のログは 24 時間で消えます。</li>
   <li>Salesforce の同じユーザーでは、あとから始めた場所がログを取ります。</li>
   <li>AI の手順書は、プロジェクトの <code>sf-tools/node_modules/@tama-create/sf-tools/doc/ai-dev-loop.md</code> です。</li>
@@ -220,9 +225,9 @@ sft log auto on|off [-o ALIAS]</code></pre>
 <pre><code>sft hook install
 sft hook remove</code></pre>
 <ul>
-  <li><code>install</code> は、<code>pre-commit</code> と <code>pre-push</code> を <code>.git/hooks/</code> に入れます（上書き。husky の <code>core.hooksPath</code> は外します）。固定した版がまだ入っていないプロジェクトには入れません。</li>
+  <li><code>install</code> は、<code>pre-commit</code> と <code>pre-push</code> を <code>.git/hooks/</code> に入れます（独自のフックがあっても上書きします。リポジトリの設定の <code>core.hooksPath</code> が husky のときは外します）。固定した版がまだ入っていないプロジェクトには入れません。</li>
   <li><code>remove</code> は、sf-tools が入れた <code>pre-push</code> だけを消します（<code>pre-commit</code> は残ります）。</li>
-  <li>ふだんは <code>sft</code> の起動のときに入るので、打つ必要はありません。フックの動きは<a href="commands-auto.html#sf-prepush">自動実行コマンド</a>にあります。</li>
+  <li>ふだんは <code>sft</code> の起動のときに入るので、打つ必要はありません（起動時は、独自のフックや <code>core.hooksPath</code> があれば入れません）。<code>sft hook run</code>（フックの本体）は、AI が <code>git commit</code> / <code>git push</code> するときも動きます。フックの動きは<a href="commands-auto.html#sf-prepush">自動実行コマンド</a>にあります。</li>
 </ul>
 
 <h2 id="logs-and-codes">終了コードと記録</h2>
@@ -239,7 +244,7 @@ sft hook remove</code></pre>
 </table>
 <!-- /gen:exit-codes -->
 <ul>
-  <li><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code> は、<code>sf-tools/logs/&lt;名前&gt;.log</code> に追記します。</li>
+  <li><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code>・<code>pull</code> は、<code>sf-tools/logs/&lt;名前&gt;.log</code> に追記します。</li>
 </ul>
 
 </main>

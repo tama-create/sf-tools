@@ -11,8 +11,9 @@ import { realSwitchOrgDeps } from "../io/switch-org-deps.ts";
 /** sft switch-org のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const switchOrgCommand: Command = {
     name: "switch-org",
-    summary: "接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗したら元に戻す）",
-    options: [{ flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" }],
+    summary:
+        "接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗して新しい接続設定が書かれていなければ、元に戻す）",
+    options: [{ flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" }],
     users: ["human"],
     exitCodes: [],
     questions: [],

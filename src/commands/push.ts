@@ -23,7 +23,7 @@ export const pushCommand: Command = {
             flag: "-m, --message FILE",
             summary: "VS Code を開かず、FILE の内容をコミットのメッセージにする（AI 操作で使う）",
         },
-        { flag: "-v, --verbose", summary: "コマンドの応答をコンソールにも表示する" },
+        { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、-m がない）" }],

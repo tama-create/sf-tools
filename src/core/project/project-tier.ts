@@ -3,14 +3,16 @@
  * 設計は doc/design/tier-scaling-design.md）。
  * 共通: 確かめは、書き換える版（origin/main の sf-tools/config/branches.txt）で行う（作業ツリー（admin など）の版は食い違うことがある）。
  * main へは直接 push しない（作業用ブランチ system-<add|remove>-tier-<段階>-<YYYYMMDDHHMMSS> を origin/main から作り、PR にする）。
- * 終わったら、実行前のブランチ（管理者用のクローンでは admin）に戻る。途中の失敗で残ったもの（ブランチ・組織のアプリ・Secrets）は、自動では戻さない。
+ * 成功したら、実行前のブランチ（管理者用のクローンでは admin。detached HEAD から始めたときは main）に戻る。途中で失敗すると、作業中の
+ * ブランチに残る。残ったもの（ブランチ・組織のアプリ・Secrets）は、自動では戻さない。
  * add-tier の流れ:
  *   1. force-*・origin・段階（staging / develop）・origin/main を取得・branches.txt にまだない・develop は staging が先
  *   2. 管理者向けの警告 → gh の認証ユーザー → 「続行しますか？」（Actions の上でも省かない）→ 未コミットの変更があれば止める
  *   3. 接続情報（SF_CONSUMER_KEY_<接尾辞>・SF_USERNAME_<接尾辞>・SF_INSTANCE_URL_<接尾辞>）が 3 つとも残っていれば（remove-tier で外した段階）、
  *      残っている情報を表示して「つなぎ直さずに、段階だけ戻しますか？」。はいなら接続を飛ばす。それ以外は、鍵と証明書を確かめて
  *      registerJwtSecretEca（eca.ts）でつなぐ
- *   4. git checkout main。origin に段階のブランチがなければ origin/main から作って push（あれば作らず、main より遅れていれば知らせる）
+ *   4. git checkout main。origin に段階のブランチがなければ origin/main から作って push（あれば作らず、main より遅れていれば知らせる。
+ *      手元の同じ名前のブランチは、git checkout -B で作り直す）
  *   5. 作業用ブランチで branches.txt の末尾に段階を足し、commit・push --no-verify・gh pr create --base main。実行前のブランチに戻る
  * remove-tier の流れ（段階を外す PR を作るだけ。ブランチ・Secrets / Variables・Ruleset・組織の中のものは変えない）:
  *   1. force-*・origin・段階・origin/main の branches.txt にある・staging は develop が先に外れている

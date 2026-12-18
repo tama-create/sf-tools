@@ -14,7 +14,7 @@
 <main id="doc" class="doc">
 
 <h1>🧭 CI/CD の仕組み（設計の考え方）</h1>
-<p class="lead">sf-tools は、変更を 1 段ずつ確かめながら、本番に届ける仕組みを、自動で動かします。このページでは、その<strong>全体像と、なぜこの作りなのか</strong>を説明します。コマンドの使い方は、<a href="../reference/commands.html">コマンド一覧</a>にあります。</p>
+<p class="lead">sf-tools は、変更を 1 段ずつ確かめながら、本番に届ける仕組みを、自動で動かします。このページでは、その<strong>全体像と、なぜこの作りなのか</strong>を説明します。コマンドの使い方は、<a href="../reference/commands.html">コマンド一覧</a>にあります。このページは考え方の説明です。いまの正確な動きは、コマンドや運用のページ（元はコードの冒頭コメント）に従ってください。</p>
 
 <div class="box">
   <div class="title">ひとことで言うと</div>
@@ -209,7 +209,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
     <tr><td><code>develop</code> / その他</td><td><code>*_DEV</code></td><td>開発</td></tr>
   </tbody>
 </table>
-<p>全組織で共通の <code>SF_PRIVATE_KEY</code>（JWT 用の秘密鍵）を使います（<a href="../admin/secrets.html">認証情報</a>）。開発用の組織を登録していない構成（<code>main</code> だけ・<code>main</code> と <code>staging</code>）で、<code>main</code> / <code>staging</code> 以外へ PR を出すと、ログインで失敗します。</p>
+<p>全組織で共通の <code>SF_PRIVATE_KEY</code>（JWT 用の秘密鍵）を使います（<a href="../admin/secrets.html">認証情報</a>）。開発用の段階が無効な構成（<code>main</code> だけ・<code>main</code> と <code>staging</code>）では、開発用の組織を使う PR の検証は、スキップされます。</p>
 
 <h3 id="sequence">wf-sequence（マージ順序の確認）</h3>
 <p><code>main</code> / <code>staging</code> への PR のときに、順序を確かめます（<code>develop</code> への PR では動きません）。判定は R0・R1・R3 で、PR の情報は GitHub から読み、<code>branches.txt</code> は、いつも <code>origin/main</code> から読みます。ターゲットファイルに、反映も削除も書いていなければ、確認を飛ばします（マージ元が環境ブランチのときは、飛ばしません）。</p>

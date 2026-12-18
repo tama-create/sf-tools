@@ -91,7 +91,10 @@ export const ciCommand: Command = {
             flag: "validate-comment",
             summary: "検証結果を PR にコメントする（EXIT_CODE・HEAD_REF・BASE_REF・HEAD_SHA・REPOSITORY・PR_NUMBER）",
         },
-        { flag: "validate-gate", summary: "検証の終了コード（EXIT_CODE。空は 1）で、ジョブを終える" },
+        {
+            flag: "validate-gate",
+            summary: "検証の終了コード（EXIT_CODE。空は 1）を、そのまま自分の終了コードにして、ジョブを終える",
+        },
         {
             flag: "select-org",
             summary:
@@ -108,11 +111,15 @@ export const ciCommand: Command = {
                 "wf-validate・wf-release の対象ファイル確認（HEAD_REF・BASE_REF・GITHUB_OUTPUT。REPOSITORY・PR_NUMBER があれば、対象が空で版・ワークフローだけを変える PR に mark_only=true も出す）",
         },
         {
-            flag: "promote-check --pr <番号> [--only sequence|stack] [--tooling] [--json]",
+            flag: "promote-check --pr <番号> [--only sequence|stack] [--tooling] [--json] [-v]",
             summary:
-                "一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用）",
+                "一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用。-v は受け付けるだけ）",
         },
-        { flag: "promote-check --plan [--json]", summary: "手元のブランチの、次に出してよい段階を計算する" },
+        {
+            flag: "promote-check --plan [--json] [--quick]",
+            summary:
+                "手元のブランチの、次に出してよい段階を計算する（--quick は --plan 専用: R2（同じブランチの前のリリースの部品）の確認と、直近 60 秒以内の取得を省く）",
+        },
     ],
     users: ["actions", "human"],
     exitCodes: [

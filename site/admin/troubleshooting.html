@@ -21,7 +21,7 @@
   <ul>
     <li>エラーの文章を、最後まで読んでみてください。直し方が、書いてあることが多いです。</li>
     <li>ログは、<code>force-*</code> フォルダの中の <code>sf-tools/logs/</code> に残っています（例: <code>push.log</code>・<code>project-verify.log</code>。セットアップは <code>admin/logs/project-create.log</code>。くわしくは<a href="../reference/structure.html#logs">ログとリポジトリ構成</a>）。</li>
-    <li>管理者は、<a href="maintenance.html#status"><code>sft project status</code></a> で、足りないものを調べられます（何も変更しません）。</li>
+    <li>管理者は、<a href="maintenance.html#status"><code>sft project status</code></a> で、足りないものを調べられます（組織や設定は変更しません）。</li>
     <li>GitHub のワークフローの失敗は、リポジトリの <strong>Actions</strong> の画面で、失敗したステップ（手順）の名前とログを見ます。下の見出しは、そのステップの名前でも探せます。</li>
   </ul>
 </div>
@@ -57,7 +57,7 @@
 <h3 id="init"><code>sft project create</code> が途中で止まった・中断したい</h3>
 <p>まず、ログを見ます。</p>
 <pre><code>作業フォルダ/admin/logs/project-create.log</code></pre>
-<p>「どこで間違えたか分からない」ときは、管理者用の <code>admin</code> フォルダの中の <code>force-*</code> で、<code>sft project status</code> を実行します。リポジトリ・ブランチ・ワークフロー・Secrets・Variables・ブランチ保護が、そろっているかを、✓（できている）と ✗（足りない。直し方も表示）で教えてくれます（何も変更しません。<a href="maintenance.html#status">診断の説明</a>）。</p>
+<p>「どこで間違えたか分からない」ときは、管理者用の <code>admin</code> フォルダの中の <code>force-*</code> で、<code>sft project status</code> を実行します。リポジトリ・ブランチ・ワークフロー・Secrets・Variables・ブランチ保護が、そろっているかを、✓（できている）と ✗（足りない。直し方も表示）で教えてくれます（組織や設定は変更しません。<a href="maintenance.html#status">診断の説明</a>）。</p>
 <p>原因を直したら、<strong>前と同じ作業フォルダで、もう一度 <code>sft project create</code> を実行</strong>してください（同じオーナー・XXXX を選びます）。途中まで進んでいたときは、開始画面の確認のあとに、「続きをやる」「最初からやり直す」の選択肢が出ます（<a href="setup.html#resume">途中で止まったとき</a>）。</p>
 <ul>
   <li><strong>中断したいとき:</strong> 質問の画面で <code>q</code> を入力してください。もう一度実行すれば、続きから再開できます。</li>
@@ -71,7 +71,7 @@
 <p>必須チェックの名前を <code>validate / 対象ファイル確認</code> のように、ワークフロー名つきで登録していると、PR をマージできなくなります。正しい名前は、<strong>ジョブ名だけ</strong>の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（<code>sft project create</code> は、この 3 つで登録します）。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
 <p>確かめ方と直し方は、次のとおりです。</p>
 <ol class="steps">
-  <li><p>管理者用のフォルダ（<code>admin/force-XXXX</code>）で、<a href="maintenance.html#status"><code>sft project status</code></a> を実行します。「Ruleset protect-main: 必須チェックの名前が、ワークフローのジョブ名と合っていません」と出たら、これが原因です（余分な名前と、足りない名前も表示されます。何も変更しません）。</p></li>
+  <li><p>管理者用のフォルダ（<code>admin/force-XXXX</code>）で、<a href="maintenance.html#status"><code>sft project status</code></a> を実行します。「Ruleset protect-main: 必須チェックの名前が、ワークフローのジョブ名と合っていません」と出たら、これが原因です（余分な名前と、足りない名前も表示されます。組織や設定は変更しません）。</p></li>
   <li><p>GitHub のリポジトリの <strong>Settings → Rules → Rulesets</strong> で、<code>protect-main</code> と <code>protect-staging</code> を開きます。</p></li>
   <li><p>「Require status checks to pass」の一覧を、<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> の <strong>3 つだけ</strong>にします（ワークフロー名は付けません）。保存します。</p></li>
 </ol>
@@ -108,10 +108,25 @@
 <p>直近 24 時間に <code>main</code> へマージされたファイルの削除は、組織へのリリースが終わっていない可能性があるため、別の理由（直近のマージ）で保留されます。これは、時間がたてば解けて、ジョブは<strong>失敗になりません</strong>。</p>
 <p>対処は、管理者のクローン（<code>admin</code> ブランチ）で、次のようにします。</p>
 <ol>
-  <li><code>sft metasync --dry-run</code> で、削除の一覧と、保留の理由を見ます（組織から取得して表示するだけで、何も変えません）。</li>
-  <li>削除してよいと判断できたら、<code>sft metasync --allow-mass-delete</code> で実行します（手元だけ。確認が出ます）。削除してはいけないものがあるときは、<code>metadata.txt</code> や組織の状態を直してから、もう一度実行してください。</li>
+  <li><code>sft metasync --dry-run</code> で、削除の一覧と、保留の理由を見ます（組織から取得して計画を表示するだけで、反映・コミット・push はしません。ただし、<code>main</code> に切り替えて最新を取り込み、未コミットの変更は退避します）。</li>
+  <li>保留の理由によって、直し方が違います。
+    <ul>
+      <li><strong>フォルダが空・削除が多い:</strong> 削除してよいと判断できたら、<code>sft metasync --allow-mass-delete</code> で実行します（手元だけ。確認が出ます）。</li>
+      <li><strong>取得の応答に問題の報告がある:</strong> <code>--allow-mass-delete</code> では解けません。報告の原因（組織の状態や権限）を直して、もう一度実行します。</li>
+      <li><strong>直近のマージ:</strong> 時間がたてば解けます。</li>
+      <li><strong>追加の取得を <code>off</code> にしているときの、標準オブジェクトの部品:</strong> 削除を保留します（ジョブは失敗にしません）。<code>SF_METASYNC_EXTRA</code> を <code>on</code> にすると、解けます。</li>
+    </ul>
+  </li>
+  <li><code>metadata.txt</code> や除外の設定を直すときは、PR で <code>main</code> に入れてから、もう一度実行してください（<code>admin</code> の中で直しただけでは、反映されません）。除外の設定を直した場合は、手元に残ったファイルを消してから実行します。</li>
 </ol>
 <p>組織で削除されたのに <code>main</code> に残っているファイルがあると、<strong>初回は、たまっていた古いファイルが一度に削除の対象になります</strong>。上の手順で、1 回確かめてください。</p>
+
+<h3 id="metasync-secret"><code>wf-metasync</code> が、秘密の疑いで止まる（終了コード 4）・公開範囲で止まる（終了コード 5）</h3>
+<ul>
+  <li><strong>終了コード 4:</strong> 秘密の検査が <code>on</code> で、疑いがあるときや、検査そのものが失敗したときに、何もコミット・push せずに止まります。ログに、規則とパスが出ます（値は出ません）。本物なら、組織から取り除いてください（すでにコミットされていた場合は、リポジトリの履歴も確かめ、その秘密を無効にします）。誤検知なら、<code>sf-tools/config/metasync-secret-allow.txt</code> に「規則 パス [キー]」を足して、<code>main</code> に入れます。</li>
+  <li><strong>終了コード 5:</strong> リポジトリが公開になっている、または、公開かどうかを確かめられないため、取得せずに止まります。リポジトリを非公開にするか、<code>gh</code> のログインと通信を確かめてください。</li>
+  <li><strong>手元で <code>sft metasync</code> を実行するとき:</strong> GitHub の Variable は使われません。検査を <code>on</code> にしているプロジェクトでは、手元でも環境変数 <code>SF_METASYNC_SECRET_SCAN=on</code> を設定してから実行してください。設定しないと、既定の <code>shadow</code> になり、疑いがある内容も <code>main</code> に送られます。</li>
+</ul>
 
 <h3 id="metasync-org">手元の <code>sft metasync</code> が、接続先の組織を決められずに止まる</h3>
 <p>手元で <code>sft metasync</code> を実行すると、接続先の組織（<code>main</code> の組織）は、<strong>エイリアスの名前ではなく、組織の ID で決まります</strong>。<code>sft project create</code> が GitHub の Variable <code>SF_ORG_ID_PROD</code> に記録した、1 番目の組織の ID と、この PC の <code>sf</code> にログイン済みの組織の ID を突き合わせて、一致した組織を使います。名前（<code>prod</code> など）は、何でもかまいません。別のプロジェクトの組織で、<code>main</code> を書き換えてしまう取り違えを防ぐためです。次のどれかのときは、何も変えずに止まります（推測して、別の組織には進みません）。</p>
@@ -148,7 +163,7 @@
   </ul>
 <p>失敗するときは、次を確かめてください。</p>
 <ul>
-  <li><strong><code>wf-validate</code> が「Salesforce 組織にログイン」で失敗する:</strong> <code>main</code> / <code>staging</code> 以外への PR は、<code>develop</code> の組織で検証します。<code>develop</code> の組織を登録していない構成（<code>main</code> のみ・<code>main</code> + <code>staging</code>）では、このステップで失敗します。PR の出し先を確かめてください。</li>
+  <li><strong><code>wf-validate</code> が「Salesforce 組織にログイン」で失敗する:</strong> <code>main</code> / <code>staging</code> 以外への PR は、<code>develop</code> の組織で検証します。<code>develop</code> が有効なのに接続情報がないとき、または、ワークフローが古いか <code>branches.txt</code> がないときに、失敗します（<code>develop</code> が無効なら、検証はスキップされ、失敗しません）。</li>
   <li><strong>PR のコメントが「⚠️ 検証が実行されませんでした」:</strong> 検証の前のステップ（ログイン・sf-tools の取得など）で止まったか、取り消し・時間切れです。Actions の画面で、失敗したステップを見ます。</li>
   <li><strong>「❌ 検証失敗」:</strong> dry-run の検証そのものが失敗しています。コメントのログに、原因（どのファイルの、どの問題か）が出ます。開発者が、ターゲットファイルか変更の内容を直して、プッシュし直します。</li>
   <li><strong><code>順序チェック</code> が失敗する:</strong> 前の段階に出していないコミットを出しているか、環境ブランチ（<code>main</code> / <code>staging</code> / <code>develop</code> など）から、直接 PR を出しています（<a href="#one-way">一方通行の決まりで止められた</a>）。</li>
@@ -300,7 +315,7 @@ sf --version</code></pre>
 <p>ログには、実行したコマンド、フォルダやファイルの名前、組織のユーザー名などが含まれることがあります。<strong>渡す前に、ログを開いて、見せてよい内容かを確かめて</strong>ください。</p>
 <ul>
   <li>知っている形の Token・認証 URL は、自動で伏せ字になります。ただし、<strong>知らない形の秘密は伏せられません</strong>。念のため、<code>ghp_</code>・<code>github_pat_</code>・<code>xoxb-</code>・<code>BEGIN PRIVATE KEY</code>・パスワードのような文字が入っていないかを、検索して確かめます。</li>
-  <li>入っていたら、その部分を消して（<code>***</code> などに置き換えて）から渡します。もし Token が出てしまっていたら、<a href="secrets.html">Secrets のページ</a>の手順で、その Token を作り直してください。</li>
+  <li>入っていたら、その部分を消して（<code>***</code> などに置き換えて）から渡します。もし秘密が出てしまっていたら、<a href="secrets.html#leak">漏れたときの手順</a>で、その秘密を無効にして作り直してください。</li>
   <li>見せたくない情報（顧客名など）が入っていたら、その行も消して構いません。消したことを、一言添えてください。</li>
 </ul>
 

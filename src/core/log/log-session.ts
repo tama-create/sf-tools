@@ -28,7 +28,7 @@ import { orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { CONSENT_VERSION } from "./log-auto.ts";
 import { type CollectorDeps, claimCollector, runCollector, TICK_MS } from "./log-collector.ts";
-import { fmtZ, note, RUNTIME_SELF, read, stateSet, stateSetIf } from "./log-pull.ts";
+import { fmtZ, note, RUNTIME_SELF, read, stateSetIf } from "./log-pull.ts";
 import { ID_RE, kvGet, kvSet } from "./log-select.ts";
 import { ensureDebugLevel, ensureTraceFlag, errName, isGone, NOTICE_TEXT, recordStart, Stop, sf } from "./log-start.ts";
 import { otherRuntime, parseTraceFlags, readOrgUser } from "./log-status.ts";
@@ -284,7 +284,8 @@ async function removeStarted(box: Toolbox, deps: SessionDeps, org: string, tf: s
     }
     const mine = () => kvGet(read(box, STATE_F), "TRACE_FLAG_ID") === tf;
     if (!(await stateSetIf({ box, deps }, STATE_F, mine, { TRACE_FLAG_ID: "" }))) return;
-    await stateSet({ box, deps }, STATUS_F, {
+    const none = () => kvGet(read(box, STATE_F), "TRACE_FLAG_ID") === "";
+    await stateSetIf({ box, deps }, STATUS_F, none, {
         STATE: "stopped",
         EXPIRES: "",
         EXPIRES_AT: "",
@@ -435,6 +436,8 @@ async function cleanup(box: Toolbox, deps: SessionDeps, mine: () => boolean): Pr
     const state = read(box, STATE_F);
     const tf = kvGet(state, "TRACE_FLAG_ID");
     const org = kvGet(state, "ORG");
+    // 後始末が長引くあいだに、手動の start が新しい TraceFlag を記録していたら、書き換えない
+    const own = () => mine() && ["", tf].includes(kvGet(read(box, STATE_F), "TRACE_FLAG_ID"));
     if (ID_RE.test(tf) && org !== "") {
         const d = await sf(box, [
             "data",
@@ -454,7 +457,7 @@ async function cleanup(box: Toolbox, deps: SessionDeps, mine: () => boolean): Pr
             note(box, "WARNING", `TraceFlag（${tf}）は、すでにありません（${errName(d.json)}）`);
         else {
             note(box, "WARNING", `TraceFlag（${tf}）を消せませんでした（${errName(d.json)}）。最大 2 時間で切れます`);
-            await stateSetIf({ box, deps }, STATUS_F, mine, {
+            await stateSetIf({ box, deps }, STATUS_F, own, {
                 STATE: "error",
                 REASON: `TraceFlag を消せませんでした（${errName(d.json)}）`,
             });
@@ -462,15 +465,18 @@ async function cleanup(box: Toolbox, deps: SessionDeps, mine: () => boolean): Pr
         }
     }
     await sweepStaleTraceFlags(box, org, kvGet(state, "USER_ID")); // 取り残しの、期限切れの自分の TraceFlag（自分の分を消したあとに、別に）
-    await stateSetIf({ box, deps }, STATE_F, mine, { TRACE_FLAG_ID: "" });
-    await stateSetIf({ box, deps }, STATUS_F, mine, {
+    await stateSetIf({ box, deps }, STATE_F, own, { TRACE_FLAG_ID: "" });
+    await stateSetIf({ box, deps }, STATUS_F, own, {
         STATE: "stopped",
         EXPIRES: "",
         EXPIRES_AT: "",
         REASON: "すべての sft が終了したため",
         BACKLOG: "",
     });
-    if (mine() && kvGet(read(box, COLLECTOR_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(COLLECTOR_F);
+    if (await deps.lock.take(LOCK_DIR, 50)) {
+        if (own() && kvGet(read(box, COLLECTOR_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(COLLECTOR_F);
+        deps.lock.drop(LOCK_DIR);
+    }
     return true;
 }
 
@@ -496,12 +502,14 @@ async function leave(box: Toolbox, deps: SessionDeps, mark: string): Promise<voi
         err(`[INFO] ほかの sft が起動中（残り ${rest} 件）のため、デバッグログの取得は止めません。`);
         return;
     }
+    const startedTf = kvGet(read(box, STATE_F), "TRACE_FLAG_ID");
     const ok = await cleanup(box, deps, () => readOwners(box).closing === closing);
     // 一覧と名乗りは、自分の後始末の印のままのときだけ消す（あとから始まった後始末・持ち主のものを消さない）
     if (await deps.lock.take(LOCK_DIR, 50)) {
         if (readOwners(box).closing === closing) {
             box.files.removeFile(OWNERS_F);
-            if (ok && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
+            const same = ["", startedTf].includes(kvGet(read(box, STATE_F), "TRACE_FLAG_ID"));
+            if (ok && same && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
         }
         deps.lock.drop(LOCK_DIR);
     } else err("[WARNING] 手元の状態のロックを取れず、持ち主の一覧を残しました。");
@@ -526,11 +534,16 @@ export async function beginLog(box: Toolbox, deps: SessionDeps, org: string): Pr
         return null;
     }
     if (!(await consentLocal(box, deps, org))) {
-        await stateSetIf({ box, deps }, STATUS_F, () => readOwners(box).marks.length === 0, {
-            STATE: "skipped",
-            REASON: "このプロジェクトでは、自動で取らない設定のため",
-            ORG: org,
-        });
+        await stateSetIf(
+            { box, deps },
+            STATUS_F,
+            () => readOwners(box).marks.length === 0 && kvGet(read(box, STATE_F), "TRACE_FLAG_ID") === "",
+            {
+                STATE: "skipped",
+                REASON: "このプロジェクトでは、自動で取らない設定のため",
+                ORG: org,
+            },
+        );
         return null;
     }
     const mark = `${deps.pid}:${nowSec(box)}:${RUNTIME_SELF}`;

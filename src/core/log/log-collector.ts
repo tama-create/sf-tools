@@ -368,7 +368,10 @@ export async function collectorStep(c: Collector): Promise<void> {
     pruneRequests(box);
 }
 
-/** 取得役の印と、自分の環境の名乗りを消す（自分のものだけ）。TraceFlag は消さない */
+/**
+ * 取得役の印と、自分の環境の名乗りを消す（自分のものだけ。あとから登録した生きている起動の名乗りは残す）。TraceFlag は消さない。
+ * 停止の依頼・12 時間・思わぬ失敗で止まるときは、状態を stopped にする
+ */
 export async function releaseCollector(c: Collector): Promise<void> {
     // 停止の依頼で止まるときは、状態も止まったことにする（stop が待ちきれずに終わっても、「取得中」のままにしない）。
     // 印を消す前に書く（stop が、あとから自分の結果で上書きできるように）

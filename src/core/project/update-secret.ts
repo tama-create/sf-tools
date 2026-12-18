@@ -4,7 +4,7 @@
  *   2. メニュー: 1) 秘密鍵 2) コンシューマーキー 3) ユーザー名 4) すべて
  *   3. 2〜4 は、一時的なホームの中で JWT の接続テストをし（ユーザーの sf の認証・エイリアスは変わらない）、組織の種類を確かめてから登録する。
  *      本番組織と、種類を判定できない組織は、main（PROD）にしか、つながない（STG・DEV は、登録の前に止める）
- *   秘密鍵の置き場所がリンクなら（手で入れたパスも）、登録しない
+ *   秘密鍵のファイル自体か、~/.sf-jwt の下のフォルダがリンクなら、登録しない。手で入れるパスは、絶対パス（~/ も可）で .. なし
  *   値は、ログにも画面にも出さない（コンシューマーキーは伏せ字。秘密鍵とコンシューマーキーは、gh の標準入力で渡す）
  *
  * @packageDocumentation
@@ -112,15 +112,25 @@ async function gh(box: Toolbox, args: string[], input?: string) {
     return box.run("gh", args, input === undefined ? undefined : { input }).catch(() => null);
 }
 
-/** 区切りを / にそろえ、//・.・.. を畳む */
+/** 区切りを / にそろえ、//・. を畳む */
 function normalizePath(path: string): string {
-    const out: string[] = [];
-    for (const part of path.replace(/\\/g, "/").split("/")) {
-        if (part === "." || (part === "" && out.length > 0)) continue;
-        if (part === "..") out.pop();
-        else out.push(part);
+    return path
+        .replace(/\\/g, "/")
+        .split("/")
+        .filter((part, i) => part !== "." && (part !== "" || i === 0))
+        .join("/");
+}
+
+/** path が固定の置き場（base）の中なら、base から下のフォルダとファイルに、リンクがあるか */
+function linkedUnder(box: Toolbox, base: string, path: string): boolean {
+    if (!path.toLowerCase().startsWith(`${base.toLowerCase()}/`)) return false;
+    let at = path.slice(0, base.length);
+    const parts = path.slice(base.length + 1).split("/");
+    for (let i = 0; ; i++) {
+        if (box.files.isLink?.(at)) return true;
+        if (i >= parts.length) return false;
+        at += `/${parts[i]}`;
     }
-    return out.join("/");
 }
 
 /** 秘密鍵ファイル（~/.sf-jwt/<リポジトリ名>/server.key があれば、それ。なければ入力） */
@@ -136,13 +146,11 @@ async function keyFile(box: Toolbox, deps: UpdateSecretDeps, repo: string, alway
         deps.home,
     );
     if (!box.files.exists(path)) throw new Stop(1, `ファイルが存在しません: ${path}`);
-    // //・.・.. を畳んでから、固定の置き場の中かを調べる（中なら、そのフォルダがリンクでないかも）
-    const base = `${normalizePath(`${deps.home}/.sf-jwt`)}/`;
+    // 打ち間違いと、たどり方の抜け道をなくす: 絶対パスだけ・.. は使えない
     const typed = normalizePath(path);
-    const inside = typed.toLowerCase().startsWith(base.toLowerCase())
-        ? (typed.slice(base.length).split("/")[0] ?? "")
-        : "";
-    if (box.files.isLink?.(path) || (inside !== "" && linkedKeyPath(box, deps.home, inside) !== null))
+    if (!/^(\/|[A-Za-z]:\/)/.test(typed) || typed.split("/").includes(".."))
+        throw new Stop(1, `秘密鍵のパスは、絶対パス（~/ も可）で、.. を使わずに入力してください: ${path}`);
+    if (box.files.isLink?.(path) || linkedUnder(box, `${normalizePath(deps.home)}/.sf-jwt`, typed))
         throw new Stop(1, `鍵の置き場所がリンクです。実体のファイルを指定してください: ${path}`);
     return path;
 }

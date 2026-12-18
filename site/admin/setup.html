@@ -280,7 +280,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li><strong><code>admin</code> フォルダは、削除せず、残してください。</strong>ワークフローの更新（<a href="workflows.html">update-workflows</a>）・接続の確認（<a href="maintenance.html#status">status</a>）・接続先の付け替え（<a href="maintenance.html#reconnect">reconnect</a>）など、管理者のメンテナンスに使います。日々の開発には使いません（開発は、<code>sft job</code> の作業フォルダで行います）。</li>
   <li><strong>管理者用のクローンは、セットアップの最後に、<code>admin</code> ブランチになります。</strong><code>main</code> から作って、GitHub にも <code>git push -u origin admin</code> で作ります（強制プッシュは、しません）。<code>main</code> は保護されたブランチなので、その上で作業しなくて済むようにするためです（<code>sft project update-workflows</code> も、保護ブランチの上では、実行を断ります）。</li>
   <li>管理者の変更は、「<code>main</code> を取り込む → 変更する → プッシュ → PR」の順で、GitHub に反映します。<strong><code>admin</code> は、時間がたつと、<code>main</code> から遅れます。使う前に、<code>git pull origin main</code> で取り込んでください。</strong></li>
-  <li><code>admin</code> ブランチがすでにあるときは、作り直さずに、切り替えるだけです（作業が消えることは、ありません）。ブランチを作れなかったとき、またはプッシュできなかったときは、完了の画面に案内が出ます。その案内どおりに、管理者用フォルダで、次のコマンドを実行してください。セットアップ自体は、成功のままです。<ul><li>作れなかったとき: <code>git switch -c admin</code></li><li>プッシュできなかったとき: <code>git push -u origin admin</code></li></ul></li>
+  <li><code>admin</code> ブランチがすでにあるときは、作り直さずに、切り替えるだけです（作業が消えることは、ありません）。ブランチを作れなかったとき、またはプッシュできなかったときは、完了の画面に案内が出ます。その案内どおりに、管理者用フォルダで、次のコマンドを実行してください。セットアップ自体は、成功のままです。<ul><li>作れなかったとき: <code>git switch -c admin</code></li><li>プッシュできなかったとき: <code>git push -u origin refs/heads/admin:refs/heads/admin</code></li></ul></li>
 </ul>
 
 <h3 id="invite">開発者を迎える（セットアップが終わったら）</h3>

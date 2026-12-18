@@ -187,7 +187,10 @@ export async function stateSetIf(
     when: () => boolean,
     updates: Record<string, string>,
 ): Promise<boolean> {
-    if (!(await ctx.deps.lock.take(LOCK_DIR, 50))) return false;
+    if (!(await ctx.deps.lock.take(LOCK_DIR, 50))) {
+        ctx.box.output.err(`[WARNING] 手元の状態のロックを取れず、${path} を書けませんでした。`);
+        return false;
+    }
     try {
         if (!when()) return false;
         ctx.box.files.writeText(path, kvSet(read(ctx.box, path), updates));

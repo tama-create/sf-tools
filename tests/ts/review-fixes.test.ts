@@ -306,6 +306,7 @@ test("typecheck: --list と一緒でも、知らない種類・空の --only は
 test("core.hooksPath: 空の値は問題にする。Windows のドライブのパスは、大文字小文字を区別しない", async () => {
     const box = (value: string, used: string) =>
         fakeToolbox((c) => {
+            if (c.args.includes("core.ignorecase")) return result({ stdout: "true\n" });
             if (c.args[0] === "config") return result({ stdout: value });
             if (c.args.includes("--git-path")) return result({ stdout: `${used}\n` });
             return result({ stdout: "C:/r/.git\n" });
@@ -334,11 +335,12 @@ test("ロック: 持ち主のいないロックは回収して取る。回収中
             writeFileSync(join(dir, "pid"), "999999999 node 1\n");
         };
         stale();
-        mkdirSync(`${dir}.reclaim`);
+        const guard = `${dir}.reclaim.999999999-node-1`;
+        writeFileSync(`${guard}.0`, String(process.pid)); // 生きているプロセスが回収中
         assert.equal(await folderLock().take(dir, 2), false);
-        rmSync(`${dir}.reclaim`, { recursive: true });
+        writeFileSync(`${guard}.0`, "999999998"); // 回収の途中で終わった: 次の番号の印で進む
         assert.equal(await folderLock().take(dir, 1), true);
-        assert.equal(existsSync(`${dir}.reclaim`), false);
+        assert.equal(existsSync(`${guard}.0`) || existsSync(`${guard}.1`), false);
     } finally {
         rmSync(base, { recursive: true, force: true });
     }
@@ -347,4 +349,33 @@ test("ロック: 持ち主のいないロックは回収して取る。回収中
 test("ログの要約の上限: ちょうど 500 行（末尾の改行つき）は、省かない", () => {
     const text = "y\n".repeat(500);
     assert.equal(capSummary(text), text);
+});
+
+test("core.hooksPath: git を起動できなければ問題にする。大文字小文字は core.ignorecase で決める", async () => {
+    const box = (ignoreCase: string) =>
+        fakeToolbox((c) => {
+            if (c.args.includes("core.ignorecase")) return result({ stdout: ignoreCase });
+            if (c.args[0] === "config") return result({ stdout: "x\n" });
+            if (c.args.includes("--git-path")) return result({ stdout: "/r/.GIT/hooks\n" });
+            return result({ stdout: "/r/.git\n" });
+        }).box;
+    assert.equal(await foreignHooksPath(box("true\n")), "");
+    assert.equal(await foreignHooksPath(box("false\n")), "x");
+    const broken = fakeToolbox(() => result()).box;
+    broken.run = async () => {
+        throw new Error("no git");
+    };
+    assert.match(await foreignHooksPath(broken), /読めません/);
+});
+
+test("package.xml の判定: 空白つき・複数の name・コメントの中の types は、読めないものとする", () => {
+    const js = readFileSync(new URL("../../lib/metasync.js", import.meta.url), "utf8");
+    const source = /function hasTypes[\s\S]*?\n}\n/.exec(js)?.[0] ?? "";
+    const has = (xml: string) =>
+        new Function("fs", `${source}; return hasTypes("p");`)({ readFileSync: () => `<Package>${xml}</Package>` });
+    const types = (name: string) => `<types><members>a</members><name>${name}</name></types>`;
+    assert.equal(has(types("Flow")), true);
+    assert.equal(has(types(" Flow ")), false);
+    assert.equal(has("<types><members>a</members><name>A</name><name>B</name></types>"), false);
+    assert.equal(has(`<!--${types("Flow")}-->`), false);
 });

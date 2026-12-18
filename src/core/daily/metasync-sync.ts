@@ -23,6 +23,12 @@ async function statusEntries(c: Ctx): Promise<string[]> {
     return r.stdout.split("\0").filter((l) => l !== "");
 }
 
+/** いまのステージの中身の印（調べられなければ ""） */
+async function indexTree(c: Ctx): Promise<string> {
+    const r = await c.git("write-tree").catch(() => null);
+    return r?.code === 0 ? r.stdout.trim() : "?";
+}
+
 /** 取得や確認の待ちのあいだに、ブランチや HEAD が変わっていたら、何も戻さずに止める */
 async function requireSameHead(c: Ctx): Promise<void> {
     const branch = (await c.git("symbolic-ref", "-q", "--short", "HEAD").catch(() => null))?.stdout.trim() ?? "";
@@ -38,13 +44,13 @@ async function requireSameHead(c: Ctx): Promise<void> {
 }
 
 /** 同期の計画にあるファイル（A・M・D） */
-function plannedPaths(c: Ctx, plan: PlanResult): Set<string> {
+function plannedPaths(c: Ctx, plan: PlanResult, kinds = "AMD"): Set<string> {
     return new Set(
         c.box.files
             .readText(plan.planFile)
             .split("\n")
             .map((l) => l.replace(/\r$/, "").split("\t"))
-            .filter((cols) => cols[0] === "A" || cols[0] === "M" || cols[0] === "D")
+            .filter((cols) => (cols[0] ?? "").length === 1 && kinds.includes(cols[0] as string))
             .map((cols) => cols[1] as string),
     );
 }
@@ -72,17 +78,30 @@ async function refuseUnplanned(c: Ctx, staged: boolean): Promise<void> {
     );
 }
 
-/** 計画のファイルが、除外の設定（.gitignore など）にかかると、git add は黙って飛ばすので、知らせる */
-async function warnIgnored(c: Ctx): Promise<void> {
+/**
+ * 計画のファイルが、除外の設定（.gitignore など）にかかると、git add は黙って飛ばすので、知らせる（コミット・push のあと。
+ * 確認とコミットの間に、通知の待ちを挟まない）。この回に作ったファイルは消して、次の回も計画に出るようにする。
+ * 入っていないものがある（調べられない）なら true
+ */
+async function warnIgnored(c: Ctx, plan: PlanResult): Promise<boolean> {
     const r = await c
         .git("ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", c.pkgPath)
         .catch(() => null);
-    const ignored = (r?.stdout ?? "").split("\0").filter((p) => c.planned?.has(p));
-    if (ignored.length === 0) return;
-    for (const p of ignored) c.box.output.err(`  ${p}`);
+    if (r === null || r.code !== 0) {
+        c.log("WARNING", "除外の設定にかかるファイルがないかを、確かめられませんでした。");
+        return true;
+    }
+    const ignored = r.stdout.split("\0").filter((p) => c.planned?.has(p));
+    if (ignored.length === 0) return false;
+    const added = plannedPaths(c, plan, "A");
+    for (const p of ignored) {
+        c.box.output.err(`  ${p}`);
+        if (added.has(p)) c.box.files.removeFile(p);
+    }
     const why = `除外の設定（.gitignore など）にかかるため、コミットに入らないファイルが ${ignored.length} 件あります`;
     c.log("WARNING", `${why}。必要なら、除外の設定を直してください。`);
     await c.notifySlack(`:warning: [metasync] ${why}`, ignored.slice(0, 10).join("\n"));
+    return true;
 }
 
 /** 計画を作業ツリーへ反映し、検知・指紋の状態ファイルを書く */
@@ -143,8 +162,8 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
     await must("Git への同期中にエラーが発生しました（git add）。", "add", "-A", "--", ...addPaths);
     if (c.planned !== null) await refuseUnplanned(c, true);
     await requireSameHead(c);
+    c.stagedTree = await indexTree(c);
     c.staged = true;
-    await warnIgnored(c);
     // 同期の対象だけを比べて、コミットする（ほかにステージされたものを、巻き込まない）
     if (await gitOk("diff-index", "--quiet", "HEAD", "--", ...addPaths)) {
         c.applied = false; // コミットするものがないので、戻すものもない（確認待ちの間の編集を消さない）
@@ -200,6 +219,7 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
             "main の変更は、staging・develop のブランチへは伝播しません（開発のブランチが、sft push で main を取り込みます）。",
         );
     }
+    const ignored = c.planned !== null && (await warnIgnored(c, plan));
     if (plan.planRc === METASYNC_EXIT.held) {
         log(
             "WARNING",
@@ -207,5 +227,6 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
         );
         return METASYNC_EXIT.held;
     }
+    if (ignored) return METASYNC_EXIT.held;
     return EXIT.ok;
 }

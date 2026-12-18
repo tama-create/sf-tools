@@ -98,6 +98,8 @@ export type Ctx = {
     planned: Set<string> | null;
     /** git add のあとの確認が済んだ（これ以降の未ステージの変更は、ほかの人の編集） */
     staged: boolean;
+    /** git add のあとのステージの中身の印（git write-tree） */
+    stagedTree: string;
     /** 手元の origin の owner/repo（Actions では GITHUB_REPOSITORY） */
     repoFull: string;
     /** main の組織（sf のエイリアスかユーザー名） */
@@ -246,6 +248,7 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
         baseHead: "",
         planned: null,
         staged: false,
+        stagedTree: "",
         repoFull: "",
         targetOrg: "",
         log,
@@ -262,6 +265,18 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
 /** 後始末: コミット前なら反映を元に戻し・書いた状態ファイルを戻し・元のブランチへ戻って、退避を戻し・一時フォルダを消す */
 export async function cleanup(c: Ctx): Promise<void> {
     const { git, log, box } = c;
+    // add のあとに、ほかの人がステージや状態ファイルを変えていたら、戻さない
+    let edited = false;
+    if (c.staged && !c.committed) {
+        const tree = await git("write-tree").catch(() => null);
+        const addPaths = [c.pkgPath, ...(c.stateWritten ? [STATE_FILE] : []), ...(c.fpWritten ? [FP_STATE_FILE] : [])];
+        const clean = await git("diff", "--quiet", "--", ...addPaths).catch(() => null);
+        if (tree === null || (tree.code === 0 ? tree.stdout.trim() : "?") !== c.stagedTree || clean?.code !== 0) {
+            edited = true;
+            c.applied = false;
+            c.leaveTree = true;
+        }
+    }
     // 戻す・ブランチを切り替える前に、計画にないファイルと、git add のあとの編集がないかを確かめる（あれば、何も消さない）
     if (c.planned !== null && c.pkgPath !== "" && !c.leaveTree) {
         const r = await git(
@@ -292,7 +307,7 @@ export async function cleanup(c: Ctx): Promise<void> {
         [c.stateWritten, STATE_FILE],
         [c.fpWritten, FP_STATE_FILE],
     ] as const) {
-        if (!written || c.committed) continue;
+        if (!written || c.committed || edited) continue;
         await git("reset", "-q", "HEAD", "--", file).catch(() => null);
         const back = await git("checkout", "HEAD", "--", file).catch(() => null);
         try {
@@ -304,7 +319,7 @@ export async function cleanup(c: Ctx): Promise<void> {
     if (c.leaveTree) {
         log(
             "WARNING",
-            `作業フォルダは、ブランチを切り替えずに残しています（検知・指紋の状態ファイルは戻します）。git status で確かめてから、元のブランチ（${c.originalBranch || "main"}）へ戻ってください${c.stashUsed ? "。退避した変更は git stash list に残っています" : ""}。`,
+            `作業フォルダは、ブランチを切り替えずに残しています（編集がなければ、検知・指紋の状態ファイルは戻します）。git status で確かめてから、元のブランチ（${c.originalBranch || "main"}）へ戻ってください${c.stashUsed ? "。退避した変更は git stash list に残っています" : ""}。`,
         );
         if (c.workDir !== "") c.deps.removeDir(c.workDir);
         return;

@@ -54,6 +54,13 @@ type Script = {
     statusSeq?: { code?: number; stdout?: string }[];
     /** 除外の設定にかかる、追跡していないファイル */
     ignored?: string;
+    /** git add が失敗する */
+    addFail?: boolean;
+    /** この回数だけ読んだあと、ブランチが変わったことにする */
+    branchMovedAfter?: number;
+    /** この回数だけ読んだあと、ステージの中身が変わったことにする */
+    treeMovedAfter?: number;
+    commitFail?: boolean;
     /** この回数だけ読んだあと、HEAD が動いたことにする */
     headMovedAfter?: number;
     fetchFail?: boolean;
@@ -74,6 +81,8 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
     let statusCalls = 0;
     let branch = s.head;
     let headReads = 0;
+    let branchReads = 0;
+    let treeReads = 0;
     const retrieve = [...(s.retrieve ?? [])];
     const sleeps: number[] = [];
     const t = fakeToolbox(
@@ -95,6 +104,14 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
             }
             if (c.command === "git") {
                 if (a[0] === "remote") return result({ stdout: "https://github.com/o/force-a.git\n" });
+                if (a[0] === "symbolic-ref" && s.branchMovedAfter !== undefined && branchReads++ >= s.branchMovedAfter)
+                    return result({ stdout: "other\n" });
+                if (a[0] === "write-tree")
+                    return result({
+                        stdout: s.treeMovedAfter !== undefined && treeReads++ >= s.treeMovedAfter ? "t2\n" : "t1\n",
+                    });
+                if (a[0] === "commit" && s.commitFail) return result({ code: 1 });
+                if (a[0] === "add" && s.addFail) return result({ code: 1 });
                 if (a[0] === "symbolic-ref")
                     return branch === "" ? result({ code: 1 }) : result({ stdout: `${branch ?? "main"}\n` });
                 if (a[0] === "checkout" && a.length === 2) branch = a[1];
@@ -578,6 +595,46 @@ test("push だけの確認を待つあいだの編集は、後始末で消さな
 
 test("計画のファイルが除外の設定にかかるときは、知らせる", async () => {
     const t = world({ plan: CHANGES, diff: true, ignored: "a\0other\0" });
-    assert.equal(await runMetasync([], t.box, deps()), 0);
+    assert.equal(await runMetasync([], t.box, deps()), 3);
     assert.match(logs(t), /コミットに入らないファイルが 1 件/);
+});
+
+test("add のあとにブランチ・HEAD が動いたら、コミットしない", async () => {
+    // 読むのは: 開始のブランチ 1 回と、確認（反映の前・コミットの前・add のあと）
+    for (const moved of [{ branchMovedAfter: 3 }, { headMovedAfter: 3 }]) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", ...moved });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(gitCalls(t, "add").length, 1);
+        assert.equal(gitCalls(t, "commit").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+    }
+});
+
+test("add の失敗のあとに計画外のファイルがあれば、何も消さない", async () => {
+    const statusSeq = [{}, {}, { stdout: "?? force-app/x\0" }];
+    const t = world({ plan: CHANGES, diff: true, addFail: true, statusSeq });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.equal(gitCalls(t, "clean").length, 0);
+});
+
+test("コミットが失敗し、ステージが変わっていたら戻さない。変わっていなければ戻す", async () => {
+    for (const [treeMovedAfter, cleaned] of [
+        [1, 0],
+        [9, 1],
+    ] as const) {
+        const t = world({ plan: CHANGES, diff: true, commitFail: true, treeMovedAfter });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(gitCalls(t, "clean").length, cleaned);
+    }
+});
+
+test("除外の設定にかかるファイル: push のあとに知らせて終了コード 3。作ったファイルは消す。調べられなくても 3", async () => {
+    const t = world({ plan: CHANGES, diff: true, ignored: "a\0b\0" });
+    t.files.set("a", "x");
+    t.files.set("b", "x");
+    assert.equal(await runMetasync([], t.box, deps()), 3);
+    assert.equal(t.files.has("a"), false); // A（この回に作った）
+    assert.equal(t.files.has("b"), true); // M
+    const order = t.calls.filter((c) => c.command === "git").map((c) => c.args.join(" "));
+    assert.ok(order.findIndex((a) => a.startsWith("push")) < order.findIndex((a) => a.includes("--ignored")));
 });

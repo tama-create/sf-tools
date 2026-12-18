@@ -248,7 +248,7 @@ export const PUSH_AUTH = [
     'credential.helper=!f() { echo username=x-access-token; echo "password=$SF_INIT_PUSH_TOKEN"; }; f',
 ];
 
-/** push されるコミット（と、withStatus なら未コミットの変更）を見せて確認する（何もなければ聞かない） */
+/** push されるコミットを見せて確認する（withStatus か、送っていないコミットがあれば、未コミットの変更も。何もなければ聞かない） */
 async function confirmPush(ctx: CreateCtx, repo: Toolbox, withStatus: boolean): Promise<void> {
     const err = (l: string) => repo.output.err(l);
     const ahead = await exec(repo, "git", ["log", "--stat", "--oneline", "origin/main..HEAD"]);

@@ -212,3 +212,24 @@ test("start: 作っているあいだに sft log stop されたら、作った T
     assert.match(t.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=$/m);
     assert.match(t.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
 });
+
+test("stop: 後始末のあいだに新しい TraceFlag が記録されたら、その記録を消さない。ロックが取れなければ知らせる", async () => {
+    const t = setup({ debugLevels: 0, flags: [] });
+    t.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    const run = t.box.run;
+    t.box.run = async (command, args, options) => {
+        if (args[1] === "delete") t.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+        return run(command, args, options);
+    };
+    assert.equal(await runLogStop([], t.box, deps), 0);
+    assert.match(t.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000002$/m);
+    assert.doesNotMatch(t.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+
+    const u = setup({ debugLevels: 0, flags: [] });
+    u.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    let takes = 0;
+    const lock = { take: async () => takes++ === 0, drop: () => {} };
+    await runLogStop([], u.box, { ...deps, lock });
+    assert.match(u.err.join("\n"), /ロックを取れず/);
+    assert.match(u.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000001$/m);
+});

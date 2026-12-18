@@ -63,8 +63,8 @@ async function gitConfig(box: Toolbox, args: string[]): Promise<string> {
 export async function foreignHooksPath(box: Toolbox): Promise<string> {
     const set = await box.run("git", ["config", "core.hooksPath"]).catch(() => null);
     // 設定がなければ、git は 1 で終わる。空の値の設定は、改行だけを出す（この場合も、.git/hooks は使われない）
-    if (set === null || set.code === 1) return "";
-    if (set.code !== 0) return "（git config を読めません）";
+    if (set !== null && set.code === 1) return "";
+    if (set === null || set.code !== 0) return "（git config を読めません）";
     if (set.stdout === "") return "";
     const value = set.stdout.replace(/\r?\n$/, "");
     if (value.trim() === "") return "（空の値）";
@@ -77,8 +77,9 @@ export async function foreignHooksPath(box: Toolbox): Promise<string> {
     };
     const used = await absolute(["--git-path", "hooks"]);
     const common = await absolute(["--git-common-dir"]);
-    // Windows のドライブと、macOS の場所は、大文字小文字を区別しない
-    const folded = (p: string) => (/^([A-Za-z]:|\/Users\/|\/Volumes\/)/.test(p) ? p.toLowerCase() : p);
+    // 大文字小文字を区別しない場所（Windows・macOS の既定）は、git が core.ignorecase=true にする
+    const ignoreCase = (await gitConfig(box, ["--get", "core.ignorecase"])) === "true";
+    const folded = (p: string) => (ignoreCase ? p.toLowerCase() : p);
     if (used !== "" && common !== "" && folded(used) === folded(`${common}/hooks`)) return "";
     const slashed = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
     const v = slashed(value);

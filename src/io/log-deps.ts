@@ -42,22 +42,31 @@ export function lockIsStale(line: string, nowSec: number, alive: (pid: number) =
     return Number(at) <= nowSec && nowSec - Number(at) > FOREIGN_LOCK_AGE;
 }
 
+/** 回収の印の持ち主が、まだ回収しているか（PID が生きている。中身が書かれる前は、1 分まで） */
+function guardHeld(guard: string): boolean {
+    try {
+        const pid = readFileSync(guard, "utf8").trim();
+        return /^[0-9]+$/.test(pid) ? pidAlive(Number(pid)) : Date.now() - statSync(guard).mtimeMs <= 60_000;
+    } catch {
+        return true; // いま消えた: 次の回で、やり直す
+    }
+}
+
 /**
- * 残ったロックを回収する。回収の印（<dir>.reclaim）を作れた 1 つだけが、中身を確かめ直して消す。
+ * 残ったロックを回収する。回収の印（<dir>.reclaim.<古い印>.<番号>）を作れた 1 つだけが、中身を確かめ直して消す。
+ * 印の持ち主が途中で終わっていれば、次の番号の印を作る（他人の印を消して取り合わない）。
  * ロックのフォルダがある間は、ほかは取り直せないので、生きたロックを消すことはない。進められなかったら false
  */
 function reclaim(dir: string, line: string): boolean {
-    const guard = `${dir}.reclaim`;
-    try {
-        mkdirSync(guard);
-    } catch {
+    const base = `${dir}.reclaim.${line.trim().replace(/[^A-Za-z0-9]+/g, "-")}`;
+    let n = 0;
+    for (; ; n++) {
         try {
-            // 回収の途中で終わったプロセスの印は、1 分で捨てる
-            if (Date.now() - statSync(guard).mtimeMs > 60_000) rmSync(guard, { recursive: true, force: true });
-        } catch {
-            // ほかが消した
+            writeFileSync(`${base}.${n}`, String(process.pid), { flag: "wx" });
+            break;
+        } catch (e) {
+            if ((e as NodeJS.ErrnoException).code !== "EEXIST" || guardHeld(`${base}.${n}`)) return false;
         }
-        return false;
     }
     try {
         let now = "";
@@ -71,7 +80,7 @@ function reclaim(dir: string, line: string): boolean {
     } catch {
         return false;
     } finally {
-        rmSync(guard, { recursive: true, force: true });
+        for (let i = 0; i <= n; i++) rmSync(`${base}.${i}`, { force: true });
     }
 }
 

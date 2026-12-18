@@ -169,3 +169,18 @@ test("コンシューマーキーは、伏せ字の入力で聞く。固定の�
         );
     }
 });
+
+test("秘密鍵のパス: 別のリポジトリの置き場・途中のフォルダのリンクは登録しない。.. と相対パスは受け付けない", async () => {
+    for (const [typed, link, message] of [
+        ["/home/u/.sf-jwt/other/server.key", "/home/u/.sf-jwt/other", /リンクです/],
+        ["/home/u/.sf-jwt/force-shop/sub/server.key", "/home/u/.sf-jwt/force-shop/sub", /リンクです/],
+        ["/../home/u/.sf-jwt/force-shop/server.key", "", /絶対パス/],
+        ["keys/server.key", "", /絶対パス/],
+    ] as const) {
+        const s = setup({}, [typed], [0]);
+        s.t.files.set(typed, "-----BEGIN-----\nabc\n");
+        s.t.box.files.isLink = (p) => p === link;
+        assert.equal(await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes")), 1);
+        assert.match(s.t.err.join("\n"), message);
+    }
+});

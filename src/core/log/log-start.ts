@@ -12,6 +12,7 @@
  *   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
  *      組織のログの量を表示し、700MB を超えていれば WARNING
  * stop:
+ *   止めた回数（.state の STOP_SEQ）を増やし、合図が古くても PID が生きている取得役には、停止の依頼を残す。
  *   別の環境の取得役が動いていれば、またはほかの後始末の最中なら、何もせずに 1 で終わる（別の環境のプロセスには触れない）。先に持ち主の一覧（.owners）を
  *   後始末の印（CLOSING）だけにし（待っている・準備中の裏の処理が、取り始め直さないように。新しい起動は待つ）、終わったら消す。同じ環境の取得役が生きていれば、停止の依頼
  *   （requests/stop）を書いて、止まるのを最大 90 秒待つ（止まらなければ、TraceFlag を消さずに 1 で終わる）。.state の TRACE_FLAG_ID の TraceFlag を消す
@@ -470,11 +471,15 @@ async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, 
         if (d.ok || isGone(errName(d.json))) {
             // あとから始まった start の記録は、消さない
             const mine = () => kvGet(read(box, STATE_F), "TRACE_FLAG_ID") === tf.id;
+            const none = () => kvGet(read(box, STATE_F), "TRACE_FLAG_ID") === "";
             if (await stateSetIf({ box, deps }, STATE_F, mine, { TRACE_FLAG_ID: "" }))
-                await stateSet({ box, deps }, STATUS_F, { STATE: "stopped", REASON: "sft log stop で止めました" });
+                await stateSetIf({ box, deps }, STATUS_F, none, {
+                    STATE: "stopped",
+                    REASON: "sft log stop で止めました",
+                });
         } else
             box.output.err(
-                `[WARNING] TraceFlag（${tf.id}）を消せませんでした。組織に残っています（最大 2 時間で切れます）。`,
+                `[WARNING] TraceFlag（${tf.id}）を消せませんでした。組織に残っています（期限が来れば切れます）。`,
             );
         throw new Stop(1, "取り始めるあいだに sft log stop されたため、中止しました。");
     }
@@ -565,6 +570,8 @@ async function finishStop(orgArg: string, box: Toolbox, deps: LogStartDeps, mine
     const ctx = { box, deps };
     const state = read(box, STATE_F);
     const tf = kvGet(state, "TRACE_FLAG_ID");
+    // 後始末が長引くあいだに、手動の start が新しい TraceFlag を記録していたら、書き換えない
+    const own = () => mine() && ["", tf].includes(kvGet(read(box, STATE_F), "TRACE_FLAG_ID"));
     if (ID_RE.test(tf)) {
         let org = orgArg !== "" ? orgArg : kvGet(state, "ORG"); // 消す先は、TraceFlag を作った組織
         if (org === "") org = (await getTargetOrg(box, "")) ?? "";
@@ -586,7 +593,7 @@ async function finishStop(orgArg: string, box: Toolbox, deps: LogStartDeps, mine
         else if (isGone(errName(d.json)))
             box.output.err(`[WARNING] TraceFlag（${tf}）は、すでにありません（${errName(d.json)}）。`);
         else {
-            await stateSetIf(ctx, STATUS_F, mine, {
+            await stateSetIf(ctx, STATUS_F, own, {
                 STATE: "error",
                 REASON: `TraceFlag を消せませんでした（${errName(d.json)}）`,
             });
@@ -595,15 +602,18 @@ async function finishStop(orgArg: string, box: Toolbox, deps: LogStartDeps, mine
     } else {
         box.output.err("[INFO] sft log が作った TraceFlag はありません。");
     }
-    await stateSetIf(ctx, STATE_F, mine, { TRACE_FLAG_ID: "" });
-    await stateSetIf(ctx, STATUS_F, mine, {
+    await stateSetIf(ctx, STATE_F, own, { TRACE_FLAG_ID: "" });
+    await stateSetIf(ctx, STATUS_F, own, {
         STATE: "stopped",
         EXPIRES: "",
         EXPIRES_AT: "",
         REASON: "sft log stop で止めました",
         BACKLOG: "",
     });
-    if (mine() && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
+    if (await deps.lock.take(LOCK_DIR, 50)) {
+        if (own() && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
+        deps.lock.drop(LOCK_DIR);
+    }
     box.output.err(`[INFO] 手元のログ（${APEX}/）は残しました。`);
     return 0;
 }

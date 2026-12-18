@@ -126,7 +126,10 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         return r?.code === 0 && r.stdout.trim() === `origin/${branch}`;
     };
     const pushNow = async (): Promise<boolean> => {
-        const r = (await hasUpstream()) ? await gitIn(root, "push") : await gitIn(root, "push", "-u", "origin", branch);
+        // 宛先は、いつも明示する（push.default などの設定で、ほかのブランチまで送らないように）
+        const r = (await hasUpstream())
+            ? await gitIn(root, "push", "origin", branch)
+            : await gitIn(root, "push", "-u", "origin", branch);
         if (r.code === 0) return true;
         if (r.output !== "") box.output.err(r.output.trimEnd());
         return false;

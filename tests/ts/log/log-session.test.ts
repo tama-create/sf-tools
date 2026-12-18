@@ -255,3 +255,18 @@ test("sf の更新を待つあいだに sft log stop（持ち主の一覧が後�
         false,
     );
 });
+
+test("TraceFlag を作っているあいだに sft log stop されたら、作ったものを消す", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) s.files.set("logs/apex/.owners", "CLOSING=1:1:node\n");
+        return r;
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    const deleted = () => s.calls.some((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009"));
+    for (let i = 0; i < 2000 && !deleted(); i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.equal(deleted(), true);
+});

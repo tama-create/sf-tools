@@ -45,6 +45,8 @@ type Script = {
     untracked?: string;
     /** git status --porcelain の応答（取得の間の変更） */
     status?: string;
+    /** 反映のあとの git status（計画にない変更）。code が 0 以外なら、調べられない */
+    statusAfter?: { code?: number; stdout?: string };
     diff?: boolean;
     ahead?: string;
     head?: string;
@@ -63,6 +65,7 @@ type Script = {
 function world(s: Script = {}, env: Record<string, string> = {}) {
     let staged = false;
     let diffCalls = 0;
+    let statusCalls = 0;
     const retrieve = [...(s.retrieve ?? [])];
     const sleeps: number[] = [];
     const t = fakeToolbox(
@@ -92,7 +95,12 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
                     const dirty = s.dirty || (s.dirtyFirst && diffCalls === 1) || (s.diff && staged);
                     return result({ code: dirty ? 1 : 0 });
                 }
-                if (a[0] === "status") return result({ stdout: s.status ?? "" });
+                if (a[0] === "status") {
+                    statusCalls++;
+                    if (statusCalls > 1 && s.statusAfter)
+                        return result({ code: s.statusAfter.code ?? 0, stdout: s.statusAfter.stdout ?? "" });
+                    return result({ stdout: s.status ?? "" });
+                }
                 if (a[0] === "ls-files") return result({ stdout: s.untracked ?? "" });
                 if (a[0] === "rev-list") return result({ stdout: `${s.ahead ?? "0"}\n` });
                 if (a[0] === "fetch") return result({ code: s.fetchFail ? 1 : 0 });
@@ -495,4 +503,14 @@ test("取得の間にパッケージのフォルダが変わったら、反映�
     assert.equal(nodeCalls(t, "apply").length, 0);
     assert.equal(gitCalls(t, "add").length, 0);
     assert.equal(gitCalls(t, "clean").length, 0);
+});
+
+test("反映のあとに計画にない変更がある・調べられないときは、add も消すこともせず、元のブランチへ戻らない", async () => {
+    for (const statusAfter of [{ stdout: "?? force-app/other.cls\0" }, { code: 128 }]) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", statusAfter });
+        assert.equal(await runMetasync(["-y"], t.box, deps()), 1);
+        assert.equal(gitCalls(t, "add").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+        assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+    }
 });

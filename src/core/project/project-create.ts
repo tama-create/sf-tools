@@ -476,6 +476,16 @@ async function create(args: readonly string[], root: Toolbox, deps: ProjectCreat
         ]);
     } else err("[HEADER] 新規 Salesforce プロジェクトの初期セットアップを開始します (sft project create)");
     adminWarning(root, ["新規 Salesforce リポジトリを GitHub に作成し", "初期セットアップを行います。"]);
+    // 前回の状態があれば、書き込む先（クローンの場所）を、確認の前に見せる
+    const saved = readKv(root, `${deps.cwd}/admin/${envFileName(project)}`).REPO_DIR ?? "";
+    if (saved !== "") {
+        const slashed = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+        err(`[INFO] 前回の状態のクローンの場所: ${saved}`);
+        if (slashed(saved) !== slashed(`${deps.cwd}/admin/force-${project}`))
+            err(
+                `[WARNING] ふつうの場所（${deps.cwd}/admin/force-${project}）と違います。書き込み先を確かめてください。`,
+            );
+    }
     if (fullStart) {
         out(root, [
             "",

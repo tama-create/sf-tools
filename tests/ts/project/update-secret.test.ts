@@ -145,3 +145,24 @@ test("警告の確認で N なら、何もせず 1。AI 操作で答えがなけ
         20,
     );
 });
+
+test("コンシューマーキーは、伏せ字の入力で聞く。固定の場所の鍵がリンクなら、登録しない", async () => {
+    const s = setup({}, ["admin@acme.stg"], [1, 1]);
+    const hidden: string[] = [];
+    s.deps.prompts.secret = async () => {
+        hidden.push("secret");
+        return CK;
+    };
+    await runUpdateSecret([], s.t.box, { ...s.deps, folderName: "force-shop" }, always("yes"));
+    assert.equal(hidden.length, 1);
+    const linked = setup({}, [], [0]);
+    linked.t.box.files.isLink = (p) => p.endsWith("/server.key");
+    assert.equal(
+        await runUpdateSecret([], linked.t.box, { ...linked.deps, folderName: "force-shop" }, always("yes")),
+        1,
+    );
+    assert.equal(
+        linked.t.calls.some((c) => c.args.join(" ").startsWith("secret set")),
+        false,
+    );
+});

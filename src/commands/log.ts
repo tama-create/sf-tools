@@ -60,7 +60,7 @@ export const logCommand: Command = {
                 box.output.err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
                 return 1;
             }
-            return runLogStart(rest, box, { lock: folderLock() }, ask);
+            return runLogStart(rest, box, { lock: folderLock(), pidAlive, pid: process.pid }, ask);
         }
         if (sub !== "summarize") {
             box.output.err(

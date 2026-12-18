@@ -372,3 +372,16 @@ test("一部のファイルを取得できなかった部品は、丸ごと取�
     assert.equal(t.files.get(`${CARD}/old.css`), "css");
     assert.equal(t.files.get(`${CARD}/card.js`), "js");
 });
+
+test("秘密の検査: コミットしていない手元のファイルは、同じ内容でも「新しく入る分」（A）として全部調べる", async () => {
+    const t = world({ local: { [CLS]: "from org" } });
+    let plan = "";
+    const run = t.box.run;
+    t.box.run = async (command, args, options) => {
+        if (command === "node" && args[1] === "scan")
+            plan = t.files.get(String(args[args.indexOf("--plan") + 1])) ?? "";
+        return run(command, args, options);
+    };
+    await t.run();
+    assert.match(plan, new RegExp(`^A\\t${CLS}\\t`, "m"));
+});

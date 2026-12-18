@@ -62,6 +62,14 @@ async function gitConfig(box: Toolbox, args: string[]): Promise<string> {
 export async function foreignHooksPath(box: Toolbox): Promise<string> {
     const value = await gitConfig(box, ["core.hooksPath"]);
     if (value === "") return "";
+    // 書き方の違い（大文字小文字・~・相対）は、git に絶対パスにさせて比べる
+    const absolute = async (what: string[]) => {
+        const r = await box.run("git", ["rev-parse", "--path-format=absolute", ...what]).catch(() => null);
+        return r?.code === 0 ? r.stdout.trim() : "";
+    };
+    const used = await absolute(["--git-path", "hooks"]);
+    const common = await absolute(["--git-common-dir"]);
+    if (used !== "" && common !== "" && used === `${common}/hooks`) return "";
     const slashed = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
     const v = slashed(value);
     if (v === ".git/hooks") return "";

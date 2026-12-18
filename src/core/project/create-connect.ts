@@ -248,15 +248,17 @@ export const PUSH_AUTH = [
     'credential.helper=!f() { echo username=x-access-token; echo "password=$SF_INIT_PUSH_TOKEN"; }; f',
 ];
 
-/** push されるコミットと、未コミットの変更を見せて確認する（何もなければ聞かない） */
-async function confirmPush(ctx: CreateCtx, repo: Toolbox): Promise<void> {
+/** push されるコミット（と、withStatus なら未コミットの変更）を見せて確認する（何もなければ聞かない） */
+async function confirmPush(ctx: CreateCtx, repo: Toolbox, withStatus: boolean): Promise<void> {
     const err = (l: string) => repo.output.err(l);
     const ahead = await exec(repo, "git", ["log", "--stat", "--oneline", "origin/main..HEAD"]);
     // origin/main がまだない（初めての push）なら、手元の全部が対象
     const commits = ahead?.code === 0 ? ahead : await exec(repo, "git", ["log", "--stat", "--oneline"]);
     const lines = [
         ...(commits?.code === 0 ? commits.stdout.split("\n") : []),
-        ...((await exec(repo, "git", ["status", "--short", "--untracked-files=all"]))?.stdout ?? "").split("\n"),
+        ...(withStatus
+            ? ((await exec(repo, "git", ["status", "--short", "--untracked-files=all"]))?.stdout ?? "").split("\n")
+            : []),
     ].filter((l) => l !== "");
     if (lines.length === 0) return;
     err("[INFO] コミット・push する内容:");
@@ -279,7 +281,8 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
         throw new CreateStop(1, `クローンが main ではありません（${head?.stdout.trim() || "不明"}）: ${s.REPO_DIR}`);
     await assertOnlyGeneratedChanges(ctx, s.REPO_DIR as string);
     // --only で Phase 8 だけを動かすときは、手で直した内容（コミット済みを含む）も入りうるので、確かめてから進む
-    if (!ctx.tierResume) await confirmPush(ctx, repo);
+    // 通しの実行・再開でも、送っていないコミットがあれば確認する（手で足したコミットを、黙って push しないように）
+    await confirmPush(ctx, repo, !ctx.tierResume);
     await must(repo, "git", ["add", "-A"], "git add に失敗しました。");
     if ((await exec(repo, "git", ["diff", "--cached", "--quiet"]))?.code === 0)
         err("[INFO] コミットする変更がありません。コミットをスキップします。");
@@ -477,6 +480,7 @@ const issueCert = (box: Toolbox, key: string, crt: string, repoName: string) =>
 /** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の sf-tools の Mac・Linux の不具合の直し） */
 export async function ensureCertSubject(box: Toolbox, dir: string, repoName: string): Promise<void> {
     const crt = `${dir}/server.crt`;
+    if (box.files.isLink?.(crt)) throw new CreateStop(1, `証明書がリンクです。実体のファイルにしてください: ${crt}`);
     if ((await certSubject(box, crt)) !== "empty") return;
     box.output.err(
         "[WARNING] 既存の証明書の発行先（subject）が空です。このままでは、Salesforce が「証明書ではありません」と拒否します。",

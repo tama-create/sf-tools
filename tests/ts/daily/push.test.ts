@@ -35,7 +35,7 @@ function world(s: S = {}, env: Record<string, string> = {}) {
             if (a.includes("diff --cached --quiet")) return result({ code: s.staged && added ? 1 : 0 });
             if (a.includes("@{u}") && a.startsWith("-C /repo rev-parse"))
                 return result({ code: s.noUpstream ? 128 : 0, stdout: "origin/feat\n" });
-            if (a.endsWith(" push") || a.includes(" push -u"))
+            if (c.args.includes("push"))
                 return result({ code: s.pushFail ? 1 : 0, stderr: s.pushFail ? "fatal: denied\n" : "" });
             if (a.includes("rev-list")) return result({ stdout: `${s.unpushed ?? "0"}\n` });
             return result();
@@ -195,4 +195,16 @@ test("入力のあいだにステージの内容が変わったら、コミッ�
     assert.equal(await runPush(["-m", "msg.txt"], t.box, t.deps), 1);
     assert.equal(gitCalls(t, "commit").length, 0);
     assert.match(t.err.join("\n"), /ステージの内容が変わりました/);
+});
+
+test("push の宛先はいつも明示する。上流が別のブランチなら、同じ名前のブランチへ送って上流を設定し直す", async () => {
+    const same = world({ unpushed: "1" });
+    assert.equal(await runPush([], same.box, same.deps), 0);
+    assert.deepEqual(gitCalls(same, "push")[0]?.args.slice(-3), ["push", "origin", "feat"]);
+    const other = world({ unpushed: "1" });
+    const run = other.box.run;
+    other.box.run = async (command, args, options) =>
+        args.includes("@{u}") ? result({ stdout: "origin/develop\n" }) : run(command, args, options);
+    assert.equal(await runPush([], other.box, other.deps), 0);
+    assert.deepEqual(gitCalls(other, "push")[0]?.args.slice(-4), ["push", "-u", "origin", "feat"]);
 });

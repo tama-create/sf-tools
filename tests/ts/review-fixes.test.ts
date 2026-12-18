@@ -8,10 +8,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { validateCommentBody } from "../../src/core/ci/ci-validate-steps.ts";
-import { capSummary, writeSummary } from "../../src/core/log/log-summarize.ts";
-import { phaseInitialCommit } from "../../src/core/project/create-connect.ts";
+import { claimCollector, releaseCollector } from "../../src/core/log/log-collector.ts";
+import { capSummary, parseSummaryArgs, writeSummary } from "../../src/core/log/log-summarize.ts";
+import { generateJwtCert, phaseInitialCommit } from "../../src/core/project/create-connect.ts";
 import { assertOnlyGeneratedChanges } from "../../src/core/project/create-setup.ts";
 import { linkedKeyPath } from "../../src/core/project/create-state.ts";
+import { type EcaDeps, registerJwtSecretEca } from "../../src/core/project/eca.ts";
+import { foreignHooksPath } from "../../src/core/project/hook-install.ts";
 import { VerifyGh } from "../../src/core/project/verify-gh.ts";
 import { createAsk, forgetSpentAnswers } from "../../src/core/shared/ai-answers.ts";
 import { releaseBranchName } from "../../src/core/shared/branches.ts";
@@ -100,6 +103,7 @@ test("metasync の計画: 取得結果が .gitkeep だけのフォルダは、�
         assert.match(await plan('{"status":0,"result":{}}'), /^H\t.*A\.cls\tS3/m);
         writeFileSync(join(base, "fetched", dir, "B.cls"), "b");
         assert.match(await plan('{"result":{}}'), /^H\t.*A\.cls/m);
+        assert.match(await plan('{"status":0,"result":{"success":false}}'), /^H\t.*A\.cls/m);
     } finally {
         rmSync(base, { recursive: true, force: true });
     }
@@ -175,4 +179,126 @@ test("ロック: 自分が取った内容でなければ、外さない", async 
     } finally {
         rmSync(base, { recursive: true, force: true });
     }
+});
+
+test("ログの要約の上限: 600 行でも 500 行以内・1 行 600 文字以内。--since の大きすぎる値は断る", () => {
+    const capped = capSummary(`${"x".repeat(1000)}\n${"y\n".repeat(600)}`);
+    const lines = capped.replace(/\n$/, "").split("\n");
+    assert.equal(lines.length, 500);
+    assert.ok(lines.every((l) => l.length <= 600));
+    assert.equal(typeof parseSummaryArgs(["--since", "9".repeat(20)]), "string");
+});
+
+test("ECA: 組織に同じアプリがなくても、反映の前に確認し、N なら deploy しない", async () => {
+    const t = fakeToolbox(
+        (c) => {
+            const a = c.args.join(" ");
+            if (a.startsWith("org display")) return result({ stdout: '{"result":{"username":"u@x"}}' });
+            if (a.includes("FROM Organization"))
+                return result({
+                    stdout: '{"result":{"records":[{"Id":"00D000000000001","Name":"A","IsSandbox":true}]}}',
+                });
+            if (a.includes("FROM User")) return result({ stdout: '{"result":{"records":[{"Profile":{"Name":"P"}}]}}' });
+            if (a.startsWith("org list metadata")) return result({ stdout: '{"result":[]}' });
+            return result();
+        },
+        [],
+        { SF_INIT_LOGIN_URL_PROD: "login" },
+    );
+    t.files.set("/k/server.crt", "-----BEGIN CERTIFICATE-----\nAAA\n-----END CERTIFICATE-----\n");
+    const deps = { makeTempDir: () => "W", removeDir: () => {}, prompts: {} } as unknown as EcaDeps;
+    let asked = 0;
+    await assert.rejects(
+        registerJwtSecretEca(
+            t.box,
+            deps,
+            async () => {
+                asked++;
+                return "no";
+            },
+            {
+                suffix: "PROD",
+                alias: "main",
+                tier: "main",
+                label: "本番",
+                repo: "acme/force-shop",
+                keyFile: "/k/server.key",
+                certFile: "/k/server.crt",
+            },
+        ),
+        /中断しました/,
+    );
+    assert.equal(asked, 1);
+    assert.equal(
+        t.calls.some((c) => c.args[1] === "deploy"),
+        false,
+    );
+});
+
+test("JWT の鍵の作り直し: openssl の前に、出力先を消す（リンクの先に書かないため）", async () => {
+    const t = fakeToolbox(() => result({ code: 1 }));
+    const done: string[] = [];
+    const remove = t.box.files.removeFile;
+    t.box.files.removeFile = (p) => {
+        done.push(`rm ${p}`);
+        remove(p);
+    };
+    const run = t.box.run;
+    t.box.run = async (command, args, options) => {
+        done.push(args[0] as string);
+        return run(command, args, options);
+    };
+    await assert.rejects(generateJwtCert(t.box, () => {}, "/d", "r"));
+    assert.deepEqual(done.slice(0, 4), ["rm /d/server.key.tmp", "rm /d/server.key", "rm /d/server.crt", "genrsa"]);
+});
+
+test("取得役: 合図の古い記録は引き継ぐ。止めの依頼で止まるときは stopped を書く。要らなくなったら取らない", async () => {
+    const t = fakeToolbox();
+    const now = Math.floor(t.box.clock.now().getTime() / 1000);
+    t.files.set("logs/apex/.state", "ORG=dev\nUSER_ID=005000000000001\n");
+    t.files.set("logs/apex/.collector", `PID=7\nSTARTED=${now - 9000}\nHEARTBEAT=${now - 9000}\nRUNTIME=node\n`);
+    const deps = {
+        lock: { take: async () => true, drop: () => {} },
+        pid: 8,
+        pidAlive: () => true,
+    } as unknown as Parameters<typeof claimCollector>[1];
+    assert.equal(typeof (await claimCollector(t.box, deps, () => false)), "string");
+    const c = await claimCollector(t.box, deps);
+    assert.ok(typeof c !== "string");
+    c.quit = "停止の依頼で止まります";
+    await releaseCollector(c);
+    assert.match(t.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+});
+
+test("core.hooksPath: git が .git/hooks を指すと解決するなら、問題にしない", async () => {
+    const box = (used: string) =>
+        fakeToolbox((c) => {
+            if (c.args[0] === "config") return result({ stdout: "x/hooks\n" });
+            if (c.args.includes("--git-path")) return result({ stdout: `${used}\n` });
+            return result({ stdout: "/r/.git\n" });
+        }).box;
+    assert.equal(await foreignHooksPath(box("/r/.git/hooks")), "");
+    assert.equal(await foreignHooksPath(box("/r/.husky")), "x/hooks");
+});
+
+test("書き込み: ~/.sf-jwt がリンクなら、その先に書かない", () => {
+    const base = mkdtempSync(join(tmpdir(), "sft-home-"));
+    const saved = [process.env.HOME, process.env.USERPROFILE];
+    try {
+        mkdirSync(join(base, "outside"));
+        mkdirSync(join(base, "home"));
+        symlinkSync(join(base, "outside"), join(base, "home", ".sf-jwt"), "junction");
+        process.env.HOME = process.env.USERPROFILE = join(base, "home");
+        assert.throws(() => realToolbox().files.makeDir(join(base, "home", ".sf-jwt", "r")), /リンク/);
+    } finally {
+        [process.env.HOME, process.env.USERPROFILE] = saved;
+        for (const k of ["HOME", "USERPROFILE"]) if (process.env[k] === "undefined") delete process.env[k];
+        rmSync(base, { recursive: true, force: true });
+    }
+});
+
+test("typecheck: --list と一緒でも、知らない種類・空の --only は失敗にする", async () => {
+    const script = fileURLToPath(new URL("../../lib/typecheck.js", import.meta.url));
+    for (const only of ["Nope", ","])
+        await assert.rejects(promisify(execFile)(process.execPath, [script, "--list", "--only", only]));
 });

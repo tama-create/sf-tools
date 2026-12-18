@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ProjectCreateDeps } from "../core/project/project-create.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
@@ -58,8 +58,10 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
             } catch {
                 return;
             }
-            if (readFileSync(moved, "utf8") !== expected && !existsSync(path)) renameSync(moved, path);
-            else rmSync(moved, { force: true });
+            const content = readFileSync(moved, "utf8");
+            rmSync(moved, { force: true });
+            // 別の実行が取り直したロックだった: 排他的に戻す（戻せなければ、例外で引き継ぎをやめる）
+            if (content !== expected) writeFileSync(path, content, { flag: "wx" });
         },
         interactive: process.stdin.isTTY === true,
         version: readVersion(),

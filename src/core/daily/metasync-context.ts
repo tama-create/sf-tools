@@ -90,6 +90,8 @@ export type Ctx = {
     pkgPath: string;
     /** 始めたときのブランチ（後始末で戻る） */
     originalBranch: string;
+    /** 作業フォルダに、確かめてほしい変更を残して止まる（元のブランチへ戻らず、退避も戻さない） */
+    leaveTree: boolean;
     /** 手元の origin の owner/repo（Actions では GITHUB_REPOSITORY） */
     repoFull: string;
     /** main の組織（sf のエイリアスかユーザー名） */
@@ -234,6 +236,7 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
         workDir: "",
         pkgPath: "",
         originalBranch: "",
+        leaveTree: false,
         repoFull: "",
         targetOrg: "",
         log,
@@ -263,6 +266,14 @@ export async function cleanup(c: Ctx): Promise<void> {
         await git("reset", "-q", "HEAD", "--", file).catch(() => null);
         const back = await git("checkout", "HEAD", "--", file).catch(() => null);
         if (back === null || back.code !== 0) box.files.removeFile(file);
+    }
+    if (c.leaveTree) {
+        log(
+            "WARNING",
+            `作業フォルダは main のまま残しています。git status で確かめてから、元のブランチ（${c.originalBranch || "main"}）へ戻ってください${c.stashUsed ? "。退避した変更は git stash list に残っています" : ""}。`,
+        );
+        if (c.workDir !== "") c.deps.removeDir(c.workDir);
+        return;
     }
     let backOnOriginal = true;
     if (c.originalBranch !== "") {

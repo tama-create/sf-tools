@@ -183,3 +183,18 @@ test("stop: 取得役に停止を頼み、止まってから TraceFlag を消す
     assert.deepEqual([ng.code, ng.deleted], [1, false]);
     assert.match(ng.err, /TraceFlag は残しました/);
 });
+
+test("ほかの後始末が実行中なら、stop も手動の start も何もしない", async () => {
+    const t = setup({ debugLevels: 0, flags: [] });
+    const other = `CLOSING=999:${Math.floor(NOW / 1000)}:node\n`;
+    t.files.set("logs/apex/.owners", other);
+    t.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+    const busy = { ...deps, pidAlive: () => true, pid: 1 };
+    assert.equal(await runLogStop([], t.box, busy), 1);
+    assert.equal(await runLogStart(["-o", "dev", "-y"], t.box, busy, answers()), 1);
+    assert.equal(t.files.get("logs/apex/.owners"), other);
+    assert.equal(
+        t.calls.some((c) => c.args[1] === "delete" || (c.args[1] === "create" && c.args.includes("TraceFlag"))),
+        false,
+    );
+});

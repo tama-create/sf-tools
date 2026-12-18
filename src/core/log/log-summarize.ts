@@ -25,8 +25,12 @@ const MAX_LINES = 500;
 /** 要約を上限に収める（先頭に重いものが並ぶので、後ろから省く） */
 export function capSummary(text: string): string {
     const cut = "…（長いので省略）";
-    const lines = text.split("\n").map((l) => (l.length > MAX_LINE ? `${l.slice(0, MAX_LINE - cut.length)}${cut}` : l));
-    if (lines.length <= MAX_LINES) return lines.join("\n");
+    const end = text.endsWith("\n") ? "\n" : "";
+    const lines = text
+        .slice(0, text.length - end.length)
+        .split("\n")
+        .map((l) => (l.length > MAX_LINE ? `${l.slice(0, MAX_LINE - cut.length)}${cut}` : l));
+    if (lines.length <= MAX_LINES) return `${lines.join("\n")}${end}`;
     const keep = MAX_LINES - 1; // 省いたことを書く 1 行を含めて、上限に収める
     const rest = lines.length - keep;
     return `${lines.slice(0, keep).join("\n")}\n（ほか ${rest} 行は省略しました。本文は ${APEX_DIR}/ の各ログを見てください）\n`;

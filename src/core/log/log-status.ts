@@ -123,6 +123,17 @@ export function otherRuntime(
     return { rt, src: "collector" };
 }
 
+/**
+ * 同じ環境（node）の取得役が生きているか: PID が生きていて、合図（HEARTBEAT）が 30 分以内・起動（STARTED）から 12 時間以内。
+ * 合図が長く途絶えた記録は、PID を別のプロセスが使っているとみなす（読めない時刻は、生きている側に倒す）
+ */
+export function nodeCollectorAlive(collector: string, nowSec: number, pidAlive: (pid: number) => boolean): boolean {
+    const pid = kvGet(collector, "PID");
+    if (kvGet(collector, "RUNTIME") !== RUNTIME_SELF || !/^[0-9]+$/.test(pid) || !pidAlive(Number(pid))) return false;
+    const within = (at: string, sec: number) => !/^[0-9]+$/.test(at) || nowSec - Number(at) <= sec;
+    return within(kvGet(collector, "HEARTBEAT"), MIX_STALE) && within(kvGet(collector, "STARTED"), MAX_RUN);
+}
+
 /** 表示用の環境の名前 */
 export const runtimeLabel = (rt: string) => (rt === "" ? "不明（古い形の記録）" : rt);
 

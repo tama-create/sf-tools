@@ -28,7 +28,7 @@ import { orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { CONSENT_VERSION } from "./log-auto.ts";
 import { type CollectorDeps, claimCollector, runCollector, TICK_MS } from "./log-collector.ts";
-import { fmtZ, note, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
+import { fmtZ, note, RUNTIME_SELF, read, stateSet, stateSetIf } from "./log-pull.ts";
 import { ID_RE, kvGet, kvSet } from "./log-select.ts";
 import { ensureDebugLevel, ensureTraceFlag, errName, isGone, NOTICE_TEXT, recordStart, Stop, sf } from "./log-start.ts";
 import { otherRuntime, parseTraceFlags, readOrgUser } from "./log-status.ts";
@@ -226,6 +226,7 @@ async function autoStart(
 
 /** 取り始めたあとで、止められていたと分かったとき: いま作った TraceFlag を消して、止まった状態にする */
 async function undoStart(box: Toolbox, deps: SessionDeps, org: string, tf: string): Promise<void> {
+    if (readOwners(box).marks.length > 0) return; // あとから始まった sft が、同じ TraceFlag を使う
     const d = await sf(box, [
         "data",
         "delete",
@@ -243,7 +244,8 @@ async function undoStart(box: Toolbox, deps: SessionDeps, org: string, tf: strin
         note(box, "WARNING", `TraceFlag（${tf}）を消せませんでした（${errName(d.json)}）。最大 2 時間で切れます`);
         return;
     }
-    await stateSet({ box, deps }, STATE_F, { TRACE_FLAG_ID: "" });
+    const mine = () => kvGet(read(box, STATE_F), "TRACE_FLAG_ID") === tf;
+    if (!(await stateSetIf({ box, deps }, STATE_F, mine, { TRACE_FLAG_ID: "" }))) return;
     await stateSet({ box, deps }, STATUS_F, {
         STATE: "stopped",
         EXPIRES: "",
@@ -255,11 +257,17 @@ async function undoStart(box: Toolbox, deps: SessionDeps, org: string, tf: strin
 const UPGRADE_WAIT_MS = 600_000;
 
 /** sf の更新が終わるのを待つ（最大 10 分）。中断されたら false */
-async function waitSfUpgrade(box: Toolbox, deps: SessionDeps, org: string, signal: AbortSignal): Promise<boolean> {
+async function waitSfUpgrade(
+    box: Toolbox,
+    deps: SessionDeps,
+    org: string,
+    signal: AbortSignal,
+    present: () => boolean,
+): Promise<boolean> {
     const running = () => deps.upgradeRunning?.() ?? false;
     if (!running()) return true;
     note(box, "INFO", `sf の更新が終わるのを待ちます（最大 ${UPGRADE_WAIT_MS / 1000} 秒）...`);
-    await stateSet({ box, deps }, STATUS_F, {
+    await stateSetIf({ box, deps }, STATUS_F, present, {
         STATE: "starting",
         ORG: org,
         WARNING: "sf の更新が終わるのを待っています",
@@ -276,7 +284,7 @@ async function waitSfUpgrade(box: Toolbox, deps: SessionDeps, org: string, signa
     }
     if (signal.aborted) return false;
     note(box, "INFO", `sf の更新が終わりました（${waited / 1000} 秒待ちました）。`);
-    await stateSet({ box, deps }, STATUS_F, { WARNING: "" });
+    await stateSetIf({ box, deps }, STATUS_F, present, { WARNING: "" });
     return true;
 }
 
@@ -292,7 +300,7 @@ async function background(
     const present = () => !signal.aborted && readOwners(box).marks.includes(mark);
     // 持ち主の一覧から消えた = sft log stop（sft の終了は、裏が終わるのを待ってから一覧を直す）
     const stopped = () => !readOwners(box).marks.includes(mark);
-    if (!(await waitSfUpgrade(box, deps, org, signal))) return;
+    if (!(await waitSfUpgrade(box, deps, org, signal, present))) return;
     for (let attempt = 0; ; attempt++) {
         if (!present()) return;
         try {
@@ -305,7 +313,7 @@ async function background(
                 return;
             }
             if (e.code === 10 || attempt >= 1 || !present()) return;
-            await stateSet({ box, deps }, STATUS_F, {
+            await stateSetIf({ box, deps }, STATUS_F, present, {
                 STATE: "starting",
                 ORG: org,
                 REASON: "",
@@ -442,8 +450,13 @@ async function leave(box: Toolbox, deps: SessionDeps, mark: string): Promise<voi
         return;
     }
     const ok = await cleanup(box, deps);
-    box.files.removeFile(OWNERS_F);
-    if (ok && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
+    // 一覧と名乗りは、自分の後始末の印のままのときだけ消す（あとから始まった後始末・持ち主のものを消さない）
+    const locked = await deps.lock.take(LOCK_DIR, 50);
+    if (readOwners(box).closing === mark) {
+        box.files.removeFile(OWNERS_F);
+        if (ok && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
+    }
+    if (locked) deps.lock.drop(LOCK_DIR);
     if (ok) err("[INFO] デバッグログの取得を止めました（組織のログの設定を消しました。手元のログは残します）。");
     else err("[WARNING] デバッグログの後始末が、最後まで終わりませんでした（sf-tools/logs/sf-log.log を参照）。");
 }
@@ -457,6 +470,11 @@ export async function beginLog(box: Toolbox, deps: SessionDeps, org: string): Pr
     if (box.env("GITHUB_ACTIONS") === "true") return null;
     if (isReservedOrgAlias(org)) {
         err(`[INFO] デバッグログは取りません（${org} は共有環境（予約名）のため）。`);
+        return null;
+    }
+    const elsewhere = otherRuntime(read(box, COLLECTOR_F), read(box, CLAIM_F), nowSec(box));
+    if (elsewhere !== null) {
+        err(`[INFO] 別の環境（${elsewhere.rt || "不明"}）で、デバッグログを取っています。この環境では取りません。`);
         return null;
     }
     if (!(await consentLocal(box, deps, org))) {

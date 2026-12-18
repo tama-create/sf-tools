@@ -27,7 +27,7 @@ import { getTargetOrg, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { fmtZ, type LogPullDeps, note, otherHandler, parseTime, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
 import { ID_RE, indexMark, kvGet, parseIndex } from "./log-select.ts";
-import { parseTraceFlags, readOrgUser } from "./log-status.ts";
+import { nodeCollectorAlive, parseTraceFlags, readOrgUser } from "./log-status.ts";
 
 /** start・stop が使う部品（取得のロックと、取得役の生死の確認。pidAlive を省くと、取得役はいないとみなす） */
 export type LogStartDeps = Pick<LogPullDeps, "lock" | "pidAlive"> & { pid?: number };
@@ -45,7 +45,6 @@ const STOP_REQ_F = `${APEX}/requests/stop`;
 const STOP_WAIT_MS = 90_000;
 const STOP_POLL_MS = 500;
 /** この秒数、生きている合図がない取得役は、止まったものとみなす（PID の再利用で、待ち続けないため） */
-const HB_STALE = 1800;
 const ORG_LOG_WARN_BYTES = 700 * 1024 * 1024;
 
 /** AI へのログの送信についての注意（start の最初に表示して確認を取る） */
@@ -433,6 +432,7 @@ async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, 
     const { org, userId } = await prepareOrg(box, orgArg);
     box.output.err(`[WARNING] ${NOTICE_TEXT}`);
     if (!yes) await confirm(ask, "log.start", `${org} のデバッグログを取り始めますか？`);
+    if (closingElsewhere(box, deps)) throw new Stop(1, CLOSING_BUSY); // 後始末が消す TraceFlag を、作らない
     const state = read(box, STATE_F);
     const dlId = await ensureDebugLevel(box, org, level);
     const tf = await ensureTraceFlag(box, ask, { org, userId, dlId, hours, yes });
@@ -442,12 +442,20 @@ async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, 
 
 /** 同じ環境の取得役が、生きているか */
 function collectorAlive(box: Toolbox, deps: LogStartDeps): boolean {
-    const col = read(box, COLLECTOR_F);
-    const pid = kvGet(col, "PID");
-    if (kvGet(col, "RUNTIME") !== RUNTIME_SELF || !/^[0-9]+$/.test(pid) || !deps.pidAlive?.(Number(pid))) return false;
-    const hb = kvGet(col, "HEARTBEAT");
-    return !(/^[0-9]+$/.test(hb) && Math.floor(box.clock.now().getTime() / 1000) - Number(hb) > HB_STALE);
+    const now = Math.floor(box.clock.now().getTime() / 1000);
+    return nodeCollectorAlive(read(box, COLLECTOR_F), now, (pid) => deps.pidAlive?.(pid) ?? false);
 }
+
+/** ほかの sft の後始末（sft log stop・sft の終了）が実行中か（一覧の CLOSING の PID が生きていて、10 分以内） */
+function closingElsewhere(box: Toolbox, deps: LogStartDeps): boolean {
+    const m = /^CLOSING=([0-9]+):([0-9]+):/m.exec(read(box, OWNERS_F));
+    if (m === null || Number(m[1]) === deps.pid) return false;
+    const recent = Math.floor(box.clock.now().getTime() / 1000) - Number(m[2]) <= 600;
+    return recent && (deps.pidAlive?.(Number(m[1])) ?? false);
+}
+
+const CLOSING_BUSY =
+    "ほかの sft log stop（または sft の終了の後始末）が実行中です。終わってから、もう一度実行してください。";
 
 /** 取得役が生きていれば、停止の依頼を書いて、止まる（印が消える）のを待つ。止まらなければ false（依頼は残す） */
 async function stopCollector(box: Toolbox, deps: LogStartDeps): Promise<boolean> {
@@ -476,17 +484,21 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
     // 新しく起動する sft は、後始末が終わるまで登録を待つ
     if (!(await deps.lock.take(LOCK_DIR, 50)))
         throw new Stop(1, `手元の状態のロックを取れませんでした（${LOCK_DIR}）。もう一度実行してください。`);
+    const closing = `CLOSING=${deps.pid ?? 0}:${Math.floor(box.clock.now().getTime() / 1000)}:${RUNTIME_SELF}\n`;
     try {
+        if (closingElsewhere(box, deps)) throw new Stop(1, CLOSING_BUSY);
         box.files.makeDir(APEX);
-        const now = Math.floor(box.clock.now().getTime() / 1000);
-        box.files.writeText(OWNERS_F, `CLOSING=${deps.pid ?? 0}:${now}:${RUNTIME_SELF}\n`);
+        box.files.writeText(OWNERS_F, closing);
     } finally {
         deps.lock.drop(LOCK_DIR);
     }
     try {
         return await finishStop(orgArg, box, deps);
     } finally {
-        box.files.removeFile(OWNERS_F);
+        // 自分の印のときだけ消す（ほかの後始末や、新しい持ち主の行を消さない）
+        const locked = await deps.lock.take(LOCK_DIR, 50);
+        if (read(box, OWNERS_F) === closing) box.files.removeFile(OWNERS_F);
+        if (locked) deps.lock.drop(LOCK_DIR);
     }
 }
 

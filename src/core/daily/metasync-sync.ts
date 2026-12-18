@@ -26,6 +26,9 @@ async function changedPaths(c: Ctx): Promise<string[]> {
  * あれば、何も消さずに止める（反映した変更は、残る。確かめて戻すのは、人が行う）
  */
 async function refuseUnplanned(c: Ctx, plan: PlanResult): Promise<void> {
+    // 確かめ終わるまで、後始末に何も戻させない（ここで失敗しても、計画にないファイルを消さない）
+    c.applied = false;
+    c.leaveTree = true;
     const planned = new Set(
         c.box.files
             .readText(plan.planFile)
@@ -35,9 +38,12 @@ async function refuseUnplanned(c: Ctx, plan: PlanResult): Promise<void> {
             .map((cols) => cols[1]),
     );
     const others = (await changedPaths(c)).filter((p) => !planned.has(p));
-    if (others.length === 0) return;
+    if (others.length === 0) {
+        c.applied = true;
+        c.leaveTree = false;
+        return;
+    }
     for (const p of others) c.box.output.err(`  ${p}`);
-    c.applied = false; // 後始末で消さない
     throw new Stop(
         EXIT.failure,
         `同期の計画にない変更が、${c.pkgPath} にあります。コミットせずに止めます（反映した変更は残っています。git status で確かめてください）。`,

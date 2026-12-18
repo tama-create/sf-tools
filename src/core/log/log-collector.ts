@@ -32,7 +32,7 @@ import {
 } from "./log-pull.ts";
 import { ID_RE, ISO_RE, kvGet, kvSet } from "./log-select.ts";
 import { countToday } from "./log-start.ts";
-import { parseTraceFlags } from "./log-status.ts";
+import { nodeCollectorAlive, parseTraceFlags } from "./log-status.ts";
 
 /** 取得役が使う部品（pull の部品に、プロセスの ID と生死の確認・sf の更新中かの確認を足したもの） */
 export type CollectorDeps = LogPullDeps & {
@@ -110,7 +110,7 @@ export async function claimCollector(
             const pid = kvGet(col, "PID");
             const hb = kvGet(col, "HEARTBEAT");
             if (rt === RUNTIME_SELF) {
-                if (/^[0-9]+$/.test(pid) && Number(pid) !== deps.pid && deps.pidAlive(Number(pid)))
+                if (Number(pid) !== deps.pid && nodeCollectorAlive(col, started, deps.pidAlive))
                     return `取得役が、すでに動いています（PID ${pid}・組織 ${kvGet(col, "ORG")}）`;
             } else if (!/^[0-9]+$/.test(hb) || started - Number(hb) <= MIX_STALE) {
                 return `取得役（${rt || "別の環境"}）が動いています`;

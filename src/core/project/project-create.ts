@@ -390,12 +390,6 @@ async function completed(ctx: CreateCtx): Promise<Completed | null> {
     return { repo: `${ctx.owner}/${repoName}`, dir, at: "" };
 }
 
-/** 環境変数を足した道具の箱（動作の確認に SF_VERIFY_CONFIRMED=1 を渡す） */
-const withEnv = (box: Toolbox, extra: Record<string, string>): Toolbox => ({
-    ...box,
-    env: (n) => extra[n] ?? box.env(n),
-});
-
 /** 最初のメタデータの同期（wf-metasync を起動して待ち、クローンに pull）。成功 = true */
 async function initialMetadataSync(box: Toolbox, repo: string, dir: string): Promise<boolean> {
     const err = (l: string) => box.output.err(l);
@@ -738,11 +732,9 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
             err("  Enter を押すと、確認します。あとで確認する場合は、s を入力してください。");
         }
         if (run) {
-            const repoBox = withEnv(scopeBox(admin, dir || "."), { SF_VERIFY_CONFIRMED: "1" });
-            verify =
-                (await runProjectVerify([], repoBox, { folderName: `force-${ctx.project}` }, ctx.ask)) === 0
-                    ? "done"
-                    : "failed";
+            const repoBox = scopeBox(admin, dir || ".");
+            const folder = { folderName: `force-${ctx.project}`, confirmed: true };
+            verify = (await runProjectVerify([], repoBox, folder, ctx.ask)) === 0 ? "done" : "failed";
         } else verify = "skipped";
     }
     // d. admin ブランチ（動作の確認のあと）

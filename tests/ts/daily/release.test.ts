@@ -127,7 +127,7 @@ test("保護: GITHUB_ACTIONS=true だけでは外れない。本物の Actions �
     assert.deepEqual(r.prompts, []);
 });
 
-test("リリース -r: 確認が出る。N・q・入力なしは中断・Y で実行（--dry-run なし）・SF_DEPLOY_CONFIRMED=1 で省略", async () => {
+test("リリース -r: 確認が出る。N・q・入力なしは中断・Y で実行（--dry-run なし）・呼び出し元が確認済みなら省略（環境変数では省けない）", async () => {
     for (const key of ["n", "q"]) {
         const r = await go({ files: TARGETS, keys: [key] }, ["-r", "-n"]);
         assert.equal(r.code, 1, key);
@@ -138,9 +138,12 @@ test("リリース -r: 確認が出る。N・q・入力なしは中断・Y で�
     assert.equal(yes.code, 0);
     assert.equal(yes.prompts.length, 1);
     assert.doesNotMatch(yes.deploy ?? "", /--dry-run/);
-    const confirmed = await go({ files: TARGETS, env: { SF_DEPLOY_CONFIRMED: "1" } }, ["-r", "-n"]);
-    assert.equal(confirmed.code, 0);
-    assert.deepEqual(confirmed.prompts, []);
+    const x = setup({ files: TARGETS });
+    assert.equal(await runRelease(["-r", "-n"], x.box, x.deps, true), 0);
+    assert.deepEqual(x.prompts, []);
+    const env = await go({ files: TARGETS, env: { SF_TOOLS_AI: "1", SF_DEPLOY_CONFIRMED: "1" } }, ["-r", "-n"]);
+    assert.equal(env.code, 20);
+    assert.equal(env.deploy, null);
 });
 
 test("リリース -r: AI 操作では、聞かずに 20（確認待ち）で止まる", async () => {

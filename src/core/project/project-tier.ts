@@ -110,6 +110,8 @@ async function ownerCheck(c: Ctx): Promise<void> {
 
 async function clean(box: Toolbox): Promise<void> {
     const r = await run(box, "git", ["status", "--porcelain"]);
+    if (!r.ok)
+        throw new Stop(1, "git status に失敗しました。未コミットの変更がないことを確かめられないため、中止します。");
     if (r.out.trim() !== "")
         throw new Stop(1, "未コミットの変更があります。コミットまたは退避してから、実行してください。");
 }

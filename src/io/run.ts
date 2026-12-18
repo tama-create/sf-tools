@@ -1,6 +1,7 @@
 /**
  * 外のコマンドを動かす、ただ 1 つの場所（doc/design/architecture.md 7.1）。
  * 非同期だけを使う（ほかのコマンドの実行中も、デバッグログの取得の繰り返しが動くように: 6.3）。シェルは通さない
+ *   - 環境変数 SF_TOOLS_ANSWERS（AI 操作の確認の答え）は、子に渡さない（指定して渡すときを除く）
  *   - 時間切れは終了コード 124、中断は 130
  *   - 止めるときは、子の子も止める（Windows は taskkill で木ごと。ほかは ps で子孫を調べて、TERM のあと KILL）。
  *     プロセスのグループは分けない（端末の Ctrl+C が、子にもそのまま届くように）
@@ -124,7 +125,8 @@ function stopTree(child: ChildProcess, env: NodeJS.ProcessEnv): void {
 /** 外のコマンドを動かす本物（Runner）。非同期だけで、シェルは通さない。時間切れは 124・中断は 130 */
 export const run: Runner = async (command, args, options = {}): Promise<RunResult> => {
     const platform = process.platform;
-    const env = mergeEnv(process.env, options.env, platform);
+    // AI 操作の答え（SF_TOOLS_ANSWERS）は、この実行だけのもの。子のプロセスには渡さない
+    const env = mergeEnv(process.env, { SF_TOOLS_ANSWERS: undefined, ...options.env }, platform);
     const cwd = options.cwd ?? process.cwd();
     const resolved = await resolveCommand(command, {
         platform,

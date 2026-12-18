@@ -14,6 +14,9 @@ import type { Toolbox } from "../shared/toolbox.ts";
 import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
 
+/** 名前から、秘密の値を持つと分かるファイル（コミットしない） */
+const SECRET_FILE = /(^|\/)(\.env(\.(?!example|sample)[^/]*)?|[^/]*\.(pem|key|p12|pfx|jks)|id_(rsa|ed25519))$/i;
+
 /** sft push が使う部品（一時フォルダ・可否の表・push のあとの PR の案内） */
 export type PushDeps = {
     /** 一時フォルダを作って、その場所を返す（コミットメッセージの入力ファイル用） */
@@ -127,6 +130,19 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     log("HEADER", "カレント配下のコミット・プッシュを開始します (sft push)");
     log("INFO", `対象: ${branch}`);
 
+    // git commit は、ステージ済みのものをすべて含める。対象のフォルダの外のステージは、始める前に止める
+    if (pathspec !== ".") {
+        const staged = await gitIn(root, "diff", "--cached", "--name-only", "-z");
+        if (staged.code !== 0) return die("ステージの状態を確かめられません（git diff --cached）。");
+        const outside = staged.stdout.split("\0").filter((f) => f !== "" && !f.startsWith(`${pathspec}/`));
+        if (outside.length > 0) {
+            for (const f of outside) log("ERROR", `  ${f}`);
+            return die(
+                "今のフォルダの外に、ステージ済みの変更があります。まとめてコミットされるため、中止します（git restore --staged で外すか、リポジトリのルートで実行してください）。",
+            );
+        }
+    }
+
     if (branch !== "main") {
         log("INFO", "origin/main を取り込みます。");
         if ((await gitIn(root, "fetch", "origin", "main")).code !== 0) return die("git fetch に失敗しました。");
@@ -160,6 +176,23 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         // 変更がなくても、次の段階への PR が要ることがある（develop にマージしたあと、staging へ出すときなど）。出し先と PR の有無は、sft pr が確かめる
         await offerPr();
         return EXIT.ok;
+    }
+
+    const listed = await gitIn(root, "diff", "--cached", "--name-status", "--no-renames", "-z");
+    if (listed.code !== 0) return die("ステージの状態を確かめられません（git diff --cached）。");
+    const fields = listed.stdout.split("\0").filter((f) => f !== "");
+    log("INFO", "コミットするファイル:");
+    const secrets: string[] = [];
+    for (let i = 0; i + 1 < fields.length; i += 2) {
+        const [state, file] = [fields[i] as string, fields[i + 1] as string];
+        box.output.err(`  ${state}\t${file}`);
+        if (state !== "D" && SECRET_FILE.test(file)) secrets.push(file);
+    }
+    if (secrets.length > 0) {
+        for (const f of secrets) log("ERROR", `  ${f}`);
+        return die(
+            "秘密の値を持つファイルに見えるものが、含まれています。中止します（git restore --staged で外し、.gitignore に足してください）。",
+        );
     }
 
     log("INFO", "ターゲットファイルを検証します（sft check）。");

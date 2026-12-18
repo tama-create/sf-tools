@@ -18,7 +18,7 @@
 
 import { requiredStatusCheckNames } from "../shared/branches.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { BRANCHES_REL, nonMainBranches, repoBox } from "./create-setup.ts";
+import { assertOnlyGeneratedChanges, BRANCHES_REL, nonMainBranches, repoBox } from "./create-setup.ts";
 import {
     appendState,
     type CreateCtx,
@@ -257,6 +257,10 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     const err = (l: string) => repo.output.err(l);
     err("[HEADER] 初回コミット＆プッシュ");
     err("[INFO] 初回コミット＆プッシュを実行中...");
+    const head = await exec(repo, "git", ["symbolic-ref", "--short", "HEAD"]);
+    if (head?.stdout.trim() !== "main")
+        throw new CreateStop(1, `クローンが main ではありません（${head?.stdout.trim() || "不明"}）: ${s.REPO_DIR}`);
+    await assertOnlyGeneratedChanges(ctx, s.REPO_DIR as string);
     await must(repo, "git", ["add", "-A"], "git add に失敗しました。");
     if ((await exec(repo, "git", ["diff", "--cached", "--quiet"]))?.code === 0)
         err("[INFO] コミットする変更がありません。コミットをスキップします。");
@@ -283,6 +287,15 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
             err(`[INFO] ${b} — スキップ（既に存在）`);
             continue;
         }
+        // 手元に同じ名前のブランチがあり、main にないコミットがあれば、止める（checkout -B で失わないように）
+        if (
+            (await exec(repo, "git", ["rev-parse", "--verify", "--quiet", `refs/heads/${b}`]))?.code === 0 &&
+            (await exec(repo, "git", ["merge-base", "--is-ancestor", b, "main"]))?.code !== 0
+        )
+            throw new CreateStop(
+                1,
+                `手元の ${b} ブランチに、main にないコミットがあります。確かめて、push するか消してから、実行してください。`,
+            );
         await must(repo, "git", ["checkout", "-B", b], `${b} ブランチの作成に失敗しました。`);
         await must(
             repo,

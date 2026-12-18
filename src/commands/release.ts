@@ -22,7 +22,7 @@ export const releaseCommand: Command = {
         { flag: "-t, --target ALIAS", summary: "接続先組織のエイリアス" },
         { flag: "-j, --json", summary: "sf のコマンドに --json を付ける" },
     ],
-    users: ["actions", "human", "ai"],
+    users: ["actions", "human"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、リリースの確認が要る）" }],
     questions: [], // 確認に名前はない（最後の守りなので、AI 操作では答えを受け付けず、20 で止まる）
     run: (args, box) =>

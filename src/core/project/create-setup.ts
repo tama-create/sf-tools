@@ -134,6 +134,61 @@ export async function phaseProjectInfo(ctx: CreateCtx): Promise<void> {
     err("[SUCCESS] 完了: プロジェクト情報の確認 OK。");
 }
 
+/** 雛形の相対パス → 置き先の相対パス（gitignore.template → .gitignore。npm は .gitignore という名前を公開物に入れないため） */
+const placedAs = (rel: string): string => (rel === "gitignore.template" ? ".gitignore" : rel);
+
+/**
+ * クローンの未コミットの変更が、sft project create が作るファイル（雛形の置き先・sf-tools/・sfdx-project.json）だけかを確かめる。
+ * ほかの変更があれば止める（初回のコミットに巻き込まない）。状態を読めないときも止める
+ */
+export async function assertOnlyGeneratedChanges(ctx: CreateCtx, dir: string): Promise<void> {
+    const box = ctx.admin;
+    const r = await exec(box, "git", [
+        "-C",
+        dir,
+        "status",
+        "--porcelain",
+        "-z",
+        "--untracked-files=all",
+        "--no-renames",
+    ]);
+    if (r === null || r.code !== 0) throw new CreateStop(1, `クローンの状態を確かめられません（git status）: ${dir}`);
+    const generated = new Set(box.files.walkFiles(ctx.deps.templatesDir).map(placedAs));
+    generated.add("sfdx-project.json");
+    const others = r.stdout
+        .split("\0")
+        .filter((l) => l !== "")
+        .map((l) => l.slice(3))
+        .filter((path) => !generated.has(path) && !path.startsWith("sf-tools/"));
+    if (others.length > 0)
+        throw new CreateStop(
+            1,
+            `クローンに、sft project create が作るものではない、未コミットの変更があります: ${dir}\n${others
+                .slice(0, 20)
+                .map((path) => `  ${path}`)
+                .join("\n")}\nコミットするか退避してから、もう一度実行してください。`,
+        );
+}
+
+/** すでにあって、雛形と内容が違うファイルは、一覧を示して確認してから上書きする */
+async function confirmOverwrite(ctx: CreateCtx, dir: string, repoName: string): Promise<void> {
+    const box = ctx.admin;
+    const tmpl = ctx.deps.templatesDir;
+    const same = (a: string, b: string) => a.replace(/\r\n/g, "\n") === b.replace(/\r\n/g, "\n");
+    const differs = box.files.walkFiles(tmpl).filter((rel) => {
+        const to = `${dir}/${placedAs(rel)}`;
+        if (!box.files.exists(to)) return false;
+        let text = box.files.readText(`${tmpl}/${rel}`);
+        if (rel === "sfdx-project.json") text = text.split("__REPO_NAME__").join(repoName);
+        return !same(box.files.readText(to), text);
+    });
+    if (differs.length === 0) return;
+    box.output.err("[WARNING] 次のファイルは、すでにあり、雛形と内容が違います。続けると、雛形で上書きします:");
+    for (const rel of differs) box.output.err(`[WARNING]   ${placedAs(rel)}`);
+    if (!(await confirmYes(ctx.ask, "▶ 上書きしてよろしいですか？", "セットアップを中断しました。")))
+        throw new CreateStop(1, "セットアップを中断しました。");
+}
+
 /** Phase 3: リポジトリの作成とクローン、雛形のコピー */
 export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
@@ -199,6 +254,10 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
         err(`[SUCCESS] リポジトリをクローンしました: ${dir}`);
     }
 
+    // 再実行で、人の変更を上書き・巻き込まない
+    await assertOnlyGeneratedChanges(ctx, dir);
+    await confirmOverwrite(ctx, dir, s.REPO_NAME as string);
+
     // 雛形のコピー（templates/ には、force-* にそのまま置くものだけを入れる決まり。除外はしない。同名は上書き）
     const tmpl = ctx.deps.templatesDir;
     err(`[INFO] テンプレートファイルをコピー中: ${tmpl} → ${dir}`);
@@ -207,8 +266,7 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
         const files = box.files.walkFiles(tmpl);
         if (files.length === 0) throw new Error("empty"); // 雛形がない（配置の誤り・公開物に入っていない）まま、成功にしない
         for (const rel of files) {
-            // gitignore.template → .gitignore（npm は .gitignore という名前を公開物に入れないため、雛形は別の名前で持つ）
-            const to = rel === "gitignore.template" ? ".gitignore" : rel;
+            const to = placedAs(rel);
             const slash = to.lastIndexOf("/");
             if (slash > 0) repo.files.makeDir(to.slice(0, slash));
             repo.files.writeText(to, box.files.readText(`${tmpl}/${rel}`));

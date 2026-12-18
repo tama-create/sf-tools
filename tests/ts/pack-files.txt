@@ -96,6 +96,7 @@ dist/core/project/update-workflows.js
 dist/core/project/verify-gh.js
 dist/core/project/verify-samples.js
 dist/core/shared/ai-answers.js
+dist/core/shared/ai-guard.js
 dist/core/shared/ai-guide.js
 dist/core/shared/branches.js
 dist/core/shared/cli-update-notice.js

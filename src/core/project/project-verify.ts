@@ -12,7 +12,7 @@
  *      段階はリモートのブランチから（main は必須。staging があれば staging、develop と staging の両方があれば develop も。develop → staging → main）
  *   1. 診断（diag.ts の runDiag。不足があれば止める）。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める
  *   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
- *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。SF_VERIFY_CONFIRMED=1 なら省く（sft project create から呼ばれたとき）
+ *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。呼び出し元が確認済み（deps.confirmed）なら省く（sft project create から呼ばれたとき）
  *   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
  *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sf-tools の取得のステップも。--no-metasync で省く）。NG があれば止める
  *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
@@ -45,6 +45,8 @@ export type ProjectVerifyDeps = {
     folderName: string;
     /** セットアップの診断（✗ の数）。省くと diag.ts の runDiag */
     diag?: (box: Toolbox, repo: string, tiers: readonly string[]) => Promise<number>;
+    /** 呼び出し元（sft project create）で実行の確認が済んでいる。環境変数では渡せない */
+    confirmed?: boolean;
 };
 
 class Stop extends Error {
@@ -540,9 +542,8 @@ async function showPlan(r: Run, f: Flags, t: Target): Promise<boolean> {
     return needProd;
 }
 
-/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sft project create から呼ばれたとき（SF_VERIFY_CONFIRMED=1）は、二重に聞かない） */
+/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sft project create から呼ばれたとき（deps.confirmed）は、二重に聞かない） */
 async function confirmStart(r: Run, f: Flags, repo: string, needProd: boolean, ask: Ask): Promise<void> {
-    if (r.box.env("SF_VERIFY_CONFIRMED") === "1") return;
     const out = (l: string) => err(r, l);
     const doing = f.validateOnly
         ? "サンプルを、検証します（反映はしません）"
@@ -735,7 +736,7 @@ async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerify
         err(r, "[INFO] --plan のため、ここで終了します（何も変更していません）。");
         return 0;
     }
-    await confirmStart(r, f, t.repo, needProd, ask);
+    if (deps.confirmed !== true) await confirmStart(r, f, t.repo, needProd, ask);
 
     const st = stamp(box);
     const kindName = f.components ? "comp" : "hello";

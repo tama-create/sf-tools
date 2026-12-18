@@ -20,7 +20,7 @@
 |---|---|---|---|
 | `sft admin` | 管理者（開発者）向けの道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ | 人 |  |
 | `sft check` | ターゲットファイルの構文を確かめる | 人・AI・GitHub Actions | Check（ターゲットファイルの構文チェック） |
-| `sft ci` | GitHub Actions から呼ぶ手順（promote-check など） | GitHub Actions・人・AI |  |
+| `sft ci` | GitHub Actions から呼ぶ手順（promote-check など） | GitHub Actions・人 |  |
 | `sft deploy` | 現在の開発物を、接続先の組織へ強制リリースする（個人用の組織） | 人・AI | Deploy（現在接続中の組織へリリース） |
 | `sft doctor` | 手元の準備と確認（sf・Java・フック・リリース管理ディレクトリ・npm install） | 人 |  |
 | `sft dryrun` | 組織への検証（dry-run。反映はしない）を動かす | 人・AI | Dryrun（現在接続中の組織へリリース検証） |
@@ -34,7 +34,7 @@
 | `sft project` | プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版の固定を上げる） | 人 |  |
 | `sft pull` | 組織で自分が作った部品を取り込み、deploy-target.txt に追記する | 人・AI | Pull（組織で作った部品を取り込む） |
 | `sft push` | カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる） | 人・AI | Push & PR（変更をコミット・プッシュして、PR を出す） |
-| `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | GitHub Actions・人・AI |  |
+| `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | GitHub Actions・人 |  |
 | `sft status` | いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ） | 人・AI |  |
 | `sft switch-org` | 接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗したら元に戻す） | 人 | SwitchOrg（接続組織を切り替える） |
 | `sft update-cli` | npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する） | 人 |  |

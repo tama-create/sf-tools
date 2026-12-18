@@ -356,3 +356,19 @@ test("パッケージのフォルダが 2 つ以上なら、理由を出して�
     assert.equal(await t.run(), 1);
     assert.match(t.text(), /2 つ以上/);
 });
+
+test("一部のファイルを取得できなかった部品は、丸ごと取り込まない（手元のファイルを消さない）", async () => {
+    const old = { [`${CARD}/card.js`]: "js", [`${CARD}/old.css`]: "css" };
+    const t = world({ org: [lwc({ [`${CARD}/card.js`]: "new js" })], local: old, committed: old });
+    const run = t.box.run;
+    t.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (command !== "sf") return r;
+        const json = JSON.parse(r.stdout) as { result: { files: object[] } };
+        json.result.files.push({ type: "LightningComponentBundle", fullName: "card", state: "Failed" });
+        return { ...r, stdout: JSON.stringify(json) };
+    };
+    await t.run();
+    assert.equal(t.files.get(`${CARD}/old.css`), "css");
+    assert.equal(t.files.get(`${CARD}/card.js`), "js");
+});

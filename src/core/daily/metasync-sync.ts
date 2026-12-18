@@ -49,7 +49,8 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
     log("INFO", "Git リポジトリへ反映中...");
     const addPaths = [c.pkgPath, ...(c.stateWritten ? [STATE_FILE] : []), ...(c.fpWritten ? [FP_STATE_FILE] : [])];
     await must("Git への同期中にエラーが発生しました（git add）。", "add", "-A", "--", ...addPaths);
-    if (await gitOk("diff-index", "--quiet", "HEAD", "--")) {
+    // 同期の対象だけを比べて、コミットする（ほかにステージされたものを、巻き込まない）
+    if (await gitOk("diff-index", "--quiet", "HEAD", "--", ...addPaths)) {
         const ahead = (await git("rev-list", "--count", "origin/main..HEAD").catch(() => null))?.stdout.trim() ?? "0";
         if (/^\d+$/.test(ahead) && Number(ahead) > 0) {
             log(
@@ -79,6 +80,8 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
             `${COMMIT_SUBJECT_PREFIX} (${c.deps.today()})`,
             "-m",
             body,
+            "--",
+            ...addPaths,
         );
         c.committed = true;
         await must("Git への同期中にエラーが発生しました（push）。", "push", "--no-verify", "origin", "main");

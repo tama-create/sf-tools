@@ -171,3 +171,16 @@ test("変更も未プッシュもなくても、offerPr を呼ぶ（develop に�
     assert.equal(gitCalls(none, "commit").length, 0);
     assert.equal(gitCalls(none, "push").length, 0);
 });
+
+test("秘密の値を持つ名前のファイルが含まれれば、コミットしない", async () => {
+    const t = world({ staged: true });
+    const run = t.box.run;
+    t.box.run = async (command, args, options) =>
+        args.includes("--name-status")
+            ? result({ stdout: "A\0config/server.key\0M\0.env.example\0" })
+            : run(command, args, options);
+    t.files.set("msg", "件名");
+    assert.equal(await runPush(["-m", "msg"], t.box, t.deps), 1);
+    assert.equal(gitCalls(t, "commit").length, 0);
+    assert.match(t.err.join("\n"), /server\.key/);
+});

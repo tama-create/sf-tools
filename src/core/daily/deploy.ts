@@ -67,6 +67,5 @@ export async function runDeploy(args: readonly string[], box: Toolbox, deps: Rel
     if (answer !== "yes") return die("中断しました。");
 
     // release 側の確認は、ここで済んだので省く（共有環境・本番の拒否は、release 自身が、確認より前に行う最後の守りのまま）
-    const confirmed: Toolbox = { ...box, env: (name) => (name === "SF_DEPLOY_CONFIRMED" ? "1" : box.env(name)) };
-    return runRelease(["--release", "--force", ...args], confirmed, deps);
+    return runRelease(["--release", "--force", ...args], box, deps, true);
 }

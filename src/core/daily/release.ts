@@ -7,7 +7,7 @@
  * 【安全ガード】（落とさないこと。doc/dev-reference.md の「共有環境の保護」）
  *   - 本物の GitHub Actions の外では、接続先が予約名（prod / staging / develop / main）なら、検証でも中断する。
  *     名前を付け替えた本番組織も止めるため、組織の種類も確認し、本番・種類を確認できない組織は、中断する（止める側に倒す）
- *   - 本物の Actions の外で、-r（リリース）のとき（SF_DEPLOY_CONFIRMED=1 でなければ）、確認（Y/N/q）を出す。
+ *   - 本物の Actions の外で、-r（リリース）のとき（sft deploy で確認が済んでいなければ）、確認（Y/N/q）を出す。
  *     AI 操作（SF_TOOLS_AI=1）では、確認の答えを受け取る仕組みが、まだないため、聞かずに終了コード 20（確認待ち）で止まる
  *
  * 【処理の流れ】
@@ -58,7 +58,13 @@ async function listOrgNames(box: Toolbox, org: string, type: string): Promise<st
 }
 
 /** sft release・sft ci release の本体。ターゲットファイルから、組織へ検証またはリリースする。終了コードを返す */
-export async function runRelease(args: readonly string[], box: Toolbox, deps: ReleaseDeps): Promise<number> {
+export async function runRelease(
+    args: readonly string[],
+    box: Toolbox,
+    deps: ReleaseDeps,
+    /** 呼び出し元（sft deploy）で確認が済んでいる。環境変数では渡せない（外から与えて、確認を飛ばせないように） */
+    confirmed = false,
+): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
     const die = (text: string): number => {
         log("ERROR", text);
@@ -108,7 +114,7 @@ export async function runRelease(args: readonly string[], box: Toolbox, deps: Re
     }
 
     // --- ローカルでのリリースの確認 ---
-    if (!real && !validate && box.env("SF_DEPLOY_CONFIRMED") !== "1") {
+    if (!real && !validate && !confirmed) {
         if (force)
             log("WARNING", "--force（--ignore-conflicts）が指定されています。コンフリクトは強制上書きされます。");
         if (box.env("SF_TOOLS_AI") === "1") {

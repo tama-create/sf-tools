@@ -333,15 +333,20 @@ async function retrieve(
             status?: number;
             result?: { files?: typeof files };
         };
-        if (json.status !== 0 && json.status !== undefined) throw new Error("status");
+        if (r.code !== 0 || json.status !== 0) throw new Error("status");
         files = json.result?.files ?? [];
     } catch {
         c.box.output.err(maskSecrets(`${r.stderr}${r.stdout}`.slice(0, 600)));
         throw new Stop(EXIT.failure, "組織からの取得に失敗しました。");
     }
     const found = new Map<string, string[]>();
+    const failed: string[] = [];
     for (const f of files) {
-        if (f.state === "Failed" || !f.filePath || !f.type || !f.fullName) continue;
+        if (f.state === "Failed") {
+            if (f.type && f.fullName) failed.push(`${f.type}:${f.fullName}`);
+            continue;
+        }
+        if (!f.filePath || !f.type || !f.fullName) continue;
         const path = f.filePath.replace(/\\/g, "/");
         const at = path.startsWith(`${packages[0]}/`) ? 0 : path.lastIndexOf(`/${packages[0]}/main/default/`) + 1;
         if (at === 0 && !path.startsWith(`${packages[0]}/`)) continue;
@@ -350,6 +355,12 @@ async function retrieve(
         const key = `${f.type}:${f.fullName}`;
         found.set(key, [...(found.get(key) ?? []), rel]);
     }
+    // 一部のファイルが取れなかった部品は、丸ごと取り込まない（取れなかったファイルを、手元から消さないため）
+    for (const key of [...found.keys()])
+        if (failed.some((bad) => bad === key || bad.startsWith(`${key}/`))) {
+            found.delete(key);
+            c.log("WARNING", `${key}: 一部のファイルを取得できなかったため、取り込みません。`);
+        }
     return found;
 }
 
@@ -436,8 +447,8 @@ async function scanSecrets(c: Ctx, work: string, project: string, units: readonl
     for (const u of units)
         u.files.forEach((path, i) => {
             const v = u.versions[i] as Versions;
-            if (v.fetched !== null && v.fetched !== v.worktree)
-                rows.push(`${v.worktree === null ? "A" : "M"}\t${path}\t`);
+            // 手元と同じファイルも調べる（ターゲットファイルに足して、リリースするため）
+            if (v.fetched !== null) rows.push(`${v.worktree === null ? "A" : "M"}\t${path}\t`);
         });
     if (rows.length === 0) return new Set();
     c.box.files.writeText(`${work}/plan.tsv`, `${rows.join("\n")}\n`);
@@ -611,12 +622,14 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
         else copies.push(unit);
     }
 
-    const suspects = await scanSecrets(c, work, temp, copies);
-    const safe = copies.filter((u) => {
+    const suspects = await scanSecrets(c, work, temp, [...copies, ...appends]);
+    const clean = (u: Unit) => {
         const bad = u.files.find((f) => suspects.has(f));
         if (bad !== undefined) skipped.push(`${label(u.entry)}: 秘密の疑いがあります（${bad}）`);
         return bad === undefined;
-    });
+    };
+    const safe = copies.filter(clean);
+    const appended = appends.filter(clean);
 
     for (const u of safe) {
         const record: Record<string, string | null> = {};
@@ -633,9 +646,9 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
         box.files.writeText(STATE_FILE, `${JSON.stringify(state, null, 1)}\n`);
     }
 
-    const done = [...safe, ...appends];
+    const done = [...safe, ...appended];
     out(
-        `取り込み: ${safe.length} 件・手元と同じ（追記だけ）: ${appends.length} 件・main か開始時と同じ（対象外）: ${same} 件`,
+        `取り込み: ${safe.length} 件・手元と同じ（追記だけ）: ${appended.length} 件・main か開始時と同じ（対象外）: ${same} 件`,
     );
     for (const u of safe) out(`  ✔ ${label(u.entry)}`);
     for (const s of skipped) out(`  - ${s}`);

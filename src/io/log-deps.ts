@@ -49,6 +49,7 @@ export function lockIsStale(line: string, nowSec: number, alive: (pid: number) =
 function reclaim(dir: string, line: string): void {
     const moved = `${dir}.stale.${process.pid}`;
     try {
+        rmSync(moved, { recursive: true, force: true }); // 前の回収の残り（あると、名前を替えられない）
         renameSync(dir, moved);
     } catch {
         return;

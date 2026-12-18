@@ -1,7 +1,8 @@
 /**
  * sft log start・stop: 自分のユーザーのデバッグログを取り始める（TraceFlag を作る・延ばす）・止める（消す）。
  * start:
- *   1. 接続先・予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID。別の環境の取得役などが扱っていれば止める
+ *   1. 接続先・予約名・本番・種類を確認できない組織は止める。自分のユーザー ID と組織 ID。別の環境の取得役などが扱っていれば、
+ *      または、ほかの後始末（CLOSING）の最中なら止める。実行中に sft log stop されたら中止し、作った TraceFlag を消す
  *   2. AI への送信の注意を表示して確認（log.start。-y で省く）
  *   3. DebugLevel「sf_tools_log_<level>」を名前で探し、あれば上書き・なければ作る（2 つ以上なら止める）
  *   4. 自分のユーザーの TraceFlag: 手元の .state の TRACE_FLAG_ID で、ほかに有効な USER_DEBUG がなければ、延ばす（開始 = 今・期限 = 今から
@@ -11,7 +12,7 @@
  *   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
  *      組織のログの量を表示し、700MB を超えていれば WARNING
  * stop:
- *   別の環境の取得役が動いていれば、何もせずに 1 で終わる（別の環境のプロセスには触れない）。先に持ち主の一覧（.owners）を
+ *   別の環境の取得役が動いていれば、またはほかの後始末の最中なら、何もせずに 1 で終わる（別の環境のプロセスには触れない）。先に持ち主の一覧（.owners）を
  *   後始末の印（CLOSING）だけにし（待っている・準備中の裏の処理が、取り始め直さないように。新しい起動は待つ）、終わったら消す。同じ環境の取得役が生きていれば、停止の依頼
  *   （requests/stop）を書いて、止まるのを最大 90 秒待つ（止まらなければ、TraceFlag を消さずに 1 で終わる）。.state の TRACE_FLAG_ID の TraceFlag を消す
  *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.claim（自分の環境のもの）を消す。
@@ -26,7 +27,7 @@ import { isReservedOrgAlias } from "../shared/branches.ts";
 import { getTargetOrg, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { fmtZ, type LogPullDeps, note, otherHandler, parseTime, RUNTIME_SELF, read, stateSet } from "./log-pull.ts";
-import { ID_RE, indexMark, kvGet, parseIndex } from "./log-select.ts";
+import { ID_RE, indexMark, kvGet, kvSet, parseIndex } from "./log-select.ts";
 import { nodeCollectorAlive, parseTraceFlags, readOrgUser } from "./log-status.ts";
 
 /** start・stop が使う部品（取得のロックと、取得役の生死の確認。pidAlive を省くと、取得役はいないとみなす） */
@@ -430,13 +431,38 @@ async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, 
         else throw new Stop(1, `不明なオプションです: ${a}`);
     }
     const { org, userId } = await prepareOrg(box, orgArg);
+    const stopSeq = () => kvGet(read(box, STATE_F), "STOP_SEQ");
+    const seq = stopSeq();
+    const stoppedSince = () => stopSeq() !== seq || closingElsewhere(box, deps);
     box.output.err(`[WARNING] ${NOTICE_TEXT}`);
     if (!yes) await confirm(ask, "log.start", `${org} のデバッグログを取り始めますか？`);
-    if (closingElsewhere(box, deps)) throw new Stop(1, CLOSING_BUSY); // 後始末が消す TraceFlag を、作らない
+    if (stoppedSince()) throw new Stop(1, CLOSING_BUSY); // 後始末が消す TraceFlag を、作らない
     const state = read(box, STATE_F);
     const dlId = await ensureDebugLevel(box, org, level);
+    if (stoppedSince()) throw new Stop(1, CLOSING_BUSY);
     const tf = await ensureTraceFlag(box, ask, { org, userId, dlId, hours, yes });
     await recordStart(box, deps, { org, userId, state, tf });
+    if (stoppedSince()) {
+        // 作っているあいだ（置き換えの確認の入力待ちを含む）に sft log stop された: 作ったものを消す
+        const d = await sf(box, [
+            "data",
+            "delete",
+            "record",
+            "--use-tooling-api",
+            "--sobject",
+            "TraceFlag",
+            "--record-id",
+            tf.id,
+            "--target-org",
+            org,
+            "--json",
+        ]);
+        if (d.ok) {
+            await stateSet({ box, deps }, STATE_F, { TRACE_FLAG_ID: "" });
+            await stateSet({ box, deps }, STATUS_F, { STATE: "stopped", REASON: "sft log stop で止めました" });
+        }
+        throw new Stop(1, "取り始めるあいだに sft log stop されたため、中止しました。");
+    }
     return 0;
 }
 
@@ -459,7 +485,16 @@ const CLOSING_BUSY =
 
 /** 取得役が生きていれば、停止の依頼を書いて、止まる（印が消える）のを待つ。止まらなければ false（依頼は残す） */
 async function stopCollector(box: Toolbox, deps: LogStartDeps): Promise<boolean> {
-    if (!collectorAlive(box, deps)) return true;
+    if (!collectorAlive(box, deps)) {
+        // 合図が古くても、PID が生きていれば（スリープからの復帰など）、目覚めたときに止まるように依頼を残す
+        const col = read(box, COLLECTOR_F);
+        const pid = kvGet(col, "PID");
+        if (kvGet(col, "RUNTIME") === RUNTIME_SELF && /^[0-9]+$/.test(pid) && deps.pidAlive?.(Number(pid))) {
+            box.files.makeDir(`${APEX}/requests`);
+            box.files.writeText(STOP_REQ_F, "");
+        }
+        return true;
+    }
     box.files.makeDir(`${APEX}/requests`);
     box.files.writeText(STOP_REQ_F, "");
     box.output.err("[INFO] 取得役が止まるのを待っています...");
@@ -489,6 +524,9 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
         if (closingElsewhere(box, deps)) throw new Stop(1, CLOSING_BUSY);
         box.files.makeDir(APEX);
         box.files.writeText(OWNERS_F, closing);
+        // 止めた回数。実行中の手動の start が、あとから気づけるように
+        const state = read(box, STATE_F);
+        box.files.writeText(STATE_F, kvSet(state, { STOP_SEQ: String(Number(kvGet(state, "STOP_SEQ")) + 1) }));
     } finally {
         deps.lock.drop(LOCK_DIR);
     }
@@ -496,9 +534,10 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
         return await finishStop(orgArg, box, deps);
     } finally {
         // 自分の印のときだけ消す（ほかの後始末や、新しい持ち主の行を消さない）
-        const locked = await deps.lock.take(LOCK_DIR, 50);
-        if (read(box, OWNERS_F) === closing) box.files.removeFile(OWNERS_F);
-        if (locked) deps.lock.drop(LOCK_DIR);
+        if (await deps.lock.take(LOCK_DIR, 50)) {
+            if (read(box, OWNERS_F) === closing) box.files.removeFile(OWNERS_F);
+            deps.lock.drop(LOCK_DIR);
+        } else box.output.err("[WARNING] 手元の状態のロックを取れず、持ち主の一覧を残しました。");
     }
 }
 

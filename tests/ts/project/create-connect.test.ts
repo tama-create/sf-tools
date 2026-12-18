@@ -104,7 +104,10 @@ test("Phase 8: コミットし、PAT を環境変数で渡して push し、な�
     const pushes = git.filter((c) => c.args.includes("push"));
     assert.deepEqual(
         pushes.map((c) => c.args.slice(4).join(" ")),
-        ["push --no-verify origin main", "push --no-verify -u origin develop"],
+        [
+            "push --no-verify origin refs/heads/main:refs/heads/main",
+            "push --no-verify -u origin refs/heads/develop:refs/heads/develop",
+        ],
     );
     for (const p of pushes) {
         assert.equal(p.options?.env?.SF_INIT_PUSH_TOKEN, TOKEN);

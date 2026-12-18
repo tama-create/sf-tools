@@ -1,7 +1,7 @@
 /**
  * sft の起動からの自動のデバッグログ（begin・start --auto・leave）。
  * begin（ランチャーを開く前。sf を呼ばない）:
- *   1. GitHub Actions の上・予約名の組織では取らない
+ *   1. GitHub Actions の上・予約名の組織・別の環境が扱っているときは取らない
  *   2. 答え（logs/apex/.consent の AUTO・ORG・VERSION）があれば、それに従う。なければ注意を表示して聞く（Y/N/q。端末でなければ、
  *      今回は取らず、答えも保存しない）
  *   3. 持ち主の一覧（.owners）に自分の印（PID:起動の時刻:node）を足す。同じロックの中で、別の環境が扱っていないかを
@@ -173,6 +173,7 @@ async function autoStart(
     org: string,
     ownerPresent: () => boolean,
     stopped: () => boolean,
+    mark: string,
 ): Promise<boolean> {
     // sft の終了・sft log stop のあとは、組織に何も作らない
     const stillWanted = () => {
@@ -207,7 +208,7 @@ async function autoStart(
             auto: { ownerPresent },
         });
         await recordStart(box, deps, { org, userId: user.userId, state, tf });
-        if (stopped()) await undoStart(box, deps, org, tf.id); // 作っているあいだに、sft log stop された
+        if (stopped()) await undoStart(box, deps, org, tf.id, mark); // 作っているあいだに、sft log stop された
         await sweepStaleTraceFlags(box, org, user.userId); // 前に取り残された、期限切れの TraceFlag
         return true;
     } catch (e) {
@@ -225,8 +226,32 @@ async function autoStart(
 }
 
 /** 取り始めたあとで、止められていたと分かったとき: いま作った TraceFlag を消して、止まった状態にする */
-async function undoStart(box: Toolbox, deps: SessionDeps, org: string, tf: string): Promise<void> {
-    if (readOwners(box).marks.length > 0) return; // あとから始まった sft が、同じ TraceFlag を使う
+async function undoStart(box: Toolbox, deps: SessionDeps, org: string, tf: string, mark: string): Promise<void> {
+    // 消すあいだは後始末の印（CLOSING）を置き、新しい起動を待たせる（同じ TraceFlag を使い始めてから消さないように）
+    const closingByOther = () => {
+        const c = readOwners(box).closing;
+        return c !== "" && c !== mark && markAlive(c, deps);
+    };
+    for (let i = 0; i < CLOSING_TRIES && closingByOther(); i++) await box.clock.sleep(200);
+    if (!(await deps.lock.take(LOCK_DIR, 50))) return;
+    try {
+        if (readOwners(box).marks.length > 0 || closingByOther()) return; // ほかの sft が使う・後始末する
+        writeOwners(box, [], mark);
+    } finally {
+        deps.lock.drop(LOCK_DIR);
+    }
+    try {
+        await removeStarted(box, deps, org, tf);
+    } finally {
+        if (await deps.lock.take(LOCK_DIR, 50)) {
+            if (readOwners(box).closing === mark) box.files.removeFile(OWNERS_F);
+            deps.lock.drop(LOCK_DIR);
+        }
+    }
+}
+
+/** undoStart の本体: TraceFlag を消し、記録が自分のものなら止まった状態にする */
+async function removeStarted(box: Toolbox, deps: SessionDeps, org: string, tf: string): Promise<void> {
     const d = await sf(box, [
         "data",
         "delete",
@@ -304,12 +329,16 @@ async function background(
     for (let attempt = 0; ; attempt++) {
         if (!present()) return;
         try {
-            await autoStart(box, deps, org, present, stopped);
+            await autoStart(box, deps, org, present, stopped, mark);
             break;
         } catch (e) {
             if (!(e instanceof Stop)) {
                 note(box, "WARNING", `自動の取り始め: 思わぬ失敗（${e instanceof Error ? e.message : String(e)}）`);
-                await stateSet({ box, deps }, STATUS_F, { STATE: "error", REASON: "思わぬ失敗のため", ORG: org });
+                await stateSetIf({ box, deps }, STATUS_F, present, {
+                    STATE: "error",
+                    REASON: "思わぬ失敗のため",
+                    ORG: org,
+                });
                 return;
             }
             if (e.code === 10 || attempt >= 1 || !present()) return;
@@ -451,12 +480,13 @@ async function leave(box: Toolbox, deps: SessionDeps, mark: string): Promise<voi
     }
     const ok = await cleanup(box, deps);
     // 一覧と名乗りは、自分の後始末の印のままのときだけ消す（あとから始まった後始末・持ち主のものを消さない）
-    const locked = await deps.lock.take(LOCK_DIR, 50);
-    if (readOwners(box).closing === mark) {
-        box.files.removeFile(OWNERS_F);
-        if (ok && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
-    }
-    if (locked) deps.lock.drop(LOCK_DIR);
+    if (await deps.lock.take(LOCK_DIR, 50)) {
+        if (readOwners(box).closing === mark) {
+            box.files.removeFile(OWNERS_F);
+            if (ok && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
+        }
+        deps.lock.drop(LOCK_DIR);
+    } else err("[WARNING] 手元の状態のロックを取れず、持ち主の一覧を残しました。");
     if (ok) err("[INFO] デバッグログの取得を止めました（組織のログの設定を消しました。手元のログは残します）。");
     else err("[WARNING] デバッグログの後始末が、最後まで終わりませんでした（sf-tools/logs/sf-log.log を参照）。");
 }
@@ -495,7 +525,8 @@ export async function beginLog(box: Toolbox, deps: SessionDeps, org: string): Pr
         );
         return null;
     }
-    await stateSet({ box, deps }, STATUS_F, {
+    const registered = () => readOwners(box).marks.includes(mark);
+    await stateSetIf({ box, deps }, STATUS_F, registered, {
         STATE: "starting",
         ORG: org,
         REASON: "",

@@ -124,6 +124,12 @@ async function keyFile(box: Toolbox, deps: UpdateSecretDeps, repo: string, alway
         deps.home,
     );
     if (!box.files.exists(path)) throw new Stop(1, `ファイルが存在しません: ${path}`);
+    const slashed = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+    if (
+        box.files.isLink?.(path) ||
+        (slashed(path).startsWith(slashed(`${deps.home}/.sf-jwt/`)) && linkedKeyPath(box, deps.home, repo) !== null)
+    )
+        throw new Stop(1, `鍵の置き場所がリンクです。実体のファイルを指定してください: ${path}`);
     return path;
 }
 

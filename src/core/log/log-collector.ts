@@ -32,7 +32,7 @@ import {
 } from "./log-pull.ts";
 import { ID_RE, ISO_RE, kvGet, kvSet } from "./log-select.ts";
 import { countToday } from "./log-start.ts";
-import { nodeCollectorAlive, parseTraceFlags } from "./log-status.ts";
+import { nodeCollectorAlive, otherRuntime, parseTraceFlags } from "./log-status.ts";
 
 /** 取得役が使う部品（pull の部品に、プロセスの ID と生死の確認・sf の更新中かの確認を足したもの） */
 export type CollectorDeps = LogPullDeps & {
@@ -51,7 +51,6 @@ const LOCK_DIR = `${APEX}/.lock`;
 const FETCH_LOCK = `${APEX}/.fetch.lock`;
 /** 取得役への依頼（pull.<ID>）と応答（done.<ID>）を置くフォルダ */
 export const REQ_DIR = `${APEX}/requests`;
-const MIX_STALE = 1800;
 const MAX_RUN = 43200;
 const HB_EVERY = 30;
 /** 取得役が動く間隔（ミリ秒） */
@@ -100,22 +99,13 @@ export async function claimCollector(
     try {
         if (!wanted()) return "sft log stop で止めたため";
         const claim = read(box, CLAIM_F);
-        const crt = kvGet(claim, "RUNTIME");
-        const cat = kvGet(claim, "AT");
-        if (claim !== "" && crt !== RUNTIME_SELF && (!/^[0-9]+$/.test(cat) || started - Number(cat) <= MIX_STALE))
-            return `別の環境（${crt || "不明"}）が、このプロジェクトのログを扱っています`;
         const col = read(box, COLLECTOR_F);
-        if (col !== "") {
-            const rt = kvGet(col, "RUNTIME");
-            const pid = kvGet(col, "PID");
-            const hb = kvGet(col, "HEARTBEAT");
-            if (rt === RUNTIME_SELF) {
-                if (Number(pid) !== deps.pid && nodeCollectorAlive(col, started, deps.pidAlive))
-                    return `取得役が、すでに動いています（PID ${pid}・組織 ${kvGet(col, "ORG")}）`;
-            } else if (!/^[0-9]+$/.test(hb) || started - Number(hb) <= MIX_STALE) {
-                return `取得役（${rt || "別の環境"}）が動いています`;
-            }
-        }
+        // 別の環境の判定は、ほかのコマンドと同じ決まり（起動から 12 時間を過ぎた記録は、扱っていない）
+        const other = otherRuntime(col, claim, started);
+        if (other !== null) return `別の環境（${other.rt || "不明"}）が、このプロジェクトのログを扱っています`;
+        const pid = kvGet(col, "PID");
+        if (Number(pid) !== deps.pid && nodeCollectorAlive(col, started, deps.pidAlive))
+            return `取得役が、すでに動いています（PID ${pid}・組織 ${kvGet(col, "ORG")}）`;
         box.files.makeDir(REQ_DIR);
         box.files.removeFile(`${REQ_DIR}/stop`);
         box.files.writeText(

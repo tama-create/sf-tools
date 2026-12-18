@@ -4,7 +4,7 @@
  *      リポジトリの管理者）。3 回まで。Secret PAT_TOKEN に標準入力で登録し、Phase 8 の push のため、状態ファイルに PAT_TOKEN_VALUE を追記する
  *   7. Slack: App の作り方を出してページを開く → Bot Token（xoxb-。* で表示）→ Secret SLACK_BOT_TOKEN。チャンネル ID（C… / G…）→
  *      Variable SLACK_CHANNEL_ID。Bot の招待（/invite \@sf-notify-<XXXX>）を案内して Enter を待つ
- *   8. 初回のコミット（--only のときは、コミットの前に一覧を見せて確認する）: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
+ *   8. 初回のコミット（--only のとき、または送っていないコミットがあるときは、コミットの前に一覧を見せて確認する）: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
  *      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
  *      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
  *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
@@ -256,7 +256,8 @@ async function confirmPush(ctx: CreateCtx, repo: Toolbox, withStatus: boolean): 
     const commits = ahead?.code === 0 ? ahead : await exec(repo, "git", ["log", "--stat", "--oneline"]);
     const lines = [
         ...(commits?.code === 0 ? commits.stdout.split("\n") : []),
-        ...(withStatus
+        // 聞くとき（--only、または送っていないコミットがあるとき）は、未コミットの変更も見せる
+        ...(withStatus || (commits?.code === 0 && commits.stdout.trim() !== "")
             ? ((await exec(repo, "git", ["status", "--short", "--untracked-files=all"]))?.stdout ?? "").split("\n")
             : []),
     ].filter((l) => l !== "");
@@ -297,9 +298,15 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     }
     const env = { SF_INIT_PUSH_TOKEN: token, GIT_TERMINAL_PROMPT: "0" };
     // .github/workflows/ を含むため、workflow の権限を持つ PAT で push する（gh の OAuth は workflow の権限を持たない）
-    await must(repo, "git", [...PUSH_AUTH, "push", "--no-verify", "origin", "main"], "git push に失敗しました。", {
-        env,
-    });
+    await must(
+        repo,
+        "git",
+        [...PUSH_AUTH, "push", "--no-verify", "origin", "refs/heads/main:refs/heads/main"],
+        "git push に失敗しました。",
+        {
+            env,
+        },
+    );
     const text = repo.files.exists(BRANCHES_REL) ? repo.files.readText(BRANCHES_REL) : "";
     for (const b of nonMainBranches(text)) {
         if (
@@ -322,7 +329,7 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
         await must(
             repo,
             "git",
-            [...PUSH_AUTH, "push", "--no-verify", "-u", "origin", b],
+            [...PUSH_AUTH, "push", "--no-verify", "-u", "origin", `refs/heads/${b}:refs/heads/${b}`],
             `${b} ブランチのプッシュに失敗しました。`,
             { env },
         );

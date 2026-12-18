@@ -119,14 +119,28 @@ test("上流のない新しいブランチ: push -u origin <ブランチ> で送
     const t = world({ staged: true, noUpstream: true });
     t.files.set("msg.txt", "件名");
     assert.equal(await runPush(["-m", "msg.txt"], t.box, t.deps), 0);
-    assert.deepEqual(gitCalls(t, "push")[0]?.args, ["-C", "/repo", "push", "-u", "origin", "feat"]);
+    assert.deepEqual(gitCalls(t, "push")[0]?.args, [
+        "-C",
+        "/repo",
+        "push",
+        "-u",
+        "origin",
+        "refs/heads/feat:refs/heads/feat",
+    ]);
     const fail = world({ staged: true, noUpstream: true, pushFail: true });
     fail.files.set("msg.txt", "件名");
     assert.equal(await runPush(["-m", "msg.txt"], fail.box, fail.deps), 1);
     assert.ok(fail.err.join("\n").includes("fatal: denied"));
     const again = world({ noUpstream: true, unpushed: "1" });
     assert.equal(await runPush([], again.box, again.deps), 0);
-    assert.deepEqual(gitCalls(again, "push")[0]?.args, ["-C", "/repo", "push", "-u", "origin", "feat"]);
+    assert.deepEqual(gitCalls(again, "push")[0]?.args, [
+        "-C",
+        "/repo",
+        "push",
+        "-u",
+        "origin",
+        "refs/heads/feat:refs/heads/feat",
+    ]);
 });
 
 test("push のあと: offerPr を呼ぶ（人の操作のときだけ）。PR が出せなくても、push の結果は 0", async () => {
@@ -200,11 +214,16 @@ test("入力のあいだにステージの内容が変わったら、コミッ�
 test("push の宛先はいつも明示する。上流が別のブランチなら、同じ名前のブランチへ送って上流を設定し直す", async () => {
     const same = world({ unpushed: "1" });
     assert.equal(await runPush([], same.box, same.deps), 0);
-    assert.deepEqual(gitCalls(same, "push")[0]?.args.slice(-3), ["push", "origin", "feat"]);
+    assert.deepEqual(gitCalls(same, "push")[0]?.args.slice(-3), ["push", "origin", "refs/heads/feat:refs/heads/feat"]);
     const other = world({ unpushed: "1" });
     const run = other.box.run;
     other.box.run = async (command, args, options) =>
         args.includes("@{u}") ? result({ stdout: "origin/develop\n" }) : run(command, args, options);
     assert.equal(await runPush([], other.box, other.deps), 0);
-    assert.deepEqual(gitCalls(other, "push")[0]?.args.slice(-4), ["push", "-u", "origin", "feat"]);
+    assert.deepEqual(gitCalls(other, "push")[0]?.args.slice(-4), [
+        "push",
+        "-u",
+        "origin",
+        "refs/heads/feat:refs/heads/feat",
+    ]);
 });

@@ -203,6 +203,7 @@ export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
         throw new Stop(EXIT.failure, "Git 更新に失敗しました。");
     }
     log("SUCCESS", "Git 更新完了");
+    c.baseHead = (await git("rev-parse", "HEAD").catch(() => null))?.stdout.trim() ?? "";
 }
 
 /** 取得先の一時プロジェクトを作る（sfdx-project.json・.forceignore・パッケージのフォルダ） */

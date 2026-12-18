@@ -92,6 +92,10 @@ export type Ctx = {
     originalBranch: string;
     /** 作業フォルダに、確かめてほしい変更を残して止まる（元のブランチへ戻らず、退避も戻さない） */
     leaveTree: boolean;
+    /** main に切り替えて最新にしたときの HEAD（反映・コミットの前に、動いていないかを確かめる） */
+    baseHead: string;
+    /** 同期の計画にあるファイル（反映する前は null） */
+    planned: Set<string> | null;
     /** 手元の origin の owner/repo（Actions では GITHUB_REPOSITORY） */
     repoFull: string;
     /** main の組織（sf のエイリアスかユーザー名） */
@@ -237,6 +241,8 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
         pkgPath: "",
         originalBranch: "",
         leaveTree: false,
+        baseHead: "",
+        planned: null,
         repoFull: "",
         targetOrg: "",
         log,
@@ -253,6 +259,23 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
 /** 後始末: コミット前なら反映を元に戻し・書いた状態ファイルを戻し・元のブランチへ戻って、退避を戻し・一時フォルダを消す */
 export async function cleanup(c: Ctx): Promise<void> {
     const { git, log, box } = c;
+    // 戻す前に、計画にないファイルがないかを確かめる（あれば、何も消さない）
+    if (c.applied && !c.committed && c.pkgPath !== "" && c.planned !== null) {
+        const r = await git(
+            "status",
+            "--porcelain",
+            "-z",
+            "--untracked-files=all",
+            "--no-renames",
+            "--",
+            c.pkgPath,
+        ).catch(() => null);
+        const paths = (r?.stdout ?? "").split("\0").filter((l) => l !== "");
+        if (r === null || r.code !== 0 || paths.some((l) => !c.planned?.has(l.slice(3)))) {
+            c.applied = false;
+            c.leaveTree = true;
+        }
+    }
     if (c.applied && !c.committed && c.pkgPath !== "") {
         await git("reset", "-q", "HEAD", "--", c.pkgPath).catch(() => null);
         await git("checkout", "HEAD", "--", c.pkgPath).catch(() => null);
@@ -265,12 +288,16 @@ export async function cleanup(c: Ctx): Promise<void> {
         if (!written || c.committed) continue;
         await git("reset", "-q", "HEAD", "--", file).catch(() => null);
         const back = await git("checkout", "HEAD", "--", file).catch(() => null);
-        if (back === null || back.code !== 0) box.files.removeFile(file);
+        try {
+            if (back === null || back.code !== 0) box.files.removeFile(file);
+        } catch {
+            log("WARNING", `${file} を戻せませんでした。git status で確かめてください。`);
+        }
     }
     if (c.leaveTree) {
         log(
             "WARNING",
-            `作業フォルダは main のまま残しています。git status で確かめてから、元のブランチ（${c.originalBranch || "main"}）へ戻ってください${c.stashUsed ? "。退避した変更は git stash list に残っています" : ""}。`,
+            `作業フォルダは、ブランチを切り替えずに残しています（検知・指紋の状態ファイルは戻します）。git status で確かめてから、元のブランチ（${c.originalBranch || "main"}）へ戻ってください${c.stashUsed ? "。退避した変更は git stash list に残っています" : ""}。`,
         );
         if (c.workDir !== "") c.deps.removeDir(c.workDir);
         return;

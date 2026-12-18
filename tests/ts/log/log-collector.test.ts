@@ -75,9 +75,9 @@ test("名乗り: 印と名乗りを書く。.state がない・生きている n
     assert.match(String(await claimCollector(s.box, s.deps)), /すでに動いています（PID 7/);
 
     s = setup({ flags: [] });
-    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nHEARTBEAT=${SEC - 10}\n`);
-    assert.match(String(await claimCollector(s.box, s.deps)), /取得役（gitbash）/);
-    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nHEARTBEAT=${SEC - 4000}\n`);
+    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nSTARTED=${SEC - 4000}\nHEARTBEAT=${SEC - 10}\n`);
+    assert.match(String(await claimCollector(s.box, s.deps)), /別の環境（gitbash）/);
+    s.files.set("logs/apex/.collector", `PID=7\nRUNTIME=gitbash\nSTARTED=${SEC - 4000}\nHEARTBEAT=${SEC - 4000}\n`);
     assert.equal(typeof (await claimCollector(s.box, s.deps)), "object"); // 古い印は無視する
 
     s = setup({ flags: [] });

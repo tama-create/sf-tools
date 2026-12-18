@@ -60,8 +60,11 @@ async function gitConfig(box: Toolbox, args: string[]): Promise<string> {
 
 /** git が .git/hooks を使わない設定（core.hooksPath）なら、その値。使う（設定がない・.git/hooks を指す）なら "" */
 export async function foreignHooksPath(box: Toolbox): Promise<string> {
-    const value = await gitConfig(box, ["core.hooksPath"]);
-    if (value === "") return "";
+    const set = await box.run("git", ["config", "core.hooksPath"]).catch(() => null);
+    // 設定がなければ、git は 1 で終わる。空の値の設定は、改行だけを出す（この場合も、.git/hooks は使われない）
+    if (set === null || set.code !== 0 || set.stdout === "") return "";
+    const value = set.stdout.trim();
+    if (value === "") return "（空の値）";
     // 書き方の違い（大文字小文字・~・相対）は、git に絶対パスにさせて比べる
     const absolute = async (what: string[]) => {
         const r = await box.run("git", ["rev-parse", "--path-format=absolute", ...what]).catch(() => null);
@@ -69,7 +72,8 @@ export async function foreignHooksPath(box: Toolbox): Promise<string> {
     };
     const used = await absolute(["--git-path", "hooks"]);
     const common = await absolute(["--git-common-dir"]);
-    if (used !== "" && common !== "" && used === `${common}/hooks`) return "";
+    const folded = (p: string) => (/^[A-Za-z]:/.test(p) ? p.toLowerCase() : p);
+    if (used !== "" && common !== "" && folded(used) === folded(`${common}/hooks`)) return "";
     const slashed = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
     const v = slashed(value);
     if (v === ".git/hooks") return "";

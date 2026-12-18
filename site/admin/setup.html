@@ -318,7 +318,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <tbody>
     <tr><td><code>--owner</code> / <code>--project</code></td><td>オーナーとプロジェクト名（XXXX）を指定します（その 2 つの質問を省きます。正しくない値なら、止まります）</td></tr>
     <tr><td><code>--resume N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）から、Phase 10 までを実行します。「続きをやる」の質問や、完了済みの画面は出ません（通常は、指定する必要はありません。止まったときは、オプションなしで実行して「続きをやる」を選びます）。N は 1〜10 の整数です（それ以外は、実行する前にエラーになります。N = 1 は、指定なしと同じです）。開始画面の確認は「続行しますか？」（Y/N/q）になります。<strong>完了済みのプロジェクトでは、使えません。</strong>動作の確認（最後のステップ）は、聞きません</td></tr>
-    <tr><td><code>--only N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）だけを実行します（デバッグ用）。N は 1〜10 の整数です。進み具合は更新しません。Phase 8 は、コミットする一覧を見せて、確認してから進みます。Phase 3 以降は、途中の状態（<code>admin/.sf-init-XXXX.env</code>）が必要です。メタデータの同期・動作の確認は、行いません。<strong>完了済みのプロジェクトでは、使えません。</strong></td></tr>
+    <tr><td><code>--only N</code></td><td>内部の <strong>Phase</strong> N（<a href="#phase-map">ステップとの対応</a>）だけを実行します（デバッグ用）。N は 1〜10 の整数です。進み具合は更新しません。Phase 8 は、コミットする一覧を見せて、確認してから進みます（通しの実行でも、送っていないコミットがあるときは確認します）。Phase 3 以降は、途中の状態（<code>admin/.sf-init-XXXX.env</code>）が必要です。メタデータの同期・動作の確認は、行いません。<strong>完了済みのプロジェクトでは、使えません。</strong></td></tr>
     <tr><td><code>-h</code> / <code>--help</code>（<code>sft project --help</code>）</td><td>使い方を表示して、終わります</td></tr>
   </tbody>
 </table>

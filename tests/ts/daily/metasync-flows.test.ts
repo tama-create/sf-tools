@@ -50,6 +50,8 @@ type Script = {
     diff?: boolean;
     ahead?: string;
     head?: string;
+    /** この回数だけ読んだあと、HEAD が動いたことにする */
+    headMovedAfter?: number;
     fetchFail?: boolean;
     pullFail?: boolean;
     popFail?: boolean;
@@ -66,6 +68,8 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
     let staged = false;
     let diffCalls = 0;
     let statusCalls = 0;
+    let branch = s.head;
+    let headReads = 0;
     const retrieve = [...(s.retrieve ?? [])];
     const sleeps: number[] = [];
     const t = fakeToolbox(
@@ -88,7 +92,13 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
             if (c.command === "git") {
                 if (a[0] === "remote") return result({ stdout: "https://github.com/o/force-a.git\n" });
                 if (a[0] === "symbolic-ref")
-                    return s.head === "" ? result({ code: 1 }) : result({ stdout: `${s.head ?? "main"}\n` });
+                    return branch === "" ? result({ code: 1 }) : result({ stdout: `${branch ?? "main"}\n` });
+                if (a[0] === "checkout" && a.length === 2) branch = a[1];
+                if (a[0] === "rev-parse" && a[1] === "HEAD")
+                    return result({
+                        stdout:
+                            s.headMovedAfter !== undefined && headReads++ >= s.headMovedAfter ? "moved\n" : "base\n",
+                    });
                 if (a[0] === "add") staged = true;
                 if (a[0] === "diff-index") {
                     diffCalls++;
@@ -507,8 +517,26 @@ test("取得の間にパッケージのフォルダが変わったら、反映�
 
 test("反映のあとに計画にない変更がある・調べられないときは、add も消すこともせず、元のブランチへ戻らない", async () => {
     for (const statusAfter of [{ stdout: "?? force-app/other.cls\0" }, { code: 128 }]) {
-        const t = world({ plan: CHANGES, diff: true, head: "feature/x", statusAfter });
-        assert.equal(await runMetasync(["-y"], t.box, deps()), 1);
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", dirtyFirst: true, statusAfter });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(nodeCalls(t, "apply").length, 1);
+        if (statusAfter.stdout) assert.match(logs(t), /force-app\/other\.cls/);
+        assert.equal(gitCalls(t, "add").length, 0);
+        assert.equal(gitCalls(t, "clean").length, 0);
+        assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
+        assert.equal(gitCalls(t, "stash", "pop").length, 0);
+    }
+});
+
+test("反映の前後に HEAD が動いていたら、コミットせず、何も戻さない", async () => {
+    // 1 回読んだあと（反映の前）と、2 回読んだあと（反映のあと）
+    for (const [headMovedAfter, applied] of [
+        [1, 0],
+        [2, 1],
+    ] as const) {
+        const t = world({ plan: CHANGES, diff: true, head: "feature/x", headMovedAfter });
+        assert.equal(await runMetasync([], t.box, deps()), 1);
+        assert.equal(nodeCalls(t, "apply").length, applied);
         assert.equal(gitCalls(t, "add").length, 0);
         assert.equal(gitCalls(t, "clean").length, 0);
         assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);

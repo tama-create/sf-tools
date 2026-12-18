@@ -177,7 +177,7 @@ async function branchesPr(c: Ctx, kind: "add" | "remove", text: string, title: s
     await must(
         box,
         "git",
-        ["push", "--no-verify", "-u", "origin", prBranch],
+        ["push", "--no-verify", "-u", "origin", `refs/heads/${prBranch}:refs/heads/${prBranch}`],
         `git push に失敗しました（作業用ブランチ: ${prBranch}${kind === "add" ? "。Salesforce への接続は、完了しています" : ""}）。`,
     );
     const url = await must(
@@ -299,7 +299,7 @@ async function addTier(args: readonly string[], box: Toolbox, deps: TierDeps, as
         await must(
             box,
             "git",
-            ["push", "--no-verify", "-u", "origin", t.tier],
+            ["push", "--no-verify", "-u", "origin", `refs/heads/${t.tier}:refs/heads/${t.tier}`],
             `${t.tier} ブランチのプッシュに失敗しました。`,
         );
         await must(box, "git", ["checkout", "main"], "main ブランチへの切り替えに失敗しました。");

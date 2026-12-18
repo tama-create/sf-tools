@@ -104,7 +104,7 @@ test("add-tier: 接続情報が残っていて、つなぎ直さないなら、�
     assert.equal(s.t.files.get("sf-tools/config/branches.txt"), "# 段階\nmain\nstaging\n");
     const git = cmds(s.t.calls, "git");
     assert.ok(git.includes("checkout -B staging origin/main"));
-    assert.ok(git.includes("push --no-verify -u origin staging"));
+    assert.ok(git.includes("push --no-verify -u origin refs/heads/staging:refs/heads/staging"));
     assert.ok(git.includes("checkout -b system-add-tier-staging-20261201090507 origin/main"));
     assert.equal(git[git.length - 1], "checkout admin");
     assert.ok(!s.t.calls.some((c) => c.command === "sf"), "つなぎ直さない");

@@ -53,8 +53,6 @@ export type CreateDeps = EcaDeps & {
     pidAlive: (pid: number) => boolean;
     /** ファイルがないときだけ作る（あれば false）。ロックに使う。省くと、ふつうに書く（テスト） */
     createExclusive?: (path: string, text: string) => boolean;
-    /** 中身が expected のときだけ消す（名前を替えて、自分のものにしてから確かめる）。省くと、読み直して消す */
-    removeStale?: (path: string, expected: string) => void;
     /** 標準入力が端末か（動作の確認を聞くか） */
     interactive: boolean;
     /** この sft の版（進捗に書く。版が違えば、続きから再開しない） */

@@ -128,8 +128,8 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
     const pushNow = async (): Promise<boolean> => {
         // 宛先は、いつも明示する（push.default などの設定で、ほかのブランチまで送らないように）
         const r = (await hasUpstream())
-            ? await gitIn(root, "push", "origin", branch)
-            : await gitIn(root, "push", "-u", "origin", branch);
+            ? await gitIn(root, "push", "origin", `refs/heads/${branch}:refs/heads/${branch}`)
+            : await gitIn(root, "push", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`);
         if (r.code === 0) return true;
         if (r.output !== "") box.output.err(r.output.trimEnd());
         return false;

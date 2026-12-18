@@ -159,7 +159,8 @@ export function collectorLine(
     if (collector !== "" && !(/^[0-9]+$/.test(pid) && /^[0-9]+$/.test(kvGet(collector, "STARTED"))))
         return "  取得役: 状態不明（logs/apex/.collector の形が正しくありません）";
     // 別の環境の PID は、この環境では確かめない（たまたま同じ番号の、関係のないプロセスがある）。環境の記録のない古い形は確かめる
-    if (collector !== "" && (cRt === RUNTIME_SELF || cRt === "") && pidAlive(Number(pid)))
+    const running = cRt === "" ? pidAlive(Number(pid)) : nodeCollectorAlive(collector, nowSec, pidAlive);
+    if (collector !== "" && running)
         return `  取得役: 動作中（PID ${pid}・組織 ${kvGet(collector, "ORG")}・間隔 ${interval} 秒）`;
     if (claim !== "" && kvGet(claim, "RUNTIME") === RUNTIME_SELF)
         return `  取得役: 取得役の起動待ち（この環境・名乗りは ${ago(kvGet(claim, "AT"))}）`;

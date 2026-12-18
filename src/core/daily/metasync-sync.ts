@@ -13,31 +13,52 @@ import type { PlanResult } from "./metasync-plan.ts";
 
 /** パッケージのフォルダの中の、未コミットの変更（リポジトリのルートからのパス）。読めなければ止める */
 async function changedPaths(c: Ctx): Promise<string[]> {
-    const r = await c.git("status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--", c.pkgPath);
-    if (r.code !== 0) throw new Stop(EXIT.failure, "作業フォルダの状態を確かめられません（git status）。");
-    return r.stdout
-        .split("\0")
-        .filter((l) => l !== "")
-        .map((l) => l.slice(3));
+    return (await statusEntries(c)).map((l) => l.slice(3));
 }
 
-/**
- * 反映のあと、コミットの前に、計画にない変更がないかを確かめる（add -A で巻き込まないように）。
- * あれば、何も消さずに止める（反映した変更は、残る。確かめて戻すのは、人が行う）
- */
-async function refuseUnplanned(c: Ctx, plan: PlanResult): Promise<void> {
-    // 確かめ終わるまで、後始末に何も戻させない（ここで失敗しても、計画にないファイルを消さない）
+/** git status の行（XY とパス） */
+async function statusEntries(c: Ctx): Promise<string[]> {
+    const r = await c.git("status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--", c.pkgPath);
+    if (r.code !== 0) throw new Stop(EXIT.failure, "作業フォルダの状態を確かめられません（git status）。");
+    return r.stdout.split("\0").filter((l) => l !== "");
+}
+
+/** 取得や確認の待ちのあいだに、ブランチや HEAD が変わっていたら、何も戻さずに止める */
+async function requireSameHead(c: Ctx): Promise<void> {
+    const branch = (await c.git("symbolic-ref", "-q", "--short", "HEAD").catch(() => null))?.stdout.trim() ?? "";
+    const head = c.baseHead === "" ? "" : ((await c.git("rev-parse", "HEAD").catch(() => null))?.stdout.trim() ?? "");
+    if (branch === "main" && head === c.baseHead) return;
     c.applied = false;
     c.leaveTree = true;
-    const planned = new Set(
+    throw new Stop(
+        EXIT.failure,
+        `実行のあいだに、ブランチか HEAD が変わりました（今のブランチ: ${branch || "不明"}）。コミット・push せずに止めます。`,
+    );
+}
+
+/** 同期の計画にあるファイル（A・M・D） */
+function plannedPaths(c: Ctx, plan: PlanResult): Set<string> {
+    return new Set(
         c.box.files
             .readText(plan.planFile)
             .split("\n")
             .map((l) => l.replace(/\r$/, "").split("\t"))
             .filter((cols) => cols[0] === "A" || cols[0] === "M" || cols[0] === "D")
-            .map((cols) => cols[1]),
+            .map((cols) => cols[1] as string),
     );
-    const others = (await changedPaths(c)).filter((p) => !planned.has(p));
+}
+
+/**
+ * コミットの前後に、計画にない変更がないかを確かめる（staged のときは、ステージしていない変更もないこと）。
+ * あれば（調べられなければ）、何も消さず、ブランチも切り替えずに止める
+ */
+async function refuseUnplanned(c: Ctx, staged: boolean): Promise<void> {
+    // 確かめ終わるまで、後始末に何も戻させない（ここで失敗しても、計画にないファイルを消さない）
+    c.applied = false;
+    c.leaveTree = true;
+    const others = (await statusEntries(c))
+        .filter((l) => !c.planned?.has(l.slice(3)) || (staged && l[1] !== " "))
+        .map((l) => l.slice(3));
     if (others.length === 0) {
         c.applied = true;
         c.leaveTree = false;
@@ -54,6 +75,9 @@ async function refuseUnplanned(c: Ctx, plan: PlanResult): Promise<void> {
 export async function applyPlan(c: Ctx, plan: PlanResult, d: DetectResult): Promise<void> {
     const { box, log, modes } = c;
     // 取得の間（数分）に作られたファイルは、コミットに含めない。反映の前なら、後始末でも消えない
+    await requireSameHead(c);
+    // ここで止まるときは、作業フォルダをそのまま残す（取得の間の手元の変更を、別のブランチへ運ばない）
+    c.leaveTree = true;
     const changed = await changedPaths(c);
     if (changed.length > 0) {
         for (const p of changed) box.output.err(`  ${p}`);
@@ -62,6 +86,8 @@ export async function applyPlan(c: Ctx, plan: PlanResult, d: DetectResult): Prom
             `取得の間に、${c.pkgPath} が変更されました。退避するか戻してから、もう一度実行してください。`,
         );
     }
+    c.leaveTree = false;
+    c.planned = plannedPaths(c, plan);
     c.applied = true;
     const ap = await c.node("apply", ["--plan", plan.planFile, "--repo", ".", "--fetched", c.workDir]);
     if (ap.code !== 0) {
@@ -98,8 +124,10 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
     const { box, log, git, gitOk, must } = c;
     log("INFO", "Git リポジトリへ反映中...");
     const addPaths = [c.pkgPath, ...(c.stateWritten ? [STATE_FILE] : []), ...(c.fpWritten ? [FP_STATE_FILE] : [])];
-    await refuseUnplanned(c, plan);
+    await requireSameHead(c);
+    if (c.planned !== null) await refuseUnplanned(c, false);
     await must("Git への同期中にエラーが発生しました（git add）。", "add", "-A", "--", ...addPaths);
+    if (c.planned !== null) await refuseUnplanned(c, true);
     // 同期の対象だけを比べて、コミットする（ほかにステージされたものを、巻き込まない）
     if (await gitOk("diff-index", "--quiet", "HEAD", "--", ...addPaths)) {
         const ahead = (await git("rev-list", "--count", "origin/main..HEAD").catch(() => null))?.stdout.trim() ?? "0";
@@ -113,7 +141,13 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
                 if (list !== null) box.output.err(list.stdout.trimEnd());
                 await c.ask("上記のコミットを main にプッシュします。よろしいですか？");
             }
-            await must("Git への同期中にエラーが発生しました（push）。", "push", "--no-verify", "origin", "main");
+            await must(
+                "Git への同期中にエラーが発生しました（push）。",
+                "push",
+                "--no-verify",
+                "origin",
+                "refs/heads/main:refs/heads/main",
+            );
             log("SUCCESS", "完了: リポジトリを最新に更新しました。");
         } else {
             log("SUCCESS", "完了: Salesforce 組織側に変更はありませんでした。");
@@ -135,7 +169,13 @@ export async function commitAndPush(c: Ctx, plan: PlanResult): Promise<number> {
             ...addPaths,
         );
         c.committed = true;
-        await must("Git への同期中にエラーが発生しました（push）。", "push", "--no-verify", "origin", "main");
+        await must(
+            "Git への同期中にエラーが発生しました（push）。",
+            "push",
+            "--no-verify",
+            "origin",
+            "refs/heads/main:refs/heads/main",
+        );
         log("SUCCESS", "完了: リポジトリを最新に更新しました。");
         log(
             "INFO",

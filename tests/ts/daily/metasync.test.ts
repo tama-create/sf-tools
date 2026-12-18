@@ -153,7 +153,12 @@ test("同期: 変更があれば、反映・コミット・push する（--no-ve
     const commit = gitCalls(t, "commit")[0];
     assert.equal(commit?.args[2], "定期更新: Salesforce変更の自動反映 (2026-12-04)");
     assert.equal(commit?.args[4], "追加 1 件 / 変更 1 件 / 削除 1 件 / 削除の保留 1 件");
-    assert.deepEqual(gitCalls(t, "push")[0]?.args, ["push", "--no-verify", "origin", "main"]);
+    assert.deepEqual(gitCalls(t, "push")[0]?.args, [
+        "push",
+        "--no-verify",
+        "origin",
+        "refs/heads/main:refs/heads/main",
+    ]);
 });
 
 test("削除の保留（plan が 3）: 同期は済ませて、終了コード 3", async () => {

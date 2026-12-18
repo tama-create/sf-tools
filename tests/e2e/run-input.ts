@@ -45,6 +45,14 @@ export function makeIdentityInput(owner: string, project: string, candidates: re
     return lines;
 }
 
+/**
+ * sft project add-tier（組織につなぐとき）に流す入力: 管理者向けの警告の確認 Y → ログイン先 1 → 反映の確認 Y。
+ * 接続情報が残っていて、つなぎ直さずに戻すときは、別の質問になる（scn-tier.ts）
+ */
+export function makeAddTierInput(): string[] {
+    return ["Y", "1", "Y"];
+}
+
 /** 入力の行を、標準入力に渡す 1 つの文字列にする（各行の末尾に改行） */
 export const toStdin = (lines: readonly string[]): string => lines.map((l) => `${l}\n`).join("");
 

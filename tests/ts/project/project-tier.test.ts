@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ecaName } from "../../../src/core/project/eca.ts";
 import {
     runProjectAddTier,
     runProjectRemoveTier,
@@ -8,6 +9,7 @@ import {
     tierTextWithoutLine,
 } from "../../../src/core/project/project-tier.ts";
 import type { Answer, Ask } from "../../../src/core/shared/ai-answers.ts";
+import { makeAddTierInput } from "../../e2e/run-input.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
 
 const WF = "jobs:\n  check:\n    steps:\n      - run: $SFT ci check-branch\n";
@@ -22,6 +24,8 @@ type W = {
     wfBad?: boolean;
     user?: string;
     deleteFail?: string;
+    /** 組織につなぐ（sf の応答を返す。staging は Sandbox） */
+    connect?: boolean;
 };
 
 function setup(w: W) {
@@ -62,6 +66,21 @@ function setup(w: W) {
             if (w.deleteFail && a.startsWith(`variable delete ${w.deleteFail}`)) return result({ code: 1 });
             return result();
         }
+        if (c.command === "sf" && w.connect) {
+            const json = (r: unknown) => result({ stdout: JSON.stringify({ result: r }) });
+            if (a.startsWith("org display")) return json({ username: "admin@acme.com" });
+            if (a.includes("FROM Organization"))
+                return json({
+                    records: [{ Id: "00D1", Name: "Acme", IsSandbox: true, OrganizationType: "Enterprise Edition" }],
+                });
+            if (a.includes("Profile.Name")) return json({ records: [{ Profile: { Name: "Admin" } }] });
+            if (a.startsWith("project retrieve"))
+                t.files.set(
+                    `${c.options?.cwd}/force-app/main/default/extlClntAppGlobalOauthSets/${ecaName("force-shop")}_glbloauth.ecaGlblOauth-meta.xml`,
+                    "<x><consumerKey>KEY123</consumerKey></x>",
+                );
+            return result();
+        }
         return result({ code: 1 });
     };
     const t = fakeToolbox(respond, [], {});
@@ -93,6 +112,26 @@ test("branches.txt の行の足し引き: （前後の空白を無視・CR を�
     assert.equal(tierTextWithLine("# c\r\nmain\n\n", "staging"), "# c\nmain\nstaging\n");
     assert.equal(tierTextWithLine("", "staging"), "staging\n");
     assert.equal(tierTextWithoutLine("# c\nmain\n staging\ndevelop\n", "staging"), "# c\nmain\ndevelop\n");
+});
+
+test("add-tier: 組織につなぐときの質問の順番が、e2e の台本（makeAddTierInput）と合う", async () => {
+    const s = setup({ connect: true });
+    s.t.files.set("/home/u/.sf-jwt/force-shop/server.key", "KEY");
+    s.t.files.set("/home/u/.sf-jwt/force-shop/server.crt", "-----BEGIN-----\nAAA\n-----END-----\n");
+    const lines = makeAddTierInput();
+    const asked: string[] = [];
+    const next = (q: string) => {
+        asked.push(q);
+        return lines.shift();
+    };
+    const deps = { ...s.deps, prompts: { ...s.deps.prompts, line: async (q: string) => next(q) ?? null } };
+    const ask: Ask = async (_n, q) => (next(q) === "Y" ? "yes" : "no");
+    assert.equal(await runProjectAddTier(["staging"], s.t.box, deps, ask), 0);
+    assert.equal(lines.length, 0, "台本の行が余らない");
+    assert.equal(asked.length, 3);
+    assert.match(asked[0] ?? "", /続行/);
+    assert.match(asked[1] ?? "", /どこからログイン/);
+    assert.match(asked[2] ?? "", /反映/);
 });
 
 test("add-tier: 接続情報が残っていて、つなぎ直さないなら、ブランチを作り、行を足す PR を作って、admin に戻る", async () => {

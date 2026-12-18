@@ -4,7 +4,7 @@
 #   コマンド（src/commands/*.ts）は、どれかの文書の基になっていること（--check が確認する）。
 # 本体の決まりは src/core・src/ui の冒頭コメントにあるので、入口（src/commands）の行だけにしない。
 # 【初期値の行】次の行は 2026-12-18（コミット 016008a）に足した初期値で、1 本ずつの読み合わせはしていない。その冒頭コメントが変わって
-#   文書を読み直したときから、ふつうの印になる。
+#   文書を読み直したときから、ふつうの印になる。読み合わせて --update した行は、下の列挙から消す。
 #   README.md ← src/commands/job.ts src/commands/launcher.ts src/commands/project.ts
 #   doc/ai-dev-loop.md ← src/core/shared/ai-answers.ts src/core/shared/ai-guard.ts src/commands/log.ts
 #   doc/dev-reference.md ← src/core/shared/mask.ts src/core/shared/branches.ts src/core/daily/promote.ts

@@ -293,7 +293,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 </ol>
 
 <h3 id="check">動作を確認する</h3>
-<p>設定がそろっているかは、管理者用フォルダで <a href="maintenance.html#status"><code>sft project status</code></a> を実行すると、何も変更せずに確かめられます。実際に動くかは、次の 2 つで確かめられます。</p>
+<p>設定がそろっているかは、管理者用フォルダで <a href="maintenance.html#status"><code>sft project status</code></a> を実行すると、組織や設定は変更せずに確かめられます。実際に動くかは、次の 2 つで確かめられます。</p>
 <ol class="steps">
   <li>
     <p><strong>メタデータの同期:</strong> セットアップの最後に、1 回、自動で実行済みです（<a href="#metasync">最初のメタデータの同期</a>）。あとで確かめたいときは、GitHub → Actions → 「[metasync] メタ同期」→「Run workflow」で、ブランチに <code>main</code> を選んで、手動で実行します。正常に終われば、組織のメタデータが <code>main</code> に同期されます。</p>

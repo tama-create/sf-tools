@@ -93,6 +93,11 @@ test("枠: 文章の中の例・閉じ忘れ・字下げした囲み・プロト
 });
 
 test("必要な枠: 文書から消えていれば、知らせる", () => {
+    // 期待する一覧は、字面で固定する（道具の一覧から枠を消す変更も、ここで気づく）
+    assert.deepEqual(REQUIRED_BLOCKS, [
+        ["site/reference/commands-auto.html", "command-exit-codes:metasync"],
+        ["site/reference/commands-dev.html", "exit-codes"],
+    ]);
     assert.deepEqual(
         missingBlocks(() => ""),
         REQUIRED_BLOCKS.map(([f, name]) => `${f}: ${name}`),

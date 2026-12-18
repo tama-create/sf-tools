@@ -159,7 +159,7 @@ sft admin test-types --coverage                         # 確認の進み具合�
     <tr><td><code>--out FILE</code></td><td>結果の表の出力先（既定: カレントフォルダの <code>sf-test-types-result.txt</code>。上書きします）。<strong>すべての種類を処理し終えたときだけ</strong>書きます</td></tr>
     <tr><td><code>--list</code></td><td>確認する種類の一覧を表示して終了します</td></tr>
     <tr><td><code>--coverage</code></td><td>変更セットで扱える種類（<code>config/changeset-types.txt</code>。Salesforce の公式の一覧）と、可否の表を突き合わせ、確認済み・未確認の数を、区分ごとに表示します（リリースも削除も ok / リリースのみ ok / ng または limited を含む / 判定できない / 表にない）。種類の一覧は、ok 以外の 4 区分だけ出ます</td></tr>
-    <tr><td><code>-y</code>, <code>--yes</code></td><td>冒頭の確認（Y/N）を省略します（警告ボックスは表示されます）</td></tr>
+    <tr><td><code>-y</code>, <code>--yes</code></td><td>確認（Y/N）を省略します。冒頭の確認と、接続先を示した確認の両方です（警告ボックスは表示されます）</td></tr>
   </tbody>
 </table>
 <h3 id="typecheck-result">結果の表の見方</h3>

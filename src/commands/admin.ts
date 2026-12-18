@@ -29,7 +29,10 @@ export const adminCommand: Command = {
             flag: "test-types --list / --coverage",
             summary: "確認する種類の一覧 / 変更セット対応の種類の、確認の進み具合（組織には接続しない）",
         },
-        { flag: "test-types -y, --yes", summary: "冒頭の確認を省く（警告は表示する）" },
+        {
+            flag: "test-types -y, --yes",
+            summary: "確認を省く（冒頭の確認と、接続先を示した確認の両方。警告は表示する）",
+        },
     ],
     users: ["human"],
     exitCodes: [],

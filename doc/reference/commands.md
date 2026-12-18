@@ -55,7 +55,7 @@
 | `test-types --only A,B` | 指定した種類だけ確認する |
 | `test-types --out FILE` | 結果の表の出力先（既定: ./sf-test-types-result.txt） |
 | `test-types --list / --coverage` | 確認する種類の一覧 / 変更セット対応の種類の、確認の進み具合（組織には接続しない） |
-| `test-types -y, --yes` | 冒頭の確認を省く（警告は表示する） |
+| `test-types -y, --yes` | 確認を省く（冒頭の確認と、接続先を示した確認の両方。警告は表示する） |
 
 ### 3.2 `sft check`
 

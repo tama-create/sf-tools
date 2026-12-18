@@ -31,7 +31,12 @@ function gitBlob(ref: string, path: string): Promise<string | null> {
         execFile(
             "git",
             ["cat-file", "blob", `${ref}:${path}`],
-            { encoding: "buffer", maxBuffer: 1 << 28, windowsHide: true },
+            {
+                encoding: "buffer",
+                maxBuffer: 1 << 28,
+                windowsHide: true,
+                env: { ...process.env, SF_TOOLS_ANSWERS: undefined }, // AI 操作の答えは、子に渡さない
+            },
             (error, stdout) => resolve(error ? null : digest(stdout)),
         );
     });
@@ -47,8 +52,8 @@ export function realPullDeps(box: Toolbox): PullDeps {
         digestFile: (path) => (existsSync(path) && statSync(path).isFile() ? digest(readFileSync(path)) : null),
         digestBlob: gitBlob,
         copyFile: (from, to) => {
+            assertNoLink(to); // フォルダを作る前に調べる（リンクの先にフォルダを作らない）
             mkdirSync(dirname(to), { recursive: true });
-            assertNoLink(to);
             copyFileSync(from, to);
         },
         ask: createAsk(box, "pull", (q) => askYesNo(box.input, q)),

@@ -183,20 +183,21 @@ export class VerifyGh {
 
     // ---- ワークフローの実行 ----
 
-    private async latest(wf: string, branch: string | null, event: string): Promise<number> {
+    private async latest(wf: string, branch: string | null, event: string, commit?: string): Promise<number | null> {
         const args = ["run", "list", "-R", this.repo, "--workflow", wf];
         if (branch !== null) args.push("--branch", branch);
+        if (commit !== undefined) args.push("--commit", commit);
         args.push("--event", event, "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId // 0");
         // gh の一時的な失敗を「実行がない（0）」と取り違えると、基準の ID が 0 になり、前の実行を今回の実行と誤る。数回やり直す
         for (let i = 0; i < 3; i++) {
             const out = await this.gh(args);
             if (out !== null && /^[0-9]+$/.test(out)) return Number(out);
         }
-        return 0;
+        return null; // 読めないときは、判断できない（0 にしない）
     }
 
-    /** PR のイベントで起動した、最新の実行の ID（なければ 0）。同じブランチの前の実行と取り違えないための基準 */
-    latestPrRun(wf: string, branch: string): Promise<number> {
+    /** PR のイベントで起動した、最新の実行の ID（なければ 0・読めなければ null）。同じブランチの前の実行と取り違えないための基準 */
+    latestPrRun(wf: string, branch: string): Promise<number | null> {
         return this.latest(wf, branch, "pull_request");
     }
 
@@ -216,12 +217,13 @@ export class VerifyGh {
         return false;
     }
 
-    /** PR のイベントで起動した実行（after より新しいもの）の完了を待ち、その ID。見つからない・完了しなければ null */
-    async waitPrRun(wf: string, branch: string, after: number): Promise<number | null> {
+    /** PR のイベントで起動した実行（after より新しく、head を指定すれば PR の先端がそのコミットのもの）の完了を待ち、その ID。見つからない・完了しなければ null */
+    async waitPrRun(wf: string, branch: string, after: number | null, head?: string): Promise<number | null> {
+        if (after === null) return null; // 基準が読めなかった
         let id = 0;
         for (let i = 1; i <= this.t.findTries; i++) {
-            const n = await this.latest(wf, branch, "pull_request");
-            if (n > after) {
+            const n = await this.latest(wf, branch, "pull_request", head);
+            if (n !== null && n > after) {
                 id = n;
                 break;
             }
@@ -282,6 +284,7 @@ export class VerifyGh {
     /** ワークフローを手動で起動し、起動した実行の ID（完了は待たない）。起動できない・見つからなければ null */
     async dispatch(wf: string, ref: string): Promise<number | null> {
         const before = await this.latest(wf, null, "workflow_dispatch");
+        if (before === null) return null;
         let ok = false;
         for (let i = 1; i <= this.t.dispatchTries; i++) {
             if ((await this.gh(["workflow", "run", wf, "-R", this.repo, "--ref", ref])) !== null) {
@@ -293,7 +296,7 @@ export class VerifyGh {
         if (!ok) return null;
         for (let i = 1; i <= this.t.dispatchTries; i++) {
             const id = await this.latest(wf, null, "workflow_dispatch");
-            if (id > before) return id;
+            if (id !== null && id > before) return id;
             await this.sleep();
         }
         return null;

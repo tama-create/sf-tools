@@ -42,6 +42,7 @@ function setup(w: W, texts: string[], choices: number[], lines: string[] = [""],
     const deps = {
         prompts: {
             text: async () => texts.shift() ?? ("quit" as const),
+            secret: async () => texts.shift() ?? ("quit" as const),
             line: async () => lines.shift() ?? null,
             choose: async () => choices.shift() ?? ("quit" as const),
         },

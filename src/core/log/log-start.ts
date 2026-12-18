@@ -11,7 +11,8 @@
  *   6. .state（組織・ユーザーが変わったら、取得のしおりを今に・要約のしおりを今の目録の最後に）・.status（collecting・期限）を書く。
  *      組織のログの量を表示し、700MB を超えていれば WARNING
  * stop:
- *   別の環境の取得役が動いていれば、何もせずに 1 で終わる（別の環境のプロセスには触れない）。.state の TRACE_FLAG_ID の TraceFlag を消す
+ *   別の環境の取得役が動いていれば、何もせずに 1 で終わる（別の環境のプロセスには触れない）。同じ環境の取得役が生きていれば、停止の依頼
+ *   （requests/stop）を書いて、止まるのを最大 90 秒待つ（止まらなければ、TraceFlag を消さずに 1 で終わる）。.state の TRACE_FLAG_ID の TraceFlag を消す
  *   （すでになければ WARNING。消せなければ 1 で、ID は残す）。.status を stopped にし、.owners と .claim（自分の環境のもの）を消す。
  *   DebugLevel・手元のログは消さない
  * 自動の取り始め（sft の起動から）は log-session.ts が、ここの ensureTraceFlag（auto）・recordStart を使う
@@ -27,8 +28,8 @@ import { fmtZ, type LogPullDeps, note, otherHandler, parseTime, RUNTIME_SELF, re
 import { ID_RE, indexMark, kvGet, parseIndex } from "./log-select.ts";
 import { parseTraceFlags, readOrgUser } from "./log-status.ts";
 
-/** start・stop が使う部品（取得のロックだけ） */
-export type LogStartDeps = Pick<LogPullDeps, "lock">;
+/** start・stop が使う部品（取得のロックと、取得役の生死の確認。pidAlive を省くと、取得役はいないとみなす） */
+export type LogStartDeps = Pick<LogPullDeps, "lock" | "pidAlive">;
 
 const APEX = "logs/apex";
 const STATE_F = `${APEX}/.state`;
@@ -36,6 +37,13 @@ const STATUS_F = `${APEX}/.status`;
 const INDEX_F = `${APEX}/.index`;
 const OWNERS_F = `${APEX}/.owners`;
 const CLAIM_F = `${APEX}/.claim`;
+const COLLECTOR_F = `${APEX}/.collector`;
+const STOP_REQ_F = `${APEX}/requests/stop`;
+/** 取得役が止まるのを待つ上限と、見る間隔（ミリ秒） */
+const STOP_WAIT_MS = 90_000;
+const STOP_POLL_MS = 500;
+/** この秒数、生きている合図がない取得役は、止まったものとみなす（PID の再利用で、待ち続けないため） */
+const HB_STALE = 1800;
 const ORG_LOG_WARN_BYTES = 700 * 1024 * 1024;
 
 /** AI へのログの送信についての注意（start の最初に表示して確認を取る） */
@@ -430,6 +438,28 @@ async function start(args: readonly string[], box: Toolbox, deps: LogStartDeps, 
     return 0;
 }
 
+/** 同じ環境の取得役が、生きているか */
+function collectorAlive(box: Toolbox, deps: LogStartDeps): boolean {
+    const col = read(box, COLLECTOR_F);
+    const pid = kvGet(col, "PID");
+    if (kvGet(col, "RUNTIME") !== RUNTIME_SELF || !/^[0-9]+$/.test(pid) || !deps.pidAlive?.(Number(pid))) return false;
+    const hb = kvGet(col, "HEARTBEAT");
+    return !(/^[0-9]+$/.test(hb) && Math.floor(box.clock.now().getTime() / 1000) - Number(hb) > HB_STALE);
+}
+
+/** 取得役が生きていれば、停止の依頼を書いて、止まる（印が消える）のを待つ。止まらなければ false（依頼は残す） */
+async function stopCollector(box: Toolbox, deps: LogStartDeps): Promise<boolean> {
+    if (!collectorAlive(box, deps)) return true;
+    box.files.makeDir(`${APEX}/requests`);
+    box.files.writeText(STOP_REQ_F, "");
+    box.output.err("[INFO] 取得役が止まるのを待っています...");
+    for (let waited = 0; waited < STOP_WAIT_MS; waited += STOP_POLL_MS) {
+        await box.clock.sleep(STOP_POLL_MS);
+        if (!collectorAlive(box, deps)) return true;
+    }
+    return false;
+}
+
 async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): Promise<number> {
     let orgArg = "";
     for (let i = 0; i < args.length; i++) {
@@ -440,6 +470,10 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
     }
     const other = otherHandler(box);
     if (other !== null) throw new Stop(1, `${other}。そちらで止めてください（sft log stop）。`);
+    if (!(await stopCollector(box, deps))) {
+        // 残った取得役が TraceFlag を延ばし直すおそれがあるので、消さない
+        throw new Stop(1, "取得役が止まらないため、TraceFlag は残しました（最大 2 時間で切れます）。");
+    }
     const ctx = { box, deps };
     const state = read(box, STATE_F);
     const tf = kvGet(state, "TRACE_FLAG_ID");

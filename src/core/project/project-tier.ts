@@ -171,7 +171,7 @@ async function branchesPr(c: Ctx, kind: "add" | "remove", text: string, title: s
             : `[SUCCESS] branches.txt から ${c.t.tier} の行を消しました。`,
     );
     await must(box, "git", ["add", BRANCHES_REL], "git add に失敗しました。");
-    await must(box, "git", ["commit", "--no-verify", "-m", title], "git commit に失敗しました。");
+    await must(box, "git", ["commit", "--no-verify", "-m", title, "--", BRANCHES_REL], "git commit に失敗しました。");
     // --no-verify: 作業用ブランチへの、管理者による自動の操作のため、pre-push フック（検証の実行）を省く
     await must(
         box,

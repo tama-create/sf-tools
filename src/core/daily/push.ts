@@ -16,7 +16,8 @@ import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
 
 /** 名前から、秘密の値を持つと分かるファイル（コミットしない） */
-const SECRET_FILE = /(^|\/)(\.env(\.(?!example|sample)[^/]*)?|[^/]*\.(pem|key|p12|pfx|jks)|id_(rsa|ed25519))$/i;
+const SECRET_FILE =
+    /(^|\/)(\.env(\.(?!example|sample)[^/]*)?|\.envrc|\.npmrc|credentials\.json|[^/]*\.(pem|key|p8|p12|pfx|jks)|id_(rsa|dsa|ecdsa|ed25519))$/i;
 
 /** sft push が使う部品（一時フォルダ・可否の表・push のあとの PR の案内） */
 export type PushDeps = {
@@ -133,7 +134,7 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
 
     // git commit は、ステージ済みのものをすべて含める。対象のフォルダの外のステージは、始める前に止める
     if (pathspec !== ".") {
-        const staged = await gitIn(root, "diff", "--cached", "--name-only", "-z");
+        const staged = await gitIn(root, "diff", "--cached", "--name-only", "--no-renames", "-z");
         if (staged.code !== 0) return die("ステージの状態を確かめられません（git diff --cached）。");
         const outside = staged.stdout.split("\0").filter((f) => f !== "" && !f.startsWith(`${pathspec}/`));
         if (outside.length > 0) {
@@ -201,6 +202,10 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         );
     }
 
+    // 一覧と秘密の検査をしたあとに、ステージが変わっていないかを、コミットの直前に比べる
+    const tree = await gitIn(root, "write-tree");
+    if (tree.code !== 0) return die("ステージの状態を確かめられません（git write-tree）。");
+
     log("INFO", "ターゲットファイルを検証します（sft check）。");
     // サブフォルダから動かしても、リポジトリのルートのターゲットファイルを調べる（見つからずに、検証が飛ばないように）
     if (runCheck([], prefix === "" ? box : scopeBox(box, root), deps.capability()) !== 0)
@@ -226,6 +231,9 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
             return EXIT.ok;
         }
         box.files.writeText(file, `${message}\n`);
+        const now = await gitIn(root, "write-tree");
+        if (now.code !== 0 || now.stdout !== tree.stdout)
+            return die("入力のあいだに、ステージの内容が変わりました。もう一度実行してください。");
         log("INFO", "git commit を実行します。");
         if ((await gitIn(root, "commit", "-F", file)).code !== 0) return die("git commit に失敗しました。");
         log("INFO", "git push を実行します。");

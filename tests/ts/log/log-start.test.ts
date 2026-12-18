@@ -149,3 +149,26 @@ test("stop: TraceFlag を消し、stopped にする。すでにない・消せ�
     assert.match(t.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000001$/m);
     assert.equal(isGone("INVALID_CROSS_REFERENCE_KEY"), true);
 });
+
+test("stop: 取得役に停止を頼み、止まってから TraceFlag を消す。止まらなければ消さない", async () => {
+    const run = async (stops: boolean) => {
+        const t = setup({ debugLevels: 0, flags: [] });
+        t.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000001\n");
+        t.files.set("logs/apex/.collector", "RUNTIME=node\nPID=123\n");
+        let asked = false;
+        const code = await runLogStop([], t.box, {
+            ...deps,
+            pidAlive: () => {
+                const req = t.files.has("logs/apex/requests/stop");
+                asked ||= req;
+                return !(stops && req);
+            },
+        });
+        return { code, asked, deleted: t.calls.some((c) => c.args[1] === "delete"), err: t.err.join("\n") };
+    };
+    const ok = await run(true);
+    assert.deepEqual([ok.code, ok.asked, ok.deleted], [0, true, true]);
+    const ng = await run(false);
+    assert.deepEqual([ng.code, ng.deleted], [1, false]);
+    assert.match(ng.err, /TraceFlag は残しました/);
+});

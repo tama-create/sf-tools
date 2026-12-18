@@ -13,15 +13,21 @@ import {
     statSync,
     writeFileSync,
 } from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { maskSecrets } from "../core/shared/mask.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { terminalInput } from "./keys.ts";
-import { isLink } from "./no-link.ts";
+import { assertNoLink, isLink } from "./no-link.ts";
 import { run } from "./run.ts";
 
-/** ファイルそのものがリンクなら書かない（ログなどの名前のリンクで、ほかの場所のファイルを書き換えないため） */
+/**
+ * リンクをたどった書き込み・削除をしない（リポジトリに入ったリンクで、ほかの場所のファイルを書き換えないため）。
+ * 今のフォルダの中は、途中のフォルダも調べる。外（一時フォルダ・ホーム）は、そのファイルそのものだけ
+ */
 function refuseLink(path: string): void {
-    if (isLink(path)) throw new Error(`リンクの先には書き込めません: ${path}`);
+    const rel = relative(process.cwd(), resolve(path));
+    if (rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) assertNoLink(path);
+    else if (isLink(path)) throw new Error(`リンクの先には書き込めません: ${path}`);
 }
 
 /** 本物の道具の箱を作る */
@@ -42,6 +48,7 @@ export function realToolbox(): Toolbox {
             },
             exists: (path) => existsSync(path),
             makeDir: (path) => {
+                refuseLink(path);
                 mkdirSync(path, { recursive: true });
             },
             isDir: (path) => {
@@ -71,6 +78,7 @@ export function realToolbox(): Toolbox {
                 return found.sort();
             },
             removeFile: (path) => {
+                refuseLink(dirname(path)); // リンクそのものは消せる（先のファイルは残る）
                 rmSync(path, { force: true });
             },
             listDir: (path) => {

@@ -81,7 +81,7 @@ test("プロジェクトの node_modules を丸ごと消しても、共有の中
         const one = w.project("job1");
         assert.equal(await linkSharedTools(w.t.box, w.paths, one), true);
         rmSync(join(one, "node_modules"), { recursive: true, force: true });
-        const shared = join(w.installs[0] ?? "", "node_modules");
+        const shared = join(w.paths.root, toolsKey(PKG, "24") ?? "", "node_modules");
         assert.deepEqual(readdirSync(shared).sort(), [".bin", ".package-lock.json", "@scope", "eslint"]);
         assert.ok(existsSync(join(shared, "eslint", "index.js")));
     } finally {

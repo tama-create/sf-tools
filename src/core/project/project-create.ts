@@ -310,9 +310,18 @@ function takeLock(ctx: CreateCtx): () => void {
         admin.output.err(
             `[WARNING] 前回の sft project create の、古いロックを引き継ぎます（実行中のプロセスは、ありません）: ${ctx.adminDir}/${dir}`,
         );
+        admin.files.removeFile(pidFile);
     }
     admin.files.makeDir(dir);
-    admin.files.writeText(pidFile, `${deps.pid}\n`);
+    // 「なければ作る」を 1 回の操作で行う（同時に起動した 2 つが、両方とも取れないように）
+    const create =
+        deps.createExclusive ??
+        ((_path: string, text: string) => {
+            admin.files.writeText(pidFile, text);
+            return true;
+        });
+    if (!create(`${ctx.adminDir}/${pidFile}`, `${deps.pid}\n`))
+        throw new CreateStop(1, `同じプロジェクト（${ctx.project}）の sft project create が、いま始まりました。`);
     return () => {
         try {
             deps.removeDir(`${ctx.adminDir}/${dir}`);
@@ -656,6 +665,16 @@ async function afterLock(
                 1,
                 `状態ファイル（${ctx.envFile}）が、${ctx.owner}/${repoName} のものではないか、ありません。指定を確かめるか、--resume / --only を付けずに実行してください。`,
             );
+        // 状態ファイルのクローンの場所が、別のリポジトリのクローンなら、書き込む Phase を動かさない
+        if (n >= 4) {
+            const dir = readKv(admin, ctx.envFile).REPO_DIR ?? "";
+            if (
+                dir !== "" &&
+                admin.files.exists(`${dir}/.git`) &&
+                !(await cloneMatchesRepo(admin, dir, ctx.owner, repoName))
+            )
+                throw new CreateStop(1, `クローン先（${dir}）は、${ctx.owner}/${repoName} のクローンではありません。`);
+        }
         try {
             await (PHASES[n] as (c: CreateCtx) => Promise<void>)(ctx);
         } catch (e) {

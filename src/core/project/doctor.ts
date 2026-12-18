@@ -16,7 +16,7 @@
  */
 
 import type { Toolbox } from "../shared/toolbox.ts";
-import { HOOK_ENTRY, hookScript, runHookInstall } from "./hook-install.ts";
+import { HOOK_ENTRY, HOOK_MARKER, hookScript, runHookInstall } from "./hook-install.ts";
 
 /** sft doctor が使う部品（雛形の場所・OS・実行できるかの確認など） */
 export type DoctorDeps = {
@@ -173,10 +173,18 @@ export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath"
         return box.files.exists(p) && box.files.readText(p) === hookScript(w, deps.nodePath);
     });
     if (same) return;
+    // 独自のフックの置き場所（husky など）を設定しているプロジェクトは、勝手に外さない
+    const hooksPath = await box.run("git", ["config", "--local", "core.hooksPath"]).catch(() => null);
+    if (hooksPath?.code === 0 && hooksPath.stdout.trim() !== "") {
+        box.output.err(
+            `[WARNING] core.hooksPath（${hooksPath.stdout.trim()}）があるため、sft のフックは入れません（使うときは sft hook install）。`,
+        );
+        return;
+    }
     // sft が入れたのではないフックは、勝手に上書きしない
     const custom = (["pre-commit", "pre-push"] as const)
         .map((w) => `.git/hooks/${w}`)
-        .filter((p) => box.files.exists(p) && !box.files.readText(p).includes("sf-tools"));
+        .filter((p) => box.files.exists(p) && !box.files.readText(p).includes(HOOK_MARKER));
     if (custom.length > 0) {
         box.output.err(
             `[WARNING] 独自の Git フックがあるため、sft のフックは入れません: ${custom.join("・")}（上書きしてよければ sft hook install）`,

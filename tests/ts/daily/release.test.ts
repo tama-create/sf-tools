@@ -43,6 +43,8 @@ type Setup = {
     /** 組織にある ApexClass */
     inOrg?: string[];
     deployFails?: boolean;
+    /** 今のブランチ */
+    current?: string;
 };
 
 const DIR = "sf-tools/release/feat";
@@ -52,6 +54,7 @@ function setup(s: Setup) {
     const t = fakeToolbox(
         (c: Call) => {
             const a = c.args.join(" ");
+            if (c.command === "git") return result({ stdout: `${s.current ?? "feat"}\n` });
             if (a === "--version") return result({ stdout: "@salesforce/cli/2" });
             if (a.startsWith("data query")) return result({ stdout: s.orgInfo ?? ORG() });
             if (a.startsWith("project generate manifest")) {
@@ -144,6 +147,15 @@ test("リリース -r: 確認が出る。N・q・入力なしは中断・Y で�
     const env = await go({ files: TARGETS, env: { SF_TOOLS_AI: "1", SF_DEPLOY_CONFIRMED: "1" } }, ["-r", "-n"]);
     assert.equal(env.code, 20);
     assert.equal(env.deploy, null);
+});
+
+test("リリース -r: 確認の前に削除するものを表示する。branch_name.txt が今のブランチと違えば中断", async () => {
+    const shown = await go({ files: WITH_REMOVE, keys: ["n"] }, ["-r", "-n"]);
+    assert.match(shown.text, /組織から削除するもの[\s\S]*ApexClass:Gone/);
+    const other = await go({ files: TARGETS, keys: ["y"], current: "other" }, ["-r", "-n"]);
+    assert.equal(other.code, 1);
+    assert.equal(other.deploy, null);
+    assert.deepEqual(other.prompts, []);
 });
 
 test("リリース -r: AI 操作では、聞かずに 20（確認待ち）で止まる", async () => {

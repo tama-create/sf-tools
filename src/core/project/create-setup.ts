@@ -137,8 +137,18 @@ export async function phaseProjectInfo(ctx: CreateCtx): Promise<void> {
 /** 雛形の相対パス → 置き先の相対パス（gitignore.template → .gitignore。npm は .gitignore という名前を公開物に入れないため） */
 const placedAs = (rel: string): string => (rel === "gitignore.template" ? ".gitignore" : rel);
 
+/** 雛形の置き先のほかに、sft project create がリポジトリに作るファイル */
+const GENERATED_FILES = [
+    "sfdx-project.json",
+    ".gitmessage",
+    "sf-tools/package.json",
+    "sf-tools/package-lock.json",
+    "sf-tools/config/metadata.txt",
+    "sf-tools/config/branches.txt",
+];
+
 /**
- * クローンの未コミットの変更が、sft project create が作るファイル（雛形の置き先・sf-tools/・sfdx-project.json）だけかを確かめる。
+ * クローンの未コミットの変更が、sft project create が作るファイル（雛形の置き先・GENERATED_FILES）だけかを確かめる。
  * ほかの変更があれば止める（初回のコミットに巻き込まない）。状態を読めないときも止める
  */
 export async function assertOnlyGeneratedChanges(ctx: CreateCtx, dir: string): Promise<void> {
@@ -154,12 +164,12 @@ export async function assertOnlyGeneratedChanges(ctx: CreateCtx, dir: string): P
     ]);
     if (r === null || r.code !== 0) throw new CreateStop(1, `クローンの状態を確かめられません（git status）: ${dir}`);
     const generated = new Set(box.files.walkFiles(ctx.deps.templatesDir).map(placedAs));
-    generated.add("sfdx-project.json");
+    for (const path of GENERATED_FILES) generated.add(path);
     const others = r.stdout
         .split("\0")
         .filter((l) => l !== "")
         .map((l) => l.slice(3))
-        .filter((path) => !generated.has(path) && !path.startsWith("sf-tools/"));
+        .filter((path) => !generated.has(path));
     if (others.length > 0)
         throw new CreateStop(
             1,
@@ -221,6 +231,13 @@ export async function phaseRepoCreate(ctx: CreateCtx): Promise<void> {
                 `クローン先（${dir}）は、${full} のクローンではありません（origin: ${await redactedOrigin(box, dir)}）。`,
             );
         err(`[WARNING] クローン先ディレクトリが既に存在します。クローンをスキップします: ${dir}`);
+        // 途中の操作・人の変更があれば、切り替え・取り込みの前に止める
+        if (["MERGE_HEAD", "rebase-merge", "rebase-apply"].some((n) => box.files.exists(`${dir}/.git/${n}`)))
+            throw new CreateStop(
+                1,
+                `クローンで、マージかリベースが途中です。済ませるか取りやめてから、実行してください: ${dir}`,
+            );
+        await assertOnlyGeneratedChanges(ctx, dir);
         // main にいること（admin ブランチのまま、あとの Phase が commit すると、admin に入ってしまう）
         const cur = (await exec(box, "git", ["-C", dir, "symbolic-ref", "--short", "HEAD"]))?.stdout.trim() ?? "";
         if (cur !== "main")

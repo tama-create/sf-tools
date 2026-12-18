@@ -20,6 +20,7 @@ import {
     readdirSync,
     readFileSync,
     readlinkSync,
+    renameSync,
     rmSync,
     symlinkSync,
     writeFileSync,
@@ -92,19 +93,39 @@ export async function prepareSharedTools(box: Toolbox, paths: SharedToolsPaths):
     const dir = join(paths.root, key);
     if (existsSync(join(dir, ".ready"))) return dir;
     box.output.err(`[INFO] LWC の lint・テストと整形の道具を入れています（この PC で初回だけ・5〜7 分）: ${dir}`);
+    // 作業用のフォルダに入れてから、名前を替える（同時に 2 つ動いても、相手の書きかけを壊さない）
+    const work = `${dir}.${process.pid}.tmp`;
     try {
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(join(dir, "package.json"), template);
-        const r = await box.run("npm", ["install", "--no-audit", "--no-fund"], { cwd: dir, env: withoutNpmEnv() });
+        rmSync(work, { recursive: true, force: true });
+        mkdirSync(work, { recursive: true });
+        writeFileSync(join(work, "package.json"), template);
+        const r = await box.run("npm", ["install", "--no-audit", "--no-fund"], { cwd: work, env: withoutNpmEnv() });
         if (r.code !== 0) {
             box.output.err(`[WARNING] 道具を入れられませんでした: ${maskSecrets(r.stderr.trim().slice(-500))}`);
             return null;
         }
-        writeFileSync(join(dir, ".ready"), "");
+        writeFileSync(join(work, ".ready"), "");
+        await publish(box, work, dir);
         return dir;
     } catch {
+        if (existsSync(join(dir, ".ready"))) return dir; // ほかの実行が、先に入れ終えた
         box.output.err("[WARNING] 道具を入れられませんでした。");
         return null;
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
+}
+
+/** 入れ終えた作業用のフォルダを、道具の置き場所にする。入れ終わったものがすでにあれば、そのまま使う */
+async function publish(box: Toolbox, work: string, dir: string): Promise<void> {
+    for (let i = 1; !existsSync(join(dir, ".ready")); i++) {
+        try {
+            rmSync(dir, { recursive: true, force: true }); // 入れかけ（途中で切れたもの）
+            renameSync(work, dir);
+        } catch (e) {
+            if (i >= 10) throw e;
+            await box.clock.sleep(500); // Windows では、入れた直後のファイルを検査の道具が開いていることがある
+        }
     }
 }
 

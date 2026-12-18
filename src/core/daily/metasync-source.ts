@@ -155,6 +155,11 @@ export async function checkVisibility(c: Ctx): Promise<void> {
 /** main へ切り替え（手元の変更は退避）、リモートの内容を取り込む */
 export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
     const { log, git, gitOk, must } = c;
+    // 進行中のマージ・リベースは、触らずに止める（stash で MERGE_HEAD が消えたり、rebase --abort で人の作業を捨てたりしないように）。
+    // git の場所は聞く（linked worktree では .git がファイル）
+    const gitDir = (await git("rev-parse", "--git-dir").catch(() => null))?.stdout.trim() || ".git";
+    if (["MERGE_HEAD", "rebase-merge", "rebase-apply"].some((n) => c.box.files.exists(`${gitDir}/${n}`)))
+        throw new Stop(EXIT.failure, "マージかリベースが途中です。済ませるか取りやめてから、実行してください。");
     if (c.originalBranch !== "main") {
         log("INFO", `main ブランチへ切り替えます（現在: ${c.originalBranch}）...`);
         if (!(await gitOk("diff-index", "--quiet", "HEAD", "--"))) {
@@ -192,9 +197,6 @@ export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
                 `main ブランチに、追跡していないファイルがあります（同期のコミットに含まれてしまうため中止します）: ${untracked.join(" ")}`,
             );
     }
-    // 進行中のマージ・リベースは、触らずに止める（失敗のときの rebase --abort で、人の作業を捨てないように）
-    if ([".git/MERGE_HEAD", ".git/rebase-merge", ".git/rebase-apply"].some((p) => c.box.files.exists(p)))
-        throw new Stop(EXIT.failure, "マージかリベースが途中です。済ませるか取りやめてから、実行してください。");
     if (!(await gitOk("fetch", "origin"))) log("WARNING", "git fetch に失敗しました。ローカルキャッシュで続行します。");
     if (!(await gitOk("pull", "origin", "main", "--rebase"))) {
         await git("rebase", "--abort").catch(() => null);

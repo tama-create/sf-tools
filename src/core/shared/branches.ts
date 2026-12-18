@@ -20,6 +20,15 @@ export function contentLines(text: string): string[] {
         .filter((line) => !/^\s*#/.test(line) && line.trim() !== "");
 }
 
+/**
+ * sf-tools/release/branch_name.txt の中身から、ブランチ名を取り出す。release/ の下を指せない値（空・絶対パス・\ 区切り・. や .. の部分）は null
+ */
+export function releaseBranchName(text: string): string | null {
+    const name = text.replace(/[\r\n]/g, "").trim();
+    if (name.includes("\\") || /^[A-Za-z]:/.test(name)) return null;
+    return name.split("/").some((part) => part === "" || part === "." || part === "..") ? null : name;
+}
+
 /** ブランチの一覧と、警告 */
 export type BranchList = { branches: string[]; warnings: string[] };
 

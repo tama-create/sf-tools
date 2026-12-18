@@ -557,6 +557,7 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
         } else {
             box.files.removeFile(`${dir}/server.key`);
             box.files.removeFile(`${dir}/server.crt`);
+            dropTierRecords(ctx);
             await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
             // 秘密鍵が新しくなる。前回完了した段階を飛ばすと、その組織のアプリに古い証明書が残るため、全部設定し直す
             if (tierResume) {
@@ -564,7 +565,10 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
                 err("[INFO]   証明書を作り直したため、前回、設定が完了した段階も、設定しなおします。");
             }
         }
-    } else await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
+    } else {
+        dropTierRecords(ctx);
+        await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
+    }
 
     err("[HEADER] 外部クライアントアプリケーションは自動で作成します。");
     err("[INFO]   各組織で、ブラウザでのログインが必要です（接続ユーザー＝管理者権限のユーザー）。");
@@ -608,6 +612,17 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
         }
     }
     err("[SUCCESS] 完了: JWT 認証情報の設定 OK。");
+}
+
+/** 鍵が新しくなるときは、段階の完了の記録を消す（中断をまたいでも、古い証明書の組織を飛ばさないように） */
+function dropTierRecords(ctx: CreateCtx): void {
+    const { files } = ctx.admin;
+    if (!files.exists(ctx.progressFile)) return;
+    try {
+        dropStateLines(ctx.admin, ctx.progressFile, /^SF_INIT_DONE_TIER_/);
+    } catch {
+        throw new CreateStop(1, `進捗ファイルを更新できません: ${ctx.adminDir}/${ctx.progressFile}`);
+    }
 }
 
 /** 前回、この段階を終えたか（進捗の記録があり、Secret SF_CONSUMER_KEY_<接尾辞> が今もある。一覧を読めなければ、やり直す） */

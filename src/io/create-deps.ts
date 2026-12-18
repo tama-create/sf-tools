@@ -4,11 +4,10 @@
  *
  * @packageDocumentation
  */
-import { chmodSync, statSync } from "node:fs";
+import { chmodSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ProjectCreateDeps } from "../core/project/project-create.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
-import { readSecretValue } from "../ui/prompt.ts";
 import { realDoctorDeps } from "./doctor-deps.ts";
 import { pidAlive } from "./log-deps.ts";
 import { openBrowser } from "./open-browser.ts";
@@ -30,20 +29,6 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
                     if (valid.test(k)) return k;
                 }
             },
-            secret: async (prompt) => {
-                for (;;) {
-                    const r = await readSecretValue(box.input, prompt);
-                    if (r.kind === "no-tty") {
-                        box.output.err(
-                            "[ERROR] 秘密の値は、端末（Windows Terminal・VS Code・Mac のターミナルなど）でないと、表示せずに受け取れません。端末で実行してください。",
-                        );
-                        return "quit";
-                    }
-                    if (r.kind !== "secret") return "quit";
-                    if (/^[qQ]$/.test(r.value)) return "quit"; // 「q で中断」
-                    return r.value;
-                }
-            },
             enter: async (prompt) => {
                 const v = await box.input.readLine(prompt);
                 return v !== null && !/^[qQ]$/.test(v);
@@ -57,6 +42,14 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
         openBrowser,
         pid: process.pid,
         pidAlive,
+        createExclusive: (path, text) => {
+            try {
+                writeFileSync(path, text, { flag: "wx" });
+                return true;
+            } catch {
+                return false;
+            }
+        },
         interactive: process.stdin.isTTY === true,
         version: readVersion(),
         // フォルダは 0700（検索の権限が要る）、ファイルは 0600。効かない場所でも止めない

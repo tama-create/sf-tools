@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { releaseBranchName } from "../shared/branches.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { checkTargets } from "./check-targets.ts";
@@ -50,7 +51,18 @@ export function runCheck(
             );
             return EXIT.ok;
         }
-        const branch = box.files.readText(BRANCH_NAME_FILE).replace(/[\r\n]/g, "");
+        const text = box.files.readText(BRANCH_NAME_FILE);
+        const branch = releaseBranchName(text);
+        if (branch === null) {
+            if (text.trim() === "") {
+                box.output.err(
+                    `[WARNING] ${BRANCH_NAME_FILE} が空です。ターゲットファイルの構文チェックを、スキップしました。`,
+                );
+                return EXIT.ok;
+            }
+            box.output.err(`[ERROR] ${BRANCH_NAME_FILE} のブランチ名が正しくありません: ${text.trim()}`);
+            return EXIT.failure;
+        }
         deploy = `sf-tools/release/${branch}/deploy-target.txt`;
         remove = `sf-tools/release/${branch}/remove-target.txt`;
     }

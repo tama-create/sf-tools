@@ -51,6 +51,8 @@ export type CreateDeps = EcaDeps & {
     openBrowser: (url: string) => Promise<void>;
     pid: number;
     pidAlive: (pid: number) => boolean;
+    /** ファイルがないときだけ作る（あれば false）。ロックに使う。省くと、ふつうに書く（テスト） */
+    createExclusive?: (path: string, text: string) => boolean;
     /** 標準入力が端末か（動作の確認を聞くか） */
     interactive: boolean;
     /** この sft の版（進捗に書く。版が違えば、続きから再開しない） */

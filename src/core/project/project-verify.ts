@@ -181,11 +181,13 @@ async function prFlow(
 ): Promise<number | null> {
     const bVal = await r.g.latestPrRun("wf-validate.yml", branch);
     const bRel = await r.g.latestPrRun("wf-release.yml", branch);
+    if (!check(r, `${label}: ワークフローの実行の一覧を読めた`, bVal !== null && bRel !== null)) return null;
+    if (bVal === null || bRel === null) return null;
     const pr = await r.g.prCreate(branch, title, `sft project verify による検証（${r.what}）。`, base);
     if (!check(r, `${label}: PR を作成した（${base} 向け）`, pr !== null) || pr === null) return null;
     const head = await r.g.prHead(pr);
     if (!check(r, `${label}: PR の先端のコミットを読めた`, head !== null) || head === null) return null;
-    const val = await r.g.waitPrRun("wf-validate.yml", branch, bVal);
+    const val = await r.g.waitPrRun("wf-validate.yml", branch, bVal, head);
     if (!check(r, `${label}: wf-validate（検証）が実行され、完了した`, val !== null) || val === null) return null;
     if (!check(r, `${label}: wf-validate が成功した`, await runOk(r, val, `${label}: wf-validate`))) return null;
     if (mode === "validate") {
@@ -199,7 +201,7 @@ async function prFlow(
     }
     if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr, head))) return null;
     if (mode === "release" && !r.left.includes(base)) r.left.push(base); // マージした時点から、組織にクラスが入った可能性がある
-    const rel = await r.g.waitPrRun("wf-release.yml", branch, bRel);
+    const rel = await r.g.waitPrRun("wf-release.yml", branch, bRel, head);
     if (!check(r, `${label}: wf-release が実行され、完了した`, rel !== null) || rel === null) return null;
     if (!check(r, `${label}: wf-release が成功した`, await runOk(r, rel, `${label}: wf-release`))) return null;
     return rel;

@@ -30,7 +30,7 @@ export type PlanResult = {
     planChanges: number;
 };
 
-/** 直近のマージされたファイルの一覧（S5 用）を書く。失敗しても、空の一覧にして続ける */
+/** 直近のマージされたファイルの一覧（S5 用）を書く。取れなければ止める（空の一覧にすると、削除の守りが黙って効かなくなる） */
 async function writeRecentFiles(c: Ctx, recentFiles: string): Promise<void> {
     const recent = await c
         .git(
@@ -47,7 +47,9 @@ async function writeRecentFiles(c: Ctx, recentFiles: string): Promise<void> {
             c.pkgPath,
         )
         .catch(() => null);
-    c.box.files.writeText(recentFiles, recent !== null && recent.code === 0 ? recent.stdout : "");
+    if (recent === null || recent.code !== 0)
+        throw new Stop(EXIT.failure, "直近の変更の一覧を取れないため、計画を作りません。");
+    c.box.files.writeText(recentFiles, recent.stdout);
 }
 
 /** 計画を作り、件数を報告する。検知の見逃し・指紋の影の比較も、ここで報告する */
@@ -166,6 +168,11 @@ export async function secretScan(c: Ctx, mode: Mode, plan: string, report: strin
             "WARNING",
             `秘密の疑いがあります（shadow のため、止めません）。誤検知なら ${allow} に「規則 パス [キー]」を足し（パスに空白があるときは * で書く）、本物なら組織側で取り除いてください（規則が scan-error のものは、検査できなかったファイル。上の行の案内を参照）。`,
         );
+        if (!c.opts.dryRun)
+            await c.notifySlack(
+                `:warning: [metasync] 秘密の疑いがあります（shadow のため、同期は止めていません）: ${repoFull || "不明"}`,
+                "確認: 実行のログを見て、本物なら組織側で取り除き、リポジトリの履歴も確かめてください。誤検知なら sf-tools/config/metasync-secret-allow.txt に足してください。",
+            );
         return;
     }
     log(

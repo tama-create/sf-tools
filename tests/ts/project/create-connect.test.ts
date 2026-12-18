@@ -172,9 +172,24 @@ function sfWorld(subject = "subject=CN = sf-jwt-force-shop") {
     };
 }
 
-test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録し、前回終えた段階は飛ばす", async () => {
+test("Phase 10: 前回終えた段階は飛ばす（鍵が同じとき）", async () => {
     const s = makeCtx({ extra: sfWorld() }, [], async () => "yes", {
         SF_INIT_LOGIN_URL_STG: "test",
+        SF_INIT_JWT_RETRIES: "1",
+    });
+    s.t.files.set(ENV, `${stateText}BRANCH_COUNT="2"\n`);
+    s.t.files.set(PROGRESS, "SF_INIT_DONE_PHASE=9\nSF_INIT_DONE_TIER_PROD=1\n");
+    s.t.files.set("/home/u/.sf-jwt/force-shop/server.key", "K");
+    s.t.files.set("/home/u/.sf-jwt/force-shop/server.crt", "C");
+    await assert.rejects(phaseSfAuth(s.ctx), /コンシューマー鍵/);
+    const text = s.t.err.join("\n");
+    assert.match(text, /メイン組織（PROD）は、前回、設定が完了している/);
+    assert.match(text, /ステージング組織（SF_\*_STG）の設定/);
+});
+
+test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録する。新しい鍵のときは、前回の段階の記録を消す", async () => {
+    const s = makeCtx({ extra: sfWorld() }, [], async () => "yes", {
+        SF_INIT_LOGIN_URL_PROD: "login",
         SF_INIT_JWT_RETRIES: "1",
     });
     s.t.files.set(ENV, `${stateText}BRANCH_COUNT="2"\n`);
@@ -199,8 +214,8 @@ test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録し、前回�
         Buffer.from("-----BEGIN RSA PRIVATE KEY-----\nAAA\n-----END RSA PRIVATE KEY-----\n").toString("base64"),
     );
     const text = s.t.err.join("\n");
-    assert.match(text, /メイン組織（PROD）は、前回、設定が完了している/);
-    assert.match(text, /ステージング組織（SF_\*_STG）の設定/);
+    assert.match(text, /メイン組織（SF_\*_PROD）の設定/);
+    assert.doesNotMatch(s.t.files.get(PROGRESS) ?? "", /SF_INIT_DONE_TIER_/);
 });
 
 test("Phase 10: 既存の鍵を作り直すと、前回終えた段階も設定し直す。発行先が空の証明書は作り直す", async () => {

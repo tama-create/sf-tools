@@ -343,7 +343,13 @@ async function retrieve(
     const failed: string[] = [];
     for (const f of files) {
         if (f.state === "Failed") {
-            if (f.type && f.fullName) failed.push(`${f.type}:${f.fullName}`);
+            // どの部品か分からない失敗があれば、全体を止める（取れなかったファイルを、手元から消さないため）
+            if (!f.type || !f.fullName)
+                throw new Stop(
+                    EXIT.failure,
+                    "取得に失敗したファイルがあります（部品を特定できないため、何も取り込みません）。",
+                );
+            failed.push(`${f.type}:${f.fullName}`);
             continue;
         }
         if (!f.filePath || !f.type || !f.fullName) continue;
@@ -447,8 +453,9 @@ async function scanSecrets(c: Ctx, work: string, project: string, units: readonl
     for (const u of units)
         u.files.forEach((path, i) => {
             const v = u.versions[i] as Versions;
-            // 手元と同じファイルも調べる（ターゲットファイルに足して、リリースするため）
-            if (v.fetched !== null) rows.push(`${v.worktree === null ? "A" : "M"}\t${path}\t`);
+            // 手元と同じファイルも調べる（ターゲットファイルに足して、リリースするため）。
+            // M（手元にある疑わしい文字列を除く）にできるのは、コミット済みの内容のままのファイルだけ（未コミットの秘密を通さない）
+            if (v.fetched !== null) rows.push(`${v.worktree !== null && v.worktree === v.head ? "M" : "A"}\t${path}\t`);
         });
     if (rows.length === 0) return new Set();
     c.box.files.writeText(`${work}/plan.tsv`, `${rows.join("\n")}\n`);

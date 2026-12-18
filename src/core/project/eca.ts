@@ -303,16 +303,19 @@ export async function registerJwtSecretEca(
             box.files.makeDir(dir);
             box.files.writeText(`${work}/${f.path}`, f.text);
         }
-        // 同じ名前のアプリがある（または確かめられない）ときは、上書きになることを示して、確認してから反映する
+        // 反映の前に、どの組織に何をするかを示して確認する（同じ名前のアプリがあれば、上書きになる）
         const exists = await ecaExists(box, app, tmpAlias);
-        if (exists !== false) {
-            err(
-                `[WARNING]   ${o.label} の組織（${info?.name || "名前不明"}・接続ユーザー ${username}）の ${app} を${exists ? "上書きします" : "、上書きするおそれがあります（あるかを確かめられません）"}（対象: ${o.repo}）。`,
-            );
-            if ((await ask("", "  ▶ このまま反映してよろしいですか？")) !== "yes")
-                throw new EcaStop(1, "中断しました。");
-        }
-        err(`[INFO]   外部クライアントアプリ（${app}）を作成します（メタデータの deploy）...`);
+        const action =
+            exists === false
+                ? "作成します"
+                : exists
+                  ? "上書きします"
+                  : "作成します（すでにあるかを確かめられません。あれば上書きします）";
+        err(`[WARNING]   次の組織に、外部クライアントアプリ（${app}）を${action}。`);
+        err(`[WARNING]     組織: ${info?.name || "（名前不明）"}${info ? `（組織 ID ${info.id}）` : ""}`);
+        err(`[WARNING]     接続ユーザー: ${username} / 段階: ${o.tier} / 対象のリポジトリ: ${o.repo}`);
+        if ((await ask("", "  ▶ このまま反映してよろしいですか？")) !== "yes") throw new EcaStop(1, "中断しました。");
+        err("[INFO]   メタデータを deploy しています...");
         const dep = await box
             .run("sf", ["project", "deploy", "start", "--source-dir", "force-app", "--target-org", tmpAlias], {
                 cwd: work,

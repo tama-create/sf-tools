@@ -23,6 +23,8 @@ export { LOGIN_URL, TEST_URL } from "./login-url.ts";
 export type SecretPrompts = {
     /** 空でない 1 行（q で中断は "quit"） */
     text: (prompt: string) => Promise<string | "quit">;
+    /** 秘密の値（* で表示）。q で中断は "quit" */
+    secret: (prompt: string) => Promise<string | "quit">;
     /** 1 行（空も返す。入力の終わり・中断は null） */
     line: (prompt: string) => Promise<string | null>;
     choose: (title: string, items: readonly string[]) => Promise<number | "quit">;
@@ -72,11 +74,11 @@ export function orgGuardProblem(tier: string, label: string, kind: OrgKind): str
     return null;
 }
 
-/** branches.txt の有効な行数から、選べる組織（1 行: PROD・2 行: + STG・3 行以上: + DEV） */
+/** branches.txt にある段階の名前で、選べる組織（PROD は常に。staging の行で STG・develop の行で DEV） */
 function availableOrgs(box: Toolbox): Org[] {
     const f = "sf-tools/config/branches.txt";
-    const n = box.files.exists(f) ? contentLines(box.files.readText(f)).length : 1;
-    return ORGS.slice(0, Math.min(3, Math.max(1, n)));
+    const names = box.files.exists(f) ? contentLines(box.files.readText(f)).map((l) => l.trim()) : [];
+    return ORGS.filter((o) => o.tier === "main" || names.includes(o.tier));
 }
 
 function expandHome(path: string, home: string): string {
@@ -85,6 +87,12 @@ function expandHome(path: string, home: string): string {
 
 async function text(deps: UpdateSecretDeps, prompt: string): Promise<string> {
     const v = await deps.prompts.text(prompt);
+    if (v === "quit") throw new Stop(1, "中断しました。");
+    return v;
+}
+
+async function secret(deps: UpdateSecretDeps, prompt: string): Promise<string> {
+    const v = await deps.prompts.secret(prompt);
     if (v === "quit") throw new Stop(1, "中断しました。");
     return v;
 }
@@ -308,7 +316,7 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
     } else if (menu === 1) {
         const org = await chooseOrg(box, deps);
         const key = await keyFile(box, deps, origin.repo, false);
-        const consumerKey = await text(deps, `  ${org.label}のコンシューマーキーを入力してください：`);
+        const consumerKey = await secret(deps, `  ${org.label}のコンシューマーキーを入力してください：`);
         let username = await currentUsername(box, full, org);
         if (username !== "") {
             err(`[INFO]   現在の接続ユーザー名: ${username}`);
@@ -325,7 +333,10 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
         const key = await keyFile(box, deps, origin.repo, false);
         const current = await currentUsername(box, full, org);
         if (current !== "") err(`[INFO]   現在の接続ユーザー名: ${current}`);
-        const consumerKey = await text(deps, `  ${org.label}のコンシューマーキーを入力してください（接続テスト用）：`);
+        const consumerKey = await secret(
+            deps,
+            `  ${org.label}のコンシューマーキーを入力してください（接続テスト用）：`,
+        );
         const username = await text(deps, `  ${org.label}の新しい接続ユーザー名を入力してください：`);
         const url = await loginUrl(box, deps, org);
         await testJwt(box, deps, full, org, consumerKey, username, url, key);
@@ -337,7 +348,7 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
         if (await yes(ask, "SF_PRIVATE_KEY を更新しますか？")) await setPrivateKey(box, full, key);
         for (const org of availableOrgs(box)) {
             err(`[HEADER]   ${org.label}（${org.suffix}）の設定`);
-            const consumerKey = await text(deps, "    コンシューマーキーを入力してください：");
+            const consumerKey = await secret(deps, "    コンシューマーキーを入力してください：");
             const username = await text(deps, "    接続ユーザー名を入力してください：");
             const url = await loginUrl(box, deps, org);
             await testJwt(box, deps, full, org, consumerKey, username, url, key);

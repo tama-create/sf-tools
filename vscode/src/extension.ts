@@ -479,6 +479,19 @@ async function checkPending(context: vscode.ExtensionContext, channel: vscode.Ou
         return;
     shownPending.add(request.at);
     const choice = await vscode.window.showWarningMessage(pendingText(request), "画面で実行", "無視");
+    if (choice === "画面で実行" && "ignore" in parsePending(text, Date.now())) {
+        // 通知を出したまま、期限（15 分）が過ぎた依頼は、実行しない
+        void vscode.window.showInformationMessage("依頼の期限が切れています。もう一度、依頼してください。");
+        return;
+    }
+    if (choice === "画面で実行" && activeRun !== null) {
+        // ほかの実行中に押された: 処理済みにせず、終わったあとに、もう一度通知できるようにする
+        shownPending.delete(request.at);
+        void vscode.window.showInformationMessage(
+            `「${activeRun}」を実行中です。終わってから、もう一度押してください。`,
+        );
+        return;
+    }
     if (choice !== undefined) await context.workspaceState.update("sftools.handledPending", request.at);
     if (choice !== "画面で実行") return;
     if (request.sub === "push") {

@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { maskSecrets } from "../shared/mask.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ID_RE, indexMark, kvGet, kvSet, migrateOldMark, parseIndex, selectLogs } from "./log-select.ts";
 
@@ -117,8 +118,9 @@ export async function writeSummary(box: Toolbox, deps: LogSummarizeDeps, opts: S
     const dir = `${APEX_DIR}/summaries`;
     files.makeDir(dir);
     const outMd = `${dir}/${localStamp(box.clock.now())}.md`;
-    files.writeText(outMd, r.stdout);
-    files.writeText(`${APEX_DIR}/latest.md`, r.stdout);
+    const summary = maskSecrets(r.stdout); // debug の出力に秘密が混じっても、要約には残さない
+    files.writeText(outMd, summary);
+    files.writeText(`${APEX_DIR}/latest.md`, summary);
     if (opts.advance && sel.advance) {
         // 読んだ目録の最後の行（要約のロックの中で読み直す。ほかの pull が先に進めていないことは、ロックが守る）
         const mark = indexMark(lines);

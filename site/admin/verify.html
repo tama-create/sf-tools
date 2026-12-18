@@ -154,7 +154,7 @@ sft admin test-types --coverage                         # 確認の進み具合�
   <tbody>
     <tr><td><code>--org ALIAS</code></td><td>接続先の組織のエイリアス（<code>sf</code> でログインしたときに付けた、組織の呼び名）。<code>--list</code> と <code>--coverage</code> 以外では必須です。その組織に、<code>sf</code> でログイン済みであることが必要です</td></tr>
     <tr><td><code>--validate-only</code></td><td>検証だけを行います。削除の列は「unknown」（実行していない）のままです</td></tr>
-    <tr><td><code>--only A,B</code></td><td>指定した種類だけを確認します（<code>--list</code> に出る名前と完全に一致するもの。一致しない名前は無視され、1 つも一致しなければ 0 種類で正常終了します）</td></tr>
+    <tr><td><code>--only A,B</code></td><td>指定した種類だけを確認します（<code>--list</code> に出る名前と完全に一致するもの。一致しない名前があると中断します）</td></tr>
     <tr><td><code>--out FILE</code></td><td>結果の表の出力先（既定: カレントフォルダの <code>sf-test-types-result.txt</code>。上書きします）。<strong>すべての種類を処理し終えたときだけ</strong>書きます</td></tr>
     <tr><td><code>--list</code></td><td>確認する種類の一覧を表示して終了します</td></tr>
     <tr><td><code>--coverage</code></td><td>変更セットで扱える種類（<code>config/changeset-types.txt</code>。Salesforce の公式の一覧）と、可否の表を突き合わせ、確認済み・未確認の数を、区分ごとに表示します（リリースも削除も ok / リリースのみ ok / ng または limited を含む / 判定できない / 表にない）。種類の一覧は、ok 以外の 4 区分だけ出ます</td></tr>

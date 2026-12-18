@@ -52,7 +52,9 @@ export function runReleaseInfo(box: Toolbox): number {
             `| リリース先 | ${label} |`,
             `| ブランチ | \`${base}\` |`,
         ];
-        if (number !== "") rows.push(`| PR | #${number} ${title} |`);
+        // PR のタイトルは利用者が決められる。Markdown・HTML として解釈させない（外の画像を読み込ませない）
+        if (number !== "")
+            rows.push(`| PR | #${number} ${title.replace(/[\r\n]+/g, " ").replace(/[\\`*_[\]<>!|]/g, "\\$&")} |`);
         rows.push(`| 実行日時 | ${jst(box.clock.now())} |`);
         box.files.appendText(summary, `${rows.join("\n")}\n`);
     }
@@ -184,7 +186,7 @@ export async function postSlack(box: Toolbox, channel: string, token: string, te
                 "-d",
                 payload,
             ],
-            { input: `header = "Authorization: Bearer ${token}"\n` },
+            { input: `header = "Authorization: Bearer ${token.replace(/["\\\r\n]/g, "")}"\n` }, // 設定の書式を壊す文字は除く
         )
         .catch(() => null);
     const response = r?.stdout ?? "";

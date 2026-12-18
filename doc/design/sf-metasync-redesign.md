@@ -86,7 +86,7 @@
 - **管理対象のフォルダ** = 「`metadata-dirs.txt` の表で、`metadata.txt` の種類に当たるフォルダ」と「取得結果にあるフォルダ」の和集合。表にない種類で、取得結果が 0 件のものは、削除を判定できないため、WARNING を出して触らない。
 - **フォルダを共有する種類**（`objects/` に `CustomObject`・`CustomField`・リストビューなど）は、**フォルダ単位で鏡像にする**。`metadata.txt` から `CustomObject` だけを外すと、`objects/*/*.object-meta.xml` は削除になる（`--dry-run` で見える）。
 - **管理対象の外は触らない:** 根の外と、`metadata.txt` にない種類のフォルダ。
-- **残すファイル（削除の対象にしない）:** `.gitkeep` と、`.forceignore` に当たるファイル（LWC の Jest のテストなど、組織にないもの）。`.forceignore` の解釈は `*`・`**`・末尾の `/`・先頭の `/` だけ。否定（`!`）の行は WARNING を出して無視する（残すファイルが増える安全側）。
+- **残すファイル（削除の対象にしない）:** `.gitkeep` と、`.forceignore` に当たるファイル（LWC の Jest のテストなど、組織にないもの）。`.forceignore` の解釈は `*`・`**`・`?`・末尾の `/`・先頭の `/` だけ（`[ ]`・`{ }` は、そのままの文字として扱い、WARNING を出す）。否定（`!`）の行は WARNING を出して無視する（残すファイルが増える安全側）。
 
 ---
 
@@ -97,7 +97,7 @@
 1. sf の確認・事前の確認（未コミット・未追跡のファイルがないこと）・警告と確認・公開範囲の確認（6.2）・`main` への切り替えと `pull`。どのブランチから実行しても、`main` に切り替えて処理し、終了時に元のブランチへ戻る。
 2. 一時プロジェクトを作り、手元の `sfdx-project.json` と `.forceignore` を写す（取得の分解の設定・除外を、手元と同じにするため）。
 3. 変更の検知・指紋（4 章）。取得を省いてよければ、ここで終了する。
-4. **取得:** 一時プロジェクトで `sf project retrieve start --target-org prod --metadata <各種類> --wait <分> --json`。終了コードが 0 以外で、応答が一時的なエラー（`MetadataTransferError`・`UNKNOWN_EXCEPTION`・接続の切断・503 など）なら、60 秒待って **1 回だけ**やり直す（読み取りだけなので安全）。それでも失敗なら、中断する（作業ツリーは変わらない）。成否は終了コードで判定し、文言は「やり直すか」の判断にだけ使う。
+4. **取得:** 一時プロジェクトで `sf project retrieve start --target-org <対象の組織> --ignore-conflicts --json --metadata <種類>`（`--metadata` は種類ごと）。終了コードが 0 以外で、応答が一時的なエラー（`MetadataTransferError`・`UNKNOWN_EXCEPTION`・接続の切断・503 など）なら、60 秒待って **1 回だけ**やり直す（読み取りだけなので安全）。それでも失敗なら、中断する（作業ツリーは変わらない）。成否は終了コードで判定し、文言は「やり直すか」の判断にだけ使う。
 5. **追加の取得**（`SF_METASYNC_EXTRA=on` のとき。5 章）。失敗しても同期は止めない。
 6. **計画:** `lib/metasync.js plan`。管理対象のフォルダごとに、手元（A）と取得結果（B）を比べる。B だけ → `A`、両方で中身が違う → `M`、A だけ（残すファイルを除く）→ `D`。比較はバイト単位で、改行コード（CRLF / LF）だけの違いは「同じ」とみなす（`.gitattributes` で LF にそろえるため）。削除は、守り（3.3）を通し、当たったものを `H`（保留）にする。
 7. **秘密情報の検査**（6.1）。
@@ -233,7 +233,7 @@ Node の標準 `fetch` で Metadata API（SOAP）の `listMetadata` を直接呼
 - **実測で分かったこと:** `AuthProvider` の `consumerSecret` は伏せられて返る（`Placeholder_…`）。`ExternalDataSource`・`NamedCredential` の `password` は返らない。`ConnectedApp` は `consumerSecret` の項目自体が返らない。主要な認証情報の秘密そのものは、取得しても Git に入らない。残る危険は、**利用者が書いた値**（`CustomMetadata`・`CustomLabels` の API キー、Apex・Flow・LWC・Aura の直書き、メール・レポートの本文）と、識別子・設定（`consumerKey`・メール・`loginIpRanges`・信頼 IP・内部 URL）。
 - **検査:** `lib/metasync.js scan`。計画のあと、反映の前に、取得結果と手元を比べて、**今回新しく入る分だけ**を調べる（作業ツリーは触らない）。
 - **規則（7 種類）:** `xml-secret-element`・`custommetadata-secret-field`・`customlabel-secret`・`private-key`・`known-token`（AWS・GitHub・Slack・Stripe・Google の API キー、JWT など）・`url-secret`・`code-hardcoded-secret`。数字を含まない値（英字だけの長いパスワード）は検出しない（既知の制約）。規則が失敗した（数 MB の連続した文字列）ファイルは、疑い `scan-error` として扱う。
-- **モード:** `off` / `shadow`（既定。警告だけで止めない。誤検知を測る期間）/ `on`（止める）。
+- **モード:** `off` / `shadow`（既定。止めないで、ログと Slack で知らせる。誤検知を測る期間。`on` にするかは、この記録を見て管理者が、最初の安定版の公開の前に判断する）/ `on`（止める）。
 - **見つかったら（`on`）:** 何もコミット・push せず、全体を止める（終了コード 4）。Slack に通知する（Secret `SLACK_BOT_TOKEN`・Variable `SLACK_CHANNEL_ID`。プロジェクト名・規則名・ファイルのパス・実行の URL）。**値は、ログにも通知にも出さない。** 検査そのものが失敗したとき（許可の一覧の書式の誤りなど）も、`on` では止める。
 - **許可の一覧:** 確認済みの誤検知は、`sf-tools/config/` の許可の一覧（1 行に「規則 パス [キー]」。規則は `*` で全部。キー = 項目名・ラベル名・要素名・変数名）で逃がす。ハッシュにしないのは、弱い秘密の推測に使われるため。許可は人が足す。
 - 値を伏せる方式（取得後に置換）は採らない。伏せた値がリリースに乗ると、組織の本物の値を上書きする恐れがあるため。
@@ -241,7 +241,7 @@ Node の標準 `fetch` で Metadata API（SOAP）の `listMetadata` を直接呼
 ### 6.2 公開リポジトリでは実行しない
 
 - 実行の最初（取得の前）に、`gh api repos/<owner>/<repo> --jq .visibility` で公開範囲を確認する（Actions 上は `GH_TOKEN` = `github.token`）。`private`・`internal` だけ通し、失敗時は 3 回まで試す。**公開、または確認できないときは、取得せずに止める**（終了コード 5。上書きの設定は設けない）。止めたら Slack に通知する。
-- Slack に通知するのは、この 2 つ（6.1 の検査で止めたとき、公開リポジトリで止めたとき）だけ。それ以外の失敗は通知しない。
+- Slack に通知するのは、秘密の検査（6.1。`on` で止めたとき・検査が失敗したとき・`shadow` で疑いがあったとき）と、公開リポジトリで止めたときだけ。それ以外の失敗は通知しない。
 
 ---
 

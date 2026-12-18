@@ -4,7 +4,7 @@
  *      別の環境が扱っていれば・同じ組織の node の取得役が生きていれば、動かない
  *   2. 5 秒ごとに目を覚まし、次を繰り返す（collectorStep）:
  *      a. 生きている合図（30 秒ごとに HEARTBEAT・.claim の AT）
- *      b. 止まる: 停止の依頼（requests/stop）・印の入れ替わり（PID が自分でない）・12 時間
+ *      b. 止まる: 停止の依頼（requests/stop）・印の入れ替わり（PID が自分でない）・.state の組織の入れ替わり・12 時間
  *      c. 取得（間隔（SF_LOG_INTERVAL。既定 180 秒）が来た・pull の依頼（requests/pull.<ID>）がある・前回の取り残しがある）:
  *         取得のロック（.fetch.lock）を 1 回だけ試し、取れたら 1 回の取得（log-pull.ts の fetchRound）。追いついたら拾い直し。
  *         取得の前に集めた依頼に、done.<ID>（RESULT=ok / error）で応える。失敗は、間隔を倍に（最大 600 秒）
@@ -159,6 +159,8 @@ function shouldQuit(c: Collector): string {
         return "停止の依頼で止まります";
     }
     if (kvGet(read(c.box, COLLECTOR_F), "PID") !== String(c.deps.pid)) return "印が入れ替わったため止まります";
+    const org = kvGet(read(c.box, STATE_F), "ORG"); // 別の sft が、別の組織で取り始めた（あちらの取得役に譲る）
+    if (org !== "" && org !== c.org) return `組織が ${org} に切り替わったため止まります`;
     if (nowSec(c.box) - c.started >= MAX_RUN) return "12 時間で止まりました。sft をやり直すと再開します";
     return "";
 }

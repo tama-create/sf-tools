@@ -11,7 +11,7 @@ import { branchList, isProtectedBranch, isReservedOrgAlias } from "../shared/bra
 import { EXIT } from "../shared/exit-codes.ts";
 import { getTargetOrg, isRealGithubActions, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { type ReleaseDeps, runRelease } from "./release.ts";
+import { type ReleaseDeps, removalLines, runRelease } from "./release.ts";
 
 /** sft deploy の本体。接続先の組織へ強制リリースする（共有環境・本番は確認より前に拒否）。終了コードを返す */
 export async function runDeploy(args: readonly string[], box: Toolbox, deps: ReleaseDeps, ask: Ask): Promise<number> {
@@ -68,10 +68,7 @@ export async function runDeploy(args: readonly string[], box: Toolbox, deps: Rel
         return die(`${nameFile}（${named}）が、今のブランチ（${current}）と違います。sft doctor を実行してください。`);
     log("INFO", `反映先の組織: ${org}（ブランチ: ${current}）`);
     const removeFile = `sf-tools/release/${current}/remove-target.txt`;
-    const removals = (box.files.exists(removeFile) ? box.files.readText(removeFile) : "")
-        .split("\n")
-        .map((l) => l.trim())
-        .filter((l) => l !== "" && !l.startsWith("#") && !l.startsWith("["));
+    const removals = removalLines(box, removeFile);
     if (removals.length > 0) {
         log("WARNING", `組織から削除するもの（${removeFile}）:`);
         for (const l of removals) log("WARNING", `  ${l}`);

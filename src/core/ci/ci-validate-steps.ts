@@ -10,6 +10,7 @@
 import { type PromoteDeps, runPromoteCheck } from "../daily/promote-check.ts";
 import { type ReleaseDeps, runRelease } from "../daily/release.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { maskSecrets } from "../shared/mask.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 const DEFAULT_LOG = "/tmp/sf_result.txt";
@@ -101,8 +102,10 @@ export function validateCommentBody(input: {
         icon = "❌";
         result = `検証失敗（終了コード ${code}）`;
     }
-    const log = stripAnsi(input.log);
+    const log = maskSecrets(stripAnsi(input.log));
     const shown = log.length > MAX_LOG_CHARS ? `...(前半省略)...\n${log.slice(-MAX_LOG_CHARS)}` : log;
+    // ログの中の ``` で囲みが閉じないように、ログより長い囲みにする
+    const fence = "`".repeat(Math.max(3, ...(shown.match(/`+/g) ?? []).map((m) => m.length + 1)));
     return [
         `## ${icon} Salesforce 検証結果: ${result}`,
         "",
@@ -115,9 +118,9 @@ export function validateCommentBody(input: {
         "<details>",
         "<summary>実行ログ（クリックで展開）</summary>",
         "",
-        "```",
+        fence,
         shown,
-        "```",
+        fence,
         "",
         "</details>",
     ].join("\n");

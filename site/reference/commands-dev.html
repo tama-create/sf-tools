@@ -110,7 +110,7 @@
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>
   <tbody>
     <tr><td><code>--validate</code> / <code>--dry-run</code></td><td>検証だけ（既定）</td></tr>
-    <tr><td><code>-r</code> / <code>--release</code></td><td>実際にリリースする（手元では確認が出ます）</td></tr>
+    <tr><td><code>-r</code> / <code>--release</code></td><td>実際にリリースする（手元では、ブランチと削除するものを表示して確認します。<code>branch_name.txt</code> のブランチが今のブランチと違うと止まります）</td></tr>
     <tr><td><code>-n</code> / <code>--no-open</code></td><td>デプロイ状況の画面を開かない</td></tr>
     <tr><td><code>-f</code> / <code>--force</code></td><td>組織側の変更との衝突を無視して上書きする</td></tr>
     <tr><td><code>-t</code> / <code>--target ALIAS</code></td><td>接続先（省くと、環境変数 <code>SF_TARGET_ORG</code>、接続中の組織の順）</td></tr>

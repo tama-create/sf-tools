@@ -131,6 +131,7 @@ dist/io/keys.js
 dist/io/log-deps.js
 dist/io/mcp-server.js
 dist/io/metasync-deps.js
+dist/io/no-link.js
 dist/io/open-browser.js
 dist/io/package-version.js
 dist/io/pinned-project.js

@@ -534,6 +534,12 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
     let tierResume = ctx.tierResume;
     err("[HEADER] JWT 認証情報の設定");
     err("[HEADER] JWT 用証明書を生成します。");
+    // 鍵と証明書の片方だけがあるときは、作り直して上書きしない（残っているほうを使う組織があるかもしれない）
+    if (box.files.exists(`${dir}/server.key`) !== box.files.exists(`${dir}/server.crt`))
+        throw new CreateStop(
+            1,
+            `証明書の保存先に、秘密鍵（server.key）と証明書（server.crt）の片方だけがあります: ${dir}\n元の組を戻すか、両方を退避してから、実行してください。`,
+        );
     if (box.files.exists(`${dir}/server.key`) && box.files.exists(`${dir}/server.crt`)) {
         err(`[INFO] 既存の証明書が見つかりました: ${dir}/`);
         if (await confirmYes(ctx.ask, "  既存の証明書を再利用しますか？（N を選ぶと再生成します）")) {

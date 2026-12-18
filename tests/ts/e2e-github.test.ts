@@ -34,7 +34,11 @@ test("操作してよいリポジトリ: オーナーが鍵一式と同じで、
 test("PR の作成・マージ・クローズ: 番号は出力の URL の末尾。本文は決まった文。失敗は null・false", async () => {
     const t = fakeToolbox(
         (c) =>
-            ghArgs(c).startsWith("pr create") ? result({ stdout: "https://github.com/my-org/x/pull/42\n" }) : result(),
+            ghArgs(c).startsWith("pr create")
+                ? result({ stdout: "https://github.com/my-org/x/pull/42\n" })
+                : ghArgs(c).startsWith("pr view")
+                  ? result({ stdout: `${"a".repeat(40)}\n` })
+                  : result(),
         [],
         ENV,
     );
@@ -47,7 +51,8 @@ test("PR の作成・マージ・クローズ: 番号は出力の URL の末尾�
     assert.equal(t.calls[1]?.args[t.calls[1].args.indexOf("--base") + 1], "staging");
     assert.equal(await r.prMerge("42"), true);
     assert.equal(await r.prClose("42"), true);
-    assert.deepEqual(t.calls[2]?.args, ["pr", "merge", "42", "-R", REPO, "--merge"]);
+    const merge = t.calls.find((c) => c.args[1] === "merge")?.args;
+    assert.deepEqual(merge, ["pr", "merge", "42", "-R", REPO, "--merge", "--match-head-commit", "a".repeat(40)]);
     const bad = new E2eRepo(fakeToolbox(() => result({ code: 1 }), [], ENV).box, true, REPO);
     assert.equal(await bad.prCreate("a", "b"), null);
     assert.equal(await bad.prMerge("1"), false);

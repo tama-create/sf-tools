@@ -15,7 +15,13 @@ import {
 } from "node:fs";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { terminalInput } from "./keys.ts";
+import { isLink } from "./no-link.ts";
 import { run } from "./run.ts";
+
+/** ファイルそのものがリンクなら書かない（ログなどの名前のリンクで、ほかの場所のファイルを書き換えないため） */
+function refuseLink(path: string): void {
+    if (isLink(path)) throw new Error(`リンクの先には書き込めません: ${path}`);
+}
 
 /** 本物の道具の箱を作る */
 export function realToolbox(): Toolbox {
@@ -25,8 +31,14 @@ export function realToolbox(): Toolbox {
         // ログは書いた順を保つため、同期で書く（同期にしてはいけないのは、コマンドの起動: 6.3）
         files: {
             readText: (path) => readFileSync(path, "utf8"),
-            writeText: (path, text) => writeFileSync(path, text, "utf8"),
-            appendText: (path, text) => appendFileSync(path, text, "utf8"),
+            writeText: (path, text) => {
+                refuseLink(path);
+                writeFileSync(path, text, "utf8");
+            },
+            appendText: (path, text) => {
+                refuseLink(path);
+                appendFileSync(path, text, "utf8");
+            },
             exists: (path) => existsSync(path),
             makeDir: (path) => {
                 mkdirSync(path, { recursive: true });

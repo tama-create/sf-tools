@@ -117,6 +117,9 @@ export async function runPrePush(box: Toolbox, deps: HookDeps): Promise<number> 
         box.output.err("--------------------------------------------------");
         box.output.err(commits);
         box.output.err("--------------------------------------------------");
+        const merging = await git("rev-parse", "-q", "--verify", "MERGE_HEAD");
+        if (merging.code === 0 && merging.stdout.trim() !== "")
+            return die("マージが途中です。済ませるか取りやめてから、push してください。");
         if ((await git("merge", `origin/${remote}`)).code !== 0) {
             await git("merge", "--abort");
             return die(`origin/${remote} の自動取り込み（git merge）に失敗しました。プッシュを中止しました。`);

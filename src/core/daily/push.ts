@@ -143,6 +143,11 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
         }
     }
 
+    // 進行中のマージは、触らずに止める（失敗のときの merge --abort で、人の解決の途中を捨てないように）
+    const merging = await gitIn(root, "rev-parse", "-q", "--verify", "MERGE_HEAD").catch(() => null);
+    if (merging?.code === 0 && merging.stdout.trim() !== "")
+        return die("マージが途中です。コミットするか git merge --abort で取りやめてから、実行してください。");
+
     if (branch !== "main") {
         log("INFO", "origin/main を取り込みます。");
         if ((await gitIn(root, "fetch", "origin", "main")).code !== 0) return die("git fetch に失敗しました。");

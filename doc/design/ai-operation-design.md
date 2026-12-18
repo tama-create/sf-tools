@@ -22,7 +22,7 @@
 | 区分 | コマンド | AI の扱い |
 |---|---|---|
 | A 読むだけ | `sft check`・`sft dryrun -n`・`sft pr`（`pr.create=n` で、状況の表示だけ。PR の作成画面は開かない）・`sft log status` / `pull` | 言われたら、確認なしで動かす。`git fetch`・`gh pr list`・組織の問い合わせなど、読むだけの通信はする |
-| B 書き込む（自分の組織・Git・GitHub） | `sft deploy`（自分用の組織）・`sft push`・`sft pr`（`pr.create=y`。`--create` なら PR を作る。7.1）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない。7.2） | 会話で内容を示し、人の「はい」をもらってから、答えを渡して動かす（6 章） |
+| B 書き込む（自分の組織・Git・GitHub） | `sft deploy`（自分用の組織）・`sft push`・`sft pull`（組織の変更を手元に取り込む）・`sft pr`（`pr.create=y`。`--create` なら PR を作る。7.1）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない。7.2） | 会話で内容を示し、人の「はい」をもらってから、答えを渡して動かす（6 章） |
 | C 人が動かす | `sft`（起動）・`sft switch-org`（VS Code・ブラウザでのログイン。`sft job` のあとの起動も） | 人に頼む。ブラウザでのログインと組織の選択は人の操作で、AI が起動しても手間が減らない |
 | D 動かさない | 管理者向け（`sft project` など）・`sft log start` / `stop` / `auto`・自動で動くもの | 動かさない |
 
@@ -37,6 +37,7 @@
 | 名前 | コマンド | 質問 |
 |---|---|---|
 | `deploy.force` | `sft deploy` | 強制デプロイ（--force）を実行します。続行しますか？ |
+| `pull.select` | `sft pull` | 選択中の N 件を取り込みますか？ |
 | `pr.create` | `sft pr` | 〜に PR を出しますか？ |
 | `job.existing` | `sft job` | （GitHub に同じ名前のブランチがあるとき）このブランチを使って、続けますか？ |
 | `job.create` | `sft job` | ▶ よろしいですか？（ジョブ名・ブランチ・クローン先の確認） |

@@ -158,7 +158,9 @@ test("止める: branches.txt にない段階・確認でいいえ・鍵がな�
 test("JWT の接続テストが通らず、スキップしないなら止める（鍵は出さない）", async () => {
     const s = setup({ jwt: 1 });
     assert.equal(
-        await runProjectReconnect(["main"], s.t.box, s.deps, async (_n, q) => (q.includes("付け替え") ? "yes" : "no")),
+        await runProjectReconnect(["main"], s.t.box, s.deps, async (_n, q) =>
+            q.includes("付け替え") || q.includes("反映") ? "yes" : "no",
+        ),
         1,
     );
     assert.equal(s.t.calls.filter((c) => c.args.join(" ").startsWith("org login jwt")).length, 2);

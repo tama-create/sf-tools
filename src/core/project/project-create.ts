@@ -650,6 +650,12 @@ async function afterLock(
             lastStep = PHASE_STEP[n] as number;
             stepHeader(admin, lastStep);
         }
+        // 状態ファイルが指すリポジトリと、今回の指定が違えば、書き込む Phase を動かさない（--resume / --only）
+        if (n >= 3 && !stateMatchesRepo(admin, ctx.envFile, ctx.owner, repoName))
+            throw new CreateStop(
+                1,
+                `状態ファイル（${ctx.envFile}）が、${ctx.owner}/${repoName} のものではないか、ありません。指定を確かめるか、--resume / --only を付けずに実行してください。`,
+            );
         try {
             await (PHASES[n] as (c: CreateCtx) => Promise<void>)(ctx);
         } catch (e) {

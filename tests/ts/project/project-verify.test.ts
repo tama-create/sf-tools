@@ -68,6 +68,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
                 add("wf-validate.yml", branch, base);
                 return result({ stdout: `https://github.com/acme/force-x/pull/${n}\n` });
             }
+            if (a[0] === "pr" && a[1] === "view") return result({ stdout: `${"a".repeat(40)}\n` });
             if (a[0] === "pr" && a[1] === "merge") {
                 if (w.mergeFails) return result({ code: 1 });
                 const p = prs.get(a[2] as string);

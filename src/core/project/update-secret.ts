@@ -254,11 +254,13 @@ async function currentUsername(box: Toolbox, full: string, org: Org): Promise<st
     return r !== null && r.code === 0 ? r.stdout.trim() : "";
 }
 
-/** gh の認証ユーザーが、オーナーか、オーナーの組織の有効な管理者か。違えば理由（認証ユーザーを読めなければ、確かめない） */
+/** gh の認証ユーザーが、オーナーか、オーナーの組織の有効な管理者か。違えば理由（認証ユーザーを読めないときも、理由を返して止める） */
 export async function ghOwnerProblem(box: Toolbox, owner: string): Promise<string | null> {
     const me = await gh(box, ["api", "user", "--jq", ".login"]);
     const user = me !== null && me.code === 0 ? me.stdout.trim() : "";
-    if (user === "" || user.toLowerCase() === owner.toLowerCase()) return null;
+    if (user === "")
+        return "gh の認証ユーザーを確かめられません（gh auth status で、ログインと通信を確かめてください）。";
+    if (user.toLowerCase() === owner.toLowerCase()) return null;
     const m = await gh(box, ["api", `user/memberships/orgs/${owner}`, "--jq", '.role + " " + .state']);
     if (m !== null && m.code === 0 && m.stdout.trim() === "admin active") {
         box.output.err(`[INFO] gh の認証ユーザー（${user}）は組織 ${owner} の管理者です。続行します。`);

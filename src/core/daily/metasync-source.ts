@@ -192,6 +192,9 @@ export async function switchToMainAndUpdate(c: Ctx): Promise<void> {
                 `main ブランチに、追跡していないファイルがあります（同期のコミットに含まれてしまうため中止します）: ${untracked.join(" ")}`,
             );
     }
+    // 進行中のマージ・リベースは、触らずに止める（失敗のときの rebase --abort で、人の作業を捨てないように）
+    if ([".git/MERGE_HEAD", ".git/rebase-merge", ".git/rebase-apply"].some((p) => c.box.files.exists(p)))
+        throw new Stop(EXIT.failure, "マージかリベースが途中です。済ませるか取りやめてから、実行してください。");
     if (!(await gitOk("fetch", "origin"))) log("WARNING", "git fetch に失敗しました。ローカルキャッシュで続行します。");
     if (!(await gitOk("pull", "origin", "main", "--rebase"))) {
         await git("rebase", "--abort").catch(() => null);

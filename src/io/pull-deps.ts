@@ -15,6 +15,7 @@ import { createAsk } from "../core/shared/ai-answers.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { askYesNo } from "../ui/confirm.ts";
 import { loadCapabilityTable } from "./capability-file.ts";
+import { assertNoLink } from "./no-link.ts";
 import { realTempDeps } from "./temp-dir.ts";
 
 /** 中身の印（改行コードと末尾の改行の違いを無視。バイナリはそのまま） */
@@ -47,6 +48,7 @@ export function realPullDeps(box: Toolbox): PullDeps {
         digestBlob: gitBlob,
         copyFile: (from, to) => {
             mkdirSync(dirname(to), { recursive: true });
+            assertNoLink(to);
             copyFileSync(from, to);
         },
         ask: createAsk(box, "pull", (q) => askYesNo(box.input, q)),

@@ -183,6 +183,8 @@ async function prFlow(
     const bRel = await r.g.latestPrRun("wf-release.yml", branch);
     const pr = await r.g.prCreate(branch, title, `sft project verify による検証（${r.what}）。`, base);
     if (!check(r, `${label}: PR を作成した（${base} 向け）`, pr !== null) || pr === null) return null;
+    const head = await r.g.prHead(pr);
+    if (!check(r, `${label}: PR の先端のコミットを読めた`, head !== null) || head === null) return null;
     const val = await r.g.waitPrRun("wf-validate.yml", branch, bVal);
     if (!check(r, `${label}: wf-validate（検証）が実行され、完了した`, val !== null) || val === null) return null;
     if (!check(r, `${label}: wf-validate が成功した`, await runOk(r, val, `${label}: wf-validate`))) return null;
@@ -195,7 +197,7 @@ async function prFlow(
             );
         return check(r, `${label}: PR を、マージせずに閉じた`, await r.g.prClose(pr)) ? val : null;
     }
-    if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr))) return null;
+    if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr, head))) return null;
     if (mode === "release" && !r.left.includes(base)) r.left.push(base); // マージした時点から、組織にクラスが入った可能性がある
     const rel = await r.g.waitPrRun("wf-release.yml", branch, bRel);
     if (!check(r, `${label}: wf-release が実行され、完了した`, rel !== null) || rel === null) return null;
@@ -423,7 +425,10 @@ async function resolveTarget(box: Toolbox, deps: ProjectVerifyDeps, f: Flags): P
             );
         tiers = ["develop"];
         // 既存の labels のファイルを上書きして消さない。サンプルのラベルだけのファイル（前回の検証の残り）は、サンプルとして扱う
-        if ((await g.fileSha("develop", SAMPLE_LABELS_PATH)) !== null) {
+        const found = await g.fileProbe("develop", SAMPLE_LABELS_PATH);
+        if (found === "unknown")
+            throw new Stop(1, `ファイルがあるかを確かめられないため、中止します（develop: ${SAMPLE_LABELS_PATH}）。`);
+        if (found === "present") {
             if (labelsFileIsOurs((await g.fileText("develop", SAMPLE_LABELS_PATH)) ?? "")) {
                 out(
                     "[INFO]   develop の labels のファイルは、サンプルのラベル（前回の検証の残り）だけです。サンプルの一部として扱います。",
@@ -447,7 +452,10 @@ async function diagnose(r: Run, deps: ProjectVerifyDeps, f: Flags, t: Target): P
     if (f.cleanup) return;
     for (const tier of t.tiers) {
         for (const p of r.set.paths("all")) {
-            if ((await t.g.fileSha(tier, p)) !== null) {
+            const state = await t.g.fileProbe(tier, p);
+            if (state === "unknown")
+                throw new Stop(1, `ファイルがあるかを確かめられないため、中止します（${tier}: ${p}）。`);
+            if (state === "present") {
                 out(`[ERROR]   ${tier} ブランチに、検証用と同じ名前のファイルが、すでにあります: ${p}`);
                 out(
                     `[WARNING]   このまま実行すると、そのファイルを、上書きして、削除します。前回の検証の残りであれば、${f.cleanupCmd} を実行してください。`,

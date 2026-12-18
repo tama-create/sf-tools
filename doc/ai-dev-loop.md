@@ -24,7 +24,7 @@
 | 区分 | コマンド | AI の扱い |
 |---|---|---|
 | A 読むだけ | `sft check`・`sft dryrun -n`（`-r` は付けない。付けると実際の反映）・`sft pr`（`SF_TOOLS_ANSWERS="pr.create=n"` で、状況の表示だけ）・`sft log status` / `pull` | 言われたら、確認なしで動かす |
-| B 書き込む（自分の組織・Git・GitHub） | `sft deploy -n`（自分用の組織への反映）・`sft push -m <ファイル>`（コミットと push）・`sft pr --create`（`pr.create=y` で、PR を作る）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない） | 2.2 のとおり、内容を示して、人の「はい」をもらってから動かす |
+| B 書き込む（自分の組織・Git・GitHub） | `sft deploy -n`（自分用の組織への反映）・`sft push -m <ファイル>`（コミットと push）・`sft pr --create`（`pr.create=y` で、PR を作る）・`sft pull`（組織の変更を、手元のファイルに取り込む）・`sft job --name`（新しい作業のブランチとクローン。AI のときはランチャーを開かない） | 2.2 のとおり、内容を示して、人の「はい」をもらってから動かす |
 | C 人が動かす | `sft`（引数なし）・`sft switch-org`（作業の開始・組織の切り替え。VS Code・ブラウザでのログインがある） | 人に頼む（ランチャーの SwitchOrg など） |
 | D 動かさない | `sft log start` / `stop` / `auto`（組織や設定に書き込む）・管理者向け（`sft project`・`sft admin`・`sft update-cli`）・自動で動くもの（`sft doctor`・`sft hook`・`sft release`・`sft metasync`・`sft ci`） | 動かさない（人に頼む） |
 
@@ -33,6 +33,7 @@
 ### 2.2 書き込む操作の進め方（B）
 
 1. 動かす前に、会話で次を示し、人の「はい」をもらう
+   - `sft pull`: 取り込み元の組織（エイリアス。共有の環境・本番のときは、そうと分かるように）・いつからの変更か・`--dry-run` で出る部品の一覧
    - `sft deploy`: 反映先の組織（エイリアス）・ターゲットファイルの要点（反映する数・削除するもの）・直前の `sft dryrun -n` の結果
    - `sft push`: `origin/main` を取り込むこと・変更の一覧（`git status` の要点）・未プッシュのコミット・コミットのメッセージの案
    - `sft pr`（PR）: PR の先（例: develop）・ブランチ・題名・本文と、`pr.create=n` で動かしたときの状況の表示
@@ -50,6 +51,7 @@
 | 名前 | コマンド | 質問 |
 |---|---|---|
 | `deploy.force` | `sft deploy` | 強制デプロイ（--force）を実行します。続行しますか？ |
+| `pull.select` | `sft pull` | 選択中の N 件を取り込みますか？ |
 | `pr.create` | `sft pr` | 〜にPRを出しますか？（staging・main へは、前の段階の組織で確かめたかも聞く） |
 | `job.existing` | `sft job` | （GitHub に同じ名前のブランチがあるとき）このブランチを使って、続けますか？（表示された最後のコミットの作者・日時も、人に伝える） |
 | `job.create` | `sft job` | ▶ よろしいですか？（ジョブ名・ブランチ・クローン先の確認） |

@@ -175,6 +175,30 @@ const envInt = (box: Toolbox, name: string, def: number, min: number) => {
     return /^[0-9]+$/.test(v) && Number(v) >= min ? Number(v) : def;
 };
 
+/** 組織に、同じ名前の外部クライアントアプリがあるか。確かめられなければ null */
+async function ecaExists(box: Toolbox, app: string, org: string): Promise<boolean | null> {
+    const r = await box
+        .run("sf", [
+            "org",
+            "list",
+            "metadata",
+            "--metadata-type",
+            "ExternalClientApplication",
+            "--target-org",
+            org,
+            "--json",
+        ])
+        .catch(() => null);
+    if (r === null || r.code !== 0) return null;
+    try {
+        const result = (JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))) as { result?: unknown }).result;
+        const list = result === undefined || result === null ? [] : Array.isArray(result) ? result : [result];
+        return list.some((x) => (x as { fullName?: unknown }).fullName === app);
+    } catch {
+        return null;
+    }
+}
+
 /** アプリを作り、JWT の認証情報を登録する。戻り値: 読めた組織の情報（読めなければ null）。止めるときは EcaStop */
 export async function registerJwtSecretEca(
     box: Toolbox,
@@ -278,6 +302,15 @@ export async function registerJwtSecretEca(
             const dir = f.path.includes("/") ? `${work}/${f.path.slice(0, f.path.lastIndexOf("/"))}` : work;
             box.files.makeDir(dir);
             box.files.writeText(`${work}/${f.path}`, f.text);
+        }
+        // 同じ名前のアプリがある（または確かめられない）ときは、上書きになることを示して、確認してから反映する
+        const exists = await ecaExists(box, app, tmpAlias);
+        if (exists !== false) {
+            err(
+                `[WARNING]   ${o.label} の組織（${info?.name || "名前不明"}・接続ユーザー ${username}）の ${app} を${exists ? "上書きします" : "、上書きするおそれがあります（あるかを確かめられません）"}（対象: ${o.repo}）。`,
+            );
+            if ((await ask("", "  ▶ このまま反映してよろしいですか？")) !== "yes")
+                throw new EcaStop(1, "中断しました。");
         }
         err(`[INFO]   外部クライアントアプリ（${app}）を作成します（メタデータの deploy）...`);
         const dep = await box

@@ -32,6 +32,7 @@ export function makeCtx(w: W, keys: string[] = [], ask: Ask = async () => "yes",
             return result({ stdout: w.ext ?? "Salesforce.salesforcedx-vscode\n" });
         if (c.command === "gh") {
             if (a === "auth status") return result({ code: w.auth ?? 0 });
+            if (a === "api user --jq .login") return result({ stdout: "acme\n" });
             if (a.startsWith("repo view")) return result({ code: w.repoExists || w.created ? 0 : 1 });
             if (a.startsWith("repo create")) {
                 w.created = true;

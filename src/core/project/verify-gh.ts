@@ -168,8 +168,14 @@ export class VerifyGh {
         const m = out === null ? null : /([0-9]+)\s*$/.exec(out);
         return m ? (m[1] as string) : null;
     }
-    async prMerge(n: string): Promise<boolean> {
-        return (await this.gh(["pr", "merge", n, "-R", this.repo, "--merge"])) !== null;
+    /** PR の先端のコミット。読めなければ null */
+    async prHead(n: string): Promise<string | null> {
+        const sha = await this.gh(["pr", "view", n, "-R", this.repo, "--json", "headRefOid", "--jq", ".headRefOid"]);
+        return sha !== null && /^[0-9a-f]{40}$/.test(sha) ? sha : null;
+    }
+    /** 検証したコミット（head）が先端のままのときだけ、マージする */
+    async prMerge(n: string, head: string): Promise<boolean> {
+        return (await this.gh(["pr", "merge", n, "-R", this.repo, "--merge", "--match-head-commit", head])) !== null;
     }
     async prClose(n: string): Promise<boolean> {
         return (await this.gh(["pr", "close", n, "-R", this.repo])) !== null;

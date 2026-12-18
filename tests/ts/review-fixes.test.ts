@@ -302,3 +302,14 @@ test("typecheck: --list と一緒でも、知らない種類・空の --only は
     for (const only of ["Nope", ","])
         await assert.rejects(promisify(execFile)(process.execPath, [script, "--list", "--only", only]));
 });
+
+test("core.hooksPath: 空の値は問題にする。Windows のドライブのパスは、大文字小文字を区別しない", async () => {
+    const box = (value: string, used: string) =>
+        fakeToolbox((c) => {
+            if (c.args[0] === "config") return result({ stdout: value });
+            if (c.args.includes("--git-path")) return result({ stdout: `${used}\n` });
+            return result({ stdout: "C:/r/.git\n" });
+        }).box;
+    assert.equal(await foreignHooksPath(box("\n", "/")), "（空の値）");
+    assert.equal(await foreignHooksPath(box("x\n", "c:/R/.git/hooks")), "");
+});

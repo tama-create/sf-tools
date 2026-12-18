@@ -137,3 +137,12 @@ test("開始画面で q なら止める。完了済みなら選ばせ、--resume
     assert.equal(await s.run([...ID, "--only", "3"]), 1);
     assert.match(s.text(), /--resume \/ --only は使えません/);
 });
+
+test("古いロックの引き継ぎ: 別の実行が引き継ぎ中なら、止める（古いロックは消さない）", async () => {
+    const s = setup();
+    s.t.files.set(LOCK, "999\n");
+    s.deps.createExclusive = (path) => !path.endsWith("takeover");
+    assert.equal(await s.run([...ID, "--only", "1"]), 1);
+    assert.match(s.text(), /別の実行が引き継いでいます/);
+    assert.equal(s.t.files.get(LOCK), "999\n");
+});

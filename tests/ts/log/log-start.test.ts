@@ -198,3 +198,17 @@ test("ほかの後始末が実行中なら、stop も手動の start も何も�
         false,
     );
 });
+
+test("start: 作っているあいだに sft log stop されたら、作った TraceFlag を消して中止する", async () => {
+    const t = setup({ debugLevels: 0, flags: [] });
+    const run = t.box.run;
+    t.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (args[1] === "create" && args.includes("TraceFlag")) t.files.set("logs/apex/.state", "STOP_SEQ=1\n");
+        return r;
+    };
+    assert.equal(await runLogStart(["-o", "dev", "-y"], t.box, deps, answers()), 1);
+    assert.ok(t.calls.some((c) => c.args[1] === "delete" && c.args.includes("7tf000000000009")));
+    assert.match(t.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=$/m);
+    assert.match(t.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+});

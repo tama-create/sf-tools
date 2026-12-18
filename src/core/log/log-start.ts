@@ -363,7 +363,7 @@ export async function recordStart(
         box.output.err(
             d.ok
                 ? `[INFO] 前の組織（${prevOrg}）の TraceFlag（${prevTf}）を消しました。`
-                : `[WARNING] 前の組織（${prevOrg}）の TraceFlag（${prevTf}）を消せませんでした（最大 2 時間で切れます）。`,
+                : `[WARNING] 前の組織（${prevOrg}）の TraceFlag（${prevTf}）を消せませんでした（期限が来れば切れます）。`,
         );
     }
     const now = fmtZ(box.clock.now().getTime());
@@ -565,7 +565,7 @@ async function stop(args: readonly string[], box: Toolbox, deps: LogStartDeps): 
 async function finishStop(orgArg: string, box: Toolbox, deps: LogStartDeps, mine: () => boolean): Promise<number> {
     if (!(await stopCollector(box, deps))) {
         // 残った取得役が TraceFlag を延ばし直すおそれがあるので、消さない
-        throw new Stop(1, "取得役が止まらないため、TraceFlag は残しました（最大 2 時間で切れます）。");
+        throw new Stop(1, "取得役が止まらないため、TraceFlag は残しました（期限が来れば切れます）。");
     }
     const ctx = { box, deps };
     const state = read(box, STATE_F);
@@ -597,7 +597,7 @@ async function finishStop(orgArg: string, box: Toolbox, deps: LogStartDeps, mine
                 STATE: "error",
                 REASON: `TraceFlag を消せませんでした（${errName(d.json)}）`,
             });
-            throw new Stop(1, `TraceFlag（${tf}）を消せませんでした（${errName(d.json)}）。最大 2 時間で切れます。`);
+            throw new Stop(1, `TraceFlag（${tf}）を消せませんでした（${errName(d.json)}）。期限が来れば切れます。`);
         }
     } else {
         box.output.err("[INFO] sft log が作った TraceFlag はありません。");
@@ -613,7 +613,7 @@ async function finishStop(orgArg: string, box: Toolbox, deps: LogStartDeps, mine
     if (await deps.lock.take(LOCK_DIR, 50)) {
         if (own() && kvGet(read(box, CLAIM_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(CLAIM_F);
         deps.lock.drop(LOCK_DIR);
-    }
+    } else box.output.err("[WARNING] 手元の状態のロックを取れず、名乗り（.claim）を残しました。");
     box.output.err(`[INFO] 手元のログ（${APEX}/）は残しました。`);
     return 0;
 }

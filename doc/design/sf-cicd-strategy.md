@@ -262,7 +262,7 @@ main の変更を staging・develop へ自動でマージするワークフロ�
 3. 本番組織（エイリアス `prod`）に JWT Bearer Flow で認証（`SF_PRIVATE_KEY` / `SF_CONSUMER_KEY_PROD` / `SF_USERNAME_PROD` / `SF_INSTANCE_URL_PROD`）
 4. `sft metasync` を実行
 5. `sf-tools/config/metadata.txt` に定義されたメタデータタイプを、一時プロジェクトへ一括 retrieve（一時的なエラーは 1 回だけやり直す）→ main の「同期の対象のフォルダ」を、取得結果と同じにする（追加・変更・**削除**。削除には安全の守り S2〜S5 があり、当たったものは保留）。設計: `doc/design/sf-metasync-redesign.md`
-6. 変更がある場合: git commit → push（main へ直接 push。`--no-verify`）。staging・develop のブランチへは伝播しない。削除の保留（S2〜S4）があるときは、これらを行ったあと終了コード 3（ジョブは失敗として表示される）
+6. 変更がある場合: git commit → push（main へ直接 push。`--no-verify`）。staging・develop のブランチへは伝播しない。削除の保留（S2〜S4）か、除外の設定でコミットに入らないファイルがあるときは、これらを行ったあと終了コード 3（ジョブは失敗として表示される）
 7. 変更がない場合: 何もせず正常終了
 
 詳細は `src/core/daily/metasync.ts` の冒頭コメントと `doc/dev-reference.md`。

@@ -1,7 +1,7 @@
 /**
  * sft metasync の、段階をまたいで共有するもの（状態・道具・後始末）。metasync.ts の本体を、段階ごとの関数に分けたときの土台。
- * 状態（applied・committed・stashUsed・stateWritten・fpWritten・workDir・pkgPath・originalBranch・leaveTree・baseHead・planned・staged）は、後始末（cleanup）が使うため、
- * 1 つの箱（Ctx）にまとめて、各段階が書き込む。止める（Stop）は、いちばん外（metasync.ts）で受けて、後始末のあとに、終了コードにする。
+ * 状態（applied・committed・stashUsed・stateWritten・fpWritten・workDir・pkgPath・originalBranch・leaveTree・baseHead・planned・staged・stagedTree）は、後始末（cleanup）が使うため、
+ * 1 つの箱（Ctx）にまとめて、各段階が書き込む。後始末は、計画にない変更・git add のあとの編集を見つけたら、何も戻さない（leaveTree）。止める（Stop）は、いちばん外（metasync.ts）で受けて、後始末のあとに、終了コードにする。
  *
  * @packageDocumentation
  */
@@ -266,10 +266,10 @@ export function createContext(box: Toolbox, deps: MetasyncDeps, isActions: boole
 export async function cleanup(c: Ctx): Promise<void> {
     const { git, log, box } = c;
     // add のあとに、ほかの人がステージや状態ファイルを変えていたら、戻さない
+    const addPaths = [c.pkgPath, ...(c.stateWritten ? [STATE_FILE] : []), ...(c.fpWritten ? [FP_STATE_FILE] : [])];
     let edited = false;
     if (c.staged && !c.committed) {
         const tree = await git("write-tree").catch(() => null);
-        const addPaths = [c.pkgPath, ...(c.stateWritten ? [STATE_FILE] : []), ...(c.fpWritten ? [FP_STATE_FILE] : [])];
         const clean = await git("diff", "--quiet", "--", ...addPaths).catch(() => null);
         if (tree === null || (tree.code === 0 ? tree.stdout.trim() : "?") !== c.stagedTree || clean?.code !== 0) {
             edited = true;
@@ -286,13 +286,13 @@ export async function cleanup(c: Ctx): Promise<void> {
             "--untracked-files=all",
             "--no-renames",
             "--",
-            c.pkgPath,
+            ...(c.committed ? addPaths : [c.pkgPath]), // コミットのあとは、どんな変更も、ほかの人のもの
         ).catch(() => null);
         const paths = (r?.stdout ?? "").split("\0").filter((l) => l !== "");
         if (
             r === null ||
             r.code !== 0 ||
-            paths.some((l) => !c.planned?.has(l.slice(3)) || (c.staged && l[1] !== " "))
+            paths.some((l) => !c.planned?.has(l.slice(3)) || c.committed || (c.staged && l[1] !== " "))
         ) {
             c.applied = false;
             c.leaveTree = true;

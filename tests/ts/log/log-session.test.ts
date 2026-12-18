@@ -286,3 +286,19 @@ test("終了の後始末の印は、起動の時刻ではなく、今の時刻�
     await session?.leave();
     assert.match(closing, new RegExp(`^CLOSING=42:${SEC + 3600}:node$`, "m"));
 });
+
+test("終了の後始末のあいだに新しい TraceFlag が記録されたら、その記録を消さない", async () => {
+    const s = setup({ flags: [] }, ["y"]);
+    const run = s.box.run;
+    s.box.run = async (command, args, options) => {
+        if (args[1] === "delete" && args.includes("TraceFlag"))
+            s.files.set("logs/apex/.state", "ORG=dev\nTRACE_FLAG_ID=7tf000000000002\n");
+        return run(command, args, options);
+    };
+    const session = await beginLog(s.box, s.deps, "dev");
+    const created = () => /^STATE=collecting$/m.test(s.files.get("logs/apex/.status") ?? "");
+    for (let i = 0; i < 2000 && !created(); i++) await new Promise((r) => setImmediate(r));
+    await session?.leave();
+    assert.match(s.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000002$/m);
+    assert.doesNotMatch(s.files.get("logs/apex/.status") ?? "", /^STATE=stopped$/m);
+});

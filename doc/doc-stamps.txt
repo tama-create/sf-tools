@@ -19,9 +19,9 @@ site/reference/commands-dev.html | src/core/daily/promote-check.ts | 16f873f919c
 site/reference/commands-dev.html | src/commands/switch-org.ts | 4c4000ca29b4 | 6b076fc
 site/reference/commands-dev.html | src/commands/hook.ts | 431d3b3a75e2 | 6b076fc
 site/reference/commands-dev.html | src/commands/log.ts | a5a1fdce13bf | 6b076fc
-site/reference/commands-auto.html | src/commands/doctor.ts | 4213423328fe | 552cd73
-site/reference/commands-auto.html | src/commands/update-cli.ts | e5e1389c7d5c | 552cd73
-site/reference/commands-auto.html | src/commands/metasync.ts | d347219208bb | 552cd73
+site/reference/commands-auto.html | src/commands/doctor.ts | 4213423328fe | c4af294
+site/reference/commands-auto.html | src/commands/update-cli.ts | e5e1389c7d5c | c4af294
+site/reference/commands-auto.html | src/commands/metasync.ts | d347219208bb | c4af294
 site/reference/target-files.html | src/commands/check.ts | bca707f10e68 | 407f9de
 site/reference/target-files.html | src/commands/release.ts | b56321de9357 | 407f9de
 site/guide/basics.html | src/commands/job.ts | bd69bd302a82 | ef26602
@@ -81,10 +81,10 @@ site/reference/commands-dev.html | src/core/daily/pr.ts | 6ddf7fa9643f | 6b076fc
 site/reference/commands-dev.html | src/core/daily/switch-org.ts | 17b568c696d2 | 6b076fc
 site/reference/commands-dev.html | src/core/project/hook-install.ts | 3ca55b6d0e96 | 6b076fc
 site/reference/commands-dev.html | src/core/shared/delegate.ts | 68c8061b5d0d | 6b076fc
-site/reference/commands-auto.html | src/core/project/doctor.ts | 79e5afc0b5b1 | 552cd73
-site/reference/commands-auto.html | src/core/daily/hook.ts | 64827c97e1b9 | 552cd73
-site/reference/commands-auto.html | src/core/shared/update-cli.ts | 0228962b023d | 552cd73
-site/reference/commands-auto.html | src/core/daily/metasync.ts | 740a9d569120 | 552cd73
+site/reference/commands-auto.html | src/core/project/doctor.ts | 79e5afc0b5b1 | c4af294
+site/reference/commands-auto.html | src/core/daily/hook.ts | 64827c97e1b9 | c4af294
+site/reference/commands-auto.html | src/core/shared/update-cli.ts | 0228962b023d | c4af294
+site/reference/commands-auto.html | src/core/daily/metasync.ts | 09ee7ec13140 | c4af294
 site/admin/setup.html | src/core/project/project-create.ts | 0ab4fdb5073f | 5b9e29c
 site/admin/setup.html | src/core/project/create-setup.ts | 6ab552a868a9 | 5b9e29c
 site/admin/setup.html | src/core/project/create-connect.ts | bd6072f33f22 | 5b9e29c
@@ -98,4 +98,4 @@ site/guide/daily.html | src/core/shared/launcher-status.ts | d0af1e66bb32 | 212e
 site/guide/daily.html | src/ui/launcher.ts | 8c1270058016 | 212e338
 site/reference/commands.html | src/commands/menu.ts | e0540e872727 | 79fe84f
 site/reference/commands.html | src/commands/status.ts | 4c771c366116 | 79fe84f
-site/reference/commands-auto.html | src/commands/mcp.ts | ad140f8f6283 | 552cd73
+site/reference/commands-auto.html | src/commands/mcp.ts | ad140f8f6283 | c4af294

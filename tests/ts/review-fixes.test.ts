@@ -377,5 +377,6 @@ test("package.xml の判定: 空白つき・複数の name・コメントの中�
     assert.equal(has(types("Flow")), true);
     assert.equal(has(types(" Flow ")), false);
     assert.equal(has("<types><members>a</members><name>A</name><name>B</name></types>"), false);
+    assert.equal(has("<types><members> a </members><name>A</name></types>"), false);
     assert.equal(has(`<!--${types("Flow")}-->`), false);
 });

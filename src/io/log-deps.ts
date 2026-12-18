@@ -42,11 +42,13 @@ export function lockIsStale(line: string, nowSec: number, alive: (pid: number) =
     return Number(at) <= nowSec && nowSec - Number(at) > FOREIGN_LOCK_AGE;
 }
 
-/** 回収の印の持ち主が、まだ回収しているか（PID が生きている。中身が書かれる前は、1 分まで） */
+/** 回収の印の持ち主が、まだ回収しているか（PID が生きていて 10 分以内。中身が書かれる前は、1 分まで） */
 function guardHeld(guard: string): boolean {
     try {
         const pid = readFileSync(guard, "utf8").trim();
-        return /^[0-9]+$/.test(pid) ? pidAlive(Number(pid)) : Date.now() - statSync(guard).mtimeMs <= 60_000;
+        const age = Date.now() - statSync(guard).mtimeMs;
+        // 回収は一瞬で終わる。古い印は、PID を別のプロセスが使い回しているとみなす
+        return /^[0-9]+$/.test(pid) ? age <= 600_000 && pidAlive(Number(pid)) : age <= 60_000;
     } catch {
         return true; // いま消えた: 次の回で、やり直す
     }

@@ -144,5 +144,6 @@ test("古いロックの引き継ぎ: 別の実行が引き継ぎ中なら、止
     s.deps.createExclusive = (path) => !path.endsWith("takeover");
     assert.equal(await s.run([...ID, "--only", "1"]), 1);
     assert.match(s.text(), /別の実行が引き継いでいます/);
+    assert.match(s.text(), /takeover を消してください/);
     assert.equal(s.t.files.get(LOCK), "999\n");
 });

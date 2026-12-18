@@ -11,7 +11,8 @@
  *      d. 自分の TraceFlag が、まだ自分のものか（なくなった・別の sf-tools の有効な TraceFlag に引き継がれた）を確かめ、
  *         残りが 60 分未満なら、今から 2 時間に延ばす
  *      e. 5 分より古い依頼・応答（AT で判断）を消す
- *   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（TraceFlag は消さない。消すのは、ランチャーの終わり（leave））
+ *   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（あとから登録した生きている起動の名乗りは残す。TraceFlag は消さない。
+ *      消すのは、ランチャーの終わり（leave））。停止の依頼・12 時間・思わぬ失敗で止まるときは、状態を stopped にする
  * sf の更新（sft update-cli）が動いているあいだは、取らずに次に回す（sf の入れ替えの途中に、sf を呼ばない）。
  * 持ち主の一覧（.owners）の見張りはしない（sft と同じプロセスの中で動き、sft が終われば一緒に終わる。持ち主の出入りは log-session.ts）
  *
@@ -401,7 +402,7 @@ export async function releaseCollector(c: Collector): Promise<void> {
         } finally {
             c.deps.lock.drop(LOCK_DIR);
         }
-    }
+    } else note(c.box, "WARNING", "取得役: 手元の状態のロックを取れず、印と名乗りを残しました");
     note(c.box, "INFO", `取得役: ${c.quit !== "" ? c.quit : "止まりました"}`);
 }
 

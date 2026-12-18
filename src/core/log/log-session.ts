@@ -456,7 +456,7 @@ async function cleanup(box: Toolbox, deps: SessionDeps, mine: () => boolean): Pr
         else if (isGone(errName(d.json)))
             note(box, "WARNING", `TraceFlag（${tf}）は、すでにありません（${errName(d.json)}）`);
         else {
-            note(box, "WARNING", `TraceFlag（${tf}）を消せませんでした（${errName(d.json)}）。最大 2 時間で切れます`);
+            note(box, "WARNING", `TraceFlag（${tf}）を消せませんでした（${errName(d.json)}）。期限が来れば切れます`);
             await stateSetIf({ box, deps }, STATUS_F, own, {
                 STATE: "error",
                 REASON: `TraceFlag を消せませんでした（${errName(d.json)}）`,
@@ -476,7 +476,7 @@ async function cleanup(box: Toolbox, deps: SessionDeps, mine: () => boolean): Pr
     if (await deps.lock.take(LOCK_DIR, 50)) {
         if (own() && kvGet(read(box, COLLECTOR_F), "RUNTIME") === RUNTIME_SELF) box.files.removeFile(COLLECTOR_F);
         deps.lock.drop(LOCK_DIR);
-    }
+    } else note(box, "WARNING", "手元の状態のロックを取れず、取得役の印を残しました");
     return true;
 }
 

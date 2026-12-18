@@ -230,6 +230,6 @@ test("stop: 後始末のあいだに新しい TraceFlag が記録されたら、
     let takes = 0;
     const lock = { take: async () => takes++ === 0, drop: () => {} };
     await runLogStop([], u.box, { ...deps, lock });
-    assert.match(u.err.join("\n"), /ロックを取れず/);
+    assert.match(u.err.join("\n"), /\.state を書けませんでした/);
     assert.match(u.files.get("logs/apex/.state") ?? "", /^TRACE_FLAG_ID=7tf000000000001$/m);
 });

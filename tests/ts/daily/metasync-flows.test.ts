@@ -56,6 +56,9 @@ type Script = {
     ignored?: string;
     /** git add が失敗する */
     addFail?: boolean;
+    ignoredFail?: boolean;
+    /** git diff --quiet（add のあとの未ステージの変更）が、違いありを返す */
+    unstaged?: boolean;
     /** この回数だけ読んだあと、ブランチが変わったことにする */
     branchMovedAfter?: number;
     /** この回数だけ読んだあと、ステージの中身が変わったことにする */
@@ -136,7 +139,9 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
                         return result({ code: s.statusAfter.code ?? 0, stdout: s.statusAfter.stdout ?? "" });
                     return result({ stdout: s.status ?? "" });
                 }
-                if (a[0] === "ls-files" && a.includes("--ignored")) return result({ stdout: s.ignored ?? "" });
+                if (a[0] === "ls-files" && a.includes("--ignored"))
+                    return result({ code: s.ignoredFail ? 1 : 0, stdout: s.ignored ?? "" });
+                if (a[0] === "diff" && s.unstaged) return result({ code: 1 });
                 if (a[0] === "ls-files") return result({ stdout: s.untracked ?? "" });
                 if (a[0] === "rev-list") return result({ stdout: `${s.ahead ?? "0"}\n` });
                 if (a[0] === "fetch") return result({ code: s.fetchFail ? 1 : 0 });
@@ -593,12 +598,6 @@ test("push だけの確認を待つあいだの編集は、後始末で消さな
     assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
 });
 
-test("計画のファイルが除外の設定にかかるときは、知らせる", async () => {
-    const t = world({ plan: CHANGES, diff: true, ignored: "a\0other\0" });
-    assert.equal(await runMetasync([], t.box, deps()), 3);
-    assert.match(logs(t), /コミットに入らないファイルが 1 件/);
-});
-
 test("add のあとにブランチ・HEAD が動いたら、コミットしない", async () => {
     // 読むのは: 開始のブランチ 1 回と、確認（反映の前・コミットの前・add のあと）
     for (const moved of [{ branchMovedAfter: 3 }, { headMovedAfter: 3 }]) {
@@ -628,13 +627,35 @@ test("コミットが失敗し、ステージが変わっていたら戻さな�
     }
 });
 
-test("除外の設定にかかるファイル: push のあとに知らせて終了コード 3。作ったファイルは消す。調べられなくても 3", async () => {
-    const t = world({ plan: CHANGES, diff: true, ignored: "a\0b\0" });
-    t.files.set("a", "x");
-    t.files.set("b", "x");
+test("取得した中身が除外の設定にかかるとき: push のあとに知らせて終了コード 3（計画になくても）。ファイルは消さない", async () => {
+    for (const plan of [CHANGES, ""]) {
+        const t = world(
+            { plan, diff: plan !== "", ignored: "a\0b\0" },
+            { SLACK_BOT_TOKEN: "x", SLACK_CHANNEL_ID: "C1" },
+        );
+        t.files.set("a", "x");
+        t.files.set("W/a", "x"); // 取得結果にあるもの。b は手元だけ
+        assert.equal(await runMetasync([], t.box, deps()), 3);
+        assert.match(logs(t), /コミットに入らないファイルが 1 件/);
+        assert.equal(t.files.has("a"), true);
+        assert.ok(t.calls.some((c) => c.command === "curl"));
+        const git = t.calls.filter((c) => c.command === "git").map((c) => c.args.join(" "));
+        if (plan !== "")
+            assert.ok(git.findIndex((a) => a.startsWith("push")) < git.findIndex((a) => a.includes("--ignored")));
+    }
+});
+
+test("除外の設定を調べられないときも、終了コード 3", async () => {
+    const t = world({ plan: CHANGES, diff: true, ignoredFail: true });
     assert.equal(await runMetasync([], t.box, deps()), 3);
-    assert.equal(t.files.has("a"), false); // A（この回に作った）
-    assert.equal(t.files.has("b"), true); // M
-    const order = t.calls.filter((c) => c.command === "git").map((c) => c.args.join(" "));
-    assert.ok(order.findIndex((a) => a.startsWith("push")) < order.findIndex((a) => a.includes("--ignored")));
+    assert.match(logs(t), /確かめられませんでした/);
+});
+
+test("状態ファイルを add のあとに編集したら戻さない。コミットのあとのステージ済みの編集は、元のブランチへ運ばない", async () => {
+    let t = world({ plan: CHANGES, diff: true, commitFail: true, unstaged: true });
+    assert.equal(await runMetasync([], t.box, deps()), 1);
+    assert.equal(gitCalls(t, "clean").length, 0);
+    t = world({ plan: CHANGES, diff: true, head: "feature/x", statusSeq: [{}, {}, {}, { stdout: "M  a\0" }] });
+    assert.equal(await runMetasync([], t.box, deps()), 0);
+    assert.equal(gitCalls(t, "checkout", "feature/x").length, 0);
 });

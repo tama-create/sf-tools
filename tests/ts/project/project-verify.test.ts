@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { runProjectVerify, verifyTiers } from "../../../src/core/project/project-verify.ts";
+import { INSTALL_STEP, LOGIN_STEP, runProjectVerify, verifyTiers } from "../../../src/core/project/project-verify.ts";
 import { base64, HELLO_SET, VerifyGh } from "../../../src/core/project/verify-gh.ts";
 import type { Answer, Ask } from "../../../src/core/shared/ai-answers.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
@@ -308,4 +308,9 @@ test("サンプル: 段階ごとのパス・削除対象・labels のファイ�
     for (const p of all.paths("all")) assert.notEqual(all.content(p), null, p);
     assert.equal(labelsFileIsOurs("<fullName>SfToolsE2eHello</fullName>"), true);
     assert.equal(labelsFileIsOurs("<fullName>SfToolsE2eHello</fullName>\n<fullName>X</fullName>"), false);
+});
+
+test("確認で探すステップ名は、ワークフローの雛形にある", () => {
+    const wf = readFileSync(new URL("../../../templates/.github/workflows/wf-release.yml", import.meta.url), "utf8");
+    for (const step of [LOGIN_STEP, INSTALL_STEP]) assert.ok(wf.includes(`name: ${step}`), step);
 });

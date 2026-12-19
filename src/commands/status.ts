@@ -18,7 +18,7 @@ import { buildStatus } from "../core/daily/status.ts";
 import { branchList } from "../core/shared/branches.ts";
 import type { Command } from "../core/shared/command.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";
-import { parseGitStatus, uncommittedTargets } from "../core/shared/launcher-status.ts";
+import { fillUpstream, parseGitStatus, uncommittedTargets } from "../core/shared/launcher-status.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 
 const readOrNull = (box: Toolbox, path: string): string | null => {
@@ -53,7 +53,7 @@ export const statusCommand: Command = {
         const git = await box
             .run("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=all"])
             .catch(() => null);
-        const gitStatus = git !== null && git.code === 0 ? git.stdout : "";
+        const gitStatus = await fillUpstream(box, git !== null && git.code === 0 ? git.stdout : "");
         const branch = parseGitStatus(gitStatus).branch;
         const status = buildStatus({
             gitStatus,

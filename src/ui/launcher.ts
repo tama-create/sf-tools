@@ -22,6 +22,7 @@
 import { targetsAllEmpty } from "../core/daily/promote-check.ts";
 import {
     apexlogState,
+    fillUpstream,
     makePaint,
     parseGitStatus,
     parseNextError,
@@ -201,7 +202,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         const st = await box
             .run("git", ["status", "--porcelain=v2", "--branch", "--untracked-files=all"])
             .catch(() => null);
-        const statusText = st !== null && st.code === 0 ? st.stdout : "";
+        const statusText = await fillUpstream(box, st !== null && st.code === 0 ? st.stdout : "");
         const git = parseGitStatus(statusText);
         const empty = targetsEmpty(git.branch);
         const key = `${git.head} ${empty}`;

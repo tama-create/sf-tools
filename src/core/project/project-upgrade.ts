@@ -2,14 +2,17 @@
  * sft project upgrade [<版>]: force-* に固定した sf-tools の版を、予行演習をしてから、全段階まで一気に上げる（管理者向け。architecture.md 4.3）。
  * sft project upgrade --rollback: 全段階を、前の版に一度で戻す（予行演習はしない。固定した版が壊れていても動くように、全体の sft で動く: launch.ts）。
  *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了。
- *      --rollback の「前の版」は、段階の版がそろっていなければ main の版、そろっていれば main で最後に版を変える前の版（Git の履歴）
+ *      --rollback の戻し先は、段階の版がそろっていれば、main で最後に版を変える前の版（Git の履歴）。そろっていないときは、
+ *      下の段階だけが上がって止まっていれば main の版、戻しが途中で止まっていれば（main の前の版なら）その版。どちらでもなければ、版の指定を求める。
+ *      版の作業ブランチが残っていて、その版の段階があるのに、最後の wf-release が成功していないときは、何もせず止める
  *      <版> を省くと、npm の公開中の最新の安定版（latest）にする。試験版（-dev.N）は、版を指定したときだけ。この指定なしでは、版を下げない
  *      （全段階が安定版以上なら「上げる版はありません」で終了。新しい段階と古い段階が混ざっていれば、版の指定を求めて止める）
  *   2. 警告と確認（Actions の上でも省かない）→ gh の認証ユーザーがオーナーか組織の管理者か
  *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う = 続きから）。origin/main から作り（下の段階だけが別の版で
  *      止まっているときは、その版の作業ブランチから）、package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを
  *      **その版の雛形**で上書きし、commit・push（--no-verify）。追跡しているファイルに未コミットの変更があれば、作る前に止める。
- *      終わったら（失敗しても）、実行前のブランチに戻る
+ *      終わったら（失敗しても）、実行前のブランチに戻る。コミットするのは、版のファイルと、書き換えたワークフローだけ。
+ *      残っている作業ブランチが main より古く、どの段階もその版でないときは、消して作り直す
  *   4. 予行演習（--rollback 以外）: 段階ごとに、作業ブランチに確認用の Apex を足した一時的なブランチと PR を作り、wf-validate（組織は変えない）の
  *      成功を確かめる。PR は閉じ、ブランチは消す（失敗しても）。1 つでも失敗したら、何も上げずに止める。
  *      staging・main への PR は順序の検査に掛かるが、通知とコメントは出ない（ci-sequence-steps.ts）
@@ -144,13 +147,26 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     // 存在の確認は読み取りのみ。質問の前に済ませる（ない版で、確認だけさせない）
     if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
     const todo = tiers.filter((t) => pinned.get(t) !== version);
+    const work = `system-upgrade-sft-${version}`;
+    const known = async (name: string) =>
+        (await optional(box, ["rev-parse", "-q", "--verify", `refs/remotes/origin/${name}`])) !== null;
+    const g = new VerifyGh(box, repo, verifyTiming(box));
+    // マージしたあとのリリースが終わっていないのに、「済み」として進まないようにする
+    if (todo.length < tiers.length && (await known(work))) {
+        const id = await g.latestPrRun("wf-release.yml", work);
+        if (id && (await g.conclusion(id)) !== "success")
+            throw new Stop(
+                1,
+                `前回のリリースが終わっていません（https://github.com/${repo}/actions/runs/${id}）。画面の「Re-run jobs」でやり直し、成功してから、もう一度実行してください。`,
+            );
+    }
     if (todo.length === 0) {
         err(`[SUCCESS] すべての段階（${tiers.join("・")}）が、${version} です。`);
+        await removeWorkBranches(box, g, tiers);
         await refreshAdminBranch(box);
         return 0;
     }
 
-    const work = `system-upgrade-sft-${version}`;
     // 版を下げるとき（--rollback を含む）は、「下げ」と言う
     const word = (from: string) => (isNewer(from, version) ? "下げ" : "上げ");
     const verb = word(todo.map((t) => pinned.get(t) ?? "").find((v) => isNewer(v, version)) ?? "");
@@ -179,9 +195,20 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     const owner = await ghOwnerProblem(box, origin.owner);
     if (owner !== null) throw new Stop(1, owner);
 
-    const known = async (name: string) =>
-        (await optional(box, ["rev-parse", "-q", "--verify", `refs/remotes/origin/${name}`])) !== null;
-    if (await known(work)) err(`[INFO] 作業ブランチ ${work} が残っているので、続きから進めます。`);
+    // 前に途中でやめた作業ブランチは、main が進んでいたら、作り直す（古い中身を、検査済みとして続けない）
+    let reuse = await known(work);
+    if (
+        todo.length === tiers.length &&
+        reuse &&
+        (await optional(box, ["merge-base", "--is-ancestor", "origin/main", `origin/${work}`])) === null
+    ) {
+        err(`[INFO] 残っていた作業ブランチ ${work} は main より古いので、作り直します。`);
+        if (!(await g.branchDelete(work)))
+            throw new Stop(1, `作業ブランチ ${work} を消せません。GitHub の画面で消してから、実行してください。`);
+        await git(box, ["fetch", "--prune", "origin"], "origin の取得に失敗しました。");
+        reuse = false;
+    }
+    if (reuse) err(`[INFO] 作業ブランチ ${work} が残っているので、続きから進めます。`);
     else {
         // 下の段階だけが別の版で止まっているとき（直した版に上げ直す・戻す）は、その作業ブランチから作る（main から作ると、ぶつかる）
         const low = pinned.get(tiers[0] as Tier) ?? "";
@@ -190,7 +217,6 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         await prepareBranch(box, work, version, from, verb);
     }
 
-    const g = new VerifyGh(box, repo, verifyTiming(box));
     if (!rollback) {
         await rehearse(box, g, todo, work, version);
         const all = `${todo.includes("main") ? "本番（main）まで、" : ""}一気に${verb}ますか？`;
@@ -216,10 +242,21 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     return 0;
 }
 
-/** --rollback で戻す版。段階がそろっていなければ main の版、そろっていれば、main で最後に版を変える前の版 */
+/** --rollback で戻す版（冒頭の説明）。決められないときは止める */
 async function previousVersion(box: Toolbox, pinned: ReadonlyMap<Tier, string>): Promise<string> {
     const main = pinned.get("main") ?? "";
-    const previous = [...pinned.values()].some((v) => v !== main) ? main : (await versionHistory(box, "main"))[0]?.from;
+    const others = [...new Set(pinned.values())].filter((v) => v !== main);
+    const before = (await versionHistory(box, "main"))[0]?.from;
+    let previous: string | null | undefined = before;
+    if (others.length > 0) {
+        // 下の段階だけが上がって止まった → main の版へ。戻しが途中で止まった（下の段階が main の前の版）→ 続きを戻す
+        if (others.every((v) => isNewer(v, main))) previous = main;
+        else if (others.length !== 1 || others[0] !== before)
+            throw new Stop(
+                1,
+                `段階の版が混ざっていて、戻し先を決められません（${[...pinned].map(([t, v]) => `${t} ${v || "不明"}`).join("・")}）。版を指定して実行してください（sft project upgrade <版>）。`,
+            );
+    }
     if (!previous || !VERSION_RE.test(previous))
         throw new Stop(1, "前の版が分かりません。版を指定して実行してください（sft project upgrade <版>）。");
     return previous;
@@ -307,7 +344,12 @@ async function removeWorkBranches(box: Toolbox, g: VerifyGh, tiers: readonly Tie
 /** 管理者用のクローン（admin ブランチ）にも main を取り込む。古いままだと、管理者は古い版の sft で操作することになる */
 async function refreshAdminBranch(box: Toolbox): Promise<void> {
     if ((await optional(box, ["symbolic-ref", "--short", "HEAD"]))?.trim() !== "admin") return;
-    if ((await optional(box, ["fetch", "origin", "main"])) === null) return;
+    if ((await optional(box, ["fetch", "origin", "main"])) === null) {
+        box.output.err(
+            "[WARNING] このフォルダ（admin ブランチ）の main を取得できませんでした。git fetch と git merge origin/main を実行してください（古い版のままになります）。",
+        );
+        return;
+    }
     const head = () => optional(box, ["rev-parse", "HEAD"]);
     const before = await head();
     if ((await optional(box, ["merge", "--ff-only", "origin/main"])) !== null) {
@@ -377,14 +419,17 @@ async function prepareBranch(box: Toolbox, work: string, version: string, from: 
         // 新しい版の雛形は、入れたばかりの版の中にある
         if (!files.isDir(TEMPLATES)) throw new Stop(1, `新しい版の雛形が見つかりません: ${TEMPLATES}`);
         files.makeDir(WORKFLOWS);
+        const written: string[] = [];
         for (const name of files.listDir(TEMPLATES).filter((n) => n.endsWith(".yml"))) {
             const text = files.readText(`${TEMPLATES}/${name}`);
             const to = `${WORKFLOWS}/${name}`;
             if (files.exists(to) && files.readText(to).replace(/\r/g, "") === text.replace(/\r/g, "")) continue;
             files.writeText(to, text);
+            written.push(to);
             output.err(`[INFO] ワークフローを新しい版に合わせます: ${name}`);
         }
-        await git(box, ["add", PKG, LOCK, WORKFLOWS], "git add に失敗しました。");
+        // 書き換えたものだけ（管理者のクローンに置いた、別のワークフローを混ぜない）
+        await git(box, ["add", PKG, LOCK, ...written], "git add に失敗しました。");
         if ((await optional(box, ["diff", "--cached", "--quiet"])) !== null)
             throw new Stop(
                 1,

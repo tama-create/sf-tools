@@ -8,9 +8,11 @@ import { isTargetApex, isTargetJwtDir, isTargetProject, isTargetTmp, isTier, tie
 import {
     deleteApex,
     deleteEca,
+    deletePage,
     deleteRepo,
     listTargetApex,
     listTargetEcas,
+    listTargetPages,
     listTargetRepos,
     type RemoteCtx,
     requireGuard,
@@ -168,6 +170,20 @@ export async function cleanupSalesforce(
             }
         }
     }
+
+    // pull の確認用のページ（途中で止まって残った場合のため）
+    const pages = await listTargetPages(ctx);
+    if (pages === null) {
+        ctx.log("ERROR", "  Salesforce: ページの一覧を取得できませんでした（対象の有無を判断できません）。");
+        ok = false;
+    } else
+        for (const name of pages) {
+            ctx.log("INFO", `  Salesforce: ページ ${name}`);
+            if (mode === "delete" && !(await deletePage(ctx, name))) {
+                ctx.log("ERROR", `  Salesforce: ${name} の削除に失敗しました。`);
+                ok = false;
+            }
+        }
 
     // Apex クラス（Hello World。途中で止まって残った場合のため）
     const apex = await listTargetApex(ctx, hello, helloTest);

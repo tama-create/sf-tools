@@ -1,7 +1,7 @@
 /**
  * 全体の sft が、自分で動くか、プロジェクトの中の版へ渡すかの判定（doc/design/architecture.md 4.2）。
  * 事実（ファイルの中身）は src/io/pinned-project.ts が集め、ここは判定だけをする。
- * 決まり: 版を固定したプロジェクトの中では、固定した版と違う版のまま動くことはない。
+ * 決まり: 版を固定したプロジェクトの中では、固定した版と違う版のまま動くことはない（例外は project upgrade --rollback だけ: launch.ts）。
  * 少しでも固定の書き方がおかしいときは、自分の版で動かずに止まる
  *
  * @packageDocumentation

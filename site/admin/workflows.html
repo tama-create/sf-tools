@@ -23,7 +23,7 @@
     <li>リリースは<strong>一方通行</strong>です。<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<strong>同じコミットのまま</strong>上げます。前の段階に出していないコミットは、次の段階へ出せません（<a href="#one-way">一方通行の決まり</a>）。</li>
     <li><code>main</code> / <code>staging</code> への PR は、3 つのチェック（<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code>）が通らないと、マージできません（ブランチ保護が効いているとき）。</li>
     <li>リリースや同期の処理の中身は、ワークフローが、プロジェクトに固定した版の sf-tools を npm から入れて使います。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で上げるまで、変わりません。</li>
-    <li>ただし、<strong>ワークフローのファイル自体</strong>の修正は、自動では届きません。<code>sft project update-workflows</code>（管理者専用）で、作成済みのプロジェクトに反映します。</li>
+    <li><strong>ワークフローのファイル自体</strong>の修正も、<code>sft project upgrade</code> で版を上げると、一緒に入ります。版を変えずに雛形との違いだけを直すときは、<code>sft project update-workflows</code>（管理者専用）を使います。</li>
     <li><code>sft project update-workflows --check</code> は、差分があるかを調べるだけです（何も変更しません）。</li>
   </ul>
 </div>
@@ -179,7 +179,7 @@ sft project update-workflows --remove wf-old.yml   # 雛形から廃止された
 
 <h3 id="when">いつ必要になるか</h3>
 <p>4 つのワークフローは、<code>sf-tools/package.json</code> に固定した版の sf-tools を入れて、<code>sft</code> を呼びます。リリースや同期の処理の中身は、<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で版を上げたときに新しくなります。</p>
-<p><code>sft project update-workflows</code> が必要なのは、版を上げて、<strong>ワークフローのファイル自体</strong>（起動の条件・ジョブの構成・使う Secret など）の雛形が変わったときです。違いがあるかは、<code>sft project update-workflows --check</code> で調べられます。比べる相手は、いま動いている版（プロジェクトの中では、固定した版）の雛形です。</p>
+<p><code>sft project upgrade</code> は、新しい版の雛形でワークフローを上書きするので、版を上げるときに、このコマンドは要りません。<code>sft project update-workflows</code> は、版を変えずに、ワークフローを雛形に戻す・合わせるときに使います（手で書き換えてしまったときなど）。違いがあるかは、<code>sft project update-workflows --check</code> で調べられます。比べる相手は、いま動いている版（プロジェクトの中では、固定した版）の雛形です。</p>
 
 <div class="box admin">
   <div class="title">管理者専用</div>

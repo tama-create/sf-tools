@@ -96,11 +96,15 @@ export async function versionHistory(box: Toolbox, tier: string): Promise<Versio
 /** 版の履歴の行（全段階。新しい順に 20 件まで）。版を固定したプロジェクトでなければ、空 */
 export async function historyLines(box: Toolbox): Promise<string[]> {
     if (!box.files.exists(PKG)) return [];
-    await output(box, "git", ["fetch", "--quiet", "--prune", "origin"]);
+    const stale = (await output(box, "git", ["fetch", "--quiet", "--prune", "origin"])) === null;
+    const note = stale ? ["（GitHub の最新を取れなかったため、手元の記録を表示します）"] : [];
     const tiers = tierList(await output(box, "git", ["show", "origin/main:sf-tools/config/branches.txt"]));
-    if (!tiers.ok) return [];
+    if (!tiers.ok) return [...note, "（main の段階の一覧を読めないため、履歴を表示できません）"];
     const all: (VersionChange & { tier: string })[] = [];
     for (const tier of tiers.tiers) for (const c of await versionHistory(box, tier)) all.push({ ...c, tier });
     all.sort((a, b) => b.at.localeCompare(a.at));
-    return all.slice(0, 20).map((c) => `${c.at}  ${c.tier.padEnd(7)}  ${c.from ?? "なし"} → ${c.to}  実行: ${c.by}`);
+    return [
+        ...note,
+        ...all.slice(0, 20).map((c) => `${c.at}  ${c.tier.padEnd(7)}  ${c.from ?? "なし"} → ${c.to}  実行: ${c.by}`),
+    ];
 }

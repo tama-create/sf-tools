@@ -103,6 +103,21 @@ export async function listTargetEcas(ctx: RemoteCtx): Promise<string[] | null> {
     return out === null ? null : only(jsonValues(out, "fullName"), isTargetEca);
 }
 
+/** Salesforce に残った pull の確認用のページの一覧（名前のみ）。取得に失敗したら null */
+export async function listTargetPages(ctx: RemoteCtx): Promise<string[] | null> {
+    requireGuard(ctx);
+    const out = await listWithRetry(ctx, "sf", [
+        "data",
+        "query",
+        "--query",
+        "SELECT Name FROM ApexPage WHERE Name LIKE 'SftE2ePull%'",
+        "--target-org",
+        currentAlias(ctx.env),
+        "--json",
+    ]);
+    return out === null ? null : only(jsonValues(out, "Name"), isTargetPage);
+}
+
 /** Salesforce のテスト用 Apex クラス（Hello World とそのテスト）の一覧（名前のみ）。取得に失敗したら null */
 export async function listTargetApex(ctx: RemoteCtx, hello: string, helloTest: string): Promise<string[] | null> {
     requireGuard(ctx);

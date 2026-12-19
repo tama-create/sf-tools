@@ -106,6 +106,8 @@ test("途中のジョブのフォルダがあれば、作り直さずに続け�
         if (c.command === "git" && a.endsWith("remote get-url origin"))
             return result({ stdout: "https://github.com/acme/force-shop.git\n" });
         if (c.command === "git" && a.endsWith("symbolic-ref --short HEAD")) return result({ stdout: `${branch}\n` });
+        if (c.command === "git" && a.includes("rev-parse --show-prefix")) return result({ stdout: "\n" });
+        if (c.command === "git" && a.includes("rev-parse --verify")) return result({ code: branch === "half" ? 1 : 0 });
         return respond({})(c);
     };
     const made = (branch: string) => {
@@ -126,7 +128,21 @@ test("途中のジョブのフォルダがあれば、作り直さずに続け�
     // 別のブランチにいるフォルダは、続けない
     t = made("other");
     assert.equal(await runJob(ARGS, t.box, deps(), always("yes")), 1);
-    assert.match(t.err.join("\n"), /このジョブのコピーではありません/);
+    assert.match(t.err.join("\n"), /このジョブのコピーではないか/);
+    // クローンが途中で止まったフォルダ（HEAD のコミットがない）は、続けない
+    t = made("half");
+    assert.equal(await runJob(ARGS, t.box, deps(), always("yes")), 1);
+    assert.equal(changed(t), false);
+    // 大文字・小文字だけが違うジョブは、削除を勧めず、正しい名前を案内する
+    t = made("job-1");
+    assert.equal(await runJob(ARGS, t.box, deps(), always("yes")), 1);
+    assert.match(t.err.join("\n"), /ジョブ名を job-1 にして/);
+    // 同じ名前のファイルがあれば、ブランチを作る前に止める
+    const file = fakeToolbox(respond({}));
+    file.files.set("JOB-1", "x");
+    assert.equal(await runJob(ARGS, file.box, deps(), always("yes")), 1);
+    assert.match(file.err.join("\n"), /同じ名前のファイルがある/);
+    assert.equal(changed(file), false);
     t = made("JOB-1");
     const failing = { ...deps(), startLauncher: async () => 1 };
     assert.equal(await runJob(ARGS, t.box, failing, always("yes")), 1);

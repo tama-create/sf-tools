@@ -225,8 +225,12 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
         const candidate = arg.name !== "" ? arg.name : await askText(box, deps, "ジョブ名：");
         let problem = jobNameProblem(candidate);
         const dir = `${candidate}/${repoName}`;
+        // ブランチを作ったあとで、フォルダを作れずに止まらないようにする
+        if (problem === null && box.files.exists(candidate) && !box.files.isDir(candidate))
+            problem = `同じ名前のファイルがあるため、フォルダを作れません: ${deps.cwd}/${candidate}`;
         if (problem === null && box.files.exists(dir)) {
-            if (await isJobClone(box, dir, full, candidate)) {
+            const clone = await jobClone(box, dir, full, candidate);
+            if (clone === candidate) {
                 err(`[INFO] 途中のジョブがあります: ${deps.cwd}/${dir}`);
                 if (await confirm(ask, "job.resume", "このフォルダで、続けますか？")) {
                     jobName = candidate;
@@ -237,7 +241,10 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
                 err("[INFO] 別のジョブ名を入力してください。");
                 continue;
             }
-            problem = `同名のフォルダがすでに存在します（このジョブのコピーではありません）: ${deps.cwd}/${candidate}。要らなければ、削除してから、もう一度実行してください`;
+            problem =
+                clone !== null && clone.toLowerCase() === candidate.toLowerCase()
+                    ? `大文字・小文字だけが違うジョブのフォルダがあります。ジョブ名を ${clone} にして、実行してください`
+                    : `同名のフォルダがすでに存在します（このジョブのコピーではないか、クローンが途中で止まっています）: ${deps.cwd}/${candidate}。残したい変更がないことを確かめて、削除してから、もう一度実行してください`;
         }
         if (problem !== null) {
             if (arg.name !== "") throw new Stop(1, problem);
@@ -317,12 +324,22 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
     return openLauncher(box, deps, ai, repoDir, jobName);
 }
 
-/** フォルダが、そのリポジトリの、ジョブ名のブランチのクローンか */
-async function isJobClone(box: Toolbox, dir: string, full: string, jobName: string): Promise<boolean> {
+/**
+ * フォルダが、そのリポジトリの、クローンし終えたコピーなら、いるブランチの名前（そうでなければ null）。
+ * 親のリポジトリを読まないように、フォルダ自身がリポジトリの一番上であることと、HEAD のコミットがあることを確かめる
+ */
+async function jobClone(box: Toolbox, dir: string, full: string, jobName: string): Promise<string | null> {
     const [owner = "", repo = ""] = full.split("/");
-    if (!(await cloneMatchesRepo(box, dir, owner, repo))) return false;
-    const head = await box.run("git", ["-C", dir, "symbolic-ref", "--short", "HEAD"]).catch(() => null);
-    return head !== null && head.code === 0 && head.stdout.trim() === jobName;
+    if (!(await cloneMatchesRepo(box, dir, owner, repo))) return null;
+    const read = async (args: string[]): Promise<string | null> => {
+        const r = await box.run("git", ["-C", dir, ...args]).catch(() => null);
+        return r !== null && r.code === 0 ? r.stdout.trim() : null;
+    };
+    if ((await read(["rev-parse", "--show-prefix"])) !== "") return null;
+    if ((await read(["rev-parse", "--verify", "--quiet", "HEAD"])) === null) return null;
+    const head = await read(["symbolic-ref", "--short", "HEAD"]);
+    // 大文字・小文字だけが違う名前は、呼び出し側が案内する
+    return head !== null && head.toLowerCase() === jobName.toLowerCase() ? head : null;
 }
 
 /** クローン先で、ランチャーの手順へ進む。AI 操作では、開かずに終わる */

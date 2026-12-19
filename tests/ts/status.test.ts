@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { statusCommand } from "../../src/commands/status.ts";
 import { buildStatus } from "../../src/core/daily/status.ts";
+import { fillUpstream, parseGitStatus } from "../../src/core/shared/launcher-status.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 const GIT = "# branch.oid abc123\n# branch.head feature/x\n1 .M N... 100644 100644 100644 a b src/a.ts\n? new.txt\n";
@@ -130,4 +131,15 @@ test("sft status --json: 段階の行は next-status.txt から読むだけ（�
     assert.match(JSON.parse(t.out.join("\n")).branchLine, /確認できません/);
     assert.equal(await statusCommand.run(["--json", "--x"], t.box), 1);
     assert.equal(await statusCommand.run(["--after-check"], t.box), 1);
+});
+
+test("上流がないブランチは、どのリモートにもないコミットがあれば、上流より先とする", async () => {
+    const status = "# branch.oid abc\n# branch.head JOB-1\n";
+    const ahead = fakeToolbox((c) => result({ stdout: c.args[0] === "rev-list" ? "abc\n" : "" }));
+    assert.equal(parseGitStatus(await fillUpstream(ahead.box, status)).unpushed, true);
+    const merged = fakeToolbox(() => result());
+    assert.equal(parseGitStatus(await fillUpstream(merged.box, status)).unpushed, undefined);
+    const tracked = `${status}# branch.ab +0 -0\n`;
+    assert.equal(await fillUpstream(ahead.box, tracked), tracked);
+    assert.equal(ahead.calls.length, 1);
 });

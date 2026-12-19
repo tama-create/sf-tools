@@ -1,7 +1,7 @@
 // tests/e2e/scn-update.ts - e2e のシナリオ（作ったあとのプロジェクトで使い続けるコマンド）: pull・upgrade
 // 書き込むものは、書き込む前に、元に戻す処理を登録する（scenario-core.ts の Restorer）。
 import { isNewer } from "../../src/core/shared/new-version.ts";
-import { nativePath, tierAlias } from "./guards.ts";
+import { maskLine, nativePath, tierAlias } from "./guards.ts";
 import { deletePage, deployPage } from "./remote.ts";
 import { execSft, insideTestWork } from "./run-core.ts";
 import { gitOut } from "./run-project.ts";
@@ -16,6 +16,12 @@ const hms = (): string => {
     const p = (n: number): string => String(n).padStart(2, "0");
     return `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 };
+
+/** 失敗の原因が分かるように、sft の出力の末尾を、伏せ字を通して出す */
+function showTail(s: ScnEnv, label: string): void {
+    const lines = (s.rc.readFile(`${s.rc.tmp}/${label}.out`) ?? "").split("\n").filter((l) => l.trim() !== "");
+    for (const l of lines.slice(-15)) s.rc.log("ERROR", `    ${maskLine(l.replace(/\r$/, ""), s.rc.env)}`);
+}
 
 // ------------------------------------------------------------------------------
 // pull: sft pull。main の組織に Visualforce ページを 1 つ作り、手元だけのブランチ（push しない）に取り込む
@@ -71,30 +77,32 @@ export async function pullFromOrg(s: ScnEnv): Promise<string | null> {
     const file = `force-app/main/default/pages/${page}.page`;
     const target = `sf-tools/release/${branch}/deploy-target.txt`;
     const read = (path: string): string => rc.readFile(nativePath(`${clone}/${path}`)) ?? "";
-    const pull = (label: string, extra: string[]): Promise<number> =>
-        execSft(rc, label, clone, ["pull", "--org", alias, "--type", "ApexPage", "--since", since, ...extra], {
-            input: "\n",
-            tee: false,
-        });
+    const pull = async (label: string, extra: string[], want = 0): Promise<boolean> => {
+        const code = await execSft(
+            rc,
+            label,
+            clone,
+            ["pull", "--org", alias, "--type", "ApexPage", "--since", since, ...extra],
+            { input: "\n", tee: false },
+        );
+        if (code !== want) showTail(s, label);
+        return code === want;
+    };
 
-    await chk.chk("--dry-run が成功した", async () => (await pull("sft-pull-dry", ["--dry-run"])) === 0);
-    await chk.chk("--dry-run の一覧に、作ったページが出た", () =>
-        (rc.readFile(`${rc.tmp}/sft-pull-dry.out`) ?? "").includes(`ApexPage:${page}`),
+    const status = () => git("status", "--porcelain", "--untracked-files=all");
+    const clean = await status();
+    await chk.chk("--dry-run が成功した", () => pull("sft-pull-dry", ["--dry-run"]));
+    await chk.chk("--dry-run の一覧に、作ったページが、選択中で出た", () =>
+        (rc.readFile(`${rc.tmp}/sft-pull-dry.out`) ?? "").includes(`* ApexPage:${page}`),
     );
-    await chk.chk("--dry-run は、手元を変えない", () => read(file) === "");
-    await chk.chk(
-        "sft pull が成功した（Enter で、選択中のものを取り込む）",
-        async () => (await pull("sft-pull", [])) === 0,
-    );
+    await chk.chk("--dry-run は、手元を変えない", async () => (await status()) === clean);
+    await chk.chk("sft pull が成功した（Enter で、選択中のものを取り込む）", () => pull("sft-pull", []));
     await chk.chk("ページのファイルができた", () => read(file).includes("apex:page"));
     await chk.chk("deploy-target.txt に、ページが追記された", () => read(target).includes(file));
     await chk.chk("コミットしていない（HEAD が変わらない）", async () => (await git("rev-parse", "HEAD")) === head);
 
     rc.writeFile(nativePath(`${clone}/${file}`), "<apex:page>local change</apex:page>\n");
-    await chk.chk(
-        "手元を書き換えたあとは、衝突（終了コード 6）になった",
-        async () => (await pull("sft-pull-conflict", [])) === 6,
-    );
+    await chk.chk("手元を書き換えたあとは、衝突（終了コード 6）になった", () => pull("sft-pull-conflict", [], 6));
     await chk.chk("衝突したとき、手元の内容は残っている", () => read(file).includes("local change"));
     await chk.chk(`main の組織のページ ${page} を消した`, () => back.now());
     return null;
@@ -167,6 +175,27 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
     };
     const noWorkBranch = async (): Promise<boolean> =>
         (await repo.gh.branches())?.every((b) => !WORK_BRANCH.test(b)) === true;
+    // このシナリオが作る作業ブランチの名前（完全一致で消す）
+    const mine = [version, other].flatMap((v) => [
+        `system-upgrade-sft-${v}`,
+        ...tiers.map((t) => `system-rehearsal-sft-${v}-${t}`),
+    ]);
+
+    // 書き込みうる実行（版の指定なしも）の前に、元に戻す処理を登録する
+    allowMainCommits.value = true; // 版の PR を、main にマージする（--rollback で、内容は元に戻る）
+    restore.add(`sft の版（${version}）と、版上げの作業ブランチ`, async () => {
+        // 戻す先の版のコードは、1 回で 1 段階だけのことがある。全段階が戻るまで、繰り返す
+        for (let i = 0; i <= tiers.length && !(await allAt(version)); i++)
+            await project("sft-upgrade-restore", [version], "Y\nY\n");
+        if (!(await allAt(version))) {
+            showTail(s, "sft-upgrade-restore");
+            return false; // 作業ブランチは、手で続けられるように残す
+        }
+        let ok = true;
+        for (const b of (await repo.gh.branches()) ?? [])
+            if (mine.includes(b) && !(await repo.gh.branchDelete(b))) ok = false;
+        return ok;
+    });
 
     await chk.chk("--check が成功した", async () => (await project("sft-upgrade-check", ["--check"], "")) === 0);
     await chk.chk("--check に、固定している版が出た", () =>
@@ -179,24 +208,13 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
     );
     await chk.chk("版を省いた実行で、版は変わっていない", () => allAt(version));
 
-    allowMainCommits.value = true; // 版の PR を、main にマージする（--rollback で、内容は元に戻る）
-    restore.add(`sft の版（${version}）と、版上げの作業ブランチ`, async () => {
-        let ok = true;
-        if (!(await allAt(version))) {
-            await project("sft-upgrade-restore", [version], "Y\nY\n");
-            ok = await allAt(version);
-        }
-        for (const b of (await repo.gh.branches()) ?? [])
-            if (WORK_BRANCH.test(b) && !(await repo.gh.branchDelete(b))) ok = false;
-        return ok;
-    });
     if (
         !(await chk.chk(
             `sft project upgrade ${other} が成功した（予行演習のあと、全段階）`,
             async () => (await project("sft-upgrade", [other], "Y\nY\n")) === 0,
         ))
     ) {
-        rc.log("ERROR", output("sft-upgrade").split("\n").slice(-15).join("\n"));
+        showTail(s, "sft-upgrade");
         return null;
     }
     await chk.chk("予行演習が、成功した", () => output("sft-upgrade").includes("予行演習は、"));
@@ -209,7 +227,7 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
             async () => (await project("sft-rollback", ["--rollback"], "Y\n")) === 0,
         ))
     ) {
-        rc.log("ERROR", output("sft-rollback").split("\n").slice(-15).join("\n"));
+        showTail(s, "sft-rollback");
         return null;
     }
     await chk.chk(`全段階が、元の版 ${version} に戻った`, () => allAt(version));

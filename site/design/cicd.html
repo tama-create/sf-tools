@@ -165,7 +165,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
 ├── wf-sequence.yml                          ├── wf-sequence.yml
 ├── wf-release.yml                           ├── wf-release.yml
 └── wf-metasync.yml                          └── wf-metasync.yml</code></pre>
-<p><strong>版を固定する:</strong> 4 つのワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci</code> で入れて、<code>sft</code> を呼びます。手元と同じ版で動き、sf-tools の更新で、急に動きが変わることはありません。版を上げるのは管理者です（<a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a>）。ワークフローの定義は、<a href="../admin/workflows.html#sync"><code>sft project update-workflows</code></a> で合わせます。どちらも、作業用のブランチで行い、PR で取り込みます。</p>
+<p><strong>版を固定する:</strong> 4 つのワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci</code> で入れて、<code>sft</code> を呼びます。手元と同じ版で動き、sf-tools の更新で、急に動きが変わることはありません。版を上げるのは管理者です（<a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a>。ワークフローの定義も、新しい版のものに一緒に入れ替わり、PR で各段階に取り込みます）。</p>
 
 <table>
   <thead><tr><th>ワークフロー</th><th>目的</th><th>ブロックするか</th></tr></thead>

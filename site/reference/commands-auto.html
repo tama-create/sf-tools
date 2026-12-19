@@ -51,7 +51,7 @@
 <ol>
   <li>保護ブランチ（<code>branches.txt</code> のブランチ）の上から・保護ブランチへのプッシュと、detached HEAD を拒否します。</li>
   <li>ターゲットファイルを確かめます。</li>
-  <li><code>origin</code> の自分のブランチと <code>main</code> に未取り込みのコミットがあれば、<code>merge</code> で取り込みます。<strong>取り込んだときは、そのプッシュは中止します</strong>（もう一度プッシュすると通ります）。</li>
+  <li><code>origin</code> の自分のブランチと <code>main</code> に未取り込みのコミットがあれば、<code>merge</code> で取り込みます。<strong>取り込んだときは、そのプッシュは中止します</strong>（もう一度プッシュすると通ります）。取り込みで固定した版が変わったときは、その場で新しい版を入れます（AI 操作や、入れるのに失敗したときは入れません。そのフォルダで <code>sft</code> を一度実行してから、プッシュします）。</li>
 </ol>
 
 <h2 id="sf-precommit">pre-commit フック</h2>

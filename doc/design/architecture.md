@@ -209,7 +209,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 1. 今いる場所から、**Git の作業ツリーの一番上まで**で、`sf-tools/package.json` の依存に sf-tools があるフォルダを探す。それより上の固定は使わない（上の階層に置かれたプログラムを、確認なしで動かさないため）。一番上は git に聞く（`git rev-parse --show-toplevel`。`.git` という名前があるだけでは信じない）。git の中でなければ固定なし。**git に聞けない・ほかの理由で失敗する・返った一番上が今の場所の上にないときは止まる**。git の指定の環境変数（`GIT_DIR`・`GIT_WORK_TREE`・`GIT_COMMON_DIR`・`GIT_CEILING_DIRECTORIES`）は、消して聞く。場所は、ジャンクションやリンクをたどった実際の場所で比べる。固定は、`dependencies`（か `devDependencies`）に `1.2.3` の形で書き、`package-lock.json` の版が同じで、入手元（`resolved`）が npm の公式の置き場のその版の包み（完全一致）で、`integrity` があること。入っているパッケージの名前も確かめる。**どれか 1 つでも違えば、自分の版で動かずに止まる**。
 2. 固定した版が入っていない・違う・npm が入れ終えていない（`node_modules/.package-lock.json` にない）ときは、事実を出して、`npm ci --prefix sf-tools --ignore-scripts` を動かす（人が使うときは、聞かずに入れる。入るのは npm の公式の置き場のこのパッケージの版だけ。AI と Actions のときは止まる。`sft mcp` は、標準入力が通信路なので、聞かずに止まる）。**中の版を直接起動して違うとき（Actions・フックの呼び方: 4.6・5.7）は、聞かず・入れずに止まる**（入れ直しても、読み込み済みの古いコードが動き続けるため）。どの呼び方でも、入れ直した回に、入った版の入口が動いている自分と同じなら、動かさずに止まる。
 3. そろったら、**同じプロセスの中で**、入っている版の入口を `import(pathToFileURL(...))` で読み込んで渡す（Windows で Node を 2 回起こさない。`C:\` のパスは、そのままでは `import()` に渡せないため、file URL にする）。
-4. **force-* の中で、固定した版と違う版のまま動くことはない。** 全体の `sft` が自分で動くのは、固定のない場所（`project create`・`--help`・`--version`）だけ。
+4. **force-* の中で、固定した版と違う版のまま動くことはない（例外は、戻すための `sft project upgrade --rollback` だけ。4.3）。** 全体の `sft` が自分で動くのは、固定のない場所（`project create`・`--help`・`--version`）だけ。
 5. 全体の `sft` と、中の版との受け渡しの約束（入口の名前・引数の形）は、凍結する（4.7）。
 
 **Windows**: npm が `sft.cmd` と `sft.ps1` を作るので、PowerShell・コマンドプロンプト・Git Bash のどれからでも打てる。ただし、Windows の既定の実行ポリシー（Restricted）では、`sft.ps1` が「スクリプトの実行が無効」で止まる。文書サイトに、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` の案内と、`sft.cmd` で呼ぶ案内を書く。
@@ -274,7 +274,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 凍結した入口 `bin/sft.js` の場所（`sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js`） | 全 force-* の yml とフックに書かれる。中の `dist/` の作りは、自由に変えてよい |
 | 全体の `sft` と、force-* の中の版の受け渡し（4.2） | 全体の版と、中の版は、別々に上がる |
 | `sf-tools/package.json` と `sf-tools/package-lock.json` の場所と形（固定の書き方: 4.2） | 固定を読むのは、全体に入れた古い版。場所や形を変えると、古い版は「固定なし」と見て、自分の版で動いてしまう |
-| `sft project upgrade` の、古い版から新しい版への受け渡し（4.3） | 古い版のコードが、新しい版を呼ぶ |
+| `sft project upgrade` で版を上げるとき（4.3） | 固定した版のコードが、新しい版の雛形を写して使う |
 | 進み具合の記録（2.4.2）・ログの 1 行の形 | 古い版で書いたものを、新しい版が読む |
 | 画面とのやり取りの形（`--events` の JSON の行: 6.5）・MCP の道具の名前と引数（6.6） | VS Code の拡張機能・エージェントと、force-* の中の版は、別々に上がる。同じメジャー版の間は、足すだけにする |
 

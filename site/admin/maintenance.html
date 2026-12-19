@@ -139,7 +139,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 <h3 id="remove-tier-before">実行する前に</h3>
 <div class="box warn">
   <div class="title">ワークフローを、新しい雛形にしておく</div>
-  <p>古いワークフローは、<code>branches.txt</code> を見ずに動くため、行を消しても止まりません。<code>remove-tier</code> は、GitHub の <code>main</code> のワークフローが、段階の切り替えに対応しているか（廃止した <code>wf-propagate.yml</code> が残っていないかも）を確かめ、対応していなければ止まります。そのときは、<code>sft project upgrade</code> で版を上げ、作業用のブランチで <a href="workflows.html#sync"><code>sft project update-workflows</code></a> を実行して、ワークフローを <code>main</code> まで入れてから、もう一度実行してください。</p>
+  <p>古いワークフローは、<code>branches.txt</code> を見ずに動くため、行を消しても止まりません。<code>remove-tier</code> は、GitHub の <code>main</code> のワークフローが、段階の切り替えに対応しているか（廃止した <code>wf-propagate.yml</code> が残っていないかも）を確かめ、対応していなければ止まります。そのときは、<code>sft project upgrade</code> で版を上げて（ワークフローも、新しい版のものが入ります）から、もう一度実行してください。</p>
 </div>
 
 <h3 id="remove-tier-flow">流れ</h3>
@@ -206,7 +206,8 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
 [SUCCESS] develop → staging → main のすべてが、1.4.0 になりました。
 [INFO] 不具合があったときは、sft project upgrade --rollback で、前の版に一度で戻せます。</code></pre>
 <ul>
-  <li>途中で失敗したら、そこで止まります。原因を直して同じコマンドをもう一度実行するか、<code>--rollback</code> で戻します。</li>
+  <li>途中で失敗したら、そこで止まります。原因を直して同じコマンドをもう一度実行すると、続きから進みます。どれかの段階が上がったあとでやめるときは、<code>--rollback</code> で戻します（予行演習で失敗したときは、何も上がっていないので、戻す必要はありません）。</li>
+  <li>マージのあとのリリースが失敗したときは、GitHub の画面の「Re-run jobs」でやり直してから、同じコマンドを実行します。成功していなければ、済みにはせず、止まります。</li>
   <li>予行演習で確かめられるのは、そのリポジトリと組織で、新しい版の<strong>検証</strong>が通ることです。実際の反映と、開発者の操作（<code>sft job</code>・Pull・Push など）は含みません。</li>
   <li>追跡しているファイルに未コミットの変更があると、始める前に止まります。公開されていない版には、上げません。</li>
   <li>リポジトリが複数あるときは、リポジトリごとに実行します。</li>
@@ -217,7 +218,7 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
 <pre><code>sft project upgrade --rollback</code></pre>
 <ul>
   <li>全段階を、前の版に一度で戻します。急ぐときのためのものなので、予行演習はしません。</li>
-  <li>「前の版」は、途中で止まって段階の版がそろっていないときは <code>main</code> の版、そろっているときは <code>main</code> で最後に版を変える前の版です。</li>
+  <li>戻し先は、段階の版がそろっているときは、<code>main</code> で最後に版を変える前の版です。途中で止まってそろっていないときは、下の段階だけが上がっていれば <code>main</code> の版、戻しが途中で止まっていれば、その続きです。どちらとも決められないときは、版の指定を求めて止まります。</li>
   <li>固定した版が壊れていても動くように、このコマンドだけは、パソコンに入っている全体の <code>sft</code> で動きます。うまく動かないときは、<code>npm install -g @tama-create/sf-tools@latest</code> で入れ直してから実行します。</li>
   <li><strong>戻るのはツールの版だけです。</strong>組織にリリースした内容は、戻りません。</li>
 </ul>

@@ -24,6 +24,7 @@ type W = {
     known?: string[];
     mainHistory?: [string, string][];
     latest?: string;
+    behind?: boolean;
 };
 
 function setup(w: W = {}) {
@@ -54,6 +55,7 @@ function setup(w: W = {}) {
             if (at) return result({ stdout: pkg(w.mainHistory?.[Number(at[1])]?.[at[2] ? 0 : 1] as string) });
             if (a.startsWith("for-each-ref")) return result({ stdout: w.refs ?? "" });
             if (a === "diff --cached --quiet") return result({ code: 1 });
+            if (w.behind === true && a.startsWith("merge-base --is-ancestor origin/main")) return result({ code: 1 });
             return result();
         }
         if (c.command === "npm") {
@@ -271,4 +273,42 @@ test("upgrade: 版を省くと、最新の安定版に上げる。下げない",
         assert.equal(await runProjectUpgrade([], none.box, deps, always("yes")), 1);
         assert.match(none.err.join("\n"), /版を指定して実行してください/);
     }
+});
+
+test("upgrade: --rollback は版を上げない。戻しが途中で止まっていれば続きを戻し、決められなければ止める", async () => {
+    const half = setup({ pins: { main: NEW }, mainHistory: [[OLD, NEW]] });
+    assert.equal(await runProjectUpgrade(["--rollback"], half.box, deps, always("yes")), 0);
+    assert.deepEqual(half.bases(), ["main"]);
+    assert.match(half.err.join("\n"), /main: 1\.4\.0-dev\.6 → 1\.4\.0-dev\.5/);
+
+    const odd = setup({ pins: { main: NEW, develop: "1.3.0" }, mainHistory: [[OLD, NEW]] });
+    assert.equal(await runProjectUpgrade(["--rollback"], odd.box, deps, always("yes")), 1);
+    assert.match(odd.err.join("\n"), /戻し先を決められません/);
+    assert.equal(odd.done("gh", "pr create").length, 0);
+});
+
+test("upgrade: 作業ブランチが残り、最後のリリースが成功していなければ、済みにせず止める", async () => {
+    const t = setup({
+        pins: { main: NEW, staging: NEW, develop: NEW },
+        known: [`system-upgrade-sft-${NEW}`],
+        failWorkflow: "wf-release.yml",
+    });
+    assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 1);
+    assert.match(t.err.join("\n"), /前回のリリースが終わっていません/);
+});
+
+test("upgrade: コミットするのは、版のファイルと書き換えたワークフローだけ。main より古い作業ブランチは作り直す", async () => {
+    const t = setup();
+    assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 0);
+    const add = t.done("git", "add")[0]?.args ?? [];
+    assert.deepEqual(add.slice(1), [
+        "sf-tools/package.json",
+        "sf-tools/package-lock.json",
+        ".github/workflows/wf-release.yml",
+    ]);
+
+    const stale = setup({ known: [`system-upgrade-sft-${NEW}`], behind: true });
+    await runProjectUpgrade([NEW], stale.box, deps, always("yes"));
+    assert.match(stale.err.join("\n"), /main より古いので、作り直します/);
+    assert.equal(stale.done("git", "checkout -B").length, 1);
 });

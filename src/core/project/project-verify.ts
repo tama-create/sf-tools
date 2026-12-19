@@ -124,10 +124,12 @@ async function runOk(r: Run, id: number, label: string): Promise<boolean> {
 
 /**
  * 削除を、組織に反映したか。削除のログには、消すものの名前が出ない版があるため、デプロイの成功と、
- * 削除の対象が「組織にない」として外されていないことで確かめる
+ * 削除の対象が「組織にない」として外されていないことで確かめる。ログに「削除するもの:」の行があれば、対象の名前が出ていることも確かめる
  */
-function deletionDone(log: string): boolean {
-    return log.includes("Status: Succeeded") && !log.includes("削除の対象から外しました");
+function deletionDone(log: string, marker = ""): boolean {
+    if (!log.includes("Status: Succeeded") || log.includes("削除の対象から外しました")) return false;
+    const listed = marker === "" ? [] : log.split("\n").filter((l) => l.includes(" 削除するもの: "));
+    return listed.length === 0 || listed.some((l) => l.includes(marker));
 }
 
 /** 段階ごとの確認（その段階の接続ユーザーで、組織に入ったか） */
@@ -144,7 +146,7 @@ async function evidence(r: Run, tier: string, id: number, kind: string): Promise
         await r.g.logHas(id, "Status: Succeeded"); // ログ全体が返るまで読み直す
     } else check(r, `${kind}（${tier}）: ログに、${r.set.marker} が出ている`, await r.g.logHas(id, r.set.marker));
     const log = (await r.g.log(id)) ?? "";
-    if (kind === "削除") check(r, `${kind}（${tier}）: 削除を、組織に反映した`, deletionDone(log));
+    if (kind === "削除") check(r, `${kind}（${tier}）: 削除を、組織に反映した`, deletionDone(log, r.set.marker));
     if (user !== "")
         check(
             r,

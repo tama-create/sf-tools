@@ -33,7 +33,7 @@ mm・rr・npm の公開・拡張機能の配布の許可は、それぞれ別で
 
 ### 2.2 e2e の方針
 
-e2e は、1 回で約 55 分かかり、テスト用の組織の Actions の無料枠（月 2,000 分）を約 40 分ぶん使います。**回数を減らし、動かすなら 1 回で通す。**
+e2e は、テスト用の組織の Actions の無料枠（月 2,000 分）を使います（`pull`・`upgrade` のシナリオを足す前の実測で、1 回約 55 分・約 40 分ぶん。足したあとは未実測で、これより増えます）。**回数を減らし、動かすなら 1 回で通す。**
 
 1. **全部の e2e は、安定版の公開の前に 1 回だけ**動かす（ほかは、月 1 回の定期の実行）。そのあとに対象のパス（`tools/needs-e2e.ts`）を変えたら、やり直し。
 2. **動かす前に、手元で、安く確かめる**: `npm run check`（e2e の部品の単体テストを含む）。e2e の検査が実物（雛形・設定）を読むものは、実物に対する単体テストを先に足す（例: `tests/ts/e2e-scn-tier.test.ts`）。
@@ -45,7 +45,7 @@ e2e は、1 回で約 55 分かかり、テスト用の組織の Actions の無�
 
 `e2e.yml` が、テスト用の組織で、実際の GitHub と Salesforce に作って削除する。
 
-- Windows: `tests/e2e/run.ts`（`sft project create`・作成結果の確認・Token の漏れの確認・Hello World のリリースと削除・段階の追加）と、シナリオ 10 本（`log-secrets` `manual-delete` `update-secret` `sync-wf` `cross-os` `validate-fail` `metasync-diff` `restart-org` `one-way` `tier-switch`）。
+- Windows: `tests/e2e/run.ts`（`sft project create`・作成結果の確認・Token の漏れの確認・Hello World のリリースと削除・段階の追加）と、シナリオ 12 本（`log-secrets` `manual-delete` `update-secret` `sync-wf` `cross-os` `validate-fail` `metasync-diff` `restart-org` `one-way` `pull` `upgrade` `tier-switch`）。
 - macOS: シナリオ `cross-os` と、クライアント側だけの通し（Actions と段階の追加は含まない）。
 - **含まないもの**: 中断と再開（`run.ts --interrupt`・`--resume`。指定したときだけ）。
 - 実行の前に、無料枠が尽きていないことを確かめる。

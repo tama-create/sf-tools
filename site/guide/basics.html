@@ -108,7 +108,7 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
   <ul>
     <li>英数字で始まり、英数字・<code>-</code>・<code>_</code> だけの、1〜50 文字です。</li>
     <li><code>main</code> / <code>staging</code> / <code>develop</code> / <code>admin</code> は、使えません（共有の環境のブランチと、管理者用のフォルダの名前です）。</li>
-    <li>同じ名前のフォルダ（<code>./ジョブ名/force-XXXX</code>）がすでにあるときも、入力し直しになります。</li>
+    <li>同じ名前のフォルダ（<code>./ジョブ名/force-XXXX</code>）がすでにあるときは、そのジョブのコピーなら「続けますか？」と聞き（<code>Y</code> で続きから）、そうでなければ入力し直しになります。</li>
     <li>GitHub に、同じ名前のブランチがすでにあるときは、最後の変更をした人と日時を表示して、確認します。<code>Y</code> = そのブランチを使って続ける ／ <code>N</code> = 別の名前を入力し直す ／ <code>q</code> = 中断。<strong>ほかの人のブランチなら、<code>N</code> にしてください。</strong></li>
   </ul>
 </div>
@@ -132,15 +132,15 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
     <tr><td>Salesforce へのログイン</td><td>ブラウザが開きます。自分用の組織に、ログインしてください。ログインに失敗すると、そこで止まります（VS Code もランチャーも開きません）。もう一度実行してください</td></tr>
   </tbody>
 </table>
-<p>組織へのログインは、<code>sft job</code> を実行するたびに聞かれます（毎回、新しいコピーを作るため、接続の設定もまだないからです）。<code>sft</code> で同じフォルダの作業を再開するときは、すでに接続していれば、聞かれません。</p>
+<p>組織へのログインは、<code>sft job</code> で新しいコピーを作るたびに聞かれます（接続の設定がまだないからです）。作業を続けるとき（<code>sft</code>、または同じジョブ名の <code>sft job</code>）は、すでに接続していれば、聞かれません。</p>
 <div class="box warn">
   <div class="title">止めたいときは q</div>
   <ul>
     <li>入力を求められたところで <code>q</code> を押すと、中断できます。ランチャーのメニューで番号を待っている間は、Ctrl+C では閉じません（誤って閉じないためです）。終了は <code>q</code> です。コマンドの確認の画面では、<code>q</code> か Ctrl+C で中断できます。</li>
     <li>途中で止まっても、それまでに作ったブランチ・フォルダは、消えません。</li>
     <li><strong>コピーのあとで止まったとき（版の確認や、ログインを中断したなど）:</strong> もう一度 <code>sft job</code> を実行して、同じジョブ名を入力します。「このフォルダで、続けますか？」に <code>Y</code> で、作り直さずに続きから進みます。</li>
-    <li><strong>コピー（クローン）の前や途中で失敗したとき:</strong> 同じジョブ名でもう一度実行し、「このブランチを使って、続けますか？」で <code>Y</code> を押すと、続きから進められます。</li>
-    <li><strong>コピーができたあと（固定した版を入れる・Salesforce へのログインなど）で失敗したとき:</strong> <code>sft job</code> はやり直さず（同じ名前のフォルダがあるため、入力し直しになります）、<code>cd ./ジョブ名/force-XXXX</code> で移って、<code>sft</code> を打ちます。</li>
+    <li><strong>コピー（クローン）の前や途中で失敗したとき:</strong> 同じジョブ名でもう一度実行し、「このブランチを使って、続けますか？」で <code>Y</code> を押すと、続きから進められます。途中のフォルダが残っていて止まるときは、案内のフォルダを削除してから、実行します。</li>
+    <li>コピーができたあとの失敗は、そのフォルダ（<code>cd ~/sft-work/ジョブ名/force-XXXX</code>）で <code>sft</code> を打っても、続けられます。</li>
     <li><code>sft job</code> は、ランチャーを <code>q</code> で終了するまで、終わりません。</li>
   </ul>
 </div>
@@ -168,7 +168,7 @@ sft</code></pre>
   <tbody>
     <tr><td>実行する場所</td><td>どこでも（作業フォルダ <code>~/sft-work</code> に作る）</td><td><code>force-*</code> フォルダの中</td></tr>
     <tr><td>ブランチの作成</td><td>自動で作る</td><td>作らない（すでにあるブランチを使う）</td></tr>
-    <tr><td>組織へのログイン</td><td>毎回（新しいコピーのため）</td><td>まだ接続していないときだけ</td></tr>
+    <tr><td>組織へのログイン</td><td>新しいコピーを作ったとき</td><td>まだ接続していないときだけ</td></tr>
     <tr><td>VS Code・ランチャーの起動</td><td>する</td><td>する</td></tr>
     <tr><td>使うタイミング</td><td>新しい作業を始めるとき</td><td>2 回目以降に、作業を再開するとき</td></tr>
   </tbody>

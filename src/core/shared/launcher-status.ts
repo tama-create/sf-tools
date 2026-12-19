@@ -16,6 +16,7 @@
  * @packageDocumentation
  */
 
+import type { Toolbox } from "./toolbox.ts";
 /** 色を付ける関数の組（色なしなら、そのまま返す） */
 export type Paint = Record<
     "bold" | "green" | "cyan" | "yellow" | "red" | "dim" | "boldGreen" | "boldCyan" | "boldRed",
@@ -79,6 +80,17 @@ export function parseGitStatus(text: string): GitState {
         changes,
         ...(unpushed ? { unpushed } : {}),
     };
+}
+
+/**
+ * git status の出力に branch.ab の行がないとき（上流がない・消えた）は、どのリモートのブランチにもないコミットがあるかを調べ、
+ * あれば「上流より先」の行を足す（PR のマージでリモートのブランチが消えたあとの追加の修正を、「未プッシュ」と分かるようにする）
+ */
+export async function fillUpstream(box: Toolbox, statusText: string): Promise<string> {
+    if (statusText === "" || statusText.includes("# branch.ab ") || statusText.includes("# branch.oid (initial)"))
+        return statusText;
+    const r = await box.run("git", ["rev-list", "-n", "1", "HEAD", "--not", "--remotes"]).catch(() => null);
+    return r !== null && r.code === 0 && r.stdout.trim() !== "" ? `# branch.ab +1 -0\n${statusText}` : statusText;
 }
 
 /** git status --porcelain=v2 の出力で、このブランチの対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるか */

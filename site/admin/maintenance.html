@@ -122,7 +122,7 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
 </ul>
 
 <h2 id="remove-tier">段階を外す（<code>remove-tier</code>）</h2>
-<pre><code>cd {作業フォルダ}/admin/force-XXXX
+<pre><code>cd ~/sft-work/admin/force-XXXX
 sft project remove-tier develop                    # main + staging + develop → main + staging
 sft project remove-tier staging                    # main + staging → main のみ（develop を先に外す）
 sft project remove-tier develop --purge-secrets    # 外したあと（PR のマージ後）に、接続情報を消す（任意）</code></pre>
@@ -194,7 +194,7 @@ sft push                                   # コミットして、PR を出す</
 
 <h2 id="status">セットアップを診断する（<code>status</code>）</h2>
 <pre><code>sft project status</code></pre>
-<p><span class="badge safe">🔍 読み取りのみ</span> 組織や設定は変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、作業フォルダで <code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
+<p><span class="badge safe">🔍 読み取りのみ</span> 組織や設定は変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、<code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
 <p>調べる段階は、<code>main</code> と、<code>branches.txt</code> にある <code>staging</code> / <code>develop</code> です。項目ごとに、次の記号で示します。</p>
 <table>
   <thead><tr><th>記号</th><th>意味</th><th>不足に数えるか</th></tr></thead>

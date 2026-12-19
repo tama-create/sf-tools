@@ -1,6 +1,6 @@
 /**
  * sft project create: 新しい force-XXXX を GitHub に作り、sf-tools とつなぐまでを進める（管理者向け。Phase 1〜10 は create-setup.ts・create-connect.ts）。
- * 【使い方】 作業フォルダ（sft job を動かす場所）で sft project create [--owner OWNER] [--project XXXX] [--resume N | --only N]（両方を指定すると、--only だけが効く）
+ * 【使い方】 どこからでも sft project create（作業フォルダ ~/sft-work へ移って動く。移るのは src/commands/project.ts）。書式: sft project create [--owner OWNER] [--project XXXX] [--resume N | --only N]（両方を指定すると、--only だけが効く）
  * 【流れ】
  *   1. 引数（--only・--resume は 1〜10 の整数だけ）。admin・force-* の中（Git の作業ツリーの一番上が force-* も）では動かさない
  *   2. オーナーと XXXX を決める（引数 → gh のログインの管理者の組織と自分 → 入力。入力した既存の名前は、この作業フォルダの admin に、そのクローンか
@@ -865,8 +865,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         `  設定したもの : GitHub リポジトリ / Token / Slack 通知 / Salesforce の接続（${count} 組織）`,
         "",
         "  【次にやること】",
-        "    1. 開発を始める人は、自分の作業フォルダで、次のコマンドを実行してください（管理者自身なら、次のフォルダ）",
-        `         cd "${deps.cwd}"`,
+        "    1. 開発を始める人は、次のコマンドを実行してください（どこで実行しても、ホームの sft-work に作られます）",
         "         sft job",
         "    2. リポジトリを見る:",
         `         https://github.com/${repo}`,
@@ -875,7 +874,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         "         ・ワークフローの更新・接続の確認・接続先の付け替えなど、管理者のメンテナンスに使います",
         `    ${branchLine}`,
         ...(staleLine !== "" ? [`    ${staleLine}`] : []),
-        "         ・日常の開発には使わないでください（開発は、上の sft job の作業フォルダで行います）",
+        "         ・日常の開発には使わないでください（開発は、上の sft job で作るジョブフォルダで行います）",
         `    ${verifyLine}`,
         `    ${syncLine}`,
         "",

@@ -18,7 +18,7 @@
 #   site/admin/troubleshooting.html ← src/core/daily/metasync.ts src/core/daily/push.ts src/core/daily/release.ts
 #   site/reference/structure.html ← src/core/log/log-start.ts
 
-site/reference/commands-dev.html | src/commands/job.ts | bd69bd302a82 | 016008a
+site/reference/commands-dev.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
 site/reference/commands-dev.html | src/commands/start.ts | ef4f8d9cc1a4 | b8da383
 site/reference/commands-dev.html | src/commands/launcher.ts | b3ba2f4a22ae | 016008a
 site/reference/commands-dev.html | src/commands/check.ts | bca707f10e68 | 016008a
@@ -38,13 +38,13 @@ site/reference/commands-auto.html | src/commands/update-cli.ts | e5e1389c7d5c | 
 site/reference/commands-auto.html | src/commands/metasync.ts | d347219208bb | 6fd6c52
 site/reference/target-files.html | src/commands/check.ts | bca707f10e68 | 8cc0ce5
 site/reference/target-files.html | src/commands/release.ts | b56321de9357 | 8cc0ce5
-site/guide/basics.html | src/commands/job.ts | bd69bd302a82 | ef26602
+site/guide/basics.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
 site/guide/basics.html | src/commands/start.ts | ef4f8d9cc1a4 | b8da383
 site/guide/daily.html | src/commands/dryrun.ts | f6352daff2b3 | 8cc0ce5
 site/guide/daily.html | src/commands/deploy.ts | b3d59cc3c9b5 | 8cc0ce5
 site/guide/daily.html | src/commands/push.ts | 4d32ccc25438 | 8cc0ce5
 site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | 8cc0ce5
-site/admin/setup.html | src/commands/project.ts | 89f7e593877c | 016008a
+site/admin/setup.html | src/commands/project.ts | 16b05f47a40a | ee1930b
 site/admin/secrets.html | src/core/project/update-secret.ts | 442506f8268b | 8cc0ce5
 site/admin/workflows.html | src/core/project/update-workflows.ts | a35d71da7c4e | 8cc0ce5
 site/admin/verify.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | 016008a
@@ -52,23 +52,23 @@ site/admin/verify.html | lib/typecheck.js | 85fe5b660937 | 016008a
 site/guide/install.html | src/commands/update-cli.ts | e5e1389c7d5c | ef26602
 site/guide/install.html | src/commands/doctor.ts | 4213423328fe | ef26602
 site/guide/install.html | src/commands/start.ts | ef4f8d9cc1a4 | b8da383
-site/admin/troubleshooting.html | src/commands/job.ts | bd69bd302a82 | 6fd6c52
+site/admin/troubleshooting.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
 site/admin/troubleshooting.html | src/commands/push.ts | 4d32ccc25438 | 6fd6c52
 site/admin/troubleshooting.html | src/commands/deploy.ts | b3d59cc3c9b5 | 6fd6c52
 site/admin/troubleshooting.html | src/core/project/update-workflows.ts | a35d71da7c4e | 6fd6c52
-site/admin/troubleshooting.html | src/commands/project.ts | 89f7e593877c | 6fd6c52
+site/admin/troubleshooting.html | src/commands/project.ts | 16b05f47a40a | ee1930b
 site/reference/commands.html | src/commands/launcher.ts | b3ba2f4a22ae | 016008a
-site/reference/commands.html | src/commands/job.ts | bd69bd302a82 | 016008a
-site/reference/commands.html | src/commands/project.ts | 89f7e593877c | 016008a
+site/reference/commands.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
+site/reference/commands.html | src/commands/project.ts | 16b05f47a40a | ee1930b
 site/reference/commands.html | src/core/project/update-secret.ts | 442506f8268b | 016008a
 site/reference/commands.html | src/core/project/update-workflows.ts | a35d71da7c4e | 016008a
 site/reference/commands.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | 016008a
 site/reference/commands.html | src/commands/metasync.ts | d347219208bb | 016008a
-site/index.html | src/commands/job.ts | bd69bd302a82 | c985790
+site/index.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
 site/index.html | src/commands/launcher.ts | b3ba2f4a22ae | c985790
-site/index.html | src/commands/project.ts | 89f7e593877c | c985790
+site/index.html | src/commands/project.ts | 16b05f47a40a | ee1930b
 site/guide/glossary.html | src/commands/launcher.ts | b3ba2f4a22ae | c985790
-site/guide/glossary.html | src/commands/job.ts | bd69bd302a82 | c985790
+site/guide/glossary.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
 site/guide/glossary.html | src/commands/release.ts | b56321de9357 | c985790
 site/design/cicd.html | src/commands/metasync.ts | d347219208bb | 8cc0ce5
 site/design/cicd.html | src/commands/release.ts | b56321de9357 | 8cc0ce5
@@ -76,8 +76,8 @@ site/design/cicd.html | src/commands/pr.ts | 9468767f8969 | 8cc0ce5
 site/design/cicd.html | src/core/daily/promote-check.ts | 76a1cdd427b3 | 8cc0ce5
 site/design/cicd.html | src/core/project/update-workflows.ts | a35d71da7c4e | 8cc0ce5
 site/design/cicd.html | src/commands/update-cli.ts | e5e1389c7d5c | 8cc0ce5
-site/reference/structure.html | src/commands/project.ts | 89f7e593877c | 016008a
-site/reference/structure.html | src/commands/job.ts | bd69bd302a82 | 016008a
+site/reference/structure.html | src/commands/project.ts | 16b05f47a40a | ee1930b
+site/reference/structure.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
 site/reference/structure.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | 016008a
 site/reference/structure.html | src/commands/check.ts | bca707f10e68 | 016008a
 site/reference/structure.html | src/commands/hook.ts | 431d3b3a75e2 | 016008a
@@ -85,7 +85,7 @@ site/reference/structure.html | src/commands/doctor.ts | 4213423328fe | 016008a
 site/reference/commands.html | src/commands/admin.ts | e366ff9665e1 | 016008a
 site/reference/commands.html | src/commands/ci.ts | ecead46c7b0c | 016008a
 site/reference/commands.html | src/commands/version.ts | 114a47514c64 | 016008a
-site/reference/commands-dev.html | src/core/daily/job.ts | 775930b2934a | 016008a
+site/reference/commands-dev.html | src/core/daily/job.ts | cb483099e098 | ee1930b
 site/reference/commands-dev.html | src/core/daily/start.ts | 311b347a3c00 | 016008a
 site/reference/commands-dev.html | src/core/daily/check-targets.ts | 10838ca7a8f5 | 016008a
 site/reference/commands-dev.html | src/core/daily/release.ts | 053e2475e562 | 016008a
@@ -99,7 +99,7 @@ site/reference/commands-auto.html | src/core/project/doctor.ts | 564efaf1fc01 | 
 site/reference/commands-auto.html | src/core/daily/hook.ts | 64827c97e1b9 | 6fd6c52
 site/reference/commands-auto.html | src/core/shared/update-cli.ts | 624c5c7e0d0d | 6fd6c52
 site/reference/commands-auto.html | src/core/daily/metasync.ts | ae95b52eb5c7 | 6fd6c52
-site/admin/setup.html | src/core/project/project-create.ts | b348c46b21ba | 016008a
+site/admin/setup.html | src/core/project/project-create.ts | 4ffe3ea8e207 | ee1930b
 site/admin/setup.html | src/core/project/create-setup.ts | 2730a9de887c | 016008a
 site/admin/setup.html | src/core/project/create-connect.ts | c96231be4ea9 | 016008a
 site/admin/setup.html | src/core/project/eca.ts | cc8c0cc349fa | 016008a
@@ -113,9 +113,9 @@ site/guide/daily.html | src/ui/launcher.ts | 15d3b71f2ccd | 8cc0ce5
 site/reference/commands.html | src/commands/menu.ts | e0540e872727 | 016008a
 site/reference/commands.html | src/commands/status.ts | 4c771c366116 | 016008a
 site/reference/commands-auto.html | src/commands/mcp.ts | ad140f8f6283 | 6fd6c52
-README.md | src/commands/job.ts | bd69bd302a82 | 8cc0ce5
+README.md | src/commands/job.ts | 48e0947d1f29 | ee1930b
 README.md | src/commands/launcher.ts | b3ba2f4a22ae | 8cc0ce5
-README.md | src/commands/project.ts | 89f7e593877c | 8cc0ce5
+README.md | src/commands/project.ts | 16b05f47a40a | ee1930b
 doc/ai-dev-loop.md | src/core/shared/ai-answers.ts | 0627140992d1 | 8cc0ce5
 doc/ai-dev-loop.md | src/core/shared/ai-guard.ts | 2bdc234b43dd | 8cc0ce5
 doc/ai-dev-loop.md | src/commands/log.ts | a5a1fdce13bf | 8cc0ce5

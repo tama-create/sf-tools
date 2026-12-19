@@ -2,7 +2,8 @@
  * sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/project/update-workflows.ts）・
  * update-secret（src/core/project/update-secret.ts）・status（src/core/project/project-status.ts）・verify（src/core/project/project-verify.ts）・
  * reconnect（src/core/project/project-reconnect.ts）・add-tier・remove-tier（src/core/project/project-tier.ts）・create（src/core/project/project-create.ts）。
- * upgrade は、sft の版の固定を上げる（package.json・ロックの書き換えまで。ワークフローは update-workflows）
+ * upgrade は、sft の版の固定を上げる（package.json・ロックの書き換えまで。ワークフローは update-workflows）。
+ * create は、どこで実行しても、作業フォルダ（~/sft-work。src/io/work-root.ts）へ移ってから動く
  *
  * @packageDocumentation
  */
@@ -21,6 +22,7 @@ import { createAsk } from "../core/shared/ai-answers.ts";
 import type { Command } from "../core/shared/command.ts";
 import { realCreateDeps } from "../io/create-deps.ts";
 import { realUpdateSecretDeps } from "../io/update-secret-deps.ts";
+import { enterWorkRoot } from "../io/work-root.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 /** sft project のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
@@ -32,7 +34,7 @@ export const projectCommand: Command = {
         {
             flag: "create [--owner OWNER] [--project XXXX] [--resume N | --only N]",
             summary:
-                "新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く）",
+                "新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダ ~/sft-work に作る。どこで実行してもよい。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く）",
         },
         {
             flag: "update-workflows",
@@ -118,7 +120,10 @@ export const projectCommand: Command = {
             box.output.err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
             return 1;
         }
-        if (sub === "create") return runProjectCreate(rest, box, realCreateDeps(box, templateDir), ask);
+        if (sub === "create") {
+            if (!enterWorkRoot(box)) return 1;
+            return runProjectCreate(rest, box, realCreateDeps(box, templateDir), ask);
+        }
         if (sub === "verify") return runProjectVerify(rest, box, { folderName: basename(process.cwd()) }, ask);
         if (sub === "update-secret")
             return runUpdateSecret(

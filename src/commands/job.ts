@@ -1,5 +1,6 @@
 /**
- * sft job: 作業用のブランチとジョブフォルダの準備。本体は src/core/daily/job.ts
+ * sft job: 作業用のブランチとジョブフォルダの準備。本体は src/core/daily/job.ts。
+ * どこで実行しても、作業フォルダ（~/sft-work。src/io/work-root.ts）へ移ってから動く
  *
  * @packageDocumentation
  */
@@ -8,6 +9,7 @@ import { runJob } from "../core/daily/job.ts";
 import { createAsk } from "../core/shared/ai-answers.ts";
 import type { Command } from "../core/shared/command.ts";
 import { realJobDeps } from "../io/job-deps.ts";
+import { enterWorkRoot } from "../io/work-root.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 /** sft job のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
@@ -41,6 +43,7 @@ export const jobCommand: Command = {
             box.output.err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
             return 1;
         }
+        if (!enterWorkRoot(box)) return 1;
         return runJob(args, box, realJobDeps(box), ask);
     },
 };

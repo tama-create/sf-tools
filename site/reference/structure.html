@@ -31,8 +31,8 @@
 <p><code>force-*</code> の <code>sf-tools/logs/</code> は、git の対象外です。</p>
 
 <h2 id="workspace">作業フォルダの構成</h2>
-<p><code>sft job</code> と <code>sft project create</code> を実行する場所が、作業フォルダです。場所は任意です（おすすめ: <code>C:\sf</code> のような、短い名前のフォルダ）。<code>admin</code>・<code>force-*</code> の中では、どちらも実行できません。</p>
-<pre><code>{作業フォルダ}/
+<p>作業フォルダは、全員共通で、ホームの <code>sft-work</code> です。<code>sft job</code> と <code>sft project create</code> は、どこで実行しても、ここへ移って動きます（なければ作ります）。ホームのパスが使えない事情があるときだけ、環境変数 <code>SFT_WORK_DIR</code> で変えられます。</p>
+<pre><code>~/sft-work/
 ├── admin/                          ← sft project create が作る、管理者用のフォルダ（完了後も残す。保守に使う）
 │   ├── force-XXXX/                 ← 管理者用のクローン（完了後は admin ブランチ）
 │   ├── logs/                       ← project-create.log

@@ -37,12 +37,12 @@
   <tbody>
     <tr><td><strong>プロジェクト</strong></td><td><code>force-XXXX</code>（リポジトリのクローン。VS Code で開く単位）。<strong><code>force-</code> は固定で、<code>XXXX</code> は管理者が決める名前</strong>です（例: <code>acme</code> → <code>force-acme</code>）</td></tr>
     <tr><td><strong>作業単位</strong></td><td>プロジェクトの<strong>すぐ上のフォルダ</strong>です（<code>JOB-xxx</code> や <code>admin</code> など）。同じ <code>force-XXXX</code> を、別々の作業として、同時に複数開くための入れ物です</td></tr>
-    <tr><td><strong>作業フォルダ</strong></td><td>作業単位のフォルダを、まとめて置く場所です。<strong>どこでも構いません</strong>（<code>sft project create</code> や <code>sft job</code> は、ここで実行します）</td></tr>
+    <tr><td><strong>作業フォルダ</strong></td><td>作業単位のフォルダを、まとめて置く場所です。<strong>全員共通で、ホームの <code>sft-work</code></strong> です（<code>sft project create</code> や <code>sft job</code> は、どこで実行しても、ここに作ります）</td></tr>
   </tbody>
 </table>
 <figure class="diagram">
   <div class="nest">
-    <p class="label">📁 作業フォルダ<small>好きな場所・好きな名前（おすすめ: C:\sf のような、短い名前）。sft job は、ここで実行します</small></p>
+    <p class="label">📁 作業フォルダ<small>ホームの sft-work。全員共通です（なければ、sft job が作ります）</small></p>
     <div class="nest admin">
       <p class="label">📂 admin<small>管理者用の作業単位（sft project create が作る。メンテナンス用として残す）</small></p>
       <div class="nest"><p class="label">🗂️ force-acme<small>プロジェクト（リポジトリのクローン）</small></p></div>
@@ -76,7 +76,7 @@
 sft dryrun --help</code></pre>
 
 <h2 id="job">新しい作業を始める（sft job）</h2>
-<p>作業フォルダで、次のコマンドを実行します。</p>
+<p>次のコマンドを実行します。どこで実行しても、作業フォルダ（<code>~/sft-work</code>）に作られます。</p>
 <pre><code>sft job                                  # 作業フォルダの下のクローンから、プロジェクトが決まる（複数なら、番号で選ぶ）
 sft job --project acme                   # プロジェクトを指定する（force-acme）
 sft job --project acme --owner my-org    # オーナー（GitHub の組織名・アカウント名）も指定する</code></pre>
@@ -114,7 +114,7 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
 <div class="box">
   <div class="title">うまくいかないとき</div>
   <ul>
-    <li><code>sft job</code> は、管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> の中では動きません。<strong>作業フォルダ</strong>で実行してください。</li>
+    <li>作ったジョブは、実行した場所ではなく、作業フォルダ（<code>~/sft-work</code>）にあります。</li>
     <li>ほかのコマンドの困りごとは、<a href="../admin/troubleshooting.html">トラブルシューティング</a>を見てください。</li>
   </ul>
 </div>
@@ -151,7 +151,7 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
 
 <h2 id="start">作業を再開する（sft）</h2>
 <p>前日の続きなど、すでにあるブランチで再開するときは、<code>force-*</code> フォルダの中で、引数なしで実行します。</p>
-<pre><code>cd 作業フォルダ/JOB-20261024/force-acme
+<pre><code>cd ~/sft-work/JOB-20261024/force-acme
 sft</code></pre>
 <p>次のことを、順に行います。</p>
 <ol>
@@ -165,7 +165,7 @@ sft</code></pre>
 <table>
   <thead><tr><th></th><th>sft job</th><th>sft</th></tr></thead>
   <tbody>
-    <tr><td>実行する場所</td><td>作業フォルダ（作業単位を置く場所）</td><td><code>force-*</code> フォルダの中</td></tr>
+    <tr><td>実行する場所</td><td>どこでも（作業フォルダ <code>~/sft-work</code> に作る）</td><td><code>force-*</code> フォルダの中</td></tr>
     <tr><td>ブランチの作成</td><td>自動で作る</td><td>作らない（すでにあるブランチを使う）</td></tr>
     <tr><td>組織へのログイン</td><td>毎回（新しいコピーのため）</td><td>まだ接続していないときだけ</td></tr>
     <tr><td>VS Code・ランチャーの起動</td><td>する</td><td>する</td></tr>

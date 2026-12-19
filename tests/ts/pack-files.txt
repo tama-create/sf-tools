@@ -147,6 +147,7 @@ dist/io/tool-versions.js
 dist/io/toolbox.js
 dist/io/update-cli-deps.js
 dist/io/update-secret-deps.js
+dist/io/work-root.js
 dist/launch.js
 dist/ui/confirm.js
 dist/ui/launcher.js

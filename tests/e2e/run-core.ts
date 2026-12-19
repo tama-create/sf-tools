@@ -158,6 +158,7 @@ export async function execSft(
             PATH: `${ctx.shimDir}${delimiter}${basePath}`,
             Path: `${ctx.shimDir}${delimiter}${basePath}`,
             SF_LAUNCHER_ACTIVE: "1", // 対話のメニュー（ランチャー）を起動しない
+            SFT_WORK_DIR: nativePath(dir, ctx.platform), // sft job・project create が、本物の ~/sft-work を使わないように
             ...ctx.extraEnv,
             ...options.env,
         },

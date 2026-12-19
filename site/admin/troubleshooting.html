@@ -56,14 +56,14 @@
 
 <h3 id="init"><code>sft project create</code> が途中で止まった・中断したい</h3>
 <p>まず、ログを見ます。</p>
-<pre><code>作業フォルダ/admin/logs/project-create.log</code></pre>
+<pre><code>~/sft-work/admin/logs/project-create.log</code></pre>
 <p>「どこで間違えたか分からない」ときは、管理者用の <code>admin</code> フォルダの中の <code>force-*</code> で、<code>sft project status</code> を実行します。リポジトリ・ブランチ・ワークフロー・Secrets・Variables・ブランチ保護が、そろっているかを、✓（できている）と ✗（足りない。直し方も表示）で教えてくれます（組織や設定は変更しません。<a href="maintenance.html#status">診断の説明</a>）。</p>
 <p>原因を直したら、<strong>前と同じ作業フォルダで、もう一度 <code>sft project create</code> を実行</strong>してください（同じオーナー・XXXX を選びます）。途中まで進んでいたときは、開始画面の確認のあとに、「続きをやる」「最初からやり直す」の選択肢が出ます（<a href="setup.html#resume">途中で止まったとき</a>）。</p>
 <ul>
   <li><strong>中断したいとき:</strong> 質問の画面で <code>q</code> を入力してください。もう一度実行すれば、続きから再開できます。</li>
   <li><strong>「すでに実行中です」と出て止まる:</strong> 同じ作業フォルダ・同じ XXXX の <code>sft project create</code> が、ほかのターミナルで動いています。そちらを終えてから実行してください。前の実行が、もう動いていない（ターミナルを閉じたなど）ときは、自動で引き継ぐので、このメッセージは出ません。</li>
   <li><strong>完了済みのプロジェクトで、<code>--resume</code> / <code>--only</code> が断られる:</strong> 完了済みのプロジェクトでは、使えません。オプションなしで <code>sft project create</code> を実行して、メニューから選ぶか、<a href="maintenance.html#reconnect"><code>sft project reconnect</code></a> / <a href="maintenance.html#add-tier"><code>add-tier</code></a> を使います。</li>
-  <li><strong>実行の場所が違う:</strong> 最初のセットアップは、作業フォルダ（<code>admin</code> や <code>force-*</code> の外）で実行します。<code>sft project status</code> などの保守は、反対に、<code>force-*</code> の中で実行します。</li>
+  <li><strong>実行の場所が違う:</strong> 最初のセットアップ（<code>sft project create</code>）は、どこで実行しても作業フォルダ（<code>~/sft-work</code>）で動きます。<code>sft project status</code> などの保守は、<code>force-*</code> の中で実行します。</li>
 </ul>
 
 <h3 id="required-checks"><code>main</code> / <code>staging</code> への PR が、マージできない（必須のチェックが「待機中」のまま）</h3>
@@ -196,7 +196,7 @@
 
 <h3 id="dev-job"><code>sft job</code> が動かない</h3>
 <ul>
-  <li><strong>実行する場所:</strong> <code>sft job</code> は、管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> フォルダの中では、動きません。<strong>作業フォルダ</strong>（作業用のフォルダを、まとめて置いている場所）に移動して、もう一度実行してください。</li>
+  <li><strong>作る場所:</strong> <code>sft job</code> は、どこで実行しても、作業フォルダ（ホームの <code>sft-work</code>）に作ります。「作業フォルダに移れません」と出たら、表示された場所に、同じ名前のファイルがないか・書き込めるかを確かめてください。ホームのパスが原因で使えないときは、環境変数 <code>SFT_WORK_DIR</code> で、別の場所を指定できます。</li>
   <li><strong>リポジトリが見つからない:</strong> プロジェクトのリポジトリ（<code>force-XXXX</code>）は、管理者が先に作ります。まだ作られていない・オーナーや XXXX の名前が違う・自分のアカウントに読み書きの権限がない、のどれかです。管理者に確かめてください（リポジトリができるまでは、始められません）。</li>
   <li><strong>途中で失敗した:</strong> それまでに作ったブランチ・フォルダは、残ります。ブランチを作ったあとでクローンに失敗したときは、同じジョブ名で、もう一度実行し、「このブランチを使って、続けますか？」に <code>Y</code> を答えると、続きから進めます。</li>
   <li><strong>「GitHub CLI が未認証」で止まる:</strong> <code>gh auth login</code> でログインしてから、もう一度実行してください。</li>

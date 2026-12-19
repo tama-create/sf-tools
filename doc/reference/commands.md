@@ -292,7 +292,7 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 | オプション | 内容 |
 |---|---|
-| `create [--owner OWNER] [--project XXXX] [--resume N \| --only N]` | 新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く） |
+| `create [--owner OWNER] [--project XXXX] [--resume N \| --only N]` | 新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダ ~/sft-work に作る。どこで実行してもよい。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く） |
 | `update-workflows` | 違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない） |
 | `update-workflows --check` | 違いがあるかだけを調べる（警告・確認なし。違えば 1） |
 | `update-workflows --remove <ファイル名>` | 雛形から廃止されたワークフローを削除する |

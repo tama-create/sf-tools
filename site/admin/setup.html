@@ -58,9 +58,8 @@
 </table>
 
 <h2 id="run">実行する</h2>
-<p>リポジトリの名前は、<strong><code>force-XXXX</code></strong> の形です（<code>force-</code> は固定で、<code>XXXX</code> は管理者が決めます）。<strong>作業フォルダ</strong>（置く場所は自由です。おすすめは、<code>C:\sf</code> のような短い名前）で、実行します。</p>
-<pre><code>cd {作業フォルダ}
-sft project create                                     # 対話: オーナーを選び、XXXX を入力
+<p>リポジトリの名前は、<strong><code>force-XXXX</code></strong> の形です（<code>force-</code> は固定で、<code>XXXX</code> は管理者が決めます）。どこで実行しても、<strong>作業フォルダ</strong>（全員共通で、ホームの <code>sft-work</code>。なければ作られます）に移って動きます。</p>
+<pre><code>sft project create                                     # 対話: オーナーを選び、XXXX を入力
 sft project create --owner my-org --project acme       # オーナーと XXXX を引数で指定 → my-org/force-acme</code></pre>
 <p>引数で指定すると、オーナーと XXXX の質問が出ません（開始画面や、各ステップの質問は、同じように出ます）。対話では、次のように聞かれます。</p>
 <pre><code>  GitHub のオーナー: my-org（gh のログインから取得）
@@ -76,7 +75,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 
   XXXX = yamada
   → 作るリポジトリ         : my-org/force-yamada
-  → 管理者用の作業フォルダ : /c/Users/you/sf/admin/force-yamada
+  → 管理者用の作業フォルダ : /c/Users/you/sft-work/admin/force-yamada
   これでよいですか？ [Y/N/q]:</code></pre>
 <ul>
   <li><strong>オーナーの候補</strong>は、<code>gh</code> にログインしているアカウントから作ります（あなたが管理者の GitHub 組織と、あなた自身のアカウント）。候補が 1 つなら自動で決まり、複数なら番号で選びます。候補がなければ、入力します。</li>
@@ -85,8 +84,8 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li><strong>XXXX に使える文字:</strong> 英数字と、区切り（<code>-</code> <code>_</code> <code>.</code>）です。区切りは、英数字の間に 1 つだけ置けます（<code>a--b</code> や、先頭・末尾の <code>-</code> は使えません）。50 文字までで、末尾を <code>.git</code> にはできません。Salesforce に自動で作るアプリの名前に、この XXXX が入るための決まりです（合わない名前は、入力した時点で断られます）。</li>
   <li><code>--project</code> で指定したときは、すでにある名前かどうかを、ここでは確かめません。<code>--owner</code> は、英数字とハイフンだけ（39 文字まで）です。</li>
   <li>同じ作業フォルダでは、同じ XXXX で、別のオーナーのプロジェクトは作れません。</li>
-  <li>管理者用のフォルダ（<code>admin</code>）や、<code>force-*</code> の中では、実行できません。作業フォルダで実行してください。</li>
-  <li>できあがる管理者用のフォルダは、<code>{作業フォルダ}/admin/force-XXXX</code> です。<code>admin</code> は、いつもこの名前になります。複数のプロジェクトを、同じ <code>admin</code> に作っても構いません。</li>
+  <li>実行した場所は、関係ありません。先に、作業フォルダ（<code>~/sft-work</code>）へ移ります。</li>
+  <li>できあがる管理者用のフォルダは、<code>~/sft-work/admin/force-XXXX</code> です。<code>admin</code> は、いつもこの名前になります。複数のプロジェクトを、同じ <code>admin</code> に作っても構いません。</li>
 </ul>
 
 <h2 id="flow">画面の流れ（全 9 ステップ）</h2>
@@ -289,7 +288,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li><p><strong>GitHub で、開発者に、リポジトリの権限を付けます。</strong>リポジトリ（<code>オーナー/force-XXXX</code>）の Settings → Collaborators and teams で、開発者を追加します。ブランチを作って、変更を送って、PR を出すので、<strong>書き込みの権限（Write）</strong>が必要です。リポジトリが非公開のときは、権限がないと、リポジトリが見つからないと表示されます。</p></li>
   <li><p><strong>Slack の共有チャンネルに、開発者が参加していることを確かめます。</strong>リリースや検証の結果は、そのチャンネルに届きます（<a href="#in-slack">Slack の通知</a>）。</p></li>
   <li><p><strong>開発者に、自分用の Salesforce 組織があることを確かめます。</strong>開発者は、自分専用の組織（Sandbox・Developer Edition など）に接続して作業します。共有の環境（本番・staging・develop）には、GitHub を通して反映されるので、開発者が、共有の環境の認証情報を持つ必要は、ありません。</p></li>
-  <li><p><strong>開発者に、次の 3 つを知らせます。</strong>オーナーとリポジトリの名前（<code>force-XXXX</code>）、<a href="../guide/install.html">前提条件とインストール</a>のページ、「ツールを入れたら、自分の作業フォルダで <code>sft job</code> から始める」こと。作業を始めると、<strong>ランチャー</strong>（毎日のコマンドを、メニューの番号で選んで実行する画面）が自動で開きます。開発者には、ランチャーで進めることを勧めてください（<a href="../guide/daily.html#launcher">ランチャーの使い方</a>）。</p></li>
+  <li><p><strong>開発者に、次の 3 つを知らせます。</strong>オーナーとリポジトリの名前（<code>force-XXXX</code>）、<a href="../guide/install.html">前提条件とインストール</a>のページ、「ツールを入れたら、<code>sft job</code> から始める（ホームの <code>sft-work</code> に作られる）」こと。作業を始めると、<strong>ランチャー</strong>（毎日のコマンドを、メニューの番号で選んで実行する画面）が自動で開きます。開発者には、ランチャーで進めることを勧めてください（<a href="../guide/daily.html#launcher">ランチャーの使い方</a>）。</p></li>
 </ol>
 
 <h3 id="check">動作を確認する</h3>

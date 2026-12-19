@@ -41,13 +41,14 @@
   <li>プロジェクトを決めます（<a href="#sf-job-project">下記</a>）。<code>gh</code> にログインしていなければ止まります。</li>
   <li>ジョブ名を入力し、内容を確認します（<code>N</code> / <code>q</code> で中断）。</li>
   <li>GitHub の <code>main</code> の最新から、ジョブ名のブランチを作り、<code>./ジョブ名/force-XXXX</code> にクローンします（<code>core.longpaths=true</code> 付き）。同じ名前のブランチがあるときは、使うかを聞きます。</li>
+  <li>同じジョブ名のフォルダが、このリポジトリの同じ名前のブランチのクローンなら、「このフォルダで、続けますか？」と聞き、作り直さずに続きから進みます（中断したジョブの続き。フォルダは、自動では消しません）。中身が違うフォルダのときは、止まります。</li>
   <li>クローン先で、引数なしの <code>sft</code> と同じ手順（版の確認 → 組織への接続 → VS Code → ランチャー）を行います。</li>
 </ol>
 <ul>
   <li>オーナーである必要はありません。リポジトリを読み書きする権限は、GitHub が確かめます。</li>
   <li>ブランチを新しく作ったときは、始めた日時とコミットを、クローンの git の設定に残します（<a href="#sf-pull"><code>sft pull</code></a> が、対象の期間に使います）。</li>
   <li>途中で止まっても、作ったブランチ・フォルダは消しません。</li>
-  <li><strong>AI が動かすとき</strong>（<code>SF_TOOLS_AI=1</code>）は、クローンまでで終わります。質問の名前は <code>job.existing</code>・<code>job.create</code> で、答えがなければ終了コード 20 で止まります。</li>
+  <li><strong>AI が動かすとき</strong>（<code>SF_TOOLS_AI=1</code>）は、クローンまでで終わります。質問の名前は <code>job.resume</code>・<code>job.existing</code>・<code>job.create</code> で、答えがなければ終了コード 20 で止まります。</li>
 </ul>
 
 <h3 id="sf-job-project">プロジェクトの決まり方</h3>

@@ -33,8 +33,8 @@ export const jobCommand: Command = {
         },
     ],
     users: ["human", "ai"],
-    exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、job.existing・job.create の答えがない）" }],
-    questions: ["job.existing", "job.create"],
+    exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、job.resume・job.existing・job.create の答えがない）" }],
+    questions: ["job.resume", "job.existing", "job.create"],
     run: async (args, box) => {
         let ask: ReturnType<typeof createAsk>;
         try {

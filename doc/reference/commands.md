@@ -194,9 +194,9 @@ git フックの本体（フックから呼ばれる。run は AI 操作でも�
 
 | コード | 意味 |
 |---|---|
-| `20` | 確認待ち（AI 操作で、job.existing・job.create の答えがない） |
+| `20` | 確認待ち（AI 操作で、job.resume・job.existing・job.create の答えがない） |
 
-**AI 操作の質問**: `job.existing`・`job.create`
+**AI 操作の質問**: `job.resume`・`job.existing`・`job.create`
 
 ### 3.9 `sft log`
 

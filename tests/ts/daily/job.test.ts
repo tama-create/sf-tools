@@ -100,6 +100,40 @@ test("N なら中断し、何も作らない", async () => {
     );
 });
 
+test("途中のジョブのフォルダがあれば、作り直さずに続ける。N なら何もしない。準備が途中で終わったら、続け方を出す", async () => {
+    const clone = (branch: string) => (c: Call) => {
+        const a = c.args.join(" ");
+        if (c.command === "git" && a.endsWith("remote get-url origin"))
+            return result({ stdout: "https://github.com/acme/force-shop.git\n" });
+        if (c.command === "git" && a.endsWith("symbolic-ref --short HEAD")) return result({ stdout: `${branch}\n` });
+        return respond({})(c);
+    };
+    const made = (branch: string) => {
+        const t = fakeToolbox(clone(branch));
+        t.files.set("JOB-1/force-shop", "");
+        return t;
+    };
+    const changed = (t: ReturnType<typeof fakeToolbox>) =>
+        t.calls.some((c) => c.args.includes("--method") || c.args[0] === "clone");
+    let t = made("JOB-1");
+    const launched: string[] = [];
+    assert.equal(await runJob(ARGS, t.box, deps(launched), always("yes")), 0);
+    assert.deepEqual(launched, ["JOB-1/force-shop"]);
+    assert.equal(changed(t), false);
+    t = made("JOB-1");
+    assert.equal(await runJob(ARGS, t.box, deps(), always("no")), 1);
+    assert.equal(changed(t), false);
+    // 別のブランチにいるフォルダは、続けない
+    t = made("other");
+    assert.equal(await runJob(ARGS, t.box, deps(), always("yes")), 1);
+    assert.match(t.err.join("\n"), /このジョブのコピーではありません/);
+    t = made("JOB-1");
+    const failing = { ...deps(), startLauncher: async () => 1 };
+    assert.equal(await runJob(ARGS, t.box, failing, always("yes")), 1);
+    assert.match(t.err.join("\n"), /\[INFO\] ジョブの準備は、途中で終わりました。.*JOB-1/);
+    assert.doesNotMatch(t.err.join("\n"), /\[ERROR\]/);
+});
+
 test("admin・force-* のフォルダ・同名のフォルダ・未認証・リポジトリなしは止める", async () => {
     assert.equal(await runJob(ARGS, fakeToolbox(respond({})).box, deps([], "admin"), always("yes")), 1);
     assert.equal(await runJob(ARGS, fakeToolbox(respond({})).box, deps([], "force-x"), always("yes")), 1);

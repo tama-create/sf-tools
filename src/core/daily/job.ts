@@ -2,15 +2,20 @@
  * sft job: 作業用のブランチを GitHub に作り、ジョブフォルダにクローンして、ランチャーを開く。
  * 作業フォルダ（~/sft-work。移るのは src/commands/job.ts）の中で動く。オーナーの権限の確認はしない（開発者が毎日使うため。読み書きの権限は GitHub が確かめる）。
  * AI 操作（SF_TOOLS_AI=1）では、gh のログインもランチャーも動かさず、クローンまでで終わる（doc/design/ai-operation-design.md 7.2）。
- * 質問の名前: job.existing（同名のブランチがあるとき）・job.create（最後の確認）。答えがなければ 20（ブランチの作成・クローンの前）。
+ * 質問の名前: job.resume（途中のジョブのフォルダがあるとき）・job.existing（同名のブランチがあるとき）・job.create（最後の確認）。
+ * 答えがなければ 20（ブランチの作成・クローンの前）。
  * プロジェクトの特定: 引数 → 作業フォルダのクローン（1 種類なら自動・複数なら番号で選ぶ）→ 対話（オーナーは gh の候補から、XXXX は入力と確認）。
- * ジョブ名: --name か、入力（使えない名前・同名のフォルダ・N のときは聞き直す。--name のときは中断）。
+ * ジョブ名: --name か、入力（使えない名前・別の中身の同名のフォルダ・N のときは聞き直す。--name のときは中断）。
+ * 途中のジョブの続き: 同名のフォルダが、このリポジトリの、同じ名前のブランチのクローンなら、続けるかを聞き、作り直さずに、そのまま
+ * ランチャーの手順へ進む（フォルダは、自動では消さない。作業中の変更を失わないため）。
  * ブランチを新しく作ったときは、始めた日時とコミットを git の設定に残す（sft pull が使う）。
  * AI 操作では、対話の代わりに確認待ち（名前なし。20）で止まる（AI は --project・--owner・--name を付けて動かす）。
  * gh が未認証なら、gh auth login は動かさず、事実を出して止める。クローンのあとは、クローン先で sft（引数なし）を打つのと同じ手順（版の固定の確認・中の版への受け渡し → 起動の準備とランチャー。src/io/job-deps.ts）
  *
  * @packageDocumentation
  */
+
+import { cloneMatchesRepo } from "../project/admin-clone.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { ghOwnerCandidates } from "../shared/gh-identity.ts";
 import { normalizeProjectName } from "../shared/identity.ts";
@@ -214,14 +219,26 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
     // ジョブ名: --name なら 1 回だけ確かめる（合わなければ中断）。入力なら、合うまで聞き直す
     let jobName = "";
     let useExisting = false;
+    let resume = false;
     if (arg.name === "") err("[INFO] ジョブ名を入力してください。（例: JOB-20260323 / q で中断）");
     for (;;) {
         const candidate = arg.name !== "" ? arg.name : await askText(box, deps, "ジョブ名：");
-        const problem =
-            jobNameProblem(candidate) ??
-            (box.files.exists(`${candidate}/${repoName}`)
-                ? `同名のフォルダがすでに存在します: ${deps.cwd}/${candidate}`
-                : null);
+        let problem = jobNameProblem(candidate);
+        const dir = `${candidate}/${repoName}`;
+        if (problem === null && box.files.exists(dir)) {
+            if (await isJobClone(box, dir, full, candidate)) {
+                err(`[INFO] 途中のジョブがあります: ${deps.cwd}/${dir}`);
+                if (await confirm(ask, "job.resume", "このフォルダで、続けますか？")) {
+                    jobName = candidate;
+                    resume = true;
+                    break;
+                }
+                if (arg.name !== "") throw new Stop(1, "中断しました。");
+                err("[INFO] 別のジョブ名を入力してください。");
+                continue;
+            }
+            problem = `同名のフォルダがすでに存在します（このジョブのコピーではありません）: ${deps.cwd}/${candidate}。要らなければ、削除してから、もう一度実行してください`;
+        }
         if (problem !== null) {
             if (arg.name !== "") throw new Stop(1, problem);
             err(`[WARNING] ${problem}`);
@@ -253,6 +270,7 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
         break;
     }
     const repoDir = `${jobName}/${repoName}`;
+    if (resume) return openLauncher(box, deps, ai, repoDir, jobName);
     out("  --------------------------------------------------");
     out(`  ジョブ名   : ${jobName}`);
     out(`  ブランチ   : ${jobName}（${full} ${useExisting ? "の、すでにあるブランチを使う" : "から作成"}）`);
@@ -296,14 +314,37 @@ async function job(args: readonly string[], box: Toolbox, deps: JobDeps, ask: As
     if (clone === null || clone.code !== 0) throw new Stop(1, "クローンに失敗しました。");
     err(`[SUCCESS] クローン完了: ${deps.cwd}/${repoDir}`);
     if (!useExisting) await recordStart(box, repoDir, jobName);
+    return openLauncher(box, deps, ai, repoDir, jobName);
+}
+
+/** フォルダが、そのリポジトリの、ジョブ名のブランチのクローンか */
+async function isJobClone(box: Toolbox, dir: string, full: string, jobName: string): Promise<boolean> {
+    const [owner = "", repo = ""] = full.split("/");
+    if (!(await cloneMatchesRepo(box, dir, owner, repo))) return false;
+    const head = await box.run("git", ["-C", dir, "symbolic-ref", "--short", "HEAD"]).catch(() => null);
+    return head !== null && head.code === 0 && head.stdout.trim() === jobName;
+}
+
+/** クローン先で、ランチャーの手順へ進む。AI 操作では、開かずに終わる */
+async function openLauncher(
+    box: Toolbox,
+    deps: JobDeps,
+    ai: boolean,
+    repoDir: string,
+    jobName: string,
+): Promise<number> {
+    const err = (l: string) => box.output.err(l);
     if (ai) {
         err(`[SUCCESS] ジョブの準備ができました: ${deps.cwd}/${repoDir}`);
         err("[INFO] ランチャー（sft）は、人がそのフォルダで実行します（AI 操作では動かしません）。");
         return 0;
     }
-    const code = await deps.startLauncher(repoDir);
-    if (code !== 0) throw new Stop(1, "sft（組織への接続とランチャー）の実行に失敗しました。");
-    return 0;
+    if ((await deps.startLauncher(repoDir)) === 0) return 0;
+    // 本人が中断した場合も、ここに来る。失敗の理由は、上の表示に出ている
+    err(
+        `[INFO] ジョブの準備は、途中で終わりました。続けるときは、もう一度 sft job を実行して、同じジョブ名（${jobName}）を入力してください。`,
+    );
+    return 1;
 }
 
 /** sft job の本体。作業用のブランチを作り、ジョブフォルダにクローンして、ランチャーを開く。終了コードを返す */

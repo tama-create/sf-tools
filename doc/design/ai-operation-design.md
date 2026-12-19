@@ -39,6 +39,7 @@
 | `deploy.force` | `sft deploy` | 強制デプロイ（--force）を実行します。続行しますか？ |
 | `pull.select` | `sft pull` | 選択中の N 件を取り込みますか？ |
 | `pr.create` | `sft pr` | 〜に PR を出しますか？ |
+| `job.resume` | `sft job` | （同じジョブ名の、途中のジョブのフォルダがあるとき）このフォルダで、続けますか？ |
 | `job.existing` | `sft job` | （GitHub に同じ名前のブランチがあるとき）このブランチを使って、続けますか？ |
 | `job.create` | `sft job` | ▶ よろしいですか？（ジョブ名・ブランチ・クローン先の確認） |
 | `push.message` | `sft push` | （質問ではなく、確認待ちの名前だけ）AI のとき `-m` がない。答えでは渡せない（`-m` で渡す。4.5） |

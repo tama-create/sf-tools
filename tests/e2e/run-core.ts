@@ -129,6 +129,14 @@ const positive = (v: string | undefined, fallback: number): number => {
  * 長い処理が、止まったのか、動いているのか分かるように、E2E_HEARTBEAT_SEC 秒（既定 30）おきに、経過時間を表示する。
  * E2E_CMD_TIMEOUT 秒（既定 1200）を超えたら、打ち切る（終了コード 124）。dir がなければ 125（実行しない）
  */
+/** 実行中の sft（中断の後始末が、同じフォルダで同時に動かないように、終わりを待つ） */
+const inflight = new Set<Promise<unknown>>();
+
+/** 実行中の sft が、すべて終わるまで待つ */
+export async function settled(): Promise<void> {
+    while (inflight.size > 0) await Promise.allSettled([...inflight]);
+}
+
 export async function execSft(
     ctx: ExecCtx,
     label: string,
@@ -177,6 +185,9 @@ export async function execSft(
             process.stderr.write(maskText(complete, ctx.env));
         },
     });
+    inflight.add(running);
+    const done = () => inflight.delete(running);
+    running.then(done, done);
     let result: Awaited<typeof running> | null = null;
     while (result === null) {
         result = await Promise.race([running, ctx.sleep(hbMs).then(() => null)]);

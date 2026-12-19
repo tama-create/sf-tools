@@ -4,7 +4,8 @@
  *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了。
  *      --rollback の戻し先は、段階の版がそろっていれば、main で最後に版を変える前の版（Git の履歴）。そろっていないときは、
  *      下の段階だけが上がって止まっていれば main の版、戻しが途中で止まっていれば（main の前の版なら）その版。どちらでもなければ、版の指定を求める。
- *      版の作業ブランチが残っていて、その版の段階があるのに、最後の wf-release が成功していないときは、何もせず止める
+ *      版の作業ブランチが残っていて、その版の段階があり、ブランチの PR がマージ済みなら、最後の wf-release の成功を確かめる。
+ *      成功していない・実行がない・読めないときは、何もせず止める
  *      <版> を省くと、npm の公開中の最新の安定版（latest）にする。試験版（-dev.N）は、版を指定したときだけ。この指定なしでは、版を下げない
  *      （全段階が安定版以上なら「上げる版はありません」で終了。新しい段階と古い段階が混ざっていれば、版の指定を求めて止める）
  *   2. 警告と確認（Actions の上でも省かない）→ gh の認証ユーザーがオーナーか組織の管理者か
@@ -152,14 +153,7 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         (await optional(box, ["rev-parse", "-q", "--verify", `refs/remotes/origin/${name}`])) !== null;
     const g = new VerifyGh(box, repo, verifyTiming(box));
     // マージしたあとのリリースが終わっていないのに、「済み」として進まないようにする
-    if (todo.length < tiers.length && (await known(work))) {
-        const id = await g.latestPrRun("wf-release.yml", work);
-        if (id && (await g.conclusion(id)) !== "success")
-            throw new Stop(
-                1,
-                `前回のリリースが終わっていません（https://github.com/${repo}/actions/runs/${id}）。画面の「Re-run jobs」でやり直し、成功してから、もう一度実行してください。`,
-            );
-    }
+    if (todo.length < tiers.length && (await known(work))) await ensureReleased(g, work);
     if (todo.length === 0) {
         err(`[SUCCESS] すべての段階（${tiers.join("・")}）が、${version} です。`);
         await removeWorkBranches(box, g, tiers);
@@ -240,6 +234,32 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         );
     }
     return 0;
+}
+
+/** 作業ブランチの PR がマージ済みなら、そのリリースが成功していることを確かめる。確かめられなければ止める */
+async function ensureReleased(g: VerifyGh, work: string): Promise<void> {
+    const merged = await g.gh([
+        "pr",
+        "list",
+        "-R",
+        g.repo,
+        "--head",
+        work,
+        "--state",
+        "merged",
+        "--json",
+        "number",
+        "--jq",
+        "length",
+    ]);
+    if (merged !== null && ["", "0"].includes(merged.trim())) return; // まだ何もマージしていない
+    const id = merged === null ? null : await g.latestPrRun("wf-release.yml", work);
+    if (id && (await g.conclusion(id)) === "success") return;
+    const where = id ? `runs/${id}` : "workflows/wf-release.yml";
+    throw new Stop(
+        1,
+        `前回のリリースが終わっていないか、確かめられません（https://github.com/${g.repo}/actions/${where}）。画面で確かめて（失敗していれば「Re-run jobs」でやり直して）、成功してから、もう一度実行してください。実行がないときは、作業ブランチ ${work} を消してから実行します。`,
+    );
 }
 
 /** --rollback で戻す版（冒頭の説明）。決められないときは止める */

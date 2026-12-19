@@ -98,10 +98,10 @@ site/admin/setup.html | src/core/project/project-create.ts | 5a41c6c68e88 | 1082
 site/admin/setup.html | src/core/project/create-setup.ts | 2730a9de887c | 1082662
 site/admin/setup.html | src/core/project/create-connect.ts | a4160bc4c21d | 1082662
 site/admin/setup.html | src/core/project/eca.ts | cc8c0cc349fa | 1082662
-site/admin/maintenance.html | src/core/project/project-status.ts | acacf7c2a01f | 7c85e92
-site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab8785 | 7c85e92
-site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | 7c85e92
-site/admin/maintenance.html | src/core/project/project-upgrade.ts | 0169cc63e35e | 7c85e92
+site/admin/maintenance.html | src/core/project/project-status.ts | acacf7c2a01f | 00374e3
+site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab8785 | 00374e3
+site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | 00374e3
+site/admin/maintenance.html | src/core/project/project-upgrade.ts | 09912209c993 | 00374e3
 site/admin/verify.html | src/core/project/project-verify.ts | f792af893f36 | 559334e
 site/guide/daily.html | src/core/shared/launcher-status.ts | d5112e81cbed | 4df654f
 site/guide/daily.html | src/ui/launcher.ts | 15d3b71f2ccd | 4df654f

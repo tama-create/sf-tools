@@ -25,6 +25,7 @@ type W = {
     mainHistory?: [string, string][];
     latest?: string;
     behind?: boolean;
+    merged?: string;
 };
 
 function setup(w: W = {}) {
@@ -73,7 +74,8 @@ function setup(w: W = {}) {
         }
         if (c.command === "gh") {
             if (a.startsWith("api user ")) return result({ stdout: "me\n" });
-            if (a.startsWith("pr list")) return result({ stdout: w.openPr ?? "" });
+            if (a.startsWith("pr list"))
+                return result({ stdout: a.includes("--state merged") ? (w.merged ?? "1\n") : (w.openPr ?? "") });
             if (a.startsWith("pr create")) {
                 return result({ stdout: "https://github.com/me/force-shop/pull/7\n" });
             }
@@ -294,7 +296,7 @@ test("upgrade: 作業ブランチが残り、最後のリリースが成功し�
         failWorkflow: "wf-release.yml",
     });
     assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 1);
-    assert.match(t.err.join("\n"), /前回のリリースが終わっていません/);
+    assert.match(t.err.join("\n"), /前回のリリースが終わっていないか/);
 });
 
 test("upgrade: コミットするのは、版のファイルと書き換えたワークフローだけ。main より古い作業ブランチは作り直す", async () => {
@@ -311,4 +313,15 @@ test("upgrade: コミットするのは、版のファイルと書き換えた�
     await runProjectUpgrade([NEW], stale.box, deps, always("yes"));
     assert.match(stale.err.join("\n"), /main より古いので、作り直します/);
     assert.equal(stale.done("git", "checkout -B").length, 1);
+});
+
+test("upgrade: まだ何もマージしていない作業ブランチは、リリースの確認で止めない", async () => {
+    const t = setup({
+        pins: { develop: NEW },
+        known: [`system-upgrade-sft-${OLD}`],
+        merged: "0\n",
+        failWorkflow: "wf-release.yml",
+    });
+    await runProjectUpgrade([OLD], t.box, deps, always("yes"));
+    assert.doesNotMatch(t.err.join("\n"), /前回のリリースが終わっていないか/);
 });

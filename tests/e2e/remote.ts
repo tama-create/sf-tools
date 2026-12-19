@@ -175,6 +175,13 @@ export function apexDestructiveXml(names: readonly string[]): string {
 const EMPTY_PACKAGE = `${XML_HEAD}\n<Package xmlns="http://soap.sforce.com/2006/04/metadata"><version>${API_VERSION}</version></Package>\n`;
 const SFDX_PROJECT = `${JSON.stringify({ packageDirectories: [{ path: "force-app", default: true }], namespace: "", sourceApiVersion: API_VERSION })}\n`;
 
+/** sf が失敗したときに、原因が分かるように、出力の末尾を、伏せ字を通して出す */
+function showSfFailure(ctx: RemoteCtx, r: { code: number; stdout: string; stderr: string } | null): void {
+    if (r !== null && r.code === 0) return;
+    const lines = `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.split("\n").filter((l) => l.trim() !== "");
+    for (const l of lines.slice(-10)) ctx.log?.("WARNING", `    ${maskLine(l.replace(/\r$/, ""), ctx.env)}`);
+}
+
 /** 削除用のデプロイ（destructiveChanges）を、一時フォルダで行い、フォルダを必ず消す。成否は sf の終了コード */
 async function destructiveDeploy(ctx: RemoteCtx, destructiveXml: string): Promise<boolean> {
     const work = ctx.makeTempDir("e2e-eca-del");
@@ -202,6 +209,7 @@ async function destructiveDeploy(ctx: RemoteCtx, destructiveXml: string): Promis
                 { cwd: work },
             )
             .catch(() => null);
+        showSfFailure(ctx, r);
         return r !== null && r.code === 0;
     } finally {
         // 一時フォルダを消せなくても（Windows で、sf の子プロセスが、少しの間、フォルダを掴んでいることがある）、デプロイの成否は失わない。
@@ -368,6 +376,7 @@ export async function deployPage(ctx: RemoteCtx, name: string): Promise<boolean>
                 { cwd: work },
             )
             .catch(() => null);
+        showSfFailure(ctx, r);
         return r !== null && r.code === 0;
     } finally {
         try {

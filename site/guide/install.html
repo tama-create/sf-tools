@@ -165,7 +165,7 @@ $LASTEXITCODE</code></pre>
   <div class="title"><code>npx sft</code> は使わないでください</div>
   <p>npm の <code>sft</code> という名前は、別の人のパッケージです。パッケージ名は <code>@tama-create/sf-tools</code> です。</p>
 </div>
-<p><strong>プロジェクトの版:</strong> 各プロジェクト（<code>force-XXXX</code>）は、使う版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。プロジェクトの中で <code>sft</code> を打つと、固定した版に引き継がれて動きます。固定した版がまだ入っていなければ、確認のうえ <code>npm ci --prefix sf-tools</code> で入れます。信頼できないリポジトリの中では、<code>sft</code> を動かさないでください（git のフックと同じ扱いです）。</p>
+<p><strong>プロジェクトの版:</strong> 各プロジェクト（<code>force-XXXX</code>）は、使う版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。プロジェクトの中で <code>sft</code> を打つと、固定した版に引き継がれて動きます。固定した版がまだ入っていなければ、そのまま <code>npm ci --prefix sf-tools</code> で入れます（入るのは、npm の公式の置き場の版だけです）。信頼できないリポジトリの中では、<code>sft</code> を動かさないでください（git のフックと同じ扱いです）。</p>
 
 <h3 id="auto-update">更新のしかた</h3>
 <p>sf-tools もツールも、<strong>勝手には更新しません</strong>。作業の途中で動きが変わらないためです。</p>

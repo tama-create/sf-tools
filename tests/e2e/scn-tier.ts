@@ -7,7 +7,7 @@
 import { HELLO_SET } from "../../src/core/project/verify-gh.ts";
 import { nativePath } from "./guards.ts";
 import { runOk } from "./run-core.ts";
-import { delegInput, gitOut } from "./run-project.ts";
+import { gitOut } from "./run-project.ts";
 import type { Scenario, ScnEnv } from "./scenario-core.ts";
 import { putHello } from "./scn-github.ts";
 import { jobConclusion } from "./scn-oneway.ts";
@@ -130,12 +130,11 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
             .replace(/\r/g, "")
             .split("\n")
             .some((l) => l.trim() === t);
-    const deleg = delegInput(rc, clone);
 
     // --- 1・2: 対象の段階を外す → PR をマージ ---
     if (
         !(await chk.chk(`sft project remove-tier ${t} が成功した`, () =>
-            runOk(rc, "remove-tier", clone, ["project", "remove-tier", t], { input: `${deleg}Y\n`, tee: false }),
+            runOk(rc, "remove-tier", clone, ["project", "remove-tier", t], { input: "Y\n", tee: false }),
         ))
     )
         return null;
@@ -203,7 +202,7 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
     // --- 7・8: 戻す（接続情報が残っているので、つなぎ直さない）→ PR をマージ ---
     if (
         !(await chk.chk(`sft project add-tier ${t}（つなぎ直さずに戻す）が成功した`, () =>
-            runOk(rc, "add-tier", clone, ["project", "add-tier", t], { input: `${deleg}Y\nY\n`, tee: false }),
+            runOk(rc, "add-tier", clone, ["project", "add-tier", t], { input: "Y\nY\n", tee: false }),
         ))
     )
         return null;

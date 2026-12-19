@@ -9,7 +9,8 @@
  *   - 受けた側は、この環境変数をすぐ消し（子のプロセスが、版の確認を飛ばさないように）、もう一度は渡さない。
  *     宛先が自分でなければ、止まる（同じ所へ、何度も渡さないように）
  *
- * 固定した版が入っていない・違うときは、入れるかを聞き、Y なら npm ci --ignore-scripts で入れる。AI 操作では確認待ち（20）、
+ * 固定した版が入っていない・違うときは、人が使うときは、聞かずに npm ci --ignore-scripts で入れる（入れないと先へ進めないため。
+ * 入るのは、npm の公式の置き場の、このパッケージの版だけ: core/shared/delegate.ts が、ほかの指定を止める）。AI 操作では確認待ち（20）、
  * GitHub Actions では聞かずに止まる。--events のときは、使ってよいコマンドかを先に判定し、出入りを JSON の行にして、最後に結果の行を出す
  * （events-protocol.md）。起動の失敗の文は、伏せ字を通して 1 行で出す。
  *
@@ -34,7 +35,6 @@ import type { Toolbox } from "./core/shared/toolbox.ts";
 import { type EventsIo, eventsToolbox, stdioEventsIo } from "./io/events-box.ts";
 import { findPinnedProject } from "./io/pinned-project.ts";
 import { realToolbox } from "./io/toolbox.ts";
-import { askYesNo } from "./ui/confirm.ts";
 
 /** 中の版へ渡したことを、渡した先に知らせる環境変数の名前 */
 export const DELEGATED = "SFT_DELEGATED";
@@ -119,7 +119,6 @@ async function install(
 ): Promise<number | null> {
     const { output } = box;
     const fact = `固定した版の ${PACKAGE_NAME} が入っていません（固定: ${plan.locked} / 入っている版: ${plan.installed ?? "なし"}）`;
-    const question = `npm ci --prefix "${plan.folder}" で、固定した版を入れますか？`;
     if (context.env.GITHUB_ACTIONS === "true" || isInside(plan.folder, context.selfEntry)) {
         output.err(`[ERROR] ${fact}`);
         return EXIT.failure;
@@ -130,20 +129,14 @@ async function install(
         output.err(`${plan.folder} で npm ci --ignore-scripts を実行してから、もう一度起動してください`);
         return EXIT.failure;
     }
-    // 新しく作った作業フォルダでは必ず通るので、警告にはしない
-    output.err(
-        plan.installed === null
-            ? `[INFO] このフォルダは初めてなので、このプロジェクトで使う版の sft（${plan.locked}）を入れます。`
-            : `[INFO] このプロジェクトで使う sft の版が変わったので、入れ直します（${plan.installed} → ${plan.locked}）。`,
-    );
     if (context.argv.includes("--ai") || context.env.SF_TOOLS_AI === "1") {
         // 名前のない質問は、AI からは答えられない（人に頼む合図）
-        output.err(`[確認待ち] (名前なし): ${question}`);
+        output.err(`[WARNING] ${fact}`);
+        output.err(`[確認待ち] (名前なし): npm ci --prefix "${plan.folder}" で、固定した版を入れますか？`);
         return EXIT.needAnswer;
     }
-    const answer = await askYesNo(box.input, question);
-    if (answer === "interrupted") return EXIT.interrupted;
-    if (answer !== "yes") return EXIT.failure;
+    const before = plan.installed === null ? "" : `（入っている版: ${plan.installed}）`;
+    output.err(`[INFO] このプロジェクトで使う版の sft（${plan.locked}）を入れています...${before}`);
 
     const writers = {
         stdout: createLineWriter((line) => output.err(line)),

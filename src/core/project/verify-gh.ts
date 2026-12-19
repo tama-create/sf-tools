@@ -244,6 +244,12 @@ export class VerifyGh {
         return out;
     }
 
+    /** 失敗した実行が、始まってもいないか（GitHub Actions の無料枠の使い切り・支払いの問題。ジョブの注記で分かる。ログは出ない） */
+    async notStarted(id: number): Promise<boolean> {
+        const out = await this.gh(["run", "view", String(id), "-R", this.repo]);
+        return out?.includes("The job was not started because") ?? false;
+    }
+
     /** 実行の中のステップの結果（同じ名前が複数あれば最初のもの）。見つからなければ空。tries を省くと VERIFY_CONCLUSION_TRIES 回 */
     async stepConclusion(id: number, step: string, tries = this.t.conclusionTries): Promise<string> {
         let out = "";

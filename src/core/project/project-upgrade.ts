@@ -18,7 +18,8 @@
  *      成功を確かめる。PR は閉じ、ブランチは消す（失敗しても）。1 つでも失敗したら、何も上げずに止める。
  *      staging・main への PR は順序の検査に掛かるが、通知とコメントは出ない（ci-sequence-steps.ts）
  *   5. 「develop → staging → main を上げますか？」（y で残りの段階を続けて上げ、n で中止する。--rollback は聞かない）→ 下の段階から順に: PR（開いていれば使う）→ 検査（wf-validate、staging・main は
- *      wf-sequence も）の成功を待つ → マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。失敗したら、そこで止める
+ *      wf-sequence も）の成功を待つ → マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。失敗したら、そこで止める。
+ *      開いていた PR の検査が失敗していれば、1 回だけ動かし直す。実行が始まってもいないとき（Actions の無料枠・支払い）は、そう表示する（4 も）
  *   6. 版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）
  * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
  * 引数: [<版>]（例 1.4.0-dev.6。省くと最新の安定版）／ --rollback ／ --check は、固定している版・公開されている版・段階と作業ブランチの版を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
@@ -43,6 +44,9 @@ const LOCK = "sf-tools/package-lock.json";
 const WORKFLOWS = ".github/workflows";
 const TEMPLATES = `sf-tools/node_modules/${PACKAGE}/templates/.github/workflows`;
 const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+/** 実行が始まってもいないとき（VerifyGh.notStarted）の説明。後ろに「待ってから…」を続ける */
+const NOT_STARTED =
+    "GitHub Actions のジョブが始まりませんでした（無料枠の使い切りか、支払いの問題です。コードの不具合ではありません）。組織の請求の設定を直すか、無料枠が戻るのを";
 
 /** sft project upgrade が使う部品（今いるフォルダの名前） */
 export type ProjectUpgradeDeps = { folderName: string };
@@ -295,6 +299,7 @@ async function rehearse(
     const base = (await git(box, ["rev-parse", `origin/${work}`], `origin/${work} を読めません。`)).trim();
     const made: { tier: Tier; branch: string; pr: string | null; before: number | null }[] = [];
     const failed: string[] = [];
+    let blocked = false;
     err("[INFO] 予行演習: 段階ごとに、新しい版で検証だけを動かします（組織は変えません）...");
     try {
         for (const tier of tiers) {
@@ -329,6 +334,7 @@ async function rehearse(
                 `[INFO] 予行演習 ${tier}: ${ok ? "✓ 成功" : "✗ 失敗"}${id === null ? "" : `（https://github.com/${g.repo}/actions/runs/${id}）`}`,
             );
             if (!ok) failed.push(tier);
+            if (!ok && id !== null && (await g.notStarted(id))) blocked = true;
         }
     } finally {
         for (const { branch, pr } of made) {
@@ -337,6 +343,7 @@ async function rehearse(
                 err(`[WARNING] 予行演習のブランチ ${branch} を消せませんでした（GitHub の画面で消してください）。`);
         }
     }
+    if (blocked) throw new Stop(1, `${NOT_STARTED}待ってから、もう一度実行してください。どの段階も上げていません。`);
     if (failed.length > 0)
         throw new Stop(1, `予行演習が失敗しました（${failed.join("・")}）。どの段階も上げていません。`);
 }
@@ -503,6 +510,7 @@ async function stage(
     ]);
     if (found === null) throw new Stop(1, "PR の一覧を取得できません。");
     let n = found.trim();
+    const reused = n !== "";
     // 同じコミットを段階ごとに出すので、前の段階の実行と取り違えないように、PR を作る前の実行の番号を控える
     const before = new Map<string, number | null>();
     for (const wf of checks) before.set(wf, n === "" ? await g.latestPrRun(wf, work) : 0);
@@ -522,11 +530,17 @@ async function stage(
     for (const wf of checks) {
         const id = await g.waitPrRun(wf, work, before.get(wf) ?? null, head);
         if (id === null) throw new Stop(1, `${tier}: ${wf} の実行を確かめられません。${resume}`);
-        if ((await g.conclusion(id)) !== "success")
-            throw new Stop(
-                1,
-                `${tier}: ${wf} が失敗しました（https://github.com/${g.repo}/actions/runs/${id}）。${resume}`,
-            );
+        let ok = (await g.conclusion(id)) === "success";
+        // 開いていた PR の失敗した実行は、1 回だけ動かし直す（そのまま読むと、前の失敗がいつまでも返る）
+        if (!ok && reused) {
+            err(`[INFO] ${tier}: 前に失敗した ${wf} を、もう一度動かします...`);
+            ok = (await g.rerunAndWait(id)) && (await g.conclusion(id)) === "success";
+        }
+        if (ok) continue;
+        const url = `https://github.com/${g.repo}/actions/runs/${id}`;
+        if (await g.notStarted(id))
+            throw new Stop(1, `${tier}: ${NOT_STARTED}待ってから、同じコマンドをもう一度実行してください（${url}）。`);
+        throw new Stop(1, `${tier}: ${wf} が失敗しました（${url}）。${resume}`);
     }
     const beforeRelease = await g.latestPrRun("wf-release.yml", work);
     if (!(await g.prMerge(n, head)))
@@ -541,11 +555,17 @@ async function stage(
             1,
             `${tier}: wf-release の実行を確かめられません。Actions の画面で確かめてから、もう一度実行してください。`,
         );
-    if ((await g.conclusion(id)) !== "success")
+    if ((await g.conclusion(id)) !== "success") {
+        if (await g.notStarted(id))
+            throw new Stop(
+                1,
+                `${tier}: ${NOT_STARTED}待ってから、画面の「Re-run jobs」でやり直して、もう一度実行してください（https://github.com/${g.repo}/actions/runs/${id}）。`,
+            );
         throw new Stop(
             1,
             `${tier}: wf-release が失敗しました（https://github.com/${g.repo}/actions/runs/${id}）。画面の「Re-run jobs」でやり直してから、もう一度実行してください。`,
         );
+    }
     err(`[SUCCESS] ${tier}: ${version} に${verb}ました。`);
 }
 

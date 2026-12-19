@@ -26,12 +26,17 @@ type W = {
     latest?: string;
     behind?: boolean;
     merged?: string;
+    /** 失敗した実行に「始まっていない」の注記を付ける */
+    notStarted?: boolean;
+    /** 動かし直すと成功する */
+    rerunFixes?: boolean;
 };
 
 function setup(w: W = {}) {
     const pins: Record<string, string> = { main: OLD, staging: OLD, develop: OLD, ...w.pins };
     let runId = 0;
     const runs = new Map<number, string>();
+    const rerun = new Set<number>();
     const t = fakeToolbox((c: Call) => {
         const a = c.args.join(" ");
         if (c.command === "git") {
@@ -84,9 +89,14 @@ function setup(w: W = {}) {
                 runs.set(++runId, c.args[c.args.indexOf("--workflow") + 1] as string);
                 return result({ stdout: `${runId}\n` });
             }
+            if (a.startsWith("run rerun")) rerun.add(Number(c.args[2]));
             if (a.startsWith("run view")) {
+                const id = Number(c.args[2]);
                 if (a.includes("--json status")) return result({ stdout: "completed\n" });
-                const failed = runs.get(Number(c.args[2])) === w.failWorkflow;
+                if (a.includes("--json attempt")) return result({ stdout: rerun.has(id) ? "2\n" : "1\n" });
+                if (!a.includes("--json"))
+                    return result({ stdout: w.notStarted ? "X The job was not started because recent ...\n" : "" });
+                const failed = runs.get(id) === w.failWorkflow && !(w.rerunFixes && rerun.has(id));
                 return result({ stdout: failed ? "failure\n" : "success\n" });
             }
             return result();
@@ -324,4 +334,31 @@ test("upgrade: まだ何もマージしていない作業ブランチは、リ�
     });
     await runProjectUpgrade([OLD], t.box, deps, always("yes"));
     assert.doesNotMatch(t.err.join("\n"), /前回のリリースが終わっていないか/);
+});
+
+test("upgrade: Actions のジョブが始まらなかったときは、無料枠・支払いの問題だと出す", async () => {
+    for (const failWorkflow of ["wf-validate.yml", "wf-release.yml"]) {
+        const t = setup({ failWorkflow, notStarted: true });
+        assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 1);
+        assert.match(t.err.join("\n"), /無料枠の使い切りか、支払いの問題/);
+        assert.doesNotMatch(t.err.join("\n"), /が失敗しました/);
+    }
+});
+
+test("upgrade: 開いたままの PR の失敗した検査は、1 回だけ動かし直す", async () => {
+    const t = setup({
+        resume: true,
+        pins: { develop: NEW },
+        openPr: "7\n",
+        failWorkflow: "wf-validate.yml",
+        rerunFixes: true,
+    });
+    assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 1, "予行演習は、動かし直さない");
+    const ok = setup({ openPr: "7\n", failWorkflow: "wf-sequence.yml", rerunFixes: true });
+    assert.equal(await runProjectUpgrade([NEW], ok.box, deps, always("yes")), 0);
+    assert.ok(ok.done("gh", "run rerun").length > 0);
+    const still = setup({ openPr: "7\n", failWorkflow: "wf-sequence.yml" });
+    assert.equal(await runProjectUpgrade([NEW], still.box, deps, always("yes")), 1);
+    assert.equal(still.done("gh", "run rerun").length, 1);
+    assert.match(still.err.join("\n"), /wf-sequence\.yml が失敗しました/);
 });

@@ -149,3 +149,11 @@ test("PR にコメント: 既存がなければ作り、あれば更新する", 
     await runSequenceComment(quiet.box);
     assert.equal(quiet.calls.length, 1);
 });
+
+test("版上げの予行演習の PR では、Slack の通知もコメントも出さない（順序の検査の結果は変えない）", async () => {
+    const branch = "system-rehearsal-sft-1.5.0-main";
+    const t = fakeToolbox(() => result(), [], { FEATURE_RAW: branch, FEATURE: branch, OUT_OF_ORDER: "true" });
+    assert.equal(await runSlackSequence(t.box), 0);
+    assert.equal(await runSequenceComment(t.box), 0);
+    assert.equal(t.calls.length, 0);
+});

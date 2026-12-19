@@ -22,12 +22,12 @@ type W = {
     failWorkflow?: string;
     refs?: string;
     known?: string[];
+    mainHistory?: [string, string][];
 };
 
 function setup(w: W = {}) {
     const pins: Record<string, string> = { main: OLD, staging: OLD, develop: OLD, ...w.pins };
     let runId = 0;
-    let lastPr = "";
     const runs = new Map<number, string>();
     const t = fakeToolbox((c: Call) => {
         const a = c.args.join(" ");
@@ -45,6 +45,12 @@ function setup(w: W = {}) {
                 const found = (w.resume === true && name.endsWith(NEW)) || (w.known ?? []).includes(name);
                 return result({ code: found ? 0 : 1 });
             }
+            if (a.startsWith("log origin/main"))
+                return result({
+                    stdout: (w.mainHistory ?? []).map((_, i) => `c${i}\t2026-12-19 10:00\tadmin\n`).join(""),
+                });
+            const at = /^show c(\d+)(\^1)?:sf-tools\/package\.json$/.exec(a);
+            if (at) return result({ stdout: pkg(w.mainHistory?.[Number(at[1])]?.[at[2] ? 0 : 1] as string) });
             if (a.startsWith("for-each-ref")) return result({ stdout: w.refs ?? "" });
             if (a === "diff --cached --quiet") return result({ code: 1 });
             return result();
@@ -64,7 +70,6 @@ function setup(w: W = {}) {
             if (a.startsWith("api user ")) return result({ stdout: "me\n" });
             if (a.startsWith("pr list")) return result({ stdout: w.openPr ?? "" });
             if (a.startsWith("pr create")) {
-                lastPr = c.args[c.args.indexOf("--base") + 1] as string;
                 return result({ stdout: "https://github.com/me/force-shop/pull/7\n" });
             }
             if (a.includes("headRefOid")) return result({ stdout: `${HEAD}\n` });
@@ -85,8 +90,13 @@ function setup(w: W = {}) {
     t.files.set("sf-tools/package-lock.json", "old-lock");
     const done = (cmd: string, start: string) =>
         t.calls.filter((c) => c.command === cmd && c.args.join(" ").startsWith(start));
-    const bases = () => done("gh", "pr create").map((c) => c.args[c.args.indexOf("--base") + 1]);
-    return { ...t, done, bases, lastPr: () => lastPr };
+    const created = (head: string) =>
+        done("gh", "pr create")
+            .filter((c) => c.args[c.args.indexOf("--head") + 1]?.startsWith(head))
+            .map((c) => c.args[c.args.indexOf("--base") + 1]);
+    const bases = () => created("system-upgrade-");
+    const rehearsals = () => created("system-rehearsal-");
+    return { ...t, done, bases, rehearsals };
 }
 
 const always =
@@ -95,64 +105,76 @@ const always =
         a;
 const deps = { folderName: "force-shop" };
 
-test("upgrade: 1 回目は develop だけを上げて終わる。main・作業ブランチは、そのまま", async () => {
-    const t = setup();
-    const asked: string[] = [];
-    const ask: Ask = async (_name, q) => {
+const answers = (list: Answer[], asked: string[] = []): Ask => {
+    let i = 0;
+    return async (_name, q) => {
         asked.push(q);
-        return "yes";
+        return list[i++] ?? "yes";
     };
-    assert.equal(await runProjectUpgrade([NEW], t.box, deps, ask), 0);
-    assert.equal(t.done("git", `checkout -B system-upgrade-sft-${NEW} origin/main`).length, 1);
+};
+
+test("upgrade: 予行演習が全段階で成功したら、確認して develop → staging → main まで一気に上げる", async () => {
+    const t = setup({ refs: `system-upgrade-sft-${NEW}\n` });
+    const asked: string[] = [];
+    assert.equal(await runProjectUpgrade([NEW], t.box, deps, answers([], asked)), 0);
+    assert.deepEqual(t.rehearsals(), ["develop", "staging", "main"]);
+    assert.equal(t.done("gh", "pr close").length, 3, "予行演習の PR は閉じる");
+    assert.deepEqual(t.bases(), ["develop", "staging", "main"]);
+    assert.equal(t.done("gh", "pr merge").length, 3);
+    assert.deepEqual(asked, [
+        "予行演習を始めますか？",
+        "予行演習は、develop・staging・main のすべてで成功しました。本番（main）まで、一気に上げますか？",
+    ]);
     assert.equal(t.files.get(".github/workflows/wf-release.yml"), "new");
     assert.equal(t.done("git", "checkout -f admin").length, 1, "実行前のブランチに戻る");
-    assert.deepEqual(t.bases(), ["develop"]);
-    assert.equal(t.done("gh", "pr merge").length, 1);
-    assert.deepEqual(asked, ["続行しますか？", "develop へマージしますか？"]);
-    assert.equal(t.done("gh", "api -X DELETE").length, 0);
-    assert.match(t.err.join("\n"), /次は staging です/);
+    assert.equal(t.done("git", "merge --ff-only origin/main").length, 1, "管理者用のクローンも新しくする");
+    assert.match(t.err.join("\n"), /--rollback/);
 });
 
-test("upgrade: 2 回目は staging（前の段階で確かめたかを聞く）。作業ブランチがあれば、作り直さない", async () => {
-    const t = setup({ resume: true, pins: { develop: NEW } });
-    const asked: string[] = [];
-    assert.equal(
-        await runProjectUpgrade([NEW], t.box, deps, async (_n, q) => {
-            asked.push(q);
-            return "yes";
-        }),
-        0,
-    );
-    assert.equal(t.done("git", "checkout").length, 0);
-    assert.deepEqual(t.bases(), ["staging"]);
-    assert.match(asked[0] ?? "", /develop で、新しい版の動作を確かめ終えましたか/);
-});
-
-test("upgrade: 最後の段階（main）を上げた回に、作業ブランチを消し、管理者用のクローンも新しくする", async () => {
-    const t = setup({ resume: true, pins: { develop: NEW, staging: NEW }, refs: `system-upgrade-sft-${NEW}\n` });
-    assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 0);
-    assert.deepEqual(t.bases(), ["main"]);
-    assert.equal(t.done("gh", "api -X DELETE").length, 1);
-    assert.equal(t.done("git", "merge --ff-only origin/main").length, 1);
-});
-
-test("upgrade: develop だけが別の版で止まっているときは、その版の作業ブランチから作る（main から作ると、ぶつかる）", async () => {
-    const t = setup({ pins: { develop: "1.4.0-dev.7" }, known: ["system-upgrade-sft-1.4.0-dev.7"] });
-    assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 0);
-    const branch = `checkout -B system-upgrade-sft-${NEW} origin/system-upgrade-sft-1.4.0-dev.7`;
-    assert.equal(t.done("git", branch).length, 1);
-    assert.deepEqual(t.bases(), ["develop"]);
-});
-
-test("upgrade: マージを断る・検査の失敗では、そこで止める", async () => {
-    const no = setup();
-    let count = 0;
-    assert.equal(await runProjectUpgrade([NEW], no.box, deps, async () => (++count === 1 ? "yes" : "no")), 1);
-    assert.equal(no.done("gh", "pr merge").length, 0);
+test("upgrade: 予行演習の失敗・確認の拒否では、どの段階も上げない（予行演習の PR とブランチは片付ける）", async () => {
     const bad = setup({ failWorkflow: "wf-validate.yml" });
     assert.equal(await runProjectUpgrade([NEW], bad.box, deps, always("yes")), 1);
     assert.equal(bad.done("gh", "pr merge").length, 0);
-    assert.match(bad.err.join("\n"), /wf-validate\.yml が失敗しました/);
+    assert.equal(bad.done("gh", "pr close").length, 3);
+    assert.match(bad.err.join("\n"), /予行演習が失敗しました/);
+    const no = setup();
+    assert.equal(await runProjectUpgrade([NEW], no.box, deps, answers(["yes", "no"])), 1);
+    assert.equal(no.done("gh", "pr merge").length, 0);
+});
+
+test("upgrade: リリースが失敗したら、そこで止める", async () => {
+    const t = setup({ failWorkflow: "wf-release.yml" });
+    assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 1);
+    assert.equal(t.done("gh", "pr merge").length, 1);
+    assert.match(t.err.join("\n"), /wf-release が失敗しました/);
+});
+
+test("upgrade: 続きから。上がった段階は飛ばし、作業ブランチがあれば作り直さない", async () => {
+    const t = setup({ resume: true, pins: { develop: NEW } });
+    assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 0);
+    assert.equal(t.done("git", "checkout").length, 0);
+    assert.deepEqual(t.bases(), ["staging", "main"]);
+});
+
+test("upgrade: --rollback は、予行演習をせず、全段階を前の版に戻す", async () => {
+    const t = setup({ pins: { main: NEW, staging: NEW, develop: NEW }, mainHistory: [[OLD, NEW]] });
+    const asked: string[] = [];
+    assert.equal(await runProjectUpgrade(["--rollback"], t.box, deps, answers([], asked)), 0);
+    assert.deepEqual(asked, ["戻しますか？"]);
+    assert.deepEqual(t.rehearsals(), []);
+    assert.deepEqual(t.bases(), ["develop", "staging", "main"]);
+    assert.equal(t.done("git", `checkout -B system-upgrade-sft-${OLD} origin/main`).length, 1);
+    assert.match(t.err.join("\n"), /組織にリリースした内容は、戻りません/);
+});
+
+test("upgrade: 途中で止まったあとの --rollback は、main の版にそろえる。履歴がなく版がそろっていれば止める", async () => {
+    const t = setup({ pins: { develop: NEW }, known: [`system-upgrade-sft-${NEW}`] });
+    assert.equal(await runProjectUpgrade(["--rollback"], t.box, deps, always("yes")), 0);
+    assert.deepEqual(t.bases(), ["develop"]);
+    const branch = `checkout -B system-upgrade-sft-${OLD} origin/system-upgrade-sft-${NEW}`;
+    assert.equal(t.done("git", branch).length, 1);
+    assert.equal(await runProjectUpgrade(["--rollback"], setup().box, deps, always("yes")), 1);
+    assert.equal(await runProjectUpgrade(["--rollback", NEW], setup().box, deps, always("yes")), 1);
 });
 
 test("upgrade: npm にない版・確認の拒否・確認待ち・未コミットの変更では、何も変えない", async () => {

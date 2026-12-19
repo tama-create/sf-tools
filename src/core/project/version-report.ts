@@ -2,6 +2,7 @@
  * 版の一覧を作る（sft --version・sft version・sft project upgrade --check）。管理者が「公開されている版」と「使われている版」を見比べるため。
  *   - 公開されている版: npm の札（安定版 latest・試験版 next）
  *   - force-* の中では、GitHub の各段階のブランチと、作業ブランチが固定している版（origin を取得してから読む。開発者は、自分の作業ブランチの版を使う）
+ *   - 版の履歴（--history）: 段階のブランチの Git の履歴から、固定した版を変えたマージ（いつ・どの段階・どの版からどの版・だれ）を読む。記録用のファイルは作らない
  * 利用者のパソコンの中の版は、集めない（通信で送らせない方針のため）。取れない項目は「取得できません」と出して、止めない
  *
  * @packageDocumentation
@@ -64,4 +65,42 @@ export async function projectVersions(box: Toolbox): Promise<string[]> {
         lines.push(`作業ブランチの版: ${b} ${(await pinnedAt(box, `origin/${b}`)) ?? "不明"}`);
     if (jobs.length > MAX_BRANCHES) lines.push(`作業ブランチは、ほかに ${jobs.length - MAX_BRANCHES} 本あります`);
     return lines;
+}
+
+/** 版を変えた 1 回分 */
+export type VersionChange = { at: string; by: string; from: string | null; to: string };
+
+/** その段階で、固定した版が変わった記録（新しい順）。取れなければ空 */
+export async function versionHistory(box: Toolbox, tier: string): Promise<VersionChange[]> {
+    const log = await output(box, "git", [
+        "log",
+        `origin/${tier}`,
+        "--first-parent",
+        "-n",
+        "100",
+        "--date=format-local:%Y-%m-%d %H:%M",
+        "--format=%H%x09%ad%x09%an",
+        "--",
+        PKG,
+    ]);
+    const changes: VersionChange[] = [];
+    for (const line of (log ?? "").split("\n").filter((l) => l !== "")) {
+        const [sha, at, by] = line.split("\t") as [string, string, string];
+        const to = await pinnedAt(box, sha);
+        const from = await pinnedAt(box, `${sha}^1`);
+        if (to !== null && from !== to) changes.push({ at, by, from, to });
+    }
+    return changes;
+}
+
+/** 版の履歴の行（全段階。新しい順に 20 件まで）。版を固定したプロジェクトでなければ、空 */
+export async function historyLines(box: Toolbox): Promise<string[]> {
+    if (!box.files.exists(PKG)) return [];
+    await output(box, "git", ["fetch", "--quiet", "--prune", "origin"]);
+    const tiers = tierList(await output(box, "git", ["show", "origin/main:sf-tools/config/branches.txt"]));
+    if (!tiers.ok) return [];
+    const all: (VersionChange & { tier: string })[] = [];
+    for (const tier of tiers.tiers) for (const c of await versionHistory(box, tier)) all.push({ ...c, tier });
+    all.sort((a, b) => b.at.localeCompare(a.at));
+    return all.slice(0, 20).map((c) => `${c.at}  ${c.tier.padEnd(7)}  ${c.from ?? "なし"} → ${c.to}  実行: ${c.by}`);
 }

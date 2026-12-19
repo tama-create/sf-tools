@@ -46,3 +46,23 @@ test("version: AI 操作と GitHub Actions では、版の 1 行だけ（通信�
         assert.equal(t.calls.length, 0);
     }
 });
+
+test("version --history: 段階ごとに、版を変えたマージを新しい順に出す（版が変わらないマージは出さない）", async () => {
+    const t = fakeToolbox((c: Call) => {
+        const a = c.args.join(" ");
+        if (a === "show origin/main:sf-tools/config/branches.txt") return result({ stdout: "main\nstaging\n" });
+        if (a.startsWith("log origin/staging")) return result({ stdout: "s1\t2026-12-19 09:00\tann\n" });
+        if (a.startsWith("log origin/main"))
+            return result({ stdout: "m1\t2026-12-19 10:00\tbob\nm2\t2026-12-18 10:00\tbob\n" });
+        if (a === "show s1:sf-tools/package.json" || a === "show m1:sf-tools/package.json")
+            return result({ stdout: pkg("1.5.0") });
+        if (a.startsWith("show ")) return result({ stdout: pkg("1.4.0") });
+        return result();
+    });
+    t.files.set("sf-tools/package.json", pkg("1.5.0"));
+    assert.equal(await versionCommand.run(["--history"], t.box), 0);
+    assert.deepEqual(t.out.slice(1), [
+        "2026-12-19 10:00  main     1.4.0 → 1.5.0  実行: bob",
+        "2026-12-19 09:00  staging  1.4.0 → 1.5.0  実行: ann",
+    ]);
+});

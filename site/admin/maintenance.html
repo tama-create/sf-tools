@@ -177,43 +177,47 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 </div>
 
 <h2 id="upgrade">sf-tools の版を上げる（<code>upgrade</code>）</h2>
-<p>プロジェクトは、使う sf-tools の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、<code>force-*</code> のフォルダ（管理者用のクローン <code>sft-work/admin/force-XXXX</code> など）で、次の 1 つを実行します。</p>
-<pre><code>sft project upgrade --check   # 固定している版と、公開されている版を表示（変更なし）
-sft project upgrade 版         # 例: sft project upgrade 1.4.0</code></pre>
-<p><strong>1 回の実行で上げるのは、1 段階だけです。</strong>版に不具合があっても、そのまま本番に届かないように、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、確かめながら上げます。</p>
-<table>
-  <thead><tr><th>実行</th><th>上がる段階</th><th>次の実行の前にすること</th></tr></thead>
-  <tbody>
-    <tr><td>1 回目</td><td><code>develop</code></td><td>実際の変更を 1 つ <code>develop</code> にリリースして、新しい版の動作を確かめる</td></tr>
-    <tr><td>2 回目（同じコマンド）</td><td><code>staging</code></td><td>同じように、<code>staging</code> で確かめる</td></tr>
-    <tr><td>3 回目（同じコマンド）</td><td><code>main</code>（本番）</td><td>—</td></tr>
-  </tbody>
-</table>
-<p>版を上げる PR だけでは、組織へのリリースは動きません。確かめるには、実際の変更を流してください。</p>
-<p>1 回の実行の中では、次の順に進みます。</p>
+<p>プロジェクトは、使う sf-tools の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、<code>force-*</code> のフォルダ（管理者用のクローン <code>sft-work/admin/force-XXXX</code> など）で実行します。</p>
+<pre><code>sft project upgrade 版            # 例: sft project upgrade 1.4.0（予行演習のあと、全段階を一気に上げる）
+sft project upgrade --rollback    # 全段階を、前の版に一度で戻す
+sft project upgrade --check       # いまの版の一覧を表示（変更なし）</code></pre>
+<h3 id="upgrade-flow">上げるときの流れ</h3>
 <ol>
-  <li>各段階がいまどの版かと、今回上げる段階を表示して、「続行しますか？」と聞きます（<code>staging</code>・<code>main</code> のときは、前の段階で確かめ終えたかも聞きます）。</li>
-  <li>初回は、<code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
-  <li>今回の段階へ PR を出す → 検査の成功を待つ → 「マージしますか？」 → マージ → リリースの完了を待ちます。<code>Y</code> を押すまで、マージしません。</li>
-  <li><code>main</code> まで終わると、作業ブランチを消します。管理者用のクローン（<code>admin</code> ブランチ）で実行したときは、そのフォルダにも <code>main</code> を取り込みます。</li>
+  <li>各段階がいまどの版かを表示して、「予行演習を始めますか？」と聞きます。</li>
+  <li><code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
+  <li><strong>予行演習:</strong> 段階ごとに、確認用の Apex を足した一時的な PR を作り、新しい版で<strong>検証だけ</strong>を動かします。組織は何も変わりません。PR とブランチは、自動で閉じて消します。1 つでも失敗したら、何も上げずに止まります。</li>
+  <li>すべて成功したら、「本番（main）まで、一気に上げますか？」と聞きます。<code>Y</code> を押すと、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、PR・検査・マージ・リリースを続けて行います。</li>
+  <li>終わると、作業ブランチを消します。管理者用のクローン（<code>admin</code> ブランチ）で実行したときは、そのフォルダにも <code>main</code> を取り込みます。</li>
 </ol>
 <ul>
-  <li><strong>途中で止まったら、同じコマンドをもう一度実行します</strong>（「いいえ」と答えた・検査が失敗した・レビューが必要でマージできなかった、など）。</li>
-  <li><strong>不具合が見つかったら、次の段階へ進まず、前の版を指定して実行</strong>すると、下の段階から戻せます。直った版が出たら、その版を指定して上げ直します。</li>
-  <li>追跡しているファイルに未コミットの変更があると、始める前に止まります。公開されていない版には、上げません。古い版を指定すると、画面に警告が出ます。</li>
-  <li>段階は、<code>main</code> の <code>branches.txt</code> の設定によります（<code>main</code> だけのプロジェクトは、1 回で終わります）。</li>
+  <li>途中で失敗したら、そこで止まります。原因を直して同じコマンドをもう一度実行するか、<code>--rollback</code> で戻します。</li>
+  <li>予行演習で確かめられるのは、そのリポジトリと組織で、新しい版の<strong>検証</strong>が通ることです。実際の反映と、開発者の操作（<code>sft job</code>・Pull・Push など）は含みません。</li>
+  <li>追跡しているファイルに未コミットの変更があると、始める前に止まります。公開されていない版には、上げません。</li>
   <li>リポジトリが複数あるときは、リポジトリごとに実行します。</li>
-  <li>開発者のパソコンが新しい版になるのは、<code>main</code> を上げたあと、<code>main</code> の内容を取り込んだときです。開発者の操作は要りません。</li>
+  <li>開発者のパソコンは、<code>main</code> の内容を取り込んだあと、次に <code>sft</code> を打ったときに、新しい版が自動で入ります。開発者の操作は要りません。</li>
   <li>プロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> にある「sf-tools の案内」の行が、パソコンの中の場所を指す形だと、<code>upgrade</code> が警告します。固定した版の中の <code>templates/CLAUDE.md</code>・<code>templates/AGENTS.md</code> の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください。<code>upgrade</code> は、これらのファイルを書き換えません。</li>
 </ul>
-<h3 id="versions">いまの版を確かめる</h3>
-<pre><code>sft --version</code></pre>
-<p><code>force-*</code> の中で実行すると、次をまとめて表示します（<code>sft project upgrade --check</code> でも同じものが見られます）。</p>
+<h3 id="rollback">前の版に戻す（<code>--rollback</code>）</h3>
+<pre><code>sft project upgrade --rollback</code></pre>
+<ul>
+  <li>全段階を、前の版に一度で戻します。急ぐときのためのものなので、予行演習はしません。</li>
+  <li>「前の版」は、途中で止まって段階の版がそろっていないときは <code>main</code> の版、そろっているときは <code>main</code> で最後に版を変える前の版です。</li>
+  <li>固定した版が壊れていても動くように、このコマンドだけは、パソコンに入っている全体の <code>sft</code> で動きます。うまく動かないときは、<code>npm install -g @tama-create/sf-tools@latest</code> で入れ直してから実行します。</li>
+  <li><strong>戻るのはツールの版だけです。</strong>組織にリリースした内容は、戻りません。</li>
+</ul>
+<h3 id="versions">いまの版と、版の履歴を確かめる</h3>
+<pre><code>sft --version              # いまの版の一覧
+sft --version --history    # いつ・どの段階を・どの版に・だれが変えたか</code></pre>
+<p><code>force-*</code> の中で実行すると、次のように表示します（<code>sft project upgrade --check</code> でも一覧が見られます）。</p>
 <pre><code>1.4.0
 [INFO] このパソコンの全体の sft: 1.3.0（このフォルダでは、固定した版 1.4.0 が動きます）
 [INFO] 公開されている版: 安定版（latest） 1.4.0 ／ 試験版（next） 1.5.0-dev.1
 [INFO] 段階の版: develop 1.4.0 ／ staging 1.4.0 ／ main 1.4.0
 [INFO] 作業ブランチの版: JOB-1 1.3.0</code></pre>
+<pre><code>1.4.0
+2026-12-19 17:42  main     1.3.0 → 1.4.0  実行: admin-user
+2026-12-19 17:40  staging  1.3.0 → 1.4.0  実行: admin-user
+2026-12-19 17:38  develop  1.3.0 → 1.4.0  実行: admin-user</code></pre>
 <p>開発者は、自分の作業ブランチが固定している版を使います。開発者のパソコンから、版などの情報を集めることはしません。</p>
 
 <h2 id="status">セットアップを診断する（<code>status</code>）</h2>

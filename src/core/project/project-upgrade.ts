@@ -1,16 +1,21 @@
 /**
- * sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。architecture.md 4.3）。
- * **1 回の実行で上げるのは 1 段階だけ**（develop → staging → main）。版のバグが、そのまま本番に届かないように、段階ごとに確かめてから次を実行する。
- *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了
- *   2. 警告と確認（Actions の上でも省かない。staging・main のときは「前の段階で確かめ終えましたか」）→ gh の認証ユーザーがオーナーか組織の管理者か
- *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う）。origin/main から作り（下の段階だけが別の版で止まっているときは、
- *      その版の作業ブランチから）、package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを**新しい版の雛形**で上書きし、
- *      commit・push（--no-verify）。追跡しているファイルに未コミットの変更があれば、作る前に止める。終わったら（失敗しても）、実行前のブランチに戻る
- *   4. その版でない、いちばん下の段階について: PR（開いていれば使う）→ 検査（wf-validate、staging・main は wf-sequence も）の成功を待つ →
- *      「マージしますか？」→ マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。次の段階があれば、ここで終了
- *   5. 全段階が終わった回は、版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）
+ * sft project upgrade <版>: force-* に固定した sf-tools の版を、予行演習をしてから、全段階まで一気に上げる（管理者向け。architecture.md 4.3）。
+ * sft project upgrade --rollback: 全段階を、前の版に一度で戻す（予行演習はしない。固定した版が壊れていても動くように、全体の sft で動く: launch.ts）。
+ *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了。
+ *      --rollback の「前の版」は、段階の版がそろっていなければ main の版、そろっていれば main で最後に版を変える前の版（Git の履歴）
+ *   2. 警告と確認（Actions の上でも省かない）→ gh の認証ユーザーがオーナーか組織の管理者か
+ *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う = 続きから）。origin/main から作り（下の段階だけが別の版で
+ *      止まっているときは、その版の作業ブランチから）、package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを
+ *      **その版の雛形**で上書きし、commit・push（--no-verify）。追跡しているファイルに未コミットの変更があれば、作る前に止める。
+ *      終わったら（失敗しても）、実行前のブランチに戻る
+ *   4. 予行演習（<版> のときだけ）: 段階ごとに、作業ブランチに確認用の Apex を足した一時的なブランチと PR を作り、wf-validate（組織は変えない）の
+ *      成功を確かめる。PR は閉じ、ブランチは消す（失敗しても）。1 つでも失敗したら、何も上げずに止める。
+ *      staging・main への PR は順序の検査に掛かるが、通知とコメントは出ない（ci-sequence-steps.ts）
+ *   5. 「一気に上げますか？」（--rollback は聞かない）→ 下の段階から順に: PR（開いていれば使う）→ 検査（wf-validate、staging・main は
+ *      wf-sequence も）の成功を待つ → マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。失敗したら、そこで止める
+ *   6. 版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）
  * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
- * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
+ * 引数: <版>（例 1.4.0-dev.6）／ --rollback ／ --check は、固定している版・公開されている版・段階と作業ブランチの版を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
  * 終了コード: 0 = 完了 / 1 = 止めた・失敗 / 2 = --check で札を取れない / 20 = AI 操作の確認待ち
  *
  * @packageDocumentation
@@ -23,8 +28,8 @@ import { isNewer } from "../shared/new-version.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
-import { VerifyGh, verifyTiming } from "./verify-gh.ts";
-import { projectVersions, publishedVersions } from "./version-report.ts";
+import { EMPTY_TARGET, HELLO_SET, VerifyGh, verifyTiming } from "./verify-gh.ts";
+import { projectVersions, publishedVersions, versionHistory } from "./version-report.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
 const PKG = "sf-tools/package.json";
@@ -56,14 +61,19 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     const err = (l: string) => output.err(l);
     let version = "";
     let check = false;
+    let rollback = false;
     for (const a of args) {
         if (a === "--check") check = true;
+        else if (a === "--rollback") rollback = true;
         else if (a === "-v" || a === "--verbose") continue;
         else if (a.startsWith("-")) throw new Stop(1, `不明なオプションです: ${a}`);
         else if (version === "") version = a;
         else throw new Stop(1, "版は 1 つだけ指定してください。");
     }
-    if (!check && version === "") throw new Stop(1, "版を指定してください（例: sft project upgrade 1.4.0）。");
+    if (rollback && version !== "")
+        throw new Stop(1, "--rollback には、版を指定しません（版を選ぶときは、版だけを指定してください）。");
+    if (!check && !rollback && version === "")
+        throw new Stop(1, "版を指定してください（例: sft project upgrade 1.4.0）。");
     if (version !== "" && !VERSION_RE.test(version))
         throw new Stop(1, `版の形が正しくありません（1.2.3 または 1.2.3-dev.4）: ${version}`);
     if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* ディレクトリの中ではありません。");
@@ -91,8 +101,6 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     const origin = await originRepo(box);
     if (origin.kind !== "ok") throw new Stop(1, "origin から GitHub のリポジトリを特定できません。");
     const repo = `${origin.owner}/${origin.repo}`;
-    // 存在の確認は読み取りのみ。質問の前に済ませる（ない版で、確認だけさせない）
-    if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
     await git(box, ["fetch", "--prune", "origin"], "origin の取得に失敗しました。");
     const list = tierList(await show(box, "origin/main", "sf-tools/config/branches.txt"), { strict: true });
     if (!list.ok) throw new Stop(1, list.error);
@@ -100,32 +108,37 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     const tiers = [...list.tiers].reverse();
     const pinned = new Map<Tier, string>();
     for (const t of tiers) pinned.set(t, pinnedIn(await show(box, `origin/${t}`, PKG)));
-    if (tiers.every((t) => pinned.get(t) === version)) {
+    if (rollback) version = await previousVersion(box, pinned);
+    // 存在の確認は読み取りのみ。質問の前に済ませる（ない版で、確認だけさせない）
+    if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
+    const todo = tiers.filter((t) => pinned.get(t) !== version);
+    if (todo.length === 0) {
         err(`[SUCCESS] すべての段階（${tiers.join("・")}）が、${version} です。`);
         await refreshAdminBranch(box);
         return 0;
     }
 
     const work = `system-upgrade-sft-${version}`;
-    // 1 回の実行で上げるのは、まだその版でない、いちばん下の 1 段階だけ
-    const target = tiers.find((t) => pinned.get(t) !== version) as Tier;
-    const tried = tiers[tiers.indexOf(target) - 1];
-    const later = tiers.filter((t) => t !== target && pinned.get(t) !== version);
-    const mark = (t: Tier) => (pinned.get(t) === version ? "（済み）" : t === target ? "（今回）" : "（次回以降）");
     for (const l of [
         "",
-        `!!  ${repo} の sf-tools の版を ${version} に上げます（今回は ${target} だけ）`,
+        rollback
+            ? `!!  ${repo} の sf-tools の版を、${version} に戻します`
+            : `!!  ${repo} の sf-tools の版を ${version} に上げます`,
         ...tiers.map(
-            (t) => `    ${t}: ${pinned.get(t) || "不明"}${pinned.get(t) === version ? "" : ` → ${version}`}${mark(t)}`,
+            (t) =>
+                `    ${t}: ${pinned.get(t) === version ? `${version}（済み）` : `${pinned.get(t) || "不明"} → ${version}`}`,
         ),
-        ...(tiers.some((t) => isNewer(pinned.get(t) ?? "", version))
+        ...(rollback
+            ? ["    戻るのはツールの版だけです（組織にリリースした内容は、戻りません）"]
+            : ["    はじめに予行演習（検証だけ。組織は変えません）をして、すべて成功したら、確認して一気に上げます"]),
+        ...(!rollback && todo.some((t) => isNewer(pinned.get(t) ?? "", version))
             ? ["    注意: 今より古い版に下げる段階があります"]
             : []),
         "    CI/CD（リリース・検証）の動作が変わります。管理者以外は、実行しないでください",
         "",
     ])
         err(l);
-    await confirm(ask, tried ? `${tried} で、新しい版の動作を確かめ終えましたか？ 続行しますか？` : "続行しますか？");
+    await confirm(ask, rollback ? "戻しますか？" : "予行演習を始めますか？");
     const owner = await ghOwnerProblem(box, origin.owner);
     if (owner !== null) throw new Stop(1, owner);
 
@@ -140,8 +153,19 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         await prepareBranch(box, work, version, from);
     }
 
-    await stage(box, new VerifyGh(box, repo, verifyTiming(box)), ask, target, work, version);
+    const g = new VerifyGh(box, repo, verifyTiming(box));
+    if (!rollback) {
+        await rehearse(box, g, todo, work, version);
+        const all = todo.includes("main") ? "本番（main）まで、一気に上げますか？" : "一気に上げますか？";
+        await confirm(ask, `予行演習は、${todo.join("・")} のすべてで成功しました。${all}`);
+    }
+    for (const t of todo) await stage(box, g, t, work, version);
 
+    await removeWorkBranches(box, g, tiers);
+    err(`[SUCCESS] ${tiers.join(" → ")} のすべてが、${version} になりました。`);
+    if (!rollback) err("[INFO] 不具合があったときは、sft project upgrade --rollback で、前の版に一度で戻せます。");
+    await refreshAdminBranch(box);
+    err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、この版が自動で入ります。");
     // 古い形のままだと、AI が sf-tools の手順書を読めない（書き換えない）
     const stale = aiGuidanceMissing(box);
     if (stale.length > 0) {
@@ -152,17 +176,74 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
             `[INFO]   ${AI_GUIDE_TEMPLATES.join(" ・ ")} の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください（その外に書いたプロジェクト独自の決まりは、そのまま）`,
         );
     }
-    if (later.length > 0) {
-        err(
-            `[INFO] 次は ${later[0]} です。${target} で実際の変更を 1 つリリースして確かめてから、同じコマンドをもう一度実行してください（問題があれば、前の版を指定すると戻せます）。`,
-        );
-        return 0;
-    }
-    await removeWorkBranches(box, new VerifyGh(box, repo, verifyTiming(box)), tiers);
-    err(`[SUCCESS] ${tiers.join(" → ")} のすべてが、${version} になりました。`);
-    await refreshAdminBranch(box);
-    err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、新しい版が自動で入ります。");
     return 0;
+}
+
+/** --rollback で戻す版。段階がそろっていなければ main の版、そろっていれば、main で最後に版を変える前の版 */
+async function previousVersion(box: Toolbox, pinned: ReadonlyMap<Tier, string>): Promise<string> {
+    const main = pinned.get("main") ?? "";
+    const previous = [...pinned.values()].some((v) => v !== main) ? main : (await versionHistory(box, "main"))[0]?.from;
+    if (!previous || !VERSION_RE.test(previous))
+        throw new Stop(1, "前の版が分かりません。版を指定して実行してください（sft project upgrade <版>）。");
+    return previous;
+}
+
+/** 予行演習: 段階ごとに、一時的な PR で検証（wf-validate。組織は変えない）だけを動かす。作ったものは、必ず片付ける */
+async function rehearse(
+    box: Toolbox,
+    g: VerifyGh,
+    tiers: readonly Tier[],
+    work: string,
+    version: string,
+): Promise<void> {
+    const err = (l: string) => box.output.err(l);
+    const base = (await git(box, ["rev-parse", `origin/${work}`], `origin/${work} を読めません。`)).trim();
+    const made: { tier: Tier; branch: string; pr: string | null; before: number | null }[] = [];
+    const failed: string[] = [];
+    err("[INFO] 予行演習: 段階ごとに、新しい版で検証だけを動かします（組織は変えません）...");
+    try {
+        for (const tier of tiers) {
+            const branch = `system-rehearsal-sft-${version}-${tier}`;
+            await g.branchDelete(branch); // 前回の残り（なければ、何もしない）
+            const item = { tier, branch, pr: null as string | null, before: null as number | null };
+            if (!(await g.branchCreate(branch, base))) throw new Stop(1, `予行演習のブランチを作れません: ${branch}`);
+            made.push(item);
+            const dir = `sf-tools/release/${branch}`;
+            const add: [string, string][] = [
+                ...HELLO_SET.paths("all").map((p): [string, string] => [p, HELLO_SET.content(p) ?? ""]),
+                [`${dir}/deploy-target.txt`, HELLO_SET.deployTarget()],
+                [`${dir}/remove-target.txt`, EMPTY_TARGET],
+            ];
+            for (const [path, text] of add)
+                if (!(await g.filePut(branch, path, text, "予行演習（マージしない）")))
+                    throw new Stop(1, `予行演習のファイルを置けません: ${path}`);
+            item.before = await g.latestPrRun("wf-validate.yml", branch);
+            item.pr = await g.prCreate(
+                branch,
+                `予行演習: sf-tools ${version}（${tier}。マージしません）`,
+                "sft project upgrade の予行演習です。検証だけを動かし、自動で閉じます。",
+                tier,
+            );
+            if (item.pr === null) throw new Stop(1, `予行演習の PR を作れません: ${tier}`);
+        }
+        for (const { tier, branch, pr, before } of made) {
+            const head = await g.prHead(pr as string);
+            const id = head === null ? null : await g.waitPrRun("wf-validate.yml", branch, before, head);
+            const ok = id !== null && (await g.conclusion(id)) === "success";
+            err(
+                `[INFO] 予行演習 ${tier}: ${ok ? "✓ 成功" : "✗ 失敗"}${id === null ? "" : `（https://github.com/${g.repo}/actions/runs/${id}）`}`,
+            );
+            if (!ok) failed.push(tier);
+        }
+    } finally {
+        for (const { branch, pr } of made) {
+            if (pr !== null) await g.prClose(pr);
+            if (!(await g.branchDelete(branch)))
+                err(`[WARNING] 予行演習のブランチ ${branch} を消せませんでした（GitHub の画面で消してください）。`);
+        }
+    }
+    if (failed.length > 0)
+        throw new Stop(1, `予行演習が失敗しました（${failed.join("・")}）。どの段階も上げていません。`);
 }
 
 /** どれかの段階に取り込まれた、版上げの作業ブランチを消す（戻し・上げ直しで残ったものも） */
@@ -285,8 +366,8 @@ async function prepareBranch(box: Toolbox, work: string, version: string, from: 
     }
 }
 
-/** 1 つの段階: PR → 検査 → 確認してマージ → リリース */
-async function stage(box: Toolbox, g: VerifyGh, ask: Ask, tier: Tier, work: string, version: string): Promise<void> {
+/** 1 つの段階: PR → 検査 → マージ → リリース */
+async function stage(box: Toolbox, g: VerifyGh, tier: Tier, work: string, version: string): Promise<void> {
     const err = (l: string) => box.output.err(l);
     const checks = tier === "develop" ? ["wf-validate.yml"] : ["wf-sequence.yml", "wf-validate.yml"];
     const resume = "原因を直したら、同じコマンドをもう一度実行すると、ここから続けます。";
@@ -333,7 +414,6 @@ async function stage(box: Toolbox, g: VerifyGh, ask: Ask, tier: Tier, work: stri
                 `${tier}: ${wf} が失敗しました（https://github.com/${g.repo}/actions/runs/${id}）。${resume}`,
             );
     }
-    await confirm(ask, tier === "main" ? "本番（main）へマージしますか？" : `${tier} へマージしますか？`);
     const beforeRelease = await g.latestPrRun("wf-release.yml", work);
     if (!(await g.prMerge(n, head)))
         throw new Stop(

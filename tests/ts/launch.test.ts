@@ -534,3 +534,11 @@ test("sft job のクローン後: 固定した版へ、引数なしで渡す（j
         else process.env[DELEGATED] = delegated;
     }
 });
+
+test("版の戻し（project upgrade --rollback）は、固定した版に渡さず、今の版で動く（固定した版が壊れていても戻せる）", async () => {
+    const made = makeProject("戻す");
+    const c = context(made.deep, [], {}, ["project", "upgrade", "--rollback"]);
+    await launch(c.value);
+    assert.deepEqual(c.loaded, []);
+    assert.equal(DELEGATED in c.env, false);
+});

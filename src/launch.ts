@@ -14,6 +14,8 @@
  * GitHub Actions では聞かずに止まる。--events のときは、使ってよいコマンドかを先に判定し、出入りを JSON の行にして、最後に結果の行を出す
  * （events-protocol.md）。起動の失敗の文は、伏せ字を通して 1 行で出す。
  *
+ * 例外: sft project upgrade --rollback は、固定した版に渡さず、今動いている版で動く（固定した版が壊れていても、戻せるように）。
+ *
  * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる（Actions 以外では、sft を一度実行する案内を添える）。
  * 入れ直しても、読み込み済みの古いコードが動き続けるため。
  * `sft mcp` も、聞かずに止まる（標準入力が MCP の通信路で、質問を読むと通信を壊すため）
@@ -155,6 +157,9 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
         );
         return EXIT.failure;
     }
+
+    // 版の戻し（--rollback）は、固定した版に渡さず、全体の sft で動かす。固定した版が壊れていても、戻せるように
+    if (argv[0] === "project" && argv[1] === "upgrade" && argv.includes("--rollback")) return main(argv, box);
 
     let plan = await planAt(context.cwd);
     let installedNow = false;

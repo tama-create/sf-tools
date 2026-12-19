@@ -15,6 +15,7 @@ import {
     makePaint,
     parseGitStatus,
     parsePrevStatus,
+    type Stage,
     statusLines,
     targetOrg,
 } from "../shared/launcher-status.ts";
@@ -38,6 +39,10 @@ export type Status = {
     branchLine: string;
     /** 次の PR 先の判定（sft pr --status）を動かす必要があるか（使える結果がない・前回の結果を出している） */
     wantCheck: boolean;
+    /** リリースの段階（ランチャーの縦の並びと同じ）。並びを出せないときは空で、branchLine に理由がある */
+    stages: Stage[];
+    /** 段階の並びの注記（例: （更新中…））。なければ空 */
+    stageNote: string;
 };
 
 /** buildStatus に渡す、読んだ内容（next-status 以降は、省略できる。省略すると、段階の行は出さない） */
@@ -85,7 +90,6 @@ export function buildStatus(input: StatusSource): Status {
         : input.afterCheck
           ? statusLines({ ...base, error: "判定の結果を取れませんでした" }, plain)
           : statusLines({ ...base, checking: true }, plain);
-    const rest = lines.lines.slice(1).filter((l) => !l.trim().startsWith("⚠ Log:"));
     return {
         v: 1,
         branch: cleanText(git.branch),
@@ -94,7 +98,9 @@ export function buildStatus(input: StatusSource): Status {
         logState: cleanText(apexlogState(input.apexStatus)),
         logWarning: cleanText(warning.replace(/\r$/, "")),
         logText: apexlogSummary(input.apexStatus, plain).text,
-        branchLine: input.nextStatus === undefined ? "" : (rest[0]?.trim() ?? ""),
+        branchLine: input.nextStatus === undefined ? "" : lines.branchLine,
         wantCheck: input.nextStatus === undefined ? false : first.wantCheck,
+        stages: input.nextStatus === undefined ? [] : lines.stages,
+        stageNote: input.nextStatus === undefined ? "" : lines.stageNote,
     };
 }

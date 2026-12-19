@@ -150,7 +150,27 @@ export type Status = {
     branchLine: string;
     /** 次の PR 先の判定（sft pr --status）を動かす必要があるか */
     wantCheck: boolean;
+    /** リリースの段階（縦の並び）。なければ空（古い sft は出さない） */
+    stages: Stage[];
+    /** 段階の並びの注記。なければ空 */
+    stageNote: string;
 };
+
+/** リリースの段階の 1 行。state は、出し終わった・次に出す・まだ */
+export type Stage = { name: string; state: "done" | "next" | "wait"; note: string };
+
+/** `sft status --json` の stages を読む。形の違う行は捨てる */
+function parseStages(data: unknown): Stage[] {
+    if (!Array.isArray(data)) return [];
+    return data.flatMap((row): Stage[] => {
+        const s = (typeof row === "object" && row !== null ? row : {}) as Partial<Stage>;
+        return typeof s.name === "string" &&
+            typeof s.note === "string" &&
+            (s.state === "done" || s.state === "next" || s.state === "wait")
+            ? [{ name: s.name, state: s.state, note: s.note }]
+            : [];
+    });
+}
 
 /** `sft status --json` の出力を読む。形が違えば、理由つき */
 export function parseStatus(stdout: string): { status: Status } | { error: string } {
@@ -174,6 +194,8 @@ export function parseStatus(stdout: string): { status: Status } | { error: strin
             logText: typeof d.logText === "string" ? d.logText : "",
             branchLine: typeof d.branchLine === "string" ? d.branchLine : "",
             wantCheck: d.wantCheck === true,
+            stages: parseStages(d.stages),
+            stageNote: typeof d.stageNote === "string" ? d.stageNote : "",
         },
     };
 }
@@ -187,7 +209,8 @@ export function statusLines(s: Status): string[] {
     if (s.logText !== "") lines.push(`デバッグログ: ${s.logText}`);
     else if (s.logState !== "") lines.push(`デバッグログ: ${s.logState}`);
     if (s.logWarning !== "") lines.push(`⚠ ${s.logWarning}`);
-    if (s.branchLine !== "") lines.push(s.branchLine);
+    // 段階の並びがあるときは、画面の側が「リリースの段階」の見出しと行にする。ないときだけ、横 1 行の内容を出す
+    if (s.stages.length === 0 && s.branchLine !== "") lines.push(s.branchLine.replace(/^Branch: /, "リリースの段階: "));
     return lines;
 }
 

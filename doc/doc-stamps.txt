@@ -35,10 +35,10 @@ site/reference/target-files.html | src/commands/check.ts | bca707f10e68 | 8cc0ce
 site/reference/target-files.html | src/commands/release.ts | b56321de9357 | 8cc0ce5
 site/guide/basics.html | src/commands/job.ts | 48e0947d1f29 | ee1930b
 site/guide/basics.html | src/commands/start.ts | ef4f8d9cc1a4 | b8da383
-site/guide/daily.html | src/commands/dryrun.ts | f6352daff2b3 | 4df654f
-site/guide/daily.html | src/commands/deploy.ts | b3d59cc3c9b5 | 4df654f
-site/guide/daily.html | src/commands/push.ts | 4d32ccc25438 | 4df654f
-site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | 4df654f
+site/guide/daily.html | src/commands/dryrun.ts | f6352daff2b3 | fb616e2
+site/guide/daily.html | src/commands/deploy.ts | b3d59cc3c9b5 | fb616e2
+site/guide/daily.html | src/commands/push.ts | 4d32ccc25438 | fb616e2
+site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | fb616e2
 site/admin/setup.html | src/commands/project.ts | 2aec70124945 | 1082662
 site/admin/secrets.html | src/core/project/update-secret.ts | 442506f8268b | 8cc0ce5
 site/admin/workflows.html | src/core/project/update-workflows.ts | a35d71da7c4e | 8cc0ce5
@@ -103,8 +103,8 @@ site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab87
 site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | 45d4778
 site/admin/maintenance.html | src/core/project/project-upgrade.ts | d52c35ee7468 | 45d4778
 site/admin/verify.html | src/core/project/project-verify.ts | f792af893f36 | 559334e
-site/guide/daily.html | src/core/shared/launcher-status.ts | d5112e81cbed | 4df654f
-site/guide/daily.html | src/ui/launcher.ts | 15d3b71f2ccd | 4df654f
+site/guide/daily.html | src/core/shared/launcher-status.ts | 25c8bd13db8b | fb616e2
+site/guide/daily.html | src/ui/launcher.ts | 15d3b71f2ccd | fb616e2
 site/reference/commands.html | src/commands/menu.ts | e0540e872727 | 1082662
 site/reference/commands.html | src/commands/status.ts | 4c771c366116 | 1082662
 site/reference/commands-auto.html | src/commands/mcp.ts | ad140f8f6283 | 6fd6c52
@@ -131,8 +131,8 @@ site/admin/workflows.html | src/core/ci/ci-sequence-steps.ts | f03a74d11f40 | 8c
 site/admin/workflows.html | src/core/ci/ci-validate-steps.ts | 1f5b08c0e6d1 | 8cc0ce5
 site/reference/commands-auto.html | lib/metasync.js | 36ea4ad19e43 | 6fd6c52
 site/reference/commands-dev.html | lib/apexlog.js | 58873a804f55 | 7c85e92
-site/guide/daily.html | vscode/src/extension.ts | 749f2ae7c296 | 4df654f
-site/guide/daily.html | src/core/daily/push.ts | 62f484dd15f9 | 4df654f
+site/guide/daily.html | vscode/src/extension.ts | 749f2ae7c296 | fb616e2
+site/guide/daily.html | src/core/daily/push.ts | 62f484dd15f9 | fb616e2
 site/reference/target-files.html | src/core/daily/check-targets.ts | 10838ca7a8f5 | 8cc0ce5
 site/admin/troubleshooting.html | src/core/daily/metasync.ts | ae95b52eb5c7 | 1082662
 site/admin/troubleshooting.html | src/core/daily/push.ts | 62f484dd15f9 | 1082662

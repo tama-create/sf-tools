@@ -82,16 +82,16 @@ test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブ
         `HEAD=${HEAD}\nNEXT=${next}\nPR=${pr}\nSKIPPED=false\nTIERS=develop staging main\n`;
     let r = statusLines({ ...base, nextStatus: status("staging", "7") }, plain);
     assert.equal(r.lines[0], "  >> LAUNCHER <<   JOB-1 @ dev ／ 変更 2 件");
-    assert.equal(r.lines[1], `${" ".repeat(19)}Branch: ✓ develop ⇒ ▸ staging (PR #7 発行中) ⇒ × main`);
+    assert.equal(r.branchLine, "Branch: ✓ develop ⇒ ▸ staging (PR #7 発行中) ⇒ × main");
     assert.equal(r.wantCheck, false);
     r = statusLines({ ...base, nextStatus: status("none") }, plain);
-    assert.match(r.lines[1] ?? "", /✓ main {2}\(全段階にリリース済み\)$/);
+    assert.match(r.branchLine, /✓ main {2}\(全段階にリリース済み\)$/);
     r = statusLines({ ...base, nextStatus: null }, plain);
     assert.equal(r.wantCheck, true);
-    assert.match(r.lines[1] ?? "", /（Enter で確かめる）/);
-    assert.match(statusLines({ ...base, nextStatus: null, checking: true }, plain).lines[1] ?? "", /確かめています/);
+    assert.match(r.branchLine, /（Enter で確かめる）/);
+    assert.match(statusLines({ ...base, nextStatus: null, checking: true }, plain).branchLine, /確かめています/);
     r = statusLines({ ...base, git: { ...base.git, branch: "staging" }, nextStatus: null }, plain);
-    assert.match(r.lines[1] ?? "", /環境ブランチの上です/);
+    assert.match(r.branchLine, /環境ブランチの上です/);
     r = statusLines(
         { ...base, git: { branch: "", head: "", changes: 0 }, nextStatus: null, apexlog: "STATE=stopped\n" },
         plain,
@@ -100,7 +100,7 @@ test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブ
         "  >> LAUNCHER <<   （ブランチの上にいません） ／ dev ／ Log: 止まっています。sft で取り始めます",
     ]);
     r = statusLines({ ...base, nextStatus: `HEAD=${HEAD}\nNEXT=x\nSKIPPED=false\nTIERS=a a\n` }, plain);
-    assert.match(r.lines[1] ?? "", /Enter で確かめる/);
+    assert.match(r.branchLine, /Enter で確かめる/);
 });
 
 test("見出し: コミット前に対象を書いたら、同じ先端でも「対象なし」の古い結果は使わない", () => {
@@ -112,10 +112,10 @@ SKIPPED=true
 TIERS=develop main
 `;
     const same = statusLines({ ...base, nextStatus, targetsEmpty: true }, plain);
-    assert.match(same.lines[1] ?? "", /出す対象は、まだありません/);
+    assert.match(same.branchLine, /出す対象は、まだありません/);
     assert.equal(same.wantCheck, false);
     const filled = statusLines({ ...base, nextStatus, targetsEmpty: false }, plain);
-    assert.match(filled.lines[1] ?? "", /Enter で確かめる/);
+    assert.match(filled.branchLine, /Enter で確かめる/);
     assert.equal(filled.wantCheck, true);
 });
 
@@ -125,9 +125,9 @@ test("見出し: 対象が空なら、判定を待たず・失敗の理由も出
         { ...base, envBranches: ["main", "staging", "develop"], nextStatus: null, error: "x" },
         plain,
     );
-    assert.equal(r.lines[1]?.trim(), "Branch: ▸ develop ⇒ × staging ⇒ × main  （出す対象は、まだありません）");
+    assert.equal(r.branchLine, "Branch: ▸ develop ⇒ × staging ⇒ × main  （出す対象は、まだありません）");
     assert.equal(r.wantCheck, false);
-    assert.match(statusLines({ ...base, envBranches: ["main"], nextStatus: null }, plain).lines[1] ?? "", /▸ main {2}/);
+    assert.match(statusLines({ ...base, envBranches: ["main"], nextStatus: null }, plain).branchLine, /▸ main {2}/);
 });
 
 test("見出し: push していないコミットがあれば、判定せず「Push すると出せます」", () => {
@@ -136,7 +136,7 @@ test("見出し: push していないコミットがあれば、判定せず「P
     assert.equal(parseGitStatus(`${GIT}# branch.ab +0 -2\n`).unpushed, undefined);
     const base = { git, org: "dev", apexlog: null, envBranches: ["main"], checking: false, nextStatus: null };
     const r = statusLines({ ...base, targetsEmpty: false }, plain);
-    assert.match(r.lines[1] ?? "", /Push すると出せます/);
+    assert.match(r.branchLine, /Push すると出せます/);
     assert.equal(r.wantCheck, false);
 });
 
@@ -150,8 +150,8 @@ test("見出し: 対象のファイルがコミット前なら、次の PR 先�
     const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false };
     const nextStatus = `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop main\n`;
     const r = statusLines({ ...base, nextStatus, targetsEmpty: false, uncommitted: true }, plain);
-    assert.match(r.lines[1] ?? "", /Push すると出せます/);
-    assert.doesNotMatch(r.lines[1] ?? "", /次のPR/);
+    assert.match(r.branchLine, /Push すると出せます/);
+    assert.doesNotMatch(r.branchLine, /次のPR/);
     assert.equal(r.wantCheck, false);
 });
 
@@ -465,4 +465,28 @@ test("項目 Start: 最後（SwitchOrg の後ろ）に入る。VS Code のター
         "pr",
         "start",
     ]);
+});
+
+test("見出し: リリースの段階は、1 段階 1 行で縦に出し、注記は下の行にする", () => {
+    const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main", "staging", "develop"] };
+    const status = (next: string, pr: string) =>
+        `HEAD=${HEAD}\nNEXT=${next}\nPR=${pr}\nSKIPPED=false\nTIERS=develop staging main\n`;
+    const pad = " ".repeat(19);
+    const r = statusLines({ ...base, nextStatus: status("staging", "59"), checking: false }, plain);
+    assert.deepEqual(r.lines.slice(1), [
+        `${pad}✓ develop  リリース済み`,
+        `${pad}▸ staging  PR #59 発行中`,
+        `${pad}× main     まだ`,
+    ]);
+    assert.deepEqual(
+        r.stages.map((s) => s.state),
+        ["done", "next", "wait"],
+    );
+    assert.equal(r.stageNote, "");
+    const updating = statusLines({ ...base, nextStatus: status("staging", ""), checking: true }, plain);
+    assert.equal(updating.lines[2], `${pad}▸ staging  次の PR 先`);
+    assert.equal(updating.lines[4], `${pad}（更新中…）`);
+    const asking = statusLines({ ...base, nextStatus: null, checking: true }, plain);
+    assert.equal(asking.lines[1], `${pad}リリースの段階: （確かめています…）`);
+    assert.deepEqual(asking.stages, []);
 });

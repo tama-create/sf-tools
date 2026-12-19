@@ -23,6 +23,8 @@ test("状況: ブランチ・変更の数・組織・デバッグログの状態
         logWarning: "もうすぐ切れます",
         logText: "",
         branchLine: "",
+        stages: [],
+        stageNote: "",
         wantCheck: false,
     });
 });
@@ -42,6 +44,8 @@ test("状況: 読めないものは空。detached は、ブランチが空。画
         logWarning: "",
         logText: "",
         branchLine: "",
+        stages: [],
+        stageNote: "",
         wantCheck: false,
     });
     assert.equal(buildStatus({ gitStatus: "", sfConfig: "壊れた", apexStatus: null }).org, "");

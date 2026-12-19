@@ -41,6 +41,7 @@ import { GITHUB_SCENARIOS } from "./scn-github.ts";
 import { ONEWAY_SCENARIOS } from "./scn-oneway.ts";
 import { ORG_SCENARIOS } from "./scn-org.ts";
 import { TIER_SCENARIOS } from "./scn-tier.ts";
+import { UPDATE_SCENARIOS } from "./scn-update.ts";
 
 /** シナリオの一覧（実行の順番どおり）。tier-switch は段階を変えるため、最後 */
 export const SCENARIOS: readonly Scenario[] = [
@@ -52,6 +53,7 @@ export const SCENARIOS: readonly Scenario[] = [
     ORG_SCENARIOS[2] as Scenario,
     ...ONEWAY_SCENARIOS,
     GITHUB_SCENARIOS[2] as Scenario,
+    ...UPDATE_SCENARIOS,
     ...TIER_SCENARIOS,
 ];
 

@@ -199,6 +199,8 @@ test("シナリオの順番: 読み取り → 管理 → 書き込みの大き�
             "metasync-diff",
             "one-way",
             "validate-fail",
+            "pull",
+            "upgrade",
             "tier-switch",
         ],
     );
@@ -244,4 +246,33 @@ test("元に戻す: 同じものを、同時に 2 回頼まれても、1 回だ�
     assert.equal(a, true);
     assert.equal(b, true);
     assert.equal(n, 1);
+});
+
+test("pull・upgrade: 前提がそろわなければ、何も書き込まず、実行できないと返す", async () => {
+    const { pullFromOrg, upgradeProject } = await import("../e2e/scn-update.ts");
+    const info = { work: "/c/home/o/e2e-1", repoName: "force-e2e-1", project: "e2e-1" };
+    const e = fakeEnv(() => ({ code: 1 }));
+    const outside = { ...(e.s as object), info, rc: { env: {} }, restore: new Restorer(() => {}) } as never;
+    assert.match((await pullFromOrg(outside)) ?? "", /作業フォルダの外です/);
+    const noClone = { ...(e.s as object), info, rc: { fs: { kind: () => "missing" } } } as never;
+    assert.match((await upgradeProject(noClone)) ?? "", /管理者用のクローン/);
+});
+
+test("upgrade: 1 つ前の版は、公開した版のうち、試す版より前で最も新しいもの", async () => {
+    const { previousPublished } = await import("../e2e/scn-update.ts");
+    const versions = ["1.4.2", "1.4.3-dev.9", "1.4.3-dev.14", "1.4.3-dev.15", "1.4.3"];
+    const s = { rc: { run: async () => result({ stdout: JSON.stringify(versions) }) } } as never;
+    assert.equal(await previousPublished(s, "1.4.3-dev.15"), "1.4.3-dev.14");
+    assert.equal(await previousPublished(s, "1.4.3"), "1.4.3-dev.15");
+    assert.equal(await previousPublished(s, "1.4.2"), null);
+});
+
+test("pull の確認用のページは、決まった形の名前だけを作る・消す", async () => {
+    const { isTargetPage } = await import("../e2e/guards.ts");
+    const { deletePage, deployPage } = await import("../e2e/remote.ts");
+    assert.ok(isTargetPage("SftE2ePull101500"));
+    for (const bad of ["SftE2ePull", "SftE2ePull101500x", "Home"]) assert.ok(!isTargetPage(bad), bad);
+    const ctx = { guardOk: true } as never;
+    await assert.rejects(deletePage(ctx, "Home"), /対象外/);
+    await assert.rejects(deployPage(ctx, "Home"), /対象外/);
 });

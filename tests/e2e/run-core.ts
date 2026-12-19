@@ -102,6 +102,8 @@ export type ExecOptions = {
     tee?: boolean;
     /** 追加の環境変数（undefined は、その変数を消す） */
     env?: Record<string, string | undefined>;
+    /** この実行だけの上限（秒）。省くと E2E_CMD_TIMEOUT（既定 1200） */
+    timeoutSec?: number;
 };
 
 /** 実行できるフォルダか（テスト用の作業フォルダの中だけ） */
@@ -143,7 +145,7 @@ export async function execSft(
     const outFile = `${ctx.tmp}/${label}.out`;
     ctx.writeFile(outFile, "");
     const hbMs = positive(ctx.env.E2E_HEARTBEAT_SEC, 30) * 1000;
-    const timeoutMs = positive(ctx.env.E2E_CMD_TIMEOUT, 1200) * 1000;
+    const timeoutMs = (options.timeoutSec ?? positive(ctx.env.E2E_CMD_TIMEOUT, 1200)) * 1000;
     const [cmd, ...prefix] = ctx.sft;
     if (cmd === undefined) throw new Error("実行する sft が指定されていません。");
     ctx.log("INFO", `  実行: sft ${args.join(" ")}（出力: ${outFile}。上限 ${timeoutMs / 1000} 秒）`);

@@ -107,6 +107,8 @@ node tests/e2e/scenario.ts --list
 | `metasync-diff` | 組織だけの変更が `wf-metasync` で `main` に入る |
 | `one-way` | 一方通行の決まり（2 段階以上） |
 | `validate-fail` | 壊れた Apex で検証が失敗し、直すと成功する |
+| `pull` | 組織で作った部品を `sft pull` で取り込める。手元を変えたあとは衝突になる |
+| `upgrade` | `sft project upgrade` で版を変え、`--rollback` で戻せる |
 | `tier-switch` | 段階を外すと止まり、戻すと動く |
 
 書き込んだものは終了時に元へ戻します。実行の前後でリポジトリの状態を比べ、違えば後続を実行しません。

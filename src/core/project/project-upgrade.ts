@@ -17,7 +17,7 @@
  *   4. 予行演習（--rollback 以外）: 段階ごとに、作業ブランチに確認用の Apex を足した一時的なブランチと PR を作り、wf-validate（組織は変えない）の
  *      成功を確かめる。PR は閉じ、ブランチは消す（失敗しても）。1 つでも失敗したら、何も上げずに止める。
  *      staging・main への PR は順序の検査に掛かるが、通知とコメントは出ない（ci-sequence-steps.ts）
- *   5. 「一気に上げますか？」（--rollback は聞かない）→ 下の段階から順に: PR（開いていれば使う）→ 検査（wf-validate、staging・main は
+ *   5. 「develop → staging → main を上げますか？」（y で残りの段階を続けて上げ、n で中止する。--rollback は聞かない）→ 下の段階から順に: PR（開いていれば使う）→ 検査（wf-validate、staging・main は
  *      wf-sequence も）の成功を待つ → マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。失敗したら、そこで止める
  *   6. 版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）
  * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
@@ -176,7 +176,7 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         ...(rollback
             ? ["    戻るのはツールの版だけです（組織にリリースした内容は、戻りません）"]
             : [
-                  `    はじめに予行演習（検証だけ。組織は変えません）をして、すべて成功したら、確認して一気に${verb}ます`,
+                  `    はじめに予行演習（検証だけ。組織は変えません）をして、すべて成功したら、確認のうえ、続けて${verb}ます`,
               ]),
         ...(!rollback && todo.some((t) => isNewer(pinned.get(t) ?? "", version))
             ? ["    注意: 今より古い版に下げる段階があります"]
@@ -213,8 +213,9 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
 
     if (!rollback) {
         await rehearse(box, g, todo, work, version);
-        const all = `${todo.includes("main") ? "本番（main）まで、" : ""}一気に${verb}ますか？`;
-        await confirm(ask, `予行演習は、${todo.join("・")} のすべてで成功しました。${all}`);
+        err(`[INFO] 予行演習は、${todo.join("・")} のすべてで成功しました。`);
+        const note = todo.length > 1 ? "途中の段階で止める指定はできません。" : "";
+        await confirm(ask, `${todo.join(" → ")} を${verb}ますか？（${note}n: ここで中止します）`);
     }
     for (const t of todo) await stage(box, g, t, work, version, word(pinned.get(t) ?? ""));
 

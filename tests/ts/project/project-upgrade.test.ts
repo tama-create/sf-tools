@@ -130,7 +130,7 @@ test("upgrade: 予行演習が全段階で成功したら、確認して develop
     assert.equal(t.done("gh", "pr merge").length, 3);
     assert.deepEqual(asked, [
         "予行演習を始めますか？",
-        "予行演習は、develop・staging・main のすべてで成功しました。本番（main）まで、一気に上げますか？",
+        "develop → staging → main を上げますか？（途中の段階で止める指定はできません。n: ここで中止します）",
     ]);
     assert.equal(t.files.get(".github/workflows/wf-release.yml"), "new");
     assert.equal(t.done("git", "checkout -f admin").length, 1, "実行前のブランチに戻る");

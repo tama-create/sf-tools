@@ -178,7 +178,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 
 <h2 id="upgrade">sf-tools の版を上げる（<code>upgrade</code>）</h2>
 <p>プロジェクトは、使う sf-tools の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、<code>force-*</code> のフォルダ（管理者用のクローン <code>sft-work/admin/force-XXXX</code> など）で実行します。</p>
-<pre><code>sft project upgrade               # 公開中の最新の安定版に上げる（予行演習のあと、全段階を一気に上げる）
+<pre><code>sft project upgrade               # 公開中の最新の安定版に上げる（予行演習のあと、全段階を続けて上げる）
 sft project upgrade 版            # 版を指定して上げる。例: sft project upgrade 1.4.0
 sft project upgrade --rollback    # 全段階を、前の版に一度で戻す
 sft project upgrade --check       # いまの版の一覧を表示（変更なし）</code></pre>
@@ -191,7 +191,7 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
   <li>各段階がいまどの版かを表示して、「予行演習を始めますか？」と聞きます。</li>
   <li><code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
   <li><strong>予行演習:</strong> 段階ごとに、確認用の Apex を足した一時的な PR を作り、新しい版で<strong>検証だけ</strong>を動かします。組織は何も変わりません。PR とブランチは、自動で閉じて消します。1 つでも失敗したら、何も上げずに止まります。</li>
-  <li>すべて成功したら、「本番（main）まで、一気に上げますか？」と聞きます。<code>Y</code> を押すと、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、PR・検査・マージ・リリースを続けて行います。</li>
+  <li>すべて成功したら、「develop → staging → main を上げますか？」と聞きます。<code>Y</code> を押すと、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、PR・検査・マージ・リリースを続けて行います（途中の段階で止める指定はできません）。<code>N</code> を押すと、どの段階にもマージせずに中止します。</li>
   <li>終わると、作業ブランチを消します。管理者用のクローン（<code>admin</code> ブランチ）で実行したときは、そのフォルダにも <code>main</code> を取り込みます。</li>
 </ol>
 <p>成功すると、次のように表示します（3 段階の場合。一部を省いています）。</p>
@@ -199,7 +199,8 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
 [INFO] 予行演習 develop: ✓ 成功
 [INFO] 予行演習 staging: ✓ 成功
 [INFO] 予行演習 main: ✓ 成功
-  予行演習は、develop・staging・main のすべてで成功しました。本番（main）まで、一気に上げますか？ [Y/N/q]: y
+[INFO] 予行演習は、develop・staging・main のすべてで成功しました。
+  develop → staging → main を上げますか？（途中の段階で止める指定はできません。n: ここで中止します） [Y/N/q]: y
 [SUCCESS] develop: 1.4.0 に上げました。
 [SUCCESS] staging: 1.4.0 に上げました。
 [SUCCESS] main: 1.4.0 に上げました。

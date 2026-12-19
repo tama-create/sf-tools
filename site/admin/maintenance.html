@@ -194,6 +194,17 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
   <li>すべて成功したら、「本番（main）まで、一気に上げますか？」と聞きます。<code>Y</code> を押すと、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、PR・検査・マージ・リリースを続けて行います。</li>
   <li>終わると、作業ブランチを消します。管理者用のクローン（<code>admin</code> ブランチ）で実行したときは、そのフォルダにも <code>main</code> を取り込みます。</li>
 </ol>
+<p>成功すると、次のように表示します（3 段階の場合。一部を省いています）。</p>
+<pre><code>  予行演習を始めますか？ [Y/N/q]: y
+[INFO] 予行演習 develop: ✓ 成功
+[INFO] 予行演習 staging: ✓ 成功
+[INFO] 予行演習 main: ✓ 成功
+  予行演習は、develop・staging・main のすべてで成功しました。本番（main）まで、一気に上げますか？ [Y/N/q]: y
+[SUCCESS] develop: 1.4.0 に上げました。
+[SUCCESS] staging: 1.4.0 に上げました。
+[SUCCESS] main: 1.4.0 に上げました。
+[SUCCESS] develop → staging → main のすべてが、1.4.0 になりました。
+[INFO] 不具合があったときは、sft project upgrade --rollback で、前の版に一度で戻せます。</code></pre>
 <ul>
   <li>途中で失敗したら、そこで止まります。原因を直して同じコマンドをもう一度実行するか、<code>--rollback</code> で戻します。</li>
   <li>予行演習で確かめられるのは、そのリポジトリと組織で、新しい版の<strong>検証</strong>が通ることです。実際の反映と、開発者の操作（<code>sft job</code>・Pull・Push など）は含みません。</li>

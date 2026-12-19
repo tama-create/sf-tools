@@ -165,6 +165,8 @@ test("upgrade: --rollback は、予行演習をせず、全段階を前の版に
     assert.deepEqual(t.bases(), ["develop", "staging", "main"]);
     assert.equal(t.done("git", `checkout -B system-upgrade-sft-${OLD} origin/main`).length, 1);
     assert.match(t.err.join("\n"), /組織にリリースした内容は、戻りません/);
+    assert.match(t.err.join("\n"), /develop: 1\.4\.0-dev\.5 に下げました/);
+    assert.doesNotMatch(t.err.join("\n"), /上げ/);
 });
 
 test("upgrade: 途中で止まったあとの --rollback は、main の版にそろえる。履歴がなく版がそろっていれば止める", async () => {

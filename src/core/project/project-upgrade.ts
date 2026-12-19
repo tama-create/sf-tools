@@ -119,18 +119,23 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     }
 
     const work = `system-upgrade-sft-${version}`;
+    // 版を下げるとき（--rollback を含む）は、「下げ」と言う
+    const word = (from: string) => (isNewer(from, version) ? "下げ" : "上げ");
+    const verb = word(todo.map((t) => pinned.get(t) ?? "").find((v) => isNewer(v, version)) ?? "");
     for (const l of [
         "",
         rollback
             ? `!!  ${repo} の sf-tools の版を、${version} に戻します`
-            : `!!  ${repo} の sf-tools の版を ${version} に上げます`,
+            : `!!  ${repo} の sf-tools の版を ${version} に${verb}ます`,
         ...tiers.map(
             (t) =>
                 `    ${t}: ${pinned.get(t) === version ? `${version}（済み）` : `${pinned.get(t) || "不明"} → ${version}`}`,
         ),
         ...(rollback
             ? ["    戻るのはツールの版だけです（組織にリリースした内容は、戻りません）"]
-            : ["    はじめに予行演習（検証だけ。組織は変えません）をして、すべて成功したら、確認して一気に上げます"]),
+            : [
+                  `    はじめに予行演習（検証だけ。組織は変えません）をして、すべて成功したら、確認して一気に${verb}ます`,
+              ]),
         ...(!rollback && todo.some((t) => isNewer(pinned.get(t) ?? "", version))
             ? ["    注意: 今より古い版に下げる段階があります"]
             : []),
@@ -150,16 +155,16 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         const low = pinned.get(tiers[0] as Tier) ?? "";
         const previous = `system-upgrade-sft-${low}`;
         const from = low !== pinned.get("main") && (await known(previous)) ? `origin/${previous}` : "origin/main";
-        await prepareBranch(box, work, version, from);
+        await prepareBranch(box, work, version, from, verb);
     }
 
     const g = new VerifyGh(box, repo, verifyTiming(box));
     if (!rollback) {
         await rehearse(box, g, todo, work, version);
-        const all = todo.includes("main") ? "本番（main）まで、一気に上げますか？" : "一気に上げますか？";
+        const all = `${todo.includes("main") ? "本番（main）まで、" : ""}一気に${verb}ますか？`;
         await confirm(ask, `予行演習は、${todo.join("・")} のすべてで成功しました。${all}`);
     }
-    for (const t of todo) await stage(box, g, t, work, version);
+    for (const t of todo) await stage(box, g, t, work, version, word(pinned.get(t) ?? ""));
 
     await removeWorkBranches(box, g, tiers);
     err(`[SUCCESS] ${tiers.join(" → ")} のすべてが、${version} になりました。`);
@@ -310,7 +315,7 @@ async function confirm(ask: Ask, question: string): Promise<void> {
 }
 
 /** 作業ブランチを from（ふつうは origin/main）から作り、版とワークフローを書き換えて push する。終わったら、実行前のブランチに戻る */
-async function prepareBranch(box: Toolbox, work: string, version: string, from: string): Promise<void> {
+async function prepareBranch(box: Toolbox, work: string, version: string, from: string, verb: string): Promise<void> {
     const { files, output } = box;
     const dirty = await git(box, ["status", "--porcelain", "--untracked-files=no"], "git status を取得できません。");
     if (dirty.trim() !== "")
@@ -351,7 +356,7 @@ async function prepareBranch(box: Toolbox, work: string, version: string, from: 
             );
         await git(
             box,
-            ["commit", "--no-verify", "-m", `chore: sf-tools の版を ${version} に上げる`],
+            ["commit", "--no-verify", "-m", `chore: sf-tools の版を ${version} に${verb}る`],
             "git commit に失敗しました。",
         );
         // --no-verify: 版とワークフローだけの、管理者による自動の操作のため
@@ -367,7 +372,14 @@ async function prepareBranch(box: Toolbox, work: string, version: string, from: 
 }
 
 /** 1 つの段階: PR → 検査 → マージ → リリース */
-async function stage(box: Toolbox, g: VerifyGh, tier: Tier, work: string, version: string): Promise<void> {
+async function stage(
+    box: Toolbox,
+    g: VerifyGh,
+    tier: Tier,
+    work: string,
+    version: string,
+    verb: string,
+): Promise<void> {
     const err = (l: string) => box.output.err(l);
     const checks = tier === "develop" ? ["wf-validate.yml"] : ["wf-sequence.yml", "wf-validate.yml"];
     const resume = "原因を直したら、同じコマンドをもう一度実行すると、ここから続けます。";
@@ -395,7 +407,7 @@ async function stage(box: Toolbox, g: VerifyGh, tier: Tier, work: string, versio
     if (n === "") {
         const made = await g.prCreate(
             work,
-            `chore: sf-tools の版を ${version} に上げる`,
+            `chore: sf-tools の版を ${version} に${verb}る`,
             `sft project upgrade ${version}`,
             tier,
         );
@@ -432,7 +444,7 @@ async function stage(box: Toolbox, g: VerifyGh, tier: Tier, work: string, versio
             1,
             `${tier}: wf-release が失敗しました（https://github.com/${g.repo}/actions/runs/${id}）。画面の「Re-run jobs」でやり直してから、もう一度実行してください。`,
         );
-    err(`[SUCCESS] ${tier}: ${version} に上げました。`);
+    err(`[SUCCESS] ${tier}: ${version} に${verb}ました。`);
 }
 
 /** sft project upgrade の本体。force-* に固定した sf-tools の版を上げる。終了コードを返す */

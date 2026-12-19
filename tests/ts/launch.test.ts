@@ -469,7 +469,8 @@ test("npm ci の出力と、失敗の例外の文は、伏せ字にする。分�
 });
 
 /** CI や AI の端末の印を引き継がずに、本物の Node で動かす */
-const quietEnv = { ...process.env, GITHUB_ACTIONS: "", SF_TOOLS_AI: "", [DELEGATED]: "" };
+// SF_TOOLS_AI: --version が、版の一覧を取るための通信をしないように（AI 操作では、版の 1 行だけ）
+const quietEnv = { ...process.env, GITHUB_ACTIONS: "", SF_TOOLS_AI: "1", [DELEGATED]: "" };
 
 test("本物の起動: プロジェクトの下から動かすと、中の版が動き、終了コードも返る", async () => {
     const made = makeProject("本物 日本語 #1 %", { installed: "9.9.9" });

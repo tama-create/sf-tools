@@ -308,9 +308,13 @@ async function removeWorkBranches(box: Toolbox, g: VerifyGh, tiers: readonly Tie
 async function refreshAdminBranch(box: Toolbox): Promise<void> {
     if ((await optional(box, ["symbolic-ref", "--short", "HEAD"]))?.trim() !== "admin") return;
     if ((await optional(box, ["fetch", "origin", "main"])) === null) return;
-    if ((await optional(box, ["merge", "--ff-only", "origin/main"])) !== null)
-        box.output.err("[INFO] このフォルダ（admin ブランチ）にも、main を取り込みました。");
-    else
+    const head = () => optional(box, ["rev-parse", "HEAD"]);
+    const before = await head();
+    if ((await optional(box, ["merge", "--ff-only", "origin/main"])) !== null) {
+        // 何も変わらなかったときは、知らせない
+        if ((await head()) !== before)
+            box.output.err("[INFO] このフォルダ（admin ブランチ）にも、main を取り込みました。");
+    } else
         box.output.err(
             "[WARNING] このフォルダ（admin ブランチ）に main を取り込めませんでした。git merge origin/main を実行してください（古い版のままになります）。",
         );

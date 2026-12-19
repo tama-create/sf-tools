@@ -117,7 +117,8 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
                 if (a.includes("--log")) {
                     const sfx = { main: "PROD", staging: "STG", develop: "DEV" }[r.base] ?? "";
                     return result({
-                        stdout: `  SF_USERNAME: ${w.vars[`SF_USERNAME_${sfx}`] ?? ""}\nSfToolsE2eHello__c\nSlack の応答: {"ok":true}\n`,
+                        // 削除のログには、消すものの名前が出ない（デプロイの結果だけ）
+                        stdout: `  SF_USERNAME: ${w.vars[`SF_USERNAME_${sfx}`] ?? ""}\n${r.branch.includes("delete") ? "Status: Succeeded" : "SfToolsE2eHello"}\nSlack の応答: {"ok":true}\n`,
                     });
                 }
                 if (jq === ".status") return result({ stdout: "completed\n" });
@@ -179,6 +180,7 @@ test("通し: 環境の確認・リリース・削除（staging → main）・�
     assert.match(text, /\[OK\] 環境（wf-metasync）: sft の取得（npm ci）が成功した/);
     assert.match(text, /\[OK\] リリース（staging）: ログインしたユーザーが、staging の接続ユーザー（s@x）と一致する/);
     assert.match(text, /\[OK\] 削除（main）: main の組織への JWT ログインが成功した/);
+    assert.match(text, /\[OK\] 削除（main）: 削除を、組織に反映した/);
     assert.match(text, /再実行で成功しました/);
     assert.match(text, /確認: \d+ 件成功 \/ 0 件失敗/);
     assert.match(text, /再実行で成功したワークフローが 1 件/);
@@ -255,7 +257,7 @@ test("--components: develop だけ。--with-objects は削除を 2 段階に。-
         ["verify-comp-090507→develop", "verify-comp-delete-090507→develop", "verify-comp-delete2-090507→develop"],
     );
     assert.deepEqual(s.deleted, ["verify-comp-090507", "verify-comp-delete-090507", "verify-comp-delete2-090507"]);
-    assert.match(s.err.join("\n"), /\[OK\] 削除・項目とオブジェクト（develop）: ログに、SfToolsE2eHello__c が出ている/);
+    assert.match(s.err.join("\n"), /\[OK\] 削除・項目とオブジェクト（develop）: 削除を、組織に反映した/);
     const dep = s.calls.find(
         (c) => c.args.join(" ").includes("verify-comp-090507/deploy-target.txt") && c.args.includes("PUT"),
     );

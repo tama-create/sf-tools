@@ -199,6 +199,9 @@ test("削除: 組織にないものは外す。組織にあるものは残して
     assert.match(gone.deploy ?? "", /--pre-destructive-changes sf-tools\/release\/feat\/destructiveChanges\.xml/);
     assert.ok(!gone.files.get(`${DIR}/destructiveChanges.xml`)?.includes("Gone"));
     assert.match(gone.text, /削除の対象から外しました.*1 件/);
+    // 消すものの名前は、確認の表示が出ない（Actions の）実行でも、ログに残る。外したものは、含めない
+    assert.match(gone.text, /削除するもの: ApexClass:Here/);
+    assert.doesNotMatch(gone.text, /削除するもの: ApexClass:Gone/);
 });
 
 test("削除: すべて組織にないなら、削除なしで続ける。反映するものもなければ、デプロイせず 0", async () => {

@@ -85,6 +85,7 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
   <li>（参考）Slack への通知が成功した。確認できなくても、注意を表示するだけで、成否には数えません。</li>
 </ul>
 <p>確認のために、組織へログインすることはありません（ワークフローの実行結果で確認します）。手元にクローンを作ったり、git を操作したりもしません（ブランチやファイルは、GitHub の上で直接作ります）。</p>
+<figure class="photo"><img src="../assets/setup/verify-ok.png" alt="main へのリリースで、確認がすべて OK になっている画面" loading="lazy"><figcaption>確認が通っているときの表示（main へのリリース。名前は例に置き換えています）。緑の [OK] が成功、赤の [NG] が失敗です</figcaption></figure>
 <h3 id="on-failure">失敗したときの動き</h3>
 <ul>
   <li><code>wf-validate</code>・<code>wf-release</code> が失敗したときは、ログの末尾を表示して、<strong>1 回だけ</strong>実行し直します。</li>

@@ -53,6 +53,7 @@ test("sft status --json: JSON を 1 つ出す。git は --no-optional-locks で�
     assert.equal(JSON.parse(t.out.join("\n")).org, "o1");
     const git = t.calls.find((c) => c.command === "git");
     assert.deepEqual(git?.args.slice(0, 2), ["--no-optional-locks", "status"]);
+    assert.ok(git?.args.includes("--untracked-files=all"), "新しいフォルダの中も、ファイルごとに数える");
     assert.equal(await statusCommand.run([], t.box), 1);
     assert.equal(statusCommand.readOnly, true);
 });

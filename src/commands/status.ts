@@ -51,7 +51,7 @@ export const statusCommand: Command = {
             return EXIT.failure;
         }
         const git = await box
-            .run("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch"])
+            .run("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=all"])
             .catch(() => null);
         const gitStatus = git !== null && git.code === 0 ? git.stdout : "";
         const branch = parseGitStatus(gitStatus).branch;

@@ -57,7 +57,7 @@ export function cleanText(value: string): string {
 /** git の状態（ブランチ・先端のコミット・変更の数） */
 export type GitState = { branch: string; head: string; changes: number };
 
-/** git status --porcelain=v2 --branch の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行） */
+/** git status --porcelain=v2 --branch --untracked-files=all の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行。新しいフォルダの中も、ファイルごとに 1 行） */
 export function parseGitStatus(text: string): GitState {
     let branch = "";
     let head = "";

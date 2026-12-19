@@ -198,7 +198,9 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
      * 戻り値: "none" 描かなかった / "flow" 下へ流した / "place" 前のメニューを消して、同じ場所に描いた（カーソルは、メニューの下）
      */
     const draw = async (onlyIfChanged = false): Promise<"none" | "flow" | "place"> => {
-        const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
+        const st = await box
+            .run("git", ["status", "--porcelain=v2", "--branch", "--untracked-files=all"])
+            .catch(() => null);
         const statusText = st !== null && st.code === 0 ? st.stdout : "";
         const git = parseGitStatus(statusText);
         const empty = targetsEmpty(git.branch);

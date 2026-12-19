@@ -162,6 +162,7 @@ test("番号で動かし、結果を 1 行で出し、メニューに戻る。�
     };
     assert.equal(await runLauncher([], t.box, deps), 0);
     assert.deepEqual(ran, ["check", "pr"]);
+    assert.ok(t.calls.some((c) => c.args[0] === "status" && c.args.includes("--untracked-files=all")));
     const text = t.err.join("\n");
     assert.match(text, /▶ sft check/);
     assert.match(text, /✓ Check: 終わりました（成功）/);

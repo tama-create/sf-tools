@@ -80,6 +80,11 @@ export type Input = {
      * Ctrl+C は、文字コード 3 の 1 文字
      */
     readKey: (prompt: string) => Promise<string | null>;
+    /**
+     * 選択肢への答え（Y/N/q・番号）。端末では、打った文字を出して Enter で確定する（押し間違いで、すぐ進まないように）。
+     * 空の Enter は ""。Ctrl+C は文字コード 3 の 1 文字。入力が終わっていれば null
+     */
+    readChoice: (prompt: string) => Promise<string | null>;
     /** 問いを出して、Enter までの 1 行を返す（端末でも 1 行。前後の空白は除く）。入力が終わっていれば null */
     readLine: (prompt: string) => Promise<string | null>;
     /**

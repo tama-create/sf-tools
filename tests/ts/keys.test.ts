@@ -157,3 +157,36 @@ test("秘密の入力: SFT_SECRET_STDIN の印があるときだけ、端末で�
     assert.equal(await input.readLine("? "), "next");
     assert.equal(await terminalInput(new PassThrough(), sink(), { stdinSecret: false }).readSecret("? "), "no-tty");
 });
+
+test("選択肢への答え（readChoice）: 端末でも Enter まで待つ。打った文字を出し、BS で打ち直せる。空の Enter は空文字・Ctrl+C は 1 文字", async () => {
+    const modes: boolean[] = [];
+    const source = Object.assign(new PassThrough(), { isTTY: true, setRawMode: (raw: boolean) => modes.push(raw) });
+    const out = sink();
+    const input = terminalInput(source, out);
+    const first = input.readChoice("? ");
+    let done = false;
+    void first.then(() => {
+        done = true;
+    });
+    source.write("n");
+    await new Promise((r) => setImmediate(r));
+    assert.equal(done, false); // Enter を押すまで、進まない
+    source.write("\b");
+    source.write("y");
+    source.write("\r");
+    assert.equal(await first, "y");
+    assert.deepEqual(out.written, ["? ", "n", "\b \b", "y", "\n"]);
+    const empty = input.readChoice("? ");
+    source.write("\r");
+    assert.equal(await empty, "");
+    const stop = input.readChoice("? ");
+    source.write(CTRL_C);
+    assert.equal(await stop, CTRL_C);
+    assert.equal(modes.at(-1), false);
+});
+
+test("確認（askYesNo）: 空の Enter と y・n・q 以外は聞き直す", async () => {
+    const t = fakeToolbox(undefined, ["", "x", "y"]);
+    assert.equal(await askYesNo(t.box.input, "よいですか？"), "yes");
+    assert.equal(t.prompts.length, 3);
+});

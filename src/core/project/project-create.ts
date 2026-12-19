@@ -3,7 +3,7 @@
  * 【使い方】 どこからでも sft project create（作業フォルダ ~/sft-work へ移って動く。移るのは src/commands/project.ts）。書式: sft project create [--owner OWNER] [--project XXXX] [--resume N | --only N]（両方を指定すると、--only だけが効く）
  * 【流れ】
  *   1. 引数（--only・--resume は 1〜10 の整数だけ）。admin・force-* の中（Git の作業ツリーの一番上が force-* も）では動かさない
- *   2. オーナーと XXXX を決める（引数 → gh のログインの管理者の組織と自分 → 入力。入力した既存の名前は、この作業フォルダの admin に、そのクローンか
+ *   2. オーナーと XXXX を決める（引数 → この作業フォルダに途中（進捗が 2〜9）のセットアップがあれば、続けるかを聞く → gh のログインの管理者の組織と自分 → 入力。入力した既存の名前は、この作業フォルダの admin に、そのクローンか
  *      状態ファイルがあるときだけ受け付ける。--project で指定した名前は、形だけを確かめる）
  *   3. 開始画面（通しの実行は、作るもの・用意するもの・9 つのステップを出して Enter を待つ。--resume N（2 以上）・--only は「続行しますか？」）→
  *      gh の認証ユーザーがオーナー（組織なら有効な管理者）か
@@ -208,7 +208,21 @@ async function waitReady(deps: CreateDeps, box: Toolbox): Promise<void> {
     }
 }
 
-/** オーナーと XXXX を決める（引数 → 対話） */
+/** この作業フォルダの、途中で止まったセットアップ（進捗が 2〜9 で、状態ファイルが owner/force-XXXX を指すもの） */
+function unfinished(root: Toolbox, adminDir: string, owner: string): { owner: string; project: string }[] {
+    return root.files.listDir(adminDir).flatMap((name) => {
+        const project = /^\.sf-init-(.+)\.progress$/.exec(name)?.[1];
+        if (project === undefined || normalizeProjectName(project) !== project) return [];
+        const done = Number(readKv(root, `${adminDir}/${name}`).SF_INIT_DONE_PHASE);
+        const full = readKv(root, `${adminDir}/${envFileName(project)}`).REPO_FULL_NAME ?? "";
+        const [o = "", repo = ""] = full.split("/");
+        if (!(done >= 2 && done < 10) || repo !== `force-${project}` || !OWNER_RE.test(o)) return [];
+        if (owner !== "" && o.toLowerCase() !== owner.toLowerCase()) return [];
+        return [{ owner: o, project }];
+    });
+}
+
+/** オーナーと XXXX を決める（引数 → 途中のセットアップの続き → 対話） */
 async function resolveIdentity(
     root: Toolbox,
     deps: CreateDeps,
@@ -230,6 +244,16 @@ async function resolveIdentity(
     if (a.owner !== "" && !OWNER_RE.test(a.owner))
         throw new CreateStop(1, `GitHub のオーナー名が正しくありません: ${a.owner}（英数字とハイフンのみ）`);
     let owner = a.owner;
+    const pending = project === "" ? unfinished(root, `${deps.cwd}/admin`, owner) : [];
+    if (pending.length > 0) {
+        const i = await deps.prompts.choose("途中のセットアップがあります。続けますか:", [
+            ...pending.map((p) => `${p.owner}/force-${p.project} の続き`),
+            "別のプロジェクトを、新しく作る",
+        ]);
+        if (i === "quit") throw new CreateStop(1, "中断しました。");
+        const picked = pending[i];
+        if (picked !== undefined) return picked;
+    }
     if (owner === "") {
         const list = await ghOwnerCandidates(root, "admin");
         if (list.length === 1) {
@@ -845,7 +869,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         verify === "done"
             ? "4. 動作の確認: 成功しました（リリースと削除を、各段階の組織で確認済みです）"
             : verify === "failed"
-              ? "4. 動作の確認: 失敗した項目があります。上の [NG] を確認してください（削除のみのやり直し: sft project verify --cleanup）"
+              ? "4. 動作の確認: 失敗した項目があります。上の [NG] を確認してください（やり直し: 同じ sft project create で 2 を選ぶ。組織にサンプルが残ったときの削除のみ: sft project verify --cleanup）"
               : verify === "skipped"
                 ? `4. 動作の確認は、あとで行えます: 管理者用フォルダで、sft project verify（または、作業フォルダ（${deps.cwd}）で、同じオーナー・プロジェクト名で sft project create を再実行して、2 を選ぶ）`
                 : "4. 動作の確認は、あとで行えます: 管理者用フォルダで、sft project verify";

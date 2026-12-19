@@ -54,6 +54,11 @@ export function eventsToolbox(base: Toolbox, io: EventsIo): Toolbox {
                 const v = await ask("key", prompt);
                 return v === null ? null : ([...v][0] ?? "");
             },
+            // 画面（VS Code）では、キーと同じく、候補のボタンで答える
+            readChoice: async (prompt) => {
+                const v = await ask("key", prompt);
+                return v === null ? null : ([...v][0] ?? "");
+            },
             readLine: async (prompt) => {
                 const v = await ask("line", prompt);
                 return v === null ? null : v === CTRL_C ? v : v.trim();

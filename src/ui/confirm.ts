@@ -10,10 +10,10 @@ export type Answer = "yes" | "no" | "quit" | "interrupted";
 
 const ctrlC = String.fromCharCode(3);
 
-/** [Y/N/q] の確認を聞く。Y・N・q 以外のキーは、聞き直す */
+/** [Y/N/q] の確認を聞く（打って Enter）。Y・N・q 以外と、何も打たない Enter は、聞き直す */
 export async function askYesNo(input: Input, question: string): Promise<Answer> {
     for (;;) {
-        const key = await input.readKey(`  ${question} [Y/N/q]: `);
+        const key = await input.readChoice(`  ${question} [Y/N/q]: `);
         // 入力が終わった（答える人がいない）ときは、中断にする
         if (key === null) return "quit";
         if (key === ctrlC) return "interrupted";

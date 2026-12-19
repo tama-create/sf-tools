@@ -97,7 +97,7 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
 </figure>
 <ol class="steps">
   <li><p>使うプロジェクトを決め（上の「どのプロジェクトを使うかは、自動で決まります」）、GitHub にそのリポジトリがあるかを確かめます。</p></li>
-  <li><p>ジョブ名（例: <code>JOB-20260323</code>）を入力します。最後に、ジョブ名・ブランチ・コピー先を表示して確認するので、よければ <code>Y</code> を押します（<code>N</code> / <code>q</code> で中断）。</p></li>
+  <li><p>ジョブ名（例: <code>JOB-20260323</code>）を入力します。最後に、ジョブ名・ブランチ・コピー先を表示して確認するので、よければ <code>Y</code> を打って <code>Enter</code> を押します（<code>N</code> / <code>q</code> で中断）。コマンドの中の質問は、どれも、答えを打ってから <code>Enter</code> で確定します（<code>Enter</code> だけでは進まず、聞き直します）。</p></li>
   <li><p>GitHub 上に、<code>main</code> の最新から、ジョブ名と同じ名前の作業用のブランチを作ります。</p></li>
   <li><p>作業用のフォルダ（<code>./ジョブ名/force-XXXX</code>）に、そのブランチをコピーします（<code>git clone</code>。クローンともいいます）。</p></li>
   <li><p>そのフォルダで、<code>sft</code>（引数なし）を打つのと同じ手順が、続けて動きます（プロジェクトが固定した版を入れる → Salesforce の組織へのログイン → VS Code の起動 → 手元の準備（Git のフックの設定など）→ ランチャーの起動）。</p></li>

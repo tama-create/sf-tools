@@ -365,11 +365,15 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         }
         if (chosen === null) continue; // Enter: 描き直す
         if (deps.confirmBeforeRun === true && chosen.confirm === true) {
-            // 誤って押したときのため、動かす前に確かめる（聞いた行と、打ったキーと改行で、メニューの下に 1 行増える）
-            const answer = await box.input.readKey(
-                `  「${chosen.label}」を実行しますか？ ${paint.dim(chosen.description)} [Y/N]: `,
-            );
-            if (cursorRow >= 0) cursorRow++;
+            // 誤って押したときのため、動かす前に確かめる（打って Enter。聞いた行ごとに、メニューの下に 1 行増える）。
+            // 何も打たない Enter は聞き直す（メニューの番号のあとに押した Enter で、答えにしない）
+            let answer: string | null = "";
+            while (answer === "") {
+                answer = await box.input.readChoice(
+                    `  「${chosen.label}」を実行しますか？ ${paint.dim(chosen.description)} [Y/N]: `,
+                );
+                if (cursorRow >= 0) cursorRow++;
+            }
             if (answer !== "y" && answer !== "Y") {
                 if (answer === null) {
                     err("");

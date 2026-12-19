@@ -1,6 +1,7 @@
 /**
  * キー入力（doc/design/architecture.md 6.2）。
- *   - 端末のとき: キー 1 つ（Enter は要らない）。↑ などは、まとまった 1 回分の文字になる
+ *   - 端末のとき（readKey）: キー 1 つ（Enter は要らない）。↑ などは、まとまった 1 回分の文字になる。ランチャーのメニューだけが使う
+ *   - 選択肢への答え（readChoice。Y/N/q・番号）: 端末でも、打った文字を出して Enter で確定する（BS で打ち直せる。Ctrl+C は 1 文字で返す）
  *   - 端末でないとき（Node から端末に見えない端末・パイプ）: 打って Enter の 1 行を、1 回分にする
  *   - 1 行の入力（readLine）: 端末でも、Enter までの 1 行
  *   - 秘密の入力（readSecret）: 端末のときだけ（SFT_SECRET_STDIN=1 なら、標準入力の 1 行も受け取る）。Enter まで raw モードのまま読み、打った文字の代わりに * を出す（architecture.md 5.5）
@@ -94,10 +95,11 @@ export function terminalInput(
         });
 
     /**
-     * 秘密の入力。Enter まで raw モードを外さない（途中で外すと、速く打った文字が、端末にそのまま表示されることがあるため）。
+     * Enter までを raw モードのまま読む。打った文字の代わりに show の戻り値を出す（秘密は *）。
+     * Enter まで raw モードを外さない（途中で外すと、速く打った文字が、端末にそのまま表示されることがあるため）。
      * BS・DEL で 1 文字消す。Ctrl+C は CTRL_C、Ctrl+D（空のとき）・入力の終わり・失敗は null
      */
-    const secret = () =>
+    const rawLine = (show: (ch: string) => string) =>
         new Promise<string | null>((done) => {
             if (ended || source.readableEnded) return done(null);
             let value = "";
@@ -136,14 +138,16 @@ export function terminalInput(
                     if (ch === String.fromCharCode(4) && value === "") return finish(null);
                     if (ch === String.fromCharCode(127) || ch === "\b") {
                         if (value !== "") {
+                            const last = [...value].at(-1) as string;
                             value = [...value].slice(0, -1).join("");
-                            sink.write("\b \b");
+                            // 全角の文字（日本語入力のまま打った場合）は、2 桁ぶん消す
+                            sink.write(show(last).charCodeAt(0) > 0x2e7f ? "\b\b  \b\b" : "\b \b");
                         }
                         continue;
                     }
                     if (ch < " ") continue; // ほかの制御文字（矢印キーの一部など）は、値に入れない
                     value += ch;
-                    sink.write("*");
+                    sink.write(show(ch));
                 }
             };
             const onEnd = () => {
@@ -172,7 +176,13 @@ export function terminalInput(
                 return line;
             }
             sink.write(prompt);
-            return secret();
+            return rawLine(() => "*");
+        },
+        readChoice: async (prompt) => {
+            sink.write(prompt);
+            if (!(source.isTTY === true && typeof source.setRawMode === "function")) return next(false);
+            const value = await rawLine((ch) => ch);
+            return value === null || value === CTRL_C ? value : value.trim();
         },
         readKey: async (prompt) => {
             const raw = source.isTTY === true && typeof source.setRawMode === "function";

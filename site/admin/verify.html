@@ -27,7 +27,7 @@
 
 <div class="box admin">
   <div class="title">管理者専用です</div>
-  <p>実際のリポジトリに、PR とコミットが残ります。実際の組織にも、リリースします。始める前に、管理者向けの警告と、実行する内容が表示されます。<strong><code>Y</code> を押すと始まります</strong>（<code>Enter</code> では始まりません）。<code>N</code> / <code>q</code> で中断すれば、何も変更しません。本番（または、種類を判定できない）組織があるときは、質問の文面で、本番を含むことを明示します。</p>
+  <p>実際のリポジトリに、PR とコミットが残ります。実際の組織にも、リリースします。始める前に、管理者向けの警告と、実行する内容が表示されます。<strong><code>Y</code> を打って <code>Enter</code> を押すと始まります</strong>（<code>Enter</code> だけでは始まりません）。<code>N</code> / <code>q</code> で中断すれば、何も変更しません。本番（または、種類を判定できない）組織があるときは、質問の文面で、本番を含むことを明示します。</p>
 </div>
 
 <h2 id="usage">使い方</h2>
@@ -64,12 +64,12 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
 <ol class="steps">
   <li><p><strong>診断:</strong> <a href="maintenance.html#status"><code>status</code></a> と同じ診断です（対象は、下の「対象にする段階」で決まった段階だけ）。不足があれば、ここで中断します（直し方が表示されます）。検証用と同じ名前のクラスのファイルが、どれかの段階のブランチに、すでにあるときも、中断します（<a href="#notes">注意</a>）。</p></li>
   <li><p><strong>実行内容の表示:</strong> リポジトリ・段階ごとの組織の名前と種類（本番は、赤く表示）・実行する内容・目安の時間。<code>--plan</code> は、ここで終わります。</p></li>
-  <li><p><strong>確認:</strong> 管理者向けの警告のあと、<code>Y</code> を 1 回押すだけです（<code>Enter</code> では進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p></li>
+  <li><p><strong>確認:</strong> 管理者向けの警告のあと、<code>Y</code> を打って <code>Enter</code> を押すだけです（<code>Enter</code> だけでは進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p></li>
   <li>
     <p><strong>環境の確認</strong>（<code>--cleanup</code> 以外。リリースの前。NG があれば、リリースへ進まず、組織には、何も変更しません）。</p>
     <ul>
       <li>手元のログ（<code>sf-tools/logs</code>）に、Token・認証 URL が残っていない。</li>
-      <li><code>wf-metasync</code>（Salesforce → Git の同期）を、手動で 1 回実行し、成功する（JWT ログイン・sf-tools の取得を含む）。<code>main</code> の組織の変更が、<code>main</code> にコミットされることがあります。手前の確認が NG のときは、実行しません。<code>--no-metasync</code> で、省略できます。</li>
+      <li><code>wf-metasync</code>（Salesforce → Git の同期）を、手動で 1 回実行し、成功する（JWT ログイン・<code>sft</code> の取得を含む）。<code>main</code> の組織の変更が、<code>main</code> にコミットされることがあります。手前の確認が NG のときは、実行しません。<code>--no-metasync</code> で、省略できます。</li>
     </ul>
   </li>
   <li><p><strong>リリース:</strong> リリース用のブランチ（<code>main</code> の先頭から作り、Hello World のファイルと、ターゲットファイルを置きます）1 本から、段階ごとに PR を出します。順番は、<code>develop</code> → <code>staging</code> → <code>main</code> です（ない段階は飛ばします）。各段階で、<code>wf-validate</code>（検証）→ マージ → <code>wf-release</code> と進みます（同じコミットのまま上げるので、一方通行の決まりの確認が通ります）。<code>main</code> の変更は、環境のブランチへ伝播しません（<code>wf-propagate</code> はありません）。</p></li>
@@ -79,8 +79,7 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
 <h3 id="checks">段階ごとに確認すること</h3>
 <ul>
   <li>その段階の組織への JWT ログインが、成功した。</li>
-  <li>ほかの段階のログインのステップが、実行されていない（別の組織に入っていない）。ステップが見つからないとき（古いワークフロー）は、注意を表示するだけです。</li>
-  <li>接続ユーザー（<code>SF_USERNAME_*</code>）が登録されていて、ログに、そのユーザーが出ている。</li>
+  <li>接続ユーザー（<code>SF_USERNAME_*</code>）が登録されていて、ログの <code>SF_USERNAME</code>（実際にログインに使ったユーザー）が、その段階の接続ユーザーになっている（別の組織に入っていないことの確認です）。</li>
   <li>ログに、Hello World のクラス名が出ている。</li>
   <li>（参考）Slack への通知が成功した。確認できなくても、注意を表示するだけで、成否には数えません。</li>
 </ul>

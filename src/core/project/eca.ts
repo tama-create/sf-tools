@@ -317,7 +317,7 @@ export async function registerJwtSecretEca(
         err(`[WARNING]     組織: ${info?.name || "（名前不明）"}${info ? `（組織 ID ${info.id}）` : ""}`);
         err(`[WARNING]     接続ユーザー: ${username} / 段階: ${o.tier} / 対象のリポジトリ: ${o.repo}`);
         if ((await ask("", "  ▶ このまま反映してよろしいですか？")) !== "yes") throw new EcaStop(1, "中断しました。");
-        err("[INFO]   メタデータを deploy しています...");
+        err("[INFO]   接続用のアプリを、組織に登録しています（数分かかることがあります）...");
         const dep = await box
             .run("sf", ["project", "deploy", "start", "--source-dir", "force-app", "--target-org", tmpAlias], {
                 cwd: work,

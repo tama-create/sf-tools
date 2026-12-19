@@ -49,6 +49,21 @@ test("admin・force-* の中では動かさない。プロジェクト名・オ�
     assert.match(s.text(), /オーナー名が正しくありません/);
 });
 
+test("途中のセットアップがあれば、最初に続けるかを聞き、選ぶと名前を聞かずに進む", async () => {
+    const s = setup();
+    s.t.files.set(PROGRESS, 'SF_INIT_DONE_PHASE="7"\n');
+    s.t.files.set(ENV, 'REPO_FULL_NAME="acme/force-shop"\n');
+    const asked: string[][] = [];
+    s.deps.prompts.choose = async (_title, items) => {
+        asked.push([...items]);
+        return 0;
+    };
+    s.deps.cwd = ADMIN.replace(/\/admin$/, "");
+    assert.equal(await s.run([]), 1); // 開始画面の Enter に答えないので、そこで中断する
+    assert.deepEqual(asked, [["acme/force-shop の続き", "別のプロジェクトを、新しく作る"]]);
+    assert.match(s.text(), /作るもの {3}: acme\/force-shop/);
+});
+
 test("--only 1: 確認のあと Phase 1 だけを動かし、進捗は書かない。ロックに PID を書く", async () => {
     const s = setup();
     assert.equal(await s.run([...ID, "--only", "1"]), 0);

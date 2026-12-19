@@ -51,7 +51,12 @@ function quietBox(box: Toolbox): Toolbox {
     return {
         ...box,
         output: { out: () => {}, err: () => {} },
-        input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
+        input: {
+            readKey: async () => null,
+            readChoice: async () => null,
+            readLine: async () => null,
+            readSecret: async () => null,
+        },
     };
 }
 

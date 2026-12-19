@@ -99,7 +99,7 @@ export async function runHookInstall(box: Toolbox, deps: HookInstallDeps): Promi
     }
     if (!box.files.exists(HOOK_ENTRY)) {
         err(
-            `[ERROR] sft の凍結した入口がありません: ${HOOK_ENTRY}。フックを入れると、コミット・プッシュが止まるため、入れません。`,
+            `[ERROR] このフォルダに sft が入っていません: ${HOOK_ENTRY}。フックを入れると、コミット・プッシュが止まるため、入れません。`,
         );
         return 1;
     }

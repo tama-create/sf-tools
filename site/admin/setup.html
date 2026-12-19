@@ -50,10 +50,21 @@
 <table>
   <thead><tr><th>用意するもの</th><th>内容</th></tr></thead>
   <tbody>
-    <tr><td><strong>ツール</strong></td><td>Git・GitHub CLI・Node.js 24 以上 / npm・Salesforce CLI（<strong>npm 版</strong>）・VS Code・Slack と、<code>sft</code>（<code>npm install -g @tama-create/sf-tools@next</code>）。入れ方は、<a href="../guide/install.html">前提条件とインストール</a>にあります。VS Code で開発する場合の拡張機能は、開発者の前提です（同じページに書いています）。</td></tr>
+    <tr><td><strong>ツール</strong></td><td>Git・GitHub CLI・Node.js 24 以上 / npm・Salesforce CLI（<strong>npm 版</strong>）・VS Code・Slack と、<code>sft</code>（<code>npm install -g @tama-create/sf-tools@next</code>）。入れ方は、<a href="../guide/install.html">前提条件とインストール</a>にあります。VS Code で開発する場合の拡張機能は、開発者の前提です（同じページに書いています）。<br>鍵と証明書を作る <code>openssl</code> は、Windows では <strong>Git for Windows に含まれています</strong>（別に入れる必要はありません。PATH の設定も要りません）。Mac には、はじめから入っています</td></tr>
     <tr><td><strong>GitHub</strong></td><td>リポジトリのオーナー（個人のアカウント、または GitHub の組織）を決めておきます。GitHub CLI には、<strong>オーナー本人か、その組織の管理者</strong>のアカウントでログインしておきます（<code>gh auth login</code>。ログインしていなければ、ステップ 1 で止まります）。ブラウザでも、同じアカウントでログインしておきます（Token の作成で使います）</td></tr>
     <tr><td><strong>Salesforce</strong></td><td>つなげる組織（本番・Sandbox・Developer Edition など）と、その組織のシステム管理者のアカウント。組織の数は、選ぶブランチの構成で決まります（1〜3 組織。<a href="#in-branch">ブランチの構成</a>）</td></tr>
     <tr><td><strong>Slack</strong></td><td>通知先にする、<strong>このプロジェクトを使う全員が参加している共有チャンネル</strong>。<code>sft project create</code> は、チャンネルを作りません。Slack で、先に作っておいてください（既存のチャンネルでも構いません）</td></tr>
+  </tbody>
+</table>
+
+<h3 id="org-sheet">段階と組織を、先に書き出す</h3>
+<p>どの段階に、どの組織をつなぐかを、始める前に書き出しておくと、ステップ 8 のログインで取り違えません（使わない段階は、空欄のままで構いません。印刷するか、写して使います）。</p>
+<table>
+  <thead><tr><th>段階（ブランチ）</th><th>組織の名前</th><th>ログインするユーザー名</th><th>ログイン先の URL</th></tr></thead>
+  <tbody>
+    <tr><td><code>main</code>（本番）</td><td></td><td></td><td></td></tr>
+    <tr><td><code>staging</code></td><td></td><td></td><td></td></tr>
+    <tr><td><code>develop</code></td><td></td><td></td><td></td></tr>
   </tbody>
 </table>
 
@@ -77,6 +88,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   → 作るリポジトリ         : my-org/force-yamada
   → 管理者用の作業フォルダ : /c/Users/you/sft-work/admin/force-yamada
   これでよいですか？ [Y/N/q]:</code></pre>
+<figure class="photo"><img src="../assets/setup/project-create-start.png" alt="sft project create を実行して、オーナーと XXXX を入れた直後のターミナル" loading="lazy"><figcaption>実際の画面（名前は例に置き換えています）</figcaption></figure>
 <ul>
   <li><strong>オーナーの候補</strong>は、<code>gh</code> にログインしているアカウントから作ります（あなたが管理者の GitHub 組織と、あなた自身のアカウント）。候補が 1 つなら自動で決まり、複数なら番号で選びます。候補がなければ、入力します。</li>
   <li>入力するのは、<strong>XXXX の部分だけ</strong>です（<code>force-yamada</code> と書いても、<code>yamada</code> として扱います）。すでにある名前を入れると、警告が出て、聞き直されます（大文字と小文字は、区別しません）。ただし、この作業フォルダに、そのプロジェクトの途中の状態や、管理者用のクローンが残っているときは、受け付けて、<a href="#resume">続きから・完了済み</a>の画面に進みます。</li>
@@ -110,7 +122,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <table>
   <thead><tr><th>ステップ</th><th>何をするか</th><th>あなたの操作</th></tr></thead>
   <tbody>
-    <tr><td>1. 準備の確認</td><td>必要なツール（<code>git</code>・<code>gh</code>・<code>node</code>・<code>npm</code>・<code>sf</code>・<code>code</code>）があるかと、<strong>Java 17 以上</strong>（VS Code の Apex 拡張の要件。環境変数 <code>JAVA_HOME</code> で確認します）と、<strong>VS Code の Salesforce 拡張機能</strong>が入っているか、GitHub CLI へのログインを確かめます。足りないものは、まとめて案内したうえで、止まります（開発者と同じ環境をそろえてから、始めるためです。直し方は、<a href="troubleshooting.html#dev-java">困ったときの節</a>）。GitHub CLI にログインしていなければ、案内して止まります（<code>gh auth login</code> のあと、もう一度実行します）</td><td>なし</td></tr>
+    <tr><td>1. 準備の確認</td><td>必要なツール（<code>git</code>・<code>gh</code>・<code>node</code>・<code>npm</code>・<code>sf</code>・<code>code</code>・<code>openssl</code>）があるかと、<strong>Java 17 以上</strong>（VS Code の Apex 拡張の要件。環境変数 <code>JAVA_HOME</code> で確認します）と、<strong>VS Code の Salesforce 拡張機能</strong>が入っているか、GitHub CLI へのログインを確かめます。足りないものは、まとめて案内したうえで、止まります（開発者と同じ環境をそろえてから、始めるためです。直し方は、<a href="troubleshooting.html#dev-java">困ったときの節</a>）。GitHub CLI にログインしていなければ、案内して止まります（<code>gh auth login</code> のあと、もう一度実行します）</td><td>なし</td></tr>
     <tr><td>2. プロジェクトの確認</td><td>作るリポジトリの名前と、管理者用のクローンの場所を表示して、確認します（Y/N/q。<code>N</code> か <code>q</code> で中断します）</td><td>確認</td></tr>
     <tr><td>3. リポジトリの作成</td><td>GitHub に、<strong>非公開（Private）</strong>のリポジトリを作って、管理者用フォルダにクローンします。sf-tools の雛形（設定ファイル・ワークフロー）をコピーし、使っている sf-tools の版を固定して、Git のフック（コミット・プッシュの前に動くチェック）を入れます</td><td>なし</td></tr>
     <tr><td>4. ブランチの構成</td><td>変更を、段階的に確かめて、最後の段階（<code>main</code>）に出す流れ（<a href="#in-branch">ブランチの構成</a>）を選びます。GitHub のブランチは、ステップ 7 で作ります</td><td>選択</td></tr>
@@ -149,11 +161,12 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p>あとから、段階を足したり（<a href="maintenance.html#add-tier">段階を足す</a>）、外したり（<a href="maintenance.html#remove-tier">段階を外す</a>）できます。最初に選んだ構成に縛られず、1〜3 段階の間で、いつでも変えられます。段階の考え方は、<a href="../design/cicd.html#branches">CI/CD の仕組み</a>にあります。</p>
 
 <h3 id="in-pat">GitHub の Token（PAT）</h3>
-<p>PAT（Personal Access Token）は、GitHub の「合鍵」のようなものです。自動で動くワークフローが、あなたの代わりに、リポジトリを更新するために使います（メタデータの同期で <code>main</code> に送るときなど。<code>main</code> は保護されていますが、リポジトリの管理者の Token なら、保護のルールを越えて送れます）。この Token は、作る <code>force-XXXX</code> のためのもので、sf-tools のリポジトリとは関係ありません。</p>
+<p>PAT（Personal Access Token）は、GitHub の「合鍵」のようなものです。自動で動くワークフローが、あなたの代わりに、リポジトリを更新するために使います（メタデータの同期で <code>main</code> に送るときなど。<code>main</code> は保護されていますが、リポジトリの管理者の Token なら、保護のルールを越えて送れます）。この Token は、作る <code>force-XXXX</code> のためのもので、sf-tools のリポジトリとは関係ありません。名前（<code>sf-metasync-XXXX</code>）は、どのプロジェクトの Token かを後で見分けるためです。期限なしにするのは、期限が切れると自動の同期が止まるためです（不要になったら、GitHub で削除できます）。</p>
 <ul>
   <li><strong>どのアカウントで作るか:</strong> force-* のリポジトリの<strong>オーナー</strong>のアカウントです（組織のリポジトリなら、その組織の<strong>管理者</strong>）。作るアカウントは、実行の最初に表示されます。ブラウザで、別のアカウントにログインしているときは、切り替えてください。sf-tools の開発者のアカウントは、関係ありません。</li>
   <li><strong>作り方:</strong> ブラウザで、Token の作成ページが、自動で開きます（Note と Scopes は、入力済みです）。ページの一番下の「Generate token」を押して、表示された Token をコピーし、ターミナルに貼り付けます。「発行済みの Token があるか」は聞きません（Token の値は、作成した直後の 1 回しか表示されないためです）。保存してある Token があれば、それを貼り付けてもかまいません。</li>
-  <li><strong>設定の内容:</strong> Note は <code>sf-metasync-{プロジェクト名}</code>（自動で表示）、Expiration は <code>No expiration</code>（期限なし）、Scopes は <code>repo</code>（全選択）と <code>workflow</code> です。</li>
+  <li><strong>設定の内容:</strong> Note は <code>sf-metasync-{プロジェクト名}</code>（自動で表示）、Expiration は <code>No expiration</code>（期限なし）、Scopes は <code>repo</code>（全選択）と <code>workflow</code> です。
+  <figure class="photo"><img src="../assets/setup/github-token.png" alt="GitHub の Token 作成ページ。Note・Expiration・Scopes が入力済み" loading="lazy"><figcaption>Token の作成ページ（このまま、一番下の「Generate token」を押します）</figcaption></figure></li>
   <li><strong>貼り付けるとき:</strong> 文字の数だけ <code>*</code> が並びます（Token の中身は、画面に出ません）。Windows Terminal では、<strong>右クリック</strong>（または Ctrl+V）で貼り付けます。Enter を押すと、「Token を受け取りました」と表示して、GitHub に問い合わせて確かめます。</li>
   <li><strong>確認:</strong> Token が有効か、Classic の Token か、スコープ（<code>repo</code>・<code>workflow</code>）があるか、リポジトリの管理者の Token か、を GitHub に問い合わせて確かめます。違っていれば、理由と直し方が表示され、貼り直せます。貼り付けは、合計 3 回までです（3 回とも使えなければ、止まります。もう一度実行すると、このステップから再開できます）。Fine-grained の Token は、スコープを確かめられないので、使えません。</li>
   <li><strong>やめたいとき:</strong> <code>q</code> だけを入力して Enter を押すと、中断します。</li>
@@ -165,23 +178,37 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li>
     <p><strong>Bot Token を取る</strong>（ブラウザで Slack の API ページが開きます）</p>
     <ol>
-      <li>「Create New App」→「From scratch」をクリックします。</li>
-      <li>App Name に <code>sf-notify-{プロジェクト名}</code> を入れ、通知先のワークスペースを選んで、「Create App」をクリックします。</li>
-      <li>左のメニューの「OAuth &amp; Permissions」をクリックします。</li>
-      <li>「ボットトークンのスコープ」→「OAuth スコープを追加する」で、<code>chat:write</code> を追加します。</li>
-      <li>左のメニューの「Install App」→「Install to ワークスペース名」をクリックして、「許可する」をクリックします。</li>
-      <li>表示されたページの「Bot User OAuth Token」（<code>xoxb-</code> で始まる文字列）をコピーします。</li>
+      <li>右上の「Create New App」をクリックします。
+        <figure class="photo"><img src="../assets/setup/slack-create-button.png" alt="Your Apps の画面の Create New App ボタン" loading="lazy"><figcaption>Slack の「Your Apps」</figcaption></figure></li>
+      <li>「From scratch」の下の「<strong>Pick features</strong>」を選び、「Continue」を押します。
+        <figure class="photo"><img src="../assets/setup/create-app-type.png" alt="Create new app の画面。From scratch の下に Paste a manifest と Pick features がある" loading="lazy"><figcaption>Create new app</figcaption></figure></li>
+      <li>App name に <code>sf-notify-{プロジェクト名}</code> を入れ、Workspace で通知先のワークスペースを選んで、「Continue」を押します。
+        <figure class="photo"><img src="../assets/setup/create-app-name.png" alt="Create from scratch の画面。App name と Workspace" loading="lazy"><figcaption>Step 1 of 4</figcaption></figure></li>
+      <li>検索欄に <code>chat:write</code> と入力して、選びます（「Add Bot Scopes」は、押しても反応しないことがあります）。User scopes には、何も足しません。「Continue」を押します。
+        <figure class="photo"><img src="../assets/setup/create-app-scopes.png" alt="What it can do in Slack の画面。検索欄と Bot scopes" loading="lazy"><figcaption>Step 2 of 4</figcaption></figure></li>
+      <li>何も追加せずに、「Continue」を押します（通知を送るだけなので、イベントは要りません）。
+        <figure class="photo"><img src="../assets/setup/create-app-events.png" alt="What it can respond to in Slack の画面。何も追加しない" loading="lazy"><figcaption>Step 3 of 4</figcaption></figure></li>
+      <li>内容（「What it can do in Slack (1)」＝<code>chat:write</code>、「respond to (0)」）を確かめて、「Create and Install」を押します。
+        <figure class="photo"><img src="../assets/setup/create-app-review.png" alt="Review your app の画面。Create and Install ボタン" loading="lazy"><figcaption>Step 4 of 4</figcaption></figure></li>
+      <li>許可の画面が出るので、ワークスペースを確かめて、「許可する」を押します。
+        <figure class="photo"><img src="../assets/setup/slack-allow.png" alt="Slack へのアクセスを許可する画面。許可する ボタン" loading="lazy"><figcaption>アプリのインストールの許可</figcaption></figure></li>
+      <li>「… is ready!」と出たら、「Go to App Settings」を押します（「Agent prompt」と「Download app files」は使いません。「Your app credentials」は、秘密の値が出るので開きません）。
+        <figure class="photo"><img src="../assets/setup/create-app-ready.png" alt="アプリ作成完了の画面。Go to App Settings ボタン" loading="lazy"><figcaption>作成とインストールの完了</figcaption></figure></li>
+      <li>左のメニューの「OAuth &amp; Permissions」を開き、「OAuth Tokens」の欄の「Bot User OAuth Token」（<code>xoxb-</code> で始まる文字列）をコピーします。</li>
       <li>ターミナルに戻って Enter を押し、続けて、コピーした Token を貼り付けて Enter を押します。貼り付けた文字は、<code>*</code> で表示されます（Token は画面に出ません）。<code>xoxb-</code> で始まらないときは、入力し直しになります。Token は、Secret <code>SLACK_BOT_TOKEN</code> に登録されます。</li>
     </ol>
   </li>
   <li>
     <p><strong>チャンネル ID を入れる</strong>（<code>C</code> で始まる文字列。<code>G</code> で始まるものも受け付けます）</p>
     <p>Slack で、通知先のチャンネルを開き、チャンネル名をクリックすると、いちばん下に「チャンネル ID」が出ます。DM（<code>D…</code>）やユーザー（<code>U…</code>）の ID は、本人にしか通知が届かないので、受け付けられません（入力し直しになります）。チャンネル ID は、Variable <code>SLACK_CHANNEL_ID</code> に登録されます。</p>
+    <figure class="photo"><img src="../assets/setup/slack-channel-id.png" alt="ターミナルでチャンネル ID を聞かれている画面" loading="lazy"><figcaption>Token を登録すると、チャンネル ID を聞かれます</figcaption></figure>
   </li>
   <li>
     <p><strong>Bot をチャンネルに招待する</strong>（Slack で、手動で行います）</p>
     <p>通知先のチャンネルで、次のコマンドを実行してから、ターミナルで Enter を押します。Bot がチャンネルにいないと、通知が届きません。<code>sft project create</code> は、招待されたかどうかを確かめないので、忘れずに行ってください。</p>
     <pre><code>/invite @sf-notify-&lt;プロジェクト名&gt;</code></pre>
+    <figure class="photo"><img src="../assets/setup/slack-invite-terminal.png" alt="ターミナルに表示される Bot 招待の案内" loading="lazy"><figcaption>ターミナルの案内（招待が終わったら Enter）</figcaption></figure>
+    <figure class="photo"><img src="../assets/setup/slack-invited.png" alt="Slack のチャンネルに Bot が追加されたという表示" loading="lazy"><figcaption>成功すると、チャンネルに「追加されました」と出ます</figcaption></figure>
   </li>
 </ol>
 <p>どの入力でも、<code>q</code> で中断できます。</p>
@@ -198,7 +225,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>
-  <li>無料プランの非公開リポジトリなどでは、ブランチ保護を設定できないことがあります。その場合は、警告が出て、先へ進みます（セットアップは止まりません）。ただし、同じ名前のルールを消したあとの作り直しに失敗したときは、そこで止まります。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。</li>
+  <li>無料プランの非公開リポジトリでは、ブランチ保護を設定できません。その場合は「ブランチの保護（Ruleset）は、無料プランの非公開リポジトリでは使えないため、設定しません（想定どおりです）」と 1 行出て、先へ進みます（ほかの理由で作れないときは、警告が出て、先へ進みます）。ただし、同じ名前のルールを消したあとの作り直しに失敗したときは、そこで止まります。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。</li>
 </ul>
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
@@ -209,6 +236,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li><code>Y</code>: そのまま使います（ふつうは、こちら）。</li>
   <li><code>N</code>: 消して、新しく作り直します。秘密鍵が変わるので、接続が済んでいる段階も、すべて接続し直します（ブラウザでのログインも、やり直します）。<strong>作り直したら、接続が終わるまで必ず続けてください。</strong>新しい秘密鍵は先に GitHub に登録されるため、途中で止まると、再開して完了するまで CI が組織に接続できません。</li>
 </ul>
+<figure class="photo"><img src="../assets/setup/jwt-reuse.png" alt="既存の証明書を再利用するかを聞かれているターミナル" loading="lazy"><figcaption>前に作った証明書があると、聞かれます</figcaption></figure>
 <p>続けて、段階ごとに（<code>main</code> → <code>staging</code> → <code>develop</code> の順。選んだ構成にある段階だけ）、次のように進みます。</p>
 <ol class="steps">
   <li><p><strong>ログイン先を選びます。</strong>組織の種類ではなく、ログインする URL で選びます。</p>
@@ -218,7 +246,8 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
     <p>Enter だけなら 2 番です。<code>main</code> 以外の段階では、1 番の説明が「Developer Edition・Trial など（※ Salesforce の本番は、main のみ）」になります。</p></li>
   <li><p><strong>ブラウザで、Salesforce にログインします。</strong>接続するユーザーは、システム管理者のユーザーです。ブラウザでのログインは、<strong>約 2 分で時間切れ</strong>になります。ブラウザが開いたら、すぐにログインしてください（時間切れ・ブラウザを閉じたときは、止まります。もう一度実行すると、このステップから再開できます）。<strong>あなたの操作は、ここまでです。</strong></p></li>
   <li><p><strong>組織の種類を確かめます（自動）。</strong>組織から、ID・名前・種類（本番 / Sandbox / Developer Edition / Trial）を読み取ります。<strong>本番の組織は、<code>main</code> にしかつなげません。</strong>種類を判定できない組織も、<code>main</code> 以外にはつなげません。<code>staging</code> や <code>develop</code> に、本番の組織でログインすると、アプリを作る前に止まります。</p></li>
-  <li><p><strong>アプリを作って、接続を確かめます（自動）。</strong>外部クライアントアプリ（名前は <code>SF_TOOLS_</code> で始まります）の作成・証明書の登録・ポリシーとプロファイルの設定・コンシューマー鍵の取得を行います。組織に設定が反映されるまで時間がかかるので、JWT での接続のテストを、30 秒おきに、最大 20 回（約 10 分）くり返します。それでも成功しないときは、「接続テストをスキップして GitHub Secrets への登録のみ行いますか？」と聞かれます（<code>Y</code> で登録して先へ、<code>N</code> / <code>q</code> で中断。アプリは、組織に作られたまま残ります）。</p></li>
+  <li><p><strong>アプリを作って、接続を確かめます（自動）。</strong>外部クライアントアプリ（名前は <code>SF_TOOLS_</code> で始まります）の作成・証明書の登録・ポリシーとプロファイルの設定・コンシューマー鍵の取得を行います。組織に設定が反映されるまで時間がかかるので、JWT での接続のテストを、30 秒おきに、最大 20 回（約 10 分）くり返します。それでも成功しないときは、「接続テストをスキップして GitHub Secrets への登録のみ行いますか？」と聞かれます（<code>Y</code> で登録して先へ、<code>N</code> / <code>q</code> で中断。アプリは、組織に作られたまま残ります）。</p>
+    <figure class="photo"><img src="../assets/setup/sf-login.png" alt="ログイン先の選択、ログインの成功、上書きの確認、deploy の表示が出たターミナル" loading="lazy"><figcaption>main の組織の接続（同じ名前のアプリが残っていると、上書きの確認が出ます。新しい版では「メタデータを deploy しています」の代わりに「接続用のアプリを、組織に登録しています」と出ます。ダウンロードではありません）</figcaption></figure></li>
   <li><p><strong>GitHub に登録します（自動）。</strong></p></li>
 </ol>
 <table>
@@ -243,9 +272,12 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <h2 id="resume">途中で止まったとき（続きから）</h2>
 <div class="box ok">
   <div class="title">どこまで進んだかを、覚えておく必要はありません</div>
-  <p>止まったら、<strong>同じ作業フォルダで、もう一度 <code>sft project create</code> を実行</strong>してください（同じオーナー・XXXX を選びます）。前回の状態が残っていれば、開始画面の確認のあとに、続きから再開する選択肢が出ます。</p>
+  <p>止まったら、<strong>同じ作業フォルダで、もう一度 <code>sft project create</code> を実行</strong>してください。途中のセットアップがあれば、最初に「続けますか」と聞かれるので、その番号を選びます（XXXX を打ち直さずに済みます）。開始画面の確認のあとに、続きから再開する選択肢が出ます。</p>
 </div>
 <p>止まったときは、画面に「うまくいきませんでした」と、原因と、やり直しの方法が表示されます。ステップ 3 以降で止まったときは、止まったところ（内部の処理の単位の最初）から再開できます。ステップ 1・2 で止まったときは、保存された状態がないので、最初から始まります。</p>
+<pre><code>途中のセットアップがあります。続けますか:
+  1) owner/force-xxx の続き
+  2) 別のプロジェクトを、新しく作る</code></pre>
 <pre><code>前回のセットアップは、「ブランチの構成」まで完了しています（2026-10-11 14:32）。（owner/force-xxx）
 
     [1] 「GitHub の Token」から、続きをやる   ← おすすめ
@@ -271,6 +303,8 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li>進み具合は、<code>admin/.sf-init-XXXX.progress</code>（入力内容は <code>.sf-init-XXXX.env</code>）に記録されます。<strong>この 2 つのファイルは、最後まで終わると削除されます</strong>（途中で止まったときだけ、残ります）。終わっているかどうかは、クローンの <code>git config sf-tools.setup-complete</code> で判断します。</li>
   <li>リポジトリそのものを作り直したいときは、GitHub 上のリポジトリと <code>admin</code> フォルダを、手動で削除してから、実行します。</li>
 </ul>
+
+<figure class="photo"><img src="../assets/setup/resume.png" alt="もう一度実行すると、続きをやるか最初からやり直すかを選ぶ画面" loading="lazy"><figcaption>もう一度実行したときの画面（ふつうは 1 を選びます）</figcaption></figure>
 
 <h2 id="after">終わったあと</h2>
 

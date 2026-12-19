@@ -8,6 +8,8 @@
  *       npm の起動ファイル → 中の JavaScript を、今の Node で直接起動する（cmd.exe を通さない）
  *       npm.cmd         → npm.cmd と同じ順で npm-cli.js を探す
  *       そのほかの .cmd・.bat → 許されたときだけ cmd.exe を通す
+ *   - openssl が PATH になければ、PATH の git の場所から、Git for Windows に含まれる openssl を使う
+ *     （Windows Terminal などの PATH には、Git の usr\bin がないため）
  *
  * @packageDocumentation
  */
@@ -61,6 +63,20 @@ function findOnWindows(command: string, context: ResolveContext): string | null 
     return null;
 }
 
+/** PATH の git から、Git for Windows に含まれる openssl を探す（git.exe は <Git>\cmd・bin・mingw64\bin のどれか） */
+function opensslInGit(context: ResolveContext): string | null {
+    const git = findOnWindows("git", context);
+    if (!git) return null;
+    const parent = dirname(dirname(git));
+    for (const root of [parent, dirname(parent)]) {
+        for (const bin of ["usr", "mingw64"]) {
+            const file = join(root, bin, "bin", "openssl.exe");
+            if (isFile(file)) return file;
+        }
+    }
+    return null;
+}
+
 async function npmCli(folder: string, context: ResolveContext): Promise<string | null> {
     const own = join(folder, "node_modules", "npm", "bin");
     const prefixScript = join(own, "npm-prefix.js");
@@ -77,7 +93,7 @@ async function npmCli(folder: string, context: ResolveContext): Promise<string |
 export async function resolveCommand(command: string, context: ResolveContext): Promise<Resolved> {
     if (context.platform !== "win32") return { file: command, prefixArgs: [], viaCmd: false };
 
-    const found = findOnWindows(command, context);
+    const found = findOnWindows(command, context) ?? (command === "openssl" ? opensslInGit(context) : null);
     if (!found) throw new Error(`コマンドが見つかりません: ${command}`);
     const extension = extname(found).toLowerCase();
     if (extension === ".exe" || extension === ".com") return { file: found, prefixArgs: [], viaCmd: false };

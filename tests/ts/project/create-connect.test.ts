@@ -153,6 +153,21 @@ test("Phase 9: 同名の Ruleset を消してから作る（SF_TOOLS_BRANCH は�
     assert.match(text, /protect-main を作成しました/);
 });
 
+test("Phase 9: 無料プランの非公開リポジトリでは、Ruleset を 1 行の知らせで飛ばす（警告を出さない）", async () => {
+    const s = makeCtx({
+        extra: (c) =>
+            c.args.join(" ") === "api repos/acme/force-shop/rulesets --jq length"
+                ? result({ code: 1, stderr: "gh: Upgrade to GitHub Pro or make this repository public (HTTP 403)" })
+                : undefined,
+    });
+    s.t.files.set(ENV, stateText);
+    await phaseRepoRules(s.ctx);
+    assert.ok(!s.t.calls.some((c) => c.args.join(" ").includes("--method POST")));
+    const text = s.t.err.join("\n");
+    assert.match(text, /無料プランの非公開リポジトリでは使えないため/);
+    assert.doesNotMatch(text, /WARNING/);
+});
+
 function sfWorld(subject = "subject=CN = sf-jwt-force-shop") {
     return (c: Call) => {
         const a = c.args.join(" ");

@@ -24,7 +24,7 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
             // 合わないキーは聞き直す。q・Ctrl+C・入力の終わりは中断
             key: async (prompt, valid) => {
                 for (;;) {
-                    const k = await box.input.readKey(prompt);
+                    const k = await box.input.readChoice(prompt);
                     if (k === null || k === "q" || k === "Q" || k === "\u0003") return "quit"; // raw モードでは Ctrl+C が文字で届く
                     if (valid.test(k)) return k;
                 }

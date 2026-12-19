@@ -14,7 +14,7 @@
  * GitHub Actions では聞かずに止まる。--events のときは、使ってよいコマンドかを先に判定し、出入りを JSON の行にして、最後に結果の行を出す
  * （events-protocol.md）。起動の失敗の文は、伏せ字を通して 1 行で出す。
  *
- * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
+ * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる（Actions 以外では、sft を一度実行する案内を添える）。
  * 入れ直しても、読み込み済みの古いコードが動き続けるため。
  * `sft mcp` も、聞かずに止まる（標準入力が MCP の通信路で、質問を読むと通信を壊すため）
  *
@@ -29,7 +29,7 @@ import { runsWithEvents } from "./core/shared/command.ts";
 import { decidePlan, PACKAGE_NAME, type Plan } from "./core/shared/delegate.ts";
 import { encodeEvent } from "./core/shared/events.ts";
 import { EXIT } from "./core/shared/exit-codes.ts";
-import { createLineWriter } from "./core/shared/lines.ts";
+import { installPinned } from "./core/shared/install-pinned.ts";
 import { maskSecrets } from "./core/shared/mask.ts";
 import type { Toolbox } from "./core/shared/toolbox.ts";
 import { type EventsIo, eventsToolbox, stdioEventsIo } from "./io/events-box.ts";
@@ -39,7 +39,6 @@ import { realToolbox } from "./io/toolbox.ts";
 /** 中の版へ渡したことを、渡した先に知らせる環境変数の名前 */
 export const DELEGATED = "SFT_DELEGATED";
 const CONTRACT = 1;
-const INSTALL_LIMIT_MS = 10 * 60_000;
 
 /** 起動の手順が使う事実と部品（引数・入口の場所・作業フォルダ・環境変数・道具の箱・中の版の読み込み・--events の入出力） */
 export type LaunchContext = {
@@ -121,6 +120,9 @@ async function install(
     const fact = `固定した版の ${PACKAGE_NAME} が入っていません（固定: ${plan.locked} / 入っている版: ${plan.installed ?? "なし"}）`;
     if (context.env.GITHUB_ACTIONS === "true" || isInside(plan.folder, context.selfEntry)) {
         output.err(`[ERROR] ${fact}`);
+        // Git のフックなど、中の版を直接起動したとき: 全体の sft を一度動かせば、そろう
+        if (context.env.GITHUB_ACTIONS !== "true")
+            output.err("このフォルダで sft を一度実行すると、固定した版が入ります。そのあと、もう一度操作してください");
         return EXIT.failure;
     }
     if (context.argv.find((a) => !a.startsWith("-")) === "mcp") {
@@ -135,28 +137,7 @@ async function install(
         output.err(`[確認待ち] (名前なし): npm ci --prefix "${plan.folder}" で、固定した版を入れますか？`);
         return EXIT.needAnswer;
     }
-    const before = plan.installed === null ? "" : `（入っている版: ${plan.installed}）`;
-    output.err(`[INFO] このプロジェクトで使う版の sft（${plan.locked}）を入れています...${before}`);
-
-    const writers = {
-        stdout: createLineWriter((line) => output.err(line)),
-        stderr: createLineWriter((line) => output.err(line)),
-    };
-    const result = await box.run(
-        "npm",
-        ["ci", "--prefix", plan.folder, "--ignore-scripts", "--no-audit", "--no-fund"],
-        {
-            timeoutMs: INSTALL_LIMIT_MS,
-            onChunk: (chunk, stream) => writers[stream].push(chunk),
-        },
-    );
-    writers.stdout.flush();
-    writers.stderr.flush();
-    if (result.code !== 0) {
-        output.err("[ERROR] npm ci が失敗しました");
-        return EXIT.failure;
-    }
-    return null;
+    return (await installPinned(plan, box)) ? null : EXIT.failure;
 }
 
 async function start(context: LaunchContext, box: Toolbox): Promise<number> {

@@ -130,7 +130,12 @@ async function install(
         output.err(`${plan.folder} で npm ci --ignore-scripts を実行してから、もう一度起動してください`);
         return EXIT.failure;
     }
-    output.err(`[WARNING] ${fact}`);
+    // 新しく作った作業フォルダでは必ず通るので、警告にはしない
+    output.err(
+        plan.installed === null
+            ? `[INFO] このフォルダは初めてなので、このプロジェクトで使う版の sft（${plan.locked}）を入れます。`
+            : `[INFO] このプロジェクトで使う sft の版が変わったので、入れ直します（${plan.installed} → ${plan.locked}）。`,
+    );
     if (context.argv.includes("--ai") || context.env.SF_TOOLS_AI === "1") {
         // 名前のない質問は、AI からは答えられない（人に頼む合図）
         output.err(`[確認待ち] (名前なし): ${question}`);

@@ -64,7 +64,8 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
 <ol class="steps">
   <li><p><strong>診断:</strong> <a href="maintenance.html#status"><code>status</code></a> と同じ診断です（対象は、下の「対象にする段階」で決まった段階だけ）。不足があれば、ここで中断します（直し方が表示されます）。検証用と同じ名前のクラスのファイルが、どれかの段階のブランチに、すでにあるときも、中断します（<a href="#notes">注意</a>）。</p></li>
   <li><p><strong>実行内容の表示:</strong> リポジトリ・段階ごとの組織の名前と種類（本番は、赤く表示）・実行する内容・目安の時間。<code>--plan</code> は、ここで終わります。</p></li>
-  <li><p><strong>確認:</strong> 管理者向けの警告のあと、<code>Y</code> を打って <code>Enter</code> を押すだけです（<code>Enter</code> だけでは進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p></li>
+  <li><p><strong>確認:</strong> 管理者向けの警告のあと、<code>Y</code> を打って <code>Enter</code> を押すだけです（<code>Enter</code> だけでは進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p>
+    <figure class="photo"><img src="../assets/setup/verify-confirm.png" alt="これから行うことの一覧（段階ごとの組織、内容、目安の時間）と、検証を始めますかの質問" loading="lazy"><figcaption>実行内容と確認の画面（名前は例に置き換えています）。段階と組織の対応を確かめてから、Y を打って Enter</figcaption></figure></li>
   <li>
     <p><strong>環境の確認</strong>（<code>--cleanup</code> 以外。リリースの前。NG があれば、リリースへ進まず、組織には、何も変更しません）。</p>
     <ul>

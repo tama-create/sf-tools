@@ -174,6 +174,10 @@ test("診断: 一覧を読めないときは ？ で数えない。Ruleset の�
     const down = fakeToolbox(() => result({ code: 1 }));
     assert.equal(await runDiag(down.box, "acme/force-x", ["main"]), 1); // リポジトリがない、だけが不足
     assert.match(down.err.join("\n"), /？ Secrets の一覧を、確認できませんでした/);
+    const free = fakeToolbox(() => result({ code: 1, stderr: "gh: Upgrade to GitHub Pro (HTTP 403)" }));
+    await runDiag(free.box, "acme/force-x", ["main"]);
+    assert.match(free.err.join("\n"), /無料プランの非公開リポジトリでは使えないため/);
+    assert.doesNotMatch(free.err.join("\n"), /Ruleset の一覧を、確認できませんでした/);
 });
 
 test("判定の部品: orgKindLabel・tierSwitchWfProblems", async () => {

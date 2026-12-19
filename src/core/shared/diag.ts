@@ -133,7 +133,10 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
     // --- 4. ブランチ保護（Ruleset）の必須チェックの名前 ---
     err("  ブランチ保護（Ruleset）の必須チェック");
     const rulesets = await ghLinesOrNull(box, ["api", `repos/${repo}/rulesets`, "--jq", '.[] | "\\(.id) \\(.name)"']);
-    if (rulesets === null) {
+    const failed = rulesets === null ? await box.run("gh", ["api", `repos/${repo}/rulesets`]).catch(() => null) : null;
+    if (/Upgrade to GitHub/i.test(`${failed?.stdout ?? ""}\n${failed?.stderr ?? ""}`)) {
+        err("    － 無料プランの非公開リポジトリでは使えないため、確認しません（想定どおりです）");
+    } else if (rulesets === null) {
         line(
             "unknown",
             "Ruleset の一覧を、確認できませんでした（権限がない・プランが対応していない・通信エラーのどれか）",

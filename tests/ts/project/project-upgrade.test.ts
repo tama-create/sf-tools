@@ -108,6 +108,7 @@ test("upgrade: 作業ブランチを作り、develop → staging → main の順
         "本番（main）へマージしますか？",
     ]);
     assert.equal(t.done("gh", "api -X DELETE").length, 1);
+    assert.equal(t.done("git", "merge --ff-only origin/main").length, 1, "管理者用のクローンも新しくする");
 });
 
 test("upgrade: 続きから。作業ブランチがあれば作り直さず、上がった段階は飛ばす", async () => {

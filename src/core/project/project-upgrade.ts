@@ -9,7 +9,7 @@
  *   4. 下の段階から順に: その版になっていれば飛ばす → PR（開いていれば使う）→ 検査（wf-validate、staging・main は wf-sequence も）の
  *      成功を待つ → 「マージしますか？」→ マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。
  *      どれかが失敗・中断したら、そこで止める（前の段階は、上がったまま）
- *   5. 全段階が終わったら、作業ブランチを消す（main に取り込まれていることを確かめてから）
+ *   5. 全段階が終わったら、作業ブランチを消す（main に取り込まれていることを確かめてから）。admin ブランチの上で実行したときは、main を取り込む（早送りだけ）
  * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
  * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
  * 終了コード: 0 = 完了 / 1 = 止めた・失敗 / 2 = --check で札を取れない / 20 = AI 操作の確認待ち
@@ -110,6 +110,7 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     for (const t of tiers) pinned.set(t, pinnedIn(await show(box, `origin/${t}`, PKG)));
     if (tiers.every((t) => pinned.get(t) === version)) {
         err(`[SUCCESS] すべての段階（${tiers.join("・")}）が、${version} です。`);
+        await refreshAdminBranch(box);
         return 0;
     }
 
@@ -154,6 +155,7 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         await optional(box, ["branch", "-D", work]);
     }
     err(`[SUCCESS] ${tiers.join(" → ")} のすべてを、${version} に上げました。`);
+    await refreshAdminBranch(box);
     err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、新しい版が自動で入ります。");
     // 古い形のままだと、AI が sf-tools の手順書を読めない（書き換えない）
     const stale = aiGuidanceMissing(box);
@@ -166,6 +168,18 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         );
     }
     return 0;
+}
+
+/** 管理者用のクローン（admin ブランチ）にも main を取り込む。古いままだと、管理者は古い版の sft で操作することになる */
+async function refreshAdminBranch(box: Toolbox): Promise<void> {
+    if ((await optional(box, ["symbolic-ref", "--short", "HEAD"]))?.trim() !== "admin") return;
+    if ((await optional(box, ["fetch", "origin", "main"])) === null) return;
+    if ((await optional(box, ["merge", "--ff-only", "origin/main"])) !== null)
+        box.output.err("[INFO] このフォルダ（admin ブランチ）にも、main を取り込みました。");
+    else
+        box.output.err(
+            "[WARNING] このフォルダ（admin ブランチ）に main を取り込めませんでした。git merge origin/main を実行してください（古い版のままになります）。",
+        );
 }
 
 async function optional(box: Toolbox, args: string[]): Promise<string | null> {

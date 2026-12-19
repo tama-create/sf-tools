@@ -185,7 +185,7 @@ sft project upgrade 版         # 例: sft project upgrade 1.4.0</code></pre>
   <li>各段階がいまどの版かを表示して、「続行しますか？」と聞きます。</li>
   <li><code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
   <li><code>develop</code> → <code>staging</code> → <code>main</code> の順に、段階ごとに、PR を出す → 検査の成功を待つ → 「マージしますか？」 → マージ → リリースの完了を待つ、を行います。<code>Y</code> を押すまで、マージしません。</li>
-  <li>全段階が終わると、作業ブランチを消して、実行前のブランチに戻ります。</li>
+  <li>全段階が終わると、作業ブランチを消して、実行前のブランチに戻ります。管理者用のクローン（<code>admin</code> ブランチ）で実行したときは、そのフォルダにも <code>main</code> を取り込みます。</li>
 </ol>
 <ul>
   <li><strong>途中で止まったら、同じコマンドをもう一度実行します。</strong>上げ終わった段階は飛ばして、続きから進みます（「いいえ」と答えた・検査が失敗した・レビューが必要でマージできなかった、など）。</li>

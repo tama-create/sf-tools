@@ -47,8 +47,8 @@ site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | 8cc0ce5
 site/admin/setup.html | src/commands/project.ts | 16b05f47a40a | 38285ac
 site/admin/secrets.html | src/core/project/update-secret.ts | 442506f8268b | 8cc0ce5
 site/admin/workflows.html | src/core/project/update-workflows.ts | a35d71da7c4e | 8cc0ce5
-site/admin/verify.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | 38285ac
-site/admin/verify.html | lib/typecheck.js | 85fe5b660937 | 38285ac
+site/admin/verify.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | 559334e
+site/admin/verify.html | lib/typecheck.js | 85fe5b660937 | 559334e
 site/guide/install.html | src/commands/update-cli.ts | e5e1389c7d5c | ef26602
 site/guide/install.html | src/commands/doctor.ts | 4213423328fe | ef26602
 site/guide/install.html | src/commands/start.ts | ef4f8d9cc1a4 | b8da383
@@ -107,7 +107,7 @@ site/admin/maintenance.html | src/core/project/project-status.ts | acacf7c2a01f 
 site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab8785 | 8cc0ce5
 site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | 8cc0ce5
 site/admin/maintenance.html | src/core/project/project-upgrade.ts | bebea614c171 | 8cc0ce5
-site/admin/verify.html | src/core/project/project-verify.ts | 4b8412083c6a | 38285ac
+site/admin/verify.html | src/core/project/project-verify.ts | f792af893f36 | 559334e
 site/guide/daily.html | src/core/shared/launcher-status.ts | d0af1e66bb32 | 8cc0ce5
 site/guide/daily.html | src/ui/launcher.ts | 15d3b71f2ccd | 8cc0ce5
 site/reference/commands.html | src/commands/menu.ts | e0540e872727 | 016008a

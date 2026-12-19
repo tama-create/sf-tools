@@ -220,16 +220,17 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 ### 4.3 更新（`sft project upgrade`）
 
-- **force-* の sf-tools の版は、管理者が `sft project upgrade <版>` で上げる。** ワークフローの更新（`update-workflows`）と同じ道を通す:
-  1. `sft job` で、main から作業ブランチを切る。
-  2. `sft project upgrade <版>` が、`sf-tools/package.json`・`package-lock.json` を書き換える（コミットしない。ワークフローは書き換えない: 新しい版の雛形を知っているのは、新しい版だけのため）。`--check` は、固定している版と npm の札を表示するだけ。
-  3. 続きの手順（`npm ci --prefix sf-tools --ignore-scripts` → `sft project update-workflows` → `sft push`）を表示する。ワークフローは、新しい版の雛形で更新する。
-  4. feature の PR として、develop → staging → main の順に上げる（一方通行。各段階の Actions は、その段階のブランチの版で動く）。
+- **force-* の sf-tools の版は、管理者が `sft project upgrade <版>` で、全段階まで上げる**（1 つのコマンド。途中で止めても、同じコマンドで続きから）:
+  1. `origin/main` から作業ブランチ `system-upgrade-sft-<版>` を作る（残っていれば、それを使う）。
+  2. `package.json`・ロックを書き換え、新しい版を入れて（`npm ci`）、**入れたばかりの版の雛形**でワークフローを上書きし、commit・push する。実行前のブランチに戻る。
+  3. develop → staging → main の順に、同じコミットで PR → 検査の成功 → 確認 → マージ → リリースの成功を待つ（一方通行。各段階の Actions は、その段階のブランチの版で動く）。
+  4. 全段階が終わったら、作業ブランチを消す。
+  - 前の形（書き換えだけをして「`sft push` → PR」）は、対象が空の PR を `sft push` が出さないため、手順が最後まで進まなかった。
 - **一方通行の規則**: リリースの対象（deploy-target）が空の PR には、通常は R0〜R3 を確かめない。そのままでは、版の更新の PR が、develop を飛ばして main に入れられる。そこで、**sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**。wf-release の「印だけ付ける」ジョブ（`mark_only`）が、組織へは出さずに印だけを付ける。
   - 対象に `sf-tools/config/` は含めない。`branches.txt` は「main のものが唯一のスイッチ」で、`add-tier`・`remove-tier` は main を変える PR を作る（`doc/design/tier-scaling-design.md`）。段階を外す・足す PR に、前の段階の印を求めると、手順が成り立たない。
 - 人が新しい版に気づく場所: ランチャーが「sf-tools の新しい版があります（今 1.3.0 → 1.4.0）」と表示する（自動では入れ替えない）。npm に問い合わせるのは 1 日 1 回まで。
 - Dependabot は使わない（2.3）。
-- 既知の制限: 古い版が、新しい版の `project upgrade --finish` に処理を渡して、ワークフローと `sf-tools/config` の追加分を更新する受け渡しは、まだ作っていない（形を変える移し方が要るときに作る: 4.7）。
+- 既知の制限: ワークフローは雛形をそのまま写す。廃止したワークフローの削除と、`sf-tools/config` の追加分の更新は、`upgrade` では行わない（形を変える移し方が要るときに作る: 4.7）。
 
 ### 4.4 ビルド
 

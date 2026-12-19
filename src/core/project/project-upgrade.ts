@@ -1,27 +1,36 @@
 /**
- * sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。architecture.md 4.3）。
- *   1. 警告と確認（Actions の上でも省かない。環境ブランチの上では動かさない。追跡しているファイルに未コミットの変更があれば止める）
- *   2. その版が npm にあるか確かめる（npm view <名前>\@<版> version。読み取りのみ。確認の質問の前）。ない版には書き換えない。今より古い版へは、警告に書く
- *   3. sf-tools/package.json の依存の版を書き換え、sf-tools/package-lock.json を作り直す（npm install --package-lock-only --ignore-scripts）。
- *      失敗・中断なら、package.json とロックを元に戻して止める（ロックが元からなければ、作りかけを消す）
- * コミット・プッシュはしない（update-workflows と同じ）。**ワークフローは、ここでは書き換えない**: 新しい版の雛形を知っているのは新しい版だけのため
- *   （architecture.md 4.3 の「古い版から新しい版への受け渡し --finish」は、ない）。続きの手順を表示する:
- *   npm ci --prefix sf-tools --ignore-scripts → sft project update-workflows → 同じ作業ブランチで sft push → PR（develop → staging → main の順。一方通行の規則）
- * 終わりに、CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
+ * sft project upgrade <版>: force-* に固定した sf-tools の版を、全段階まで上げる（管理者向け。architecture.md 4.3）。
+ * 1 回のコマンドで、作業ブランチの作成から、develop → staging → main への PR とマージまで進める。途中で止めても、同じコマンドで続きから。
+ *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了
+ *   2. 警告と確認（Actions の上でも省かない）→ gh の認証ユーザーがオーナーか組織の管理者か → 追跡しているファイルに未コミットの変更があれば止める
+ *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う = 続きから）。origin/main から作り、
+ *      package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを**新しい版の雛形**で上書きし、
+ *      commit・push（--no-verify）。終わったら（失敗しても）、実行前のブランチに戻る
+ *   4. 下の段階から順に: その版になっていれば飛ばす → PR（開いていれば使う）→ 検査（wf-validate、staging・main は wf-sequence も）の
+ *      成功を待つ → 「マージしますか？」→ マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。
+ *      どれかが失敗・中断したら、そこで止める（前の段階は、上がったまま）
+ *   5. 全段階が終わったら、作業ブランチを消す（main に取り込まれていることを確かめてから）
+ * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
  * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
+ * 終了コード: 0 = 完了 / 1 = 止めた・失敗 / 2 = --check で札を取れない / 20 = AI 操作の確認待ち
  *
  * @packageDocumentation
  */
 
 import type { Ask } from "../shared/ai-answers.ts";
 import { AI_GUIDE_TEMPLATES, aiGuidanceMissing } from "../shared/ai-guide.ts";
-import { branchList, isProtectedBranch } from "../shared/branches.ts";
+import { type Tier, tierList } from "../shared/branches.ts";
 import { isNewer, npmJson } from "../shared/new-version.ts";
+import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { ghOwnerProblem } from "./update-secret.ts";
+import { VerifyGh, verifyTiming } from "./verify-gh.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
 const PKG = "sf-tools/package.json";
 const LOCK = "sf-tools/package-lock.json";
+const WORKFLOWS = ".github/workflows";
+const TEMPLATES = `sf-tools/node_modules/${PACKAGE}/templates/.github/workflows`;
 const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 /** sft project upgrade が使う部品（今いるフォルダの名前） */
@@ -87,86 +96,233 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         err(`[INFO] npm の札: ${tags.replace(/\s+/g, " ").trim()}`);
         return 0;
     }
-    if (version === now) {
-        err(`[SUCCESS] すでに ${now} に固定しています。`);
+    const origin = await originRepo(box);
+    if (origin.kind !== "ok") throw new Stop(1, "origin から GitHub のリポジトリを特定できません。");
+    const repo = `${origin.owner}/${origin.repo}`;
+    // 存在の確認は読み取りのみ。質問の前に済ませる（ない版で、確認だけさせない）
+    if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
+    await git(box, ["fetch", "--prune", "origin"], "origin の取得に失敗しました。");
+    const list = tierList(await show(box, "origin/main", "sf-tools/config/branches.txt"), { strict: true });
+    if (!list.ok) throw new Stop(1, list.error);
+    // 下の段階から順に（develop → staging → main）
+    const tiers = [...list.tiers].reverse();
+    const pinned = new Map<Tier, string>();
+    for (const t of tiers) pinned.set(t, pinnedIn(await show(box, `origin/${t}`, PKG)));
+    if (tiers.every((t) => pinned.get(t) === version)) {
+        err(`[SUCCESS] すべての段階（${tiers.join("・")}）が、${version} です。`);
         return 0;
     }
 
-    const head = await box.run("git", ["symbolic-ref", "--short", "HEAD"]).catch(() => null);
-    const branch = head !== null && head.code === 0 ? head.stdout.trim() : "";
-    if (branch === "") throw new Stop(1, "現在のブランチを取得できません。");
-    const cfg = "sf-tools/config/branches.txt";
-    const list = branchList(files.exists(cfg) ? files.readText(cfg) : null);
-    for (const w of list.warnings) err(`[WARNING] ${w}`);
-    if (isProtectedBranch(branch, list.branches))
-        throw new Stop(
-            1,
-            `${branch} ブランチでは実行できません（環境ブランチです。作業用のブランチを切ってください）。`,
-        );
-    const st = await box.run("git", ["status", "--porcelain", "--untracked-files=no"]).catch(() => null);
-    if (st === null || st.code !== 0) throw new Stop(1, "git status を取得できません。");
-    if (st.stdout.trim() !== "")
-        throw new Stop(
-            1,
-            "追跡しているファイルに、未コミットの変更があります。コミットするか退避してから、実行してください。",
-        );
-
-    // 存在の確認は読み取りのみ。質問の前に済ませる（ない版で、確認だけさせない）
-    if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
+    const work = `system-upgrade-sft-${version}`;
     for (const l of [
-        "!!  force-* に固定した sf-tools の版を上げます",
-        `    ${now} → ${version}（package.json・package-lock.json を書き換えます）`,
-        ...(isNewer(now, version)
-            ? ["    注意: 今より古い版に下げます。段階ごとの版がそろわなくなるおそれがあります"]
+        "",
+        `!!  ${repo} の sf-tools の版を ${version} に上げます`,
+        ...tiers.map(
+            (t) => `    ${t}: ${pinned.get(t) === version ? "済み" : `${pinned.get(t) || "不明"} → ${version}`}`,
+        ),
+        `    ${tiers.join(" → ")} の順に PR を出し、段階ごとに確認してからマージします`,
+        ...(tiers.some((t) => isNewer(pinned.get(t) ?? "", version))
+            ? ["    注意: 今より古い版に下げる段階があります"]
             : []),
         "    CI/CD（リリース・検証）の動作が変わります。管理者以外は、実行しないでください",
+        "",
     ])
         err(l);
-    const a = await ask("", "続行しますか？");
-    if (a === "need") throw new Stop(20, "");
-    if (a !== "yes") throw new Stop(1, "中断しました。");
+    await confirm(ask, "続行しますか？");
+    const owner = await ghOwnerProblem(box, origin.owner);
+    if (owner !== null) throw new Stop(1, owner);
 
-    const before = files.readText(PKG);
-    const hadLock = files.exists(LOCK);
-    const beforeLock = hadLock ? files.readText(LOCK) : "";
-    const next = { ...pkg, dependencies: { ...pkg.dependencies, [PACKAGE]: version } };
-    // 失敗でも中断でも、書き換え前に戻す（ロックが元からなければ、作りかけを消す）
-    let r: Awaited<ReturnType<Toolbox["run"]>> | null = null;
-    try {
-        files.writeText(PKG, `${JSON.stringify(next, null, 2)}\n`);
-        r = await box
-            .run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--prefix", "sf-tools"], {
-                timeoutMs: 300_000,
-            })
-            .catch(() => null);
-    } finally {
-        if (r === null || r.code !== 0) {
-            files.writeText(PKG, before);
-            if (hadLock) files.writeText(LOCK, beforeLock);
-            else if (files.exists(LOCK)) files.removeFile(LOCK);
+    if ((await optional(box, ["rev-parse", "-q", "--verify", `refs/remotes/origin/${work}`])) === null)
+        await prepareBranch(box, work, version);
+    else err(`[INFO] 作業ブランチ ${work} が残っているので、続きから進めます。`);
+
+    const g = new VerifyGh(box, repo, verifyTiming(box));
+    for (const t of tiers) {
+        await git(box, ["fetch", "origin", t], `origin の ${t} の取得に失敗しました。`);
+        if (pinnedIn(await show(box, `origin/${t}`, PKG)) === version) {
+            err(`[INFO] ✓ ${t}: ${version} になっています。`);
+            continue;
         }
+        await stage(box, g, ask, t, work, version);
     }
-    if (r === null || r.code !== 0)
-        throw new Stop(
-            1,
-            "ロックファイルの作成に失敗したため、元に戻しました（npm install --package-lock-only --prefix sf-tools）。",
-        );
-    err(`[SUCCESS] ${PACKAGE} の固定を ${now} → ${version} に書き換えました（${PKG}・${LOCK}）。`);
-    err("[INFO] 続きの手順（ワークフローは、新しい版の雛形で書き換えます。コミット・プッシュは、行いません）:");
-    err("[INFO]   1. npm ci --prefix sf-tools --ignore-scripts");
-    err("[INFO]   2. sft project update-workflows（新しい版の雛形と合わせる）");
-    err("[INFO]   3. sft push → PR（develop → staging → main の順に、同じコミットを出す。一方通行の規則）");
-    // 古い形のままだと、AI が sf-tools の手順書を読めない（書き換えない。新しい版の雛形は、npm ci のあとで、固定した版の中に入る）
+
+    // 片付け（main に取り込まれていることを確かめてから、作業ブランチを消す）
+    await git(box, ["fetch", "origin", "main"], "origin の main の取得に失敗しました。");
+    if ((await optional(box, ["merge-base", "--is-ancestor", `origin/${work}`, "origin/main"])) !== null) {
+        if (await g.branchDelete(work)) err(`[INFO] 作業ブランチ ${work} を消しました。`);
+        else err(`[WARNING] 作業ブランチ ${work} を消せませんでした（GitHub の画面で消してください）。`);
+        await optional(box, ["branch", "-D", work]);
+    }
+    err(`[SUCCESS] ${tiers.join(" → ")} のすべてを、${version} に上げました。`);
+    err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、新しい版が自動で入ります。");
+    // 古い形のままだと、AI が sf-tools の手順書を読めない（書き換えない）
     const stale = aiGuidanceMissing(box);
     if (stale.length > 0) {
         err(
             `[WARNING] ${stale.join("・")} の「sf-tools の案内」の行が、古い形です（AI が sf-tools の手順書を読めません）。`,
         );
         err(
-            `[INFO]   4. npm ci のあと、${AI_GUIDE_TEMPLATES.join(" ・ ")} の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換える（その外に書いたプロジェクト独自の決まりは、そのまま）`,
+            `[INFO]   ${AI_GUIDE_TEMPLATES.join(" ・ ")} の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください（その外に書いたプロジェクト独自の決まりは、そのまま）`,
         );
     }
     return 0;
+}
+
+async function optional(box: Toolbox, args: string[]): Promise<string | null> {
+    const r = await box.run("git", args, { env: { MSYS_NO_PATHCONV: "1" } }).catch(() => null);
+    return r !== null && r.code === 0 ? r.stdout : null;
+}
+
+async function git(box: Toolbox, args: string[], failure: string): Promise<string> {
+    const out = await optional(box, args);
+    if (out === null) throw new Stop(1, failure);
+    return out;
+}
+
+const show = (box: Toolbox, ref: string, path: string): Promise<string> =>
+    git(box, ["show", `${ref}:${path}`], `${ref} の ${path} を読めません。`);
+
+/** package.json の文字列から、固定している版（読めなければ空） */
+function pinnedIn(text: string): string {
+    try {
+        const v = (JSON.parse(text) as { dependencies?: Record<string, unknown> }).dependencies?.[PACKAGE];
+        return typeof v === "string" ? v : "";
+    } catch {
+        return "";
+    }
+}
+
+async function confirm(ask: Ask, question: string): Promise<void> {
+    const a = await ask("", question);
+    if (a === "need") throw new Stop(20, "");
+    if (a !== "yes") throw new Stop(1, "中断しました。続けるときは、同じコマンドをもう一度実行してください。");
+}
+
+/** 作業ブランチを origin/main から作り、版とワークフローを書き換えて push する。終わったら、実行前のブランチに戻る */
+async function prepareBranch(box: Toolbox, work: string, version: string): Promise<void> {
+    const { files, output } = box;
+    const dirty = await git(box, ["status", "--porcelain", "--untracked-files=no"], "git status を取得できません。");
+    if (dirty.trim() !== "")
+        throw new Stop(
+            1,
+            "追跡しているファイルに、未コミットの変更があります。コミットするか退避してから、実行してください。",
+        );
+    const before = (await optional(box, ["symbolic-ref", "--short", "HEAD"]))?.trim() || "main";
+    await git(box, ["checkout", "-B", work, "origin/main"], `作業ブランチの作成に失敗しました: ${work}`);
+    try {
+        const pkg = JSON.parse(files.readText(PKG)) as { dependencies?: Record<string, string> };
+        pkg.dependencies = { ...pkg.dependencies, [PACKAGE]: version };
+        files.writeText(PKG, `${JSON.stringify(pkg, null, 2)}\n`);
+        for (const [args, failure] of [
+            [["install", "--package-lock-only"], "ロックファイルの作成に失敗しました。"],
+            [["ci", "--no-audit", "--no-fund"], "新しい版を入れられませんでした（npm ci）。"],
+        ] as const) {
+            const r = await box
+                .run("npm", [...args, "--ignore-scripts", "--prefix", "sf-tools"], { timeoutMs: 600_000 })
+                .catch(() => null);
+            if (r === null || r.code !== 0) throw new Stop(1, failure);
+        }
+        // 新しい版の雛形は、入れたばかりの版の中にある
+        if (!files.isDir(TEMPLATES)) throw new Stop(1, `新しい版の雛形が見つかりません: ${TEMPLATES}`);
+        files.makeDir(WORKFLOWS);
+        for (const name of files.listDir(TEMPLATES).filter((n) => n.endsWith(".yml"))) {
+            const text = files.readText(`${TEMPLATES}/${name}`);
+            const to = `${WORKFLOWS}/${name}`;
+            if (files.exists(to) && files.readText(to).replace(/\r/g, "") === text.replace(/\r/g, "")) continue;
+            files.writeText(to, text);
+            output.err(`[INFO] ワークフローを新しい版に合わせます: ${name}`);
+        }
+        await git(box, ["add", PKG, LOCK, WORKFLOWS], "git add に失敗しました。");
+        if ((await optional(box, ["diff", "--cached", "--quiet"])) !== null)
+            throw new Stop(
+                1,
+                `main は、すでに ${version} です。下の段階には、ふつうの PR で main の内容を入れてください。`,
+            );
+        await git(
+            box,
+            ["commit", "--no-verify", "-m", `chore: sf-tools の版を ${version} に上げる`],
+            "git commit に失敗しました。",
+        );
+        // --no-verify: 版とワークフローだけの、管理者による自動の操作のため
+        await git(
+            box,
+            ["push", "--no-verify", "-u", "origin", `refs/heads/${work}:refs/heads/${work}`],
+            "git push に失敗しました（ワークフローを変える push には、gh の workflow の権限が要ります）。",
+        );
+    } finally {
+        // 変更を始める前に、未コミットの変更がないことを確かめてあるので、捨ててよいのは、ここで作った変更だけ
+        await optional(box, ["checkout", "-f", before]);
+    }
+}
+
+/** 1 つの段階: PR → 検査 → 確認してマージ → リリース */
+async function stage(box: Toolbox, g: VerifyGh, ask: Ask, tier: Tier, work: string, version: string): Promise<void> {
+    const err = (l: string) => box.output.err(l);
+    const checks = tier === "develop" ? ["wf-validate.yml"] : ["wf-sequence.yml", "wf-validate.yml"];
+    const resume = "原因を直したら、同じコマンドをもう一度実行すると、ここから続けます。";
+    const found = await g.gh([
+        "pr",
+        "list",
+        "-R",
+        g.repo,
+        "--head",
+        work,
+        "--base",
+        tier,
+        "--state",
+        "open",
+        "--json",
+        "number",
+        "--jq",
+        ".[0].number // empty",
+    ]);
+    if (found === null) throw new Stop(1, "PR の一覧を取得できません。");
+    let n = found.trim();
+    // 同じコミットを段階ごとに出すので、前の段階の実行と取り違えないように、PR を作る前の実行の番号を控える
+    const before = new Map<string, number | null>();
+    for (const wf of checks) before.set(wf, n === "" ? await g.latestPrRun(wf, work) : 0);
+    if (n === "") {
+        const made = await g.prCreate(
+            work,
+            `chore: sf-tools の版を ${version} に上げる`,
+            `sft project upgrade ${version}`,
+            tier,
+        );
+        if (made === null) throw new Stop(1, `${tier} への PR を作れませんでした。`);
+        n = made;
+    }
+    const head = await g.prHead(n);
+    if (head === null) throw new Stop(1, `PR #${n} を読めません。`);
+    err(`[INFO] ${tier}: PR #${n} の検査を待っています...`);
+    for (const wf of checks) {
+        const id = await g.waitPrRun(wf, work, before.get(wf) ?? null, head);
+        if (id === null) throw new Stop(1, `${tier}: ${wf} の実行を確かめられません。${resume}`);
+        if ((await g.conclusion(id)) !== "success")
+            throw new Stop(
+                1,
+                `${tier}: ${wf} が失敗しました（https://github.com/${g.repo}/actions/runs/${id}）。${resume}`,
+            );
+    }
+    await confirm(ask, tier === "main" ? "本番（main）へマージしますか？" : `${tier} へマージしますか？`);
+    const beforeRelease = await g.latestPrRun("wf-release.yml", work);
+    if (!(await g.prMerge(n, head)))
+        throw new Stop(
+            1,
+            `${tier}: PR #${n} をマージできませんでした（レビューが要る設定なら、GitHub の画面でマージしてから、同じコマンドを実行してください）。`,
+        );
+    err(`[INFO] ${tier}: リリースの完了を待っています...`);
+    const id = await g.waitPrRun("wf-release.yml", work, beforeRelease, head);
+    if (id === null)
+        throw new Stop(
+            1,
+            `${tier}: wf-release の実行を確かめられません。Actions の画面で確かめてから、もう一度実行してください。`,
+        );
+    if ((await g.conclusion(id)) !== "success")
+        throw new Stop(
+            1,
+            `${tier}: wf-release が失敗しました（https://github.com/${g.repo}/actions/runs/${id}）。画面の「Re-run jobs」でやり直してから、もう一度実行してください。`,
+        );
+    err(`[SUCCESS] ${tier}: ${version} に上げました。`);
 }
 
 /** sft project upgrade の本体。force-* に固定した sf-tools の版を上げる。終了コードを返す */

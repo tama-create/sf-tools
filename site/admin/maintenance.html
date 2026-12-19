@@ -178,9 +178,14 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 
 <h2 id="upgrade">sf-tools の版を上げる（<code>upgrade</code>）</h2>
 <p>プロジェクトは、使う sf-tools の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、<code>force-*</code> のフォルダ（管理者用のクローン <code>sft-work/admin/force-XXXX</code> など）で実行します。</p>
-<pre><code>sft project upgrade 版            # 例: sft project upgrade 1.4.0（予行演習のあと、全段階を一気に上げる）
+<pre><code>sft project upgrade               # 公開中の最新の安定版に上げる（予行演習のあと、全段階を一気に上げる）
+sft project upgrade 版            # 版を指定して上げる。例: sft project upgrade 1.4.0
 sft project upgrade --rollback    # 全段階を、前の版に一度で戻す
 sft project upgrade --check       # いまの版の一覧を表示（変更なし）</code></pre>
+<ul>
+  <li>版を省くと、公開中の最新の安定版にします。版を調べて打つ必要はありません。今の版のほうが新しいときは「上げる版はありません」と表示し、下げません。</li>
+  <li>試験版（<code>1.4.0-dev.6</code> のような版）にするときは、版を指定します。</li>
+</ul>
 <h3 id="upgrade-flow">上げるときの流れ</h3>
 <ol>
   <li>各段階がいまどの版かを表示して、「予行演習を始めますか？」と聞きます。</li>

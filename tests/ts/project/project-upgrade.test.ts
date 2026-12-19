@@ -23,6 +23,7 @@ type W = {
     refs?: string;
     known?: string[];
     mainHistory?: [string, string][];
+    latest?: string;
 };
 
 function setup(w: W = {}) {
@@ -57,7 +58,9 @@ function setup(w: W = {}) {
         }
         if (c.command === "npm") {
             if (a.startsWith("view @tama-create/sf-tools dist-tags"))
-                return result({ stdout: `{\n "next": "${NEW}"\n}` });
+                return result({
+                    stdout: w.latest ? `{ "latest": "${w.latest}", "next": "${NEW}" }` : `{\n "next": "${NEW}"\n}`,
+                });
             if (a.startsWith("view"))
                 return w.viewMissing ? result({ code: 1 }) : result({ stdout: `${c.args[1]?.split("@").pop()}\n` });
             if (a.startsWith("ci")) {
@@ -245,4 +248,27 @@ test("upgrade: CLAUDE.md・AGENTS.md の案内が古い形なら、警告を出�
     assert.equal(await runProjectUpgrade([NEW], t.box, deps, always("yes")), 0);
     assert.match(t.err.join("\n"), /CLAUDE\.md.*の「sf-tools の案内」の行が、古い形です/);
     assert.equal(t.files.get("CLAUDE.md"), "@~/sf-tools/doc/ai-dev-loop.md\n");
+});
+
+test("upgrade: 版を省くと、最新の安定版に上げる。下げない", async () => {
+    const up = setup({ latest: "1.4.0" });
+    assert.equal(await runProjectUpgrade([], up.box, deps, always("yes")), 0);
+    assert.match(up.err.join("\n"), /最新の安定版 1\.4\.0 にします/);
+    assert.equal(up.done("gh", "pr merge").length, 3);
+
+    const newer = setup({ latest: "1.3.9" });
+    assert.equal(await runProjectUpgrade([], newer.box, deps, always("yes")), 0);
+    assert.match(newer.err.join("\n"), /上げる版はありません/);
+    assert.equal(newer.done("gh", "pr create").length, 0);
+
+    const mixed = setup({ latest: "1.4.0", pins: { develop: "1.4.1-dev.1" } });
+    assert.equal(await runProjectUpgrade([], mixed.box, deps, always("yes")), 1);
+    assert.equal(mixed.done("gh", "pr create").length, 0);
+
+    // latest の札がない・試験版の形なら、版の指定を求める
+    for (const latest of [undefined, "1.4.0-dev.9"]) {
+        const none = setup({ latest });
+        assert.equal(await runProjectUpgrade([], none.box, deps, always("yes")), 1);
+        assert.match(none.err.join("\n"), /版を指定して実行してください/);
+    }
 });

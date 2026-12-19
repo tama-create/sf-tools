@@ -67,9 +67,9 @@ export const projectCommand: Command = {
             summary: "段階を外す PR を作る（ブランチ・接続情報は残す）。--purge-secrets は、マージ後に接続情報を消す",
         },
         {
-            flag: "upgrade <版> | upgrade --rollback | upgrade --check",
+            flag: "upgrade [<版>] | upgrade --rollback | upgrade --check",
             summary:
-                "force-* に固定した sft の版を上げる。予行演習（検証だけ。組織は変えない）のあと、確認して develop → staging → main を一気に上げる。--rollback は、全段階を前の版に一度で戻す。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示する（札を取れなければ、終了コード 2）",
+                "force-* に固定した sft の版を上げる（版を省くと、公開中の最新の安定版。試験版は版を指定する）。予行演習（検証だけ。組織は変えない）のあと、確認して develop → staging → main を一気に上げる。--rollback は、全段階を前の版に一度で戻す。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示する（札を取れなければ、終了コード 2）",
         },
         {
             flag: "update-secret",

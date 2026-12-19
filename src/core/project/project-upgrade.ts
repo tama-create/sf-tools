@@ -1,21 +1,23 @@
 /**
- * sft project upgrade <版>: force-* に固定した sf-tools の版を、予行演習をしてから、全段階まで一気に上げる（管理者向け。architecture.md 4.3）。
+ * sft project upgrade [<版>]: force-* に固定した sf-tools の版を、予行演習をしてから、全段階まで一気に上げる（管理者向け。architecture.md 4.3）。
  * sft project upgrade --rollback: 全段階を、前の版に一度で戻す（予行演習はしない。固定した版が壊れていても動くように、全体の sft で動く: launch.ts）。
  *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了。
  *      --rollback の「前の版」は、段階の版がそろっていなければ main の版、そろっていれば main で最後に版を変える前の版（Git の履歴）
+ *      <版> を省くと、npm の公開中の最新の安定版（latest）にする。試験版（-dev.N）は、版を指定したときだけ。この指定なしでは、版を下げない
+ *      （全段階が安定版以上なら「上げる版はありません」で終了。新しい段階と古い段階が混ざっていれば、版の指定を求めて止める）
  *   2. 警告と確認（Actions の上でも省かない）→ gh の認証ユーザーがオーナーか組織の管理者か
  *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う = 続きから）。origin/main から作り（下の段階だけが別の版で
  *      止まっているときは、その版の作業ブランチから）、package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを
  *      **その版の雛形**で上書きし、commit・push（--no-verify）。追跡しているファイルに未コミットの変更があれば、作る前に止める。
  *      終わったら（失敗しても）、実行前のブランチに戻る
- *   4. 予行演習（<版> のときだけ）: 段階ごとに、作業ブランチに確認用の Apex を足した一時的なブランチと PR を作り、wf-validate（組織は変えない）の
+ *   4. 予行演習（--rollback 以外）: 段階ごとに、作業ブランチに確認用の Apex を足した一時的なブランチと PR を作り、wf-validate（組織は変えない）の
  *      成功を確かめる。PR は閉じ、ブランチは消す（失敗しても）。1 つでも失敗したら、何も上げずに止める。
  *      staging・main への PR は順序の検査に掛かるが、通知とコメントは出ない（ci-sequence-steps.ts）
  *   5. 「一気に上げますか？」（--rollback は聞かない）→ 下の段階から順に: PR（開いていれば使う）→ 検査（wf-validate、staging・main は
  *      wf-sequence も）の成功を待つ → マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。失敗したら、そこで止める
  *   6. 版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）
  * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
- * 引数: <版>（例 1.4.0-dev.6）／ --rollback ／ --check は、固定している版・公開されている版・段階と作業ブランチの版を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
+ * 引数: [<版>]（例 1.4.0-dev.6。省くと最新の安定版）／ --rollback ／ --check は、固定している版・公開されている版・段階と作業ブランチの版を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
  * 終了コード: 0 = 完了 / 1 = 止めた・失敗 / 2 = --check で札を取れない / 20 = AI 操作の確認待ち
  *
  * @packageDocumentation
@@ -24,7 +26,7 @@
 import type { Ask } from "../shared/ai-answers.ts";
 import { AI_GUIDE_TEMPLATES, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import { type Tier, tierList } from "../shared/branches.ts";
-import { isNewer } from "../shared/new-version.ts";
+import { isNewer, npmJson } from "../shared/new-version.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
@@ -56,6 +58,20 @@ async function npmVersionExists(box: Toolbox, version: string): Promise<boolean>
     return r !== null && r.code === 0 && r.stdout.trim() === version;
 }
 
+/** 公開中の最新の安定版（npm の latest の札） */
+async function latestStable(box: Toolbox): Promise<string> {
+    const r = await box.run("npm", ["view", PACKAGE, "dist-tags", "--json"], { timeoutMs: 30_000 }).catch(() => null);
+    if (r !== null && r.code === 0) {
+        try {
+            const v = (npmJson(r.stdout) as { latest?: unknown }).latest;
+            if (typeof v === "string" && VERSION_RE.test(v) && !v.includes("-")) return v;
+        } catch {
+            // 読めなければ、下で止める
+        }
+    }
+    throw new Stop(1, "公開中の安定版を確かめられません。版を指定して実行してください（sft project upgrade <版>）。");
+}
+
 async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgradeDeps, ask: Ask): Promise<number> {
     const { files, output } = box;
     const err = (l: string) => output.err(l);
@@ -72,8 +88,6 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     }
     if (rollback && version !== "")
         throw new Stop(1, "--rollback には、版を指定しません（版を選ぶときは、版だけを指定してください）。");
-    if (!check && !rollback && version === "")
-        throw new Stop(1, "版を指定してください（例: sft project upgrade 1.4.0）。");
     if (version !== "" && !VERSION_RE.test(version))
         throw new Stop(1, `版の形が正しくありません（1.2.3 または 1.2.3-dev.4）: ${version}`);
     if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* ディレクトリの中ではありません。");
@@ -109,6 +123,24 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     const pinned = new Map<Tier, string>();
     for (const t of tiers) pinned.set(t, pinnedIn(await show(box, `origin/${t}`, PKG)));
     if (rollback) version = await previousVersion(box, pinned);
+    else if (version === "") {
+        version = await latestStable(box);
+        // 版の指定がないときは、下げない
+        const at = (t: Tier) => pinned.get(t) ?? "";
+        if (tiers.some((t) => isNewer(at(t), version))) {
+            const now = tiers.map((t) => `${t} ${at(t) || "不明"}`).join("・");
+            if (!tiers.every((t) => at(t) === version || isNewer(at(t), version)))
+                throw new Stop(
+                    1,
+                    `最新の安定版 ${version} より新しい段階と、古い段階があります（${now}）。版を指定して実行してください。`,
+                );
+            err(`[SUCCESS] 上げる版はありません（最新の安定版は ${version}。今の版: ${now}）。`);
+            err("[INFO] 試験版にするときは、版を指定してください（sft project upgrade <版>）。");
+            await refreshAdminBranch(box);
+            return 0;
+        }
+        err(`[INFO] 版の指定がないので、公開中の最新の安定版 ${version} にします。`);
+    }
     // 存在の確認は読み取りのみ。質問の前に済ませる（ない版で、確認だけさせない）
     if (!(await npmVersionExists(box, version))) throw new Stop(1, `${PACKAGE}@${version} が、npm に見つかりません。`);
     const todo = tiers.filter((t) => pinned.get(t) !== version);

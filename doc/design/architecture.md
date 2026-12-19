@@ -220,7 +220,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 ### 4.3 更新（`sft project upgrade`）
 
-- **force-* の sf-tools の版は、管理者が `sft project upgrade <版>` で、予行演習をしてから全段階まで一気に上げる。** 戻すときは `sft project upgrade --rollback`（全段階を一度で）:
+- **force-* の sf-tools の版は、管理者が `sft project upgrade [<版>]` で、予行演習をしてから全段階まで一気に上げる。**版を省くと公開中の最新の安定版（`latest`）。試験版は版を指定したときだけで、版の指定なしでは下げない。 戻すときは `sft project upgrade --rollback`（全段階を一度で）:
   1. `origin/main` から作業ブランチ `system-upgrade-sft-<版>` を作り、版を書き換え、**その版の雛形**でワークフローを上書きして push する。
   2. 予行演習: 段階ごとに一時的な PR を作り、`wf-validate`（組織は変えない）だけを確かめて、閉じて消す。1 つでも失敗したら、何も上げない。
   3. 確認して、develop → staging → main の順に、同じコミットで PR → 検査 → マージ → リリース（一方通行は守る）。

@@ -103,7 +103,7 @@ test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブ
     assert.match(r.lines[1] ?? "", /Enter で確かめる/);
 });
 
-test("見出し: コミット前に対象を書いたら、同じ先端でも「出すものなし」の古い結果は使わない", () => {
+test("見出し: コミット前に対象を書いたら、同じ先端でも「対象なし」の古い結果は使わない", () => {
     const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false };
     const nextStatus = `HEAD=${HEAD}
 NEXT=develop
@@ -112,11 +112,32 @@ SKIPPED=true
 TIERS=develop main
 `;
     const same = statusLines({ ...base, nextStatus, targetsEmpty: true }, plain);
-    assert.match(same.lines[1] ?? "", /出すものなし/);
+    assert.match(same.lines[1] ?? "", /出す対象は、まだありません/);
     assert.equal(same.wantCheck, false);
     const filled = statusLines({ ...base, nextStatus, targetsEmpty: false }, plain);
     assert.match(filled.lines[1] ?? "", /Enter で確かめる/);
     assert.equal(filled.wantCheck, true);
+});
+
+test("見出し: 対象が空なら、判定を待たず・失敗の理由も出さず、最初の段階を次にする", () => {
+    const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, checking: true, targetsEmpty: true };
+    const r = statusLines(
+        { ...base, envBranches: ["main", "staging", "develop"], nextStatus: null, error: "x" },
+        plain,
+    );
+    assert.equal(r.lines[1]?.trim(), "Branch: ▸ develop ⇒ × staging ⇒ × main  （出す対象は、まだありません）");
+    assert.equal(r.wantCheck, false);
+    assert.match(statusLines({ ...base, envBranches: ["main"], nextStatus: null }, plain).lines[1] ?? "", /▸ main {2}/);
+});
+
+test("見出し: push していないコミットがあれば、判定せず「Push すると出せます」", () => {
+    const git = parseGitStatus(`${GIT}# branch.ab +1 -0\n`);
+    assert.equal(git.unpushed, true);
+    assert.equal(parseGitStatus(`${GIT}# branch.ab +0 -2\n`).unpushed, undefined);
+    const base = { git, org: "dev", apexlog: null, envBranches: ["main"], checking: false, nextStatus: null };
+    const r = statusLines({ ...base, targetsEmpty: false }, plain);
+    assert.match(r.lines[1] ?? "", /Push すると出せます/);
+    assert.equal(r.wantCheck, false);
 });
 
 test("見出し: 対象のファイルがコミット前なら、次の PR 先を出さない", () => {
@@ -129,7 +150,7 @@ test("見出し: 対象のファイルがコミット前なら、次の PR 先�
     const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main"], checking: false };
     const nextStatus = `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop main\n`;
     const r = statusLines({ ...base, nextStatus, targetsEmpty: false, uncommitted: true }, plain);
-    assert.match(r.lines[1] ?? "", /コミット前の変更があります/);
+    assert.match(r.lines[1] ?? "", /Push すると出せます/);
     assert.doesNotMatch(r.lines[1] ?? "", /次のPR/);
     assert.equal(r.wantCheck, false);
 });

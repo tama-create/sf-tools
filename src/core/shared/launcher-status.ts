@@ -4,9 +4,11 @@
  *   1 行目: 「  >> LAUNCHER <<   <ブランチ> \@ <組織> ／ 変更 N 件 ／ Log: <デバッグログの状態>」（ないものは出さない）
  *           ブランチの上にいなければ「（ブランチの上にいません）」（と組織）だけ
  *   Log の WARNING があれば「⚠ Log: …」をもう 1 行。環境ブランチの上なら「⚠ 環境ブランチの上です…」で終わる
- *   2 行目: 「Branch: <段階の並び>」（sf-tools/logs/next-status.txt。HEAD= が今の先端と同じで、形が正しく、
+ *   2 行目: 「Branch: <段階の並び>」。判定しなくても分かる次の 2 つは、最初の段階を「▸」にした並びを出し、判定は頼まない（黄色の注意にしない）。
+ *             - 対象のファイル（作業ツリー）が両方とも空: 「（出す対象は、まだありません）」
+ *             - 対象を書いたが、コミット前の変更か、push していないコミットがある: 「（Push すると出せます）」
+ *           それ以外は sf-tools/logs/next-status.txt（HEAD= が今の先端と同じで、形が正しく、
  *           SKIPPED= が今の対象のファイル（作業ツリー）の空・空でないと合うときだけ使う）。
- *           対象を書いたファイルにコミット前の変更があるときは「コミット前の変更があります」（次の PR 先は出さない・判定も頼まない）
  *           使えないときは、裏の判定（sft pr --status）を頼み、動いているあいだは「（確かめています…）」、
  *           終わった・頼めないときは「（Enter で確かめる）」。判定が失敗した・終わらなかったときは、理由つきの「（確認できません: …）」
  * 表示する値は cleanText で掃除する（制御文字・幅のない文字・文字の向きを変える文字・BOM を除き、画面を崩させない）
@@ -54,22 +56,29 @@ export function cleanText(value: string): string {
     return out;
 }
 
-/** git の状態（ブランチ・先端のコミット・変更の数） */
-export type GitState = { branch: string; head: string; changes: number };
+/** git の状態（ブランチ・先端のコミット・変更の数。unpushed は、上流より先のコミットがあるときだけ true） */
+export type GitState = { branch: string; head: string; changes: number; unpushed?: boolean };
 
 /** git status --porcelain=v2 --branch --untracked-files=all の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行。新しいフォルダの中も、ファイルごとに 1 行） */
 export function parseGitStatus(text: string): GitState {
     let branch = "";
     let head = "";
     let changes = 0;
+    let unpushed = false;
     for (const raw of text.split("\n")) {
         const line = raw.replace(/\r$/, "");
         if (line.startsWith("# branch.oid ")) head = line.slice("# branch.oid ".length);
         else if (line.startsWith("# branch.head ")) branch = line.slice("# branch.head ".length);
+        else if (line.startsWith("# branch.ab ")) unpushed = !line.startsWith("# branch.ab +0 ");
         else if (line === "" || line.startsWith("#")) continue;
         else changes++;
     }
-    return { branch: branch === "(detached)" ? "" : branch, head: head === "(initial)" ? "" : head, changes };
+    return {
+        branch: branch === "(detached)" ? "" : branch,
+        head: head === "(initial)" ? "" : head,
+        changes,
+        ...(unpushed ? { unpushed } : {}),
+    };
 }
 
 /** git status --porcelain=v2 の出力で、このブランチの対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるか */
@@ -234,9 +243,17 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
         lines.push(`${PAD}${paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います")}`);
         return { lines, wantCheck: false };
     }
-    // 対象を書いてもコミット前は、PR に入らないので、次の PR 先を出さない
-    if (input.uncommitted && input.targetsEmpty === false) {
-        lines.push(`${PAD}Branch: ${paint.yellow("コミット前の変更があります（Push のあとで確かめます）")}`);
+    // これから出すぶんは、最初の段階からになる（判定しなくても分かる）
+    const fromFirst = (note: string) =>
+        `${["develop", "staging", "main"]
+            .filter((t) => t === "main" || input.envBranches.includes(t))
+            .map((t, i) => (i === 0 ? paint.boldCyan(`▸ ${t}`) : paint.dim(`× ${t}`)))
+            .join(` ${paint.dim("⇒")} `)}  ${paint.dim(note)}`;
+    const nothing = "（出す対象は、まだありません）";
+    // 対象が空のとき・対象を書いても送る前（PR に入らない）のときは、GitHub に問い合わせない
+    const unsent = input.targetsEmpty === false && (input.uncommitted || input.git.unpushed);
+    if (input.targetsEmpty === true || unsent) {
+        lines.push(`${PAD}Branch: ${fromFirst(unsent ? "（Push すると出せます）" : nothing)}`);
         return { lines, wantCheck: false };
     }
     const ask = paint.dim("（Enter で確かめる）");
@@ -253,7 +270,7 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
     let wantCheck = usedPrev;
     if (st && input.refresh) wantCheck = true; // 前回の結果を出しながら、裏で判定し直す
     if (st?.skipped) {
-        rel = `出すものなし（ターゲットファイル sf-tools/release/${branch}/ が空）`;
+        rel = fromFirst(nothing);
     } else if (st) {
         const dup = new Set(st.tiers).size !== st.tiers.length;
         const nidx = st.tiers.indexOf(st.next);

@@ -53,6 +53,8 @@ async function dispatch(argv: readonly string[], box: Toolbox): Promise<number> 
         return EXIT.ok;
     }
     if (sub === "--version" || sub === "-v") {
+        const version = commands.find((c) => c.name === "version");
+        if (version) return version.run(rest, box);
         output.out(readVersion());
         return EXIT.ok;
     }

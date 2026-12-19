@@ -1,17 +1,16 @@
 /**
- * sft project upgrade <版>: force-* に固定した sf-tools の版を、全段階まで上げる（管理者向け。architecture.md 4.3）。
- * 1 回のコマンドで、作業ブランチの作成から、develop → staging → main への PR とマージまで進める。途中で止めても、同じコマンドで続きから。
+ * sft project upgrade <版>: force-* に固定した sf-tools の版を上げる（管理者向け。architecture.md 4.3）。
+ * **1 回の実行で上げるのは 1 段階だけ**（develop → staging → main）。版のバグが、そのまま本番に届かないように、段階ごとに確かめてから次を実行する。
  *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了
- *   2. 警告と確認（Actions の上でも省かない）→ gh の認証ユーザーがオーナーか組織の管理者か → 追跡しているファイルに未コミットの変更があれば止める
- *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う = 続きから）。origin/main から作り、
- *      package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを**新しい版の雛形**で上書きし、
- *      commit・push（--no-verify）。終わったら（失敗しても）、実行前のブランチに戻る
- *   4. 下の段階から順に: その版になっていれば飛ばす → PR（開いていれば使う）→ 検査（wf-validate、staging・main は wf-sequence も）の
- *      成功を待つ → 「マージしますか？」→ マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。
- *      どれかが失敗・中断したら、そこで止める（前の段階は、上がったまま）
- *   5. 全段階が終わったら、作業ブランチを消す（main に取り込まれていることを確かめてから）。admin ブランチの上で実行したときは、main を取り込む（早送りだけ）
+ *   2. 警告と確認（Actions の上でも省かない。staging・main のときは「前の段階で確かめ終えましたか」）→ gh の認証ユーザーがオーナーか組織の管理者か
+ *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う）。origin/main から作り（下の段階だけが別の版で止まっているときは、
+ *      その版の作業ブランチから）、package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを**新しい版の雛形**で上書きし、
+ *      commit・push（--no-verify）。追跡しているファイルに未コミットの変更があれば、作る前に止める。終わったら（失敗しても）、実行前のブランチに戻る
+ *   4. その版でない、いちばん下の段階について: PR（開いていれば使う）→ 検査（wf-validate、staging・main は wf-sequence も）の成功を待つ →
+ *      「マージしますか？」→ マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。次の段階があれば、ここで終了
+ *   5. 全段階が終わった回は、版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）
  * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
- * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版と、npm の札の一覧を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
+ * 引数: <版>（例 1.4.0-dev.6）。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
  * 終了コード: 0 = 完了 / 1 = 止めた・失敗 / 2 = --check で札を取れない / 20 = AI 操作の確認待ち
  *
  * @packageDocumentation
@@ -20,11 +19,12 @@
 import type { Ask } from "../shared/ai-answers.ts";
 import { AI_GUIDE_TEMPLATES, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import { type Tier, tierList } from "../shared/branches.ts";
-import { isNewer, npmJson } from "../shared/new-version.ts";
+import { isNewer } from "../shared/new-version.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 import { VerifyGh, verifyTiming } from "./verify-gh.ts";
+import { projectVersions, publishedVersions } from "./version-report.ts";
 
 const PACKAGE = "@tama-create/sf-tools";
 const PKG = "sf-tools/package.json";
@@ -81,19 +81,11 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         throw new Stop(1, `${PKG} に、${PACKAGE} の固定した版（1.2.3 の形）がありません。`);
 
     if (check) {
-        const r = await box
-            .run("npm", ["view", PACKAGE, "dist-tags", "--json"], { timeoutMs: 30_000 })
-            .catch(() => null);
+        const published = await publishedVersions(box);
         err(`[INFO] 固定している版: ${now}`);
-        if (r === null || r.code !== 0) throw new Stop(2, "npm の札の一覧を取得できません。");
-        // npm の版で出力の形が違う（npmJson）ので、読み直してから 1 行にする。読めなければ、出力のまま表示する
-        let tags = r.stdout;
-        try {
-            tags = JSON.stringify(npmJson(r.stdout), null, 1);
-        } catch {
-            // 表示だけなので、止めない
-        }
-        err(`[INFO] npm の札: ${tags.replace(/\s+/g, " ").trim()}`);
+        if (published === null) throw new Stop(2, "npm の札の一覧を取得できません。");
+        err(`[INFO] ${published}`);
+        for (const line of await projectVersions(box)) err(`[INFO] ${line}`);
         return 0;
     }
     const origin = await originRepo(box);
@@ -115,13 +107,17 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     }
 
     const work = `system-upgrade-sft-${version}`;
+    // 1 回の実行で上げるのは、まだその版でない、いちばん下の 1 段階だけ
+    const target = tiers.find((t) => pinned.get(t) !== version) as Tier;
+    const tried = tiers[tiers.indexOf(target) - 1];
+    const later = tiers.filter((t) => t !== target && pinned.get(t) !== version);
+    const mark = (t: Tier) => (pinned.get(t) === version ? "（済み）" : t === target ? "（今回）" : "（次回以降）");
     for (const l of [
         "",
-        `!!  ${repo} の sf-tools の版を ${version} に上げます`,
+        `!!  ${repo} の sf-tools の版を ${version} に上げます（今回は ${target} だけ）`,
         ...tiers.map(
-            (t) => `    ${t}: ${pinned.get(t) === version ? "済み" : `${pinned.get(t) || "不明"} → ${version}`}`,
+            (t) => `    ${t}: ${pinned.get(t) || "不明"}${pinned.get(t) === version ? "" : ` → ${version}`}${mark(t)}`,
         ),
-        `    ${tiers.join(" → ")} の順に PR を出し、段階ごとに確認してからマージします`,
         ...(tiers.some((t) => isNewer(pinned.get(t) ?? "", version))
             ? ["    注意: 今より古い版に下げる段階があります"]
             : []),
@@ -129,34 +125,23 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         "",
     ])
         err(l);
-    await confirm(ask, "続行しますか？");
+    await confirm(ask, tried ? `${tried} で、新しい版の動作を確かめ終えましたか？ 続行しますか？` : "続行しますか？");
     const owner = await ghOwnerProblem(box, origin.owner);
     if (owner !== null) throw new Stop(1, owner);
 
-    if ((await optional(box, ["rev-parse", "-q", "--verify", `refs/remotes/origin/${work}`])) === null)
-        await prepareBranch(box, work, version);
-    else err(`[INFO] 作業ブランチ ${work} が残っているので、続きから進めます。`);
-
-    const g = new VerifyGh(box, repo, verifyTiming(box));
-    for (const t of tiers) {
-        await git(box, ["fetch", "origin", t], `origin の ${t} の取得に失敗しました。`);
-        if (pinnedIn(await show(box, `origin/${t}`, PKG)) === version) {
-            err(`[INFO] ✓ ${t}: ${version} になっています。`);
-            continue;
-        }
-        await stage(box, g, ask, t, work, version);
+    const known = async (name: string) =>
+        (await optional(box, ["rev-parse", "-q", "--verify", `refs/remotes/origin/${name}`])) !== null;
+    if (await known(work)) err(`[INFO] 作業ブランチ ${work} が残っているので、続きから進めます。`);
+    else {
+        // 下の段階だけが別の版で止まっているとき（直した版に上げ直す・戻す）は、その作業ブランチから作る（main から作ると、ぶつかる）
+        const low = pinned.get(tiers[0] as Tier) ?? "";
+        const previous = `system-upgrade-sft-${low}`;
+        const from = low !== pinned.get("main") && (await known(previous)) ? `origin/${previous}` : "origin/main";
+        await prepareBranch(box, work, version, from);
     }
 
-    // 片付け（main に取り込まれていることを確かめてから、作業ブランチを消す）
-    await git(box, ["fetch", "origin", "main"], "origin の main の取得に失敗しました。");
-    if ((await optional(box, ["merge-base", "--is-ancestor", `origin/${work}`, "origin/main"])) !== null) {
-        if (await g.branchDelete(work)) err(`[INFO] 作業ブランチ ${work} を消しました。`);
-        else err(`[WARNING] 作業ブランチ ${work} を消せませんでした（GitHub の画面で消してください）。`);
-        await optional(box, ["branch", "-D", work]);
-    }
-    err(`[SUCCESS] ${tiers.join(" → ")} のすべてを、${version} に上げました。`);
-    await refreshAdminBranch(box);
-    err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、新しい版が自動で入ります。");
+    await stage(box, new VerifyGh(box, repo, verifyTiming(box)), ask, target, work, version);
+
     // 古い形のままだと、AI が sf-tools の手順書を読めない（書き換えない）
     const stale = aiGuidanceMissing(box);
     if (stale.length > 0) {
@@ -167,7 +152,38 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
             `[INFO]   ${AI_GUIDE_TEMPLATES.join(" ・ ")} の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください（その外に書いたプロジェクト独自の決まりは、そのまま）`,
         );
     }
+    if (later.length > 0) {
+        err(
+            `[INFO] 次は ${later[0]} です。${target} で実際の変更を 1 つリリースして確かめてから、同じコマンドをもう一度実行してください（問題があれば、前の版を指定すると戻せます）。`,
+        );
+        return 0;
+    }
+    await removeWorkBranches(box, new VerifyGh(box, repo, verifyTiming(box)), tiers);
+    err(`[SUCCESS] ${tiers.join(" → ")} のすべてが、${version} になりました。`);
+    await refreshAdminBranch(box);
+    err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、新しい版が自動で入ります。");
     return 0;
+}
+
+/** どれかの段階に取り込まれた、版上げの作業ブランチを消す（戻し・上げ直しで残ったものも） */
+async function removeWorkBranches(box: Toolbox, g: VerifyGh, tiers: readonly Tier[]): Promise<void> {
+    const err = (l: string) => box.output.err(l);
+    await git(box, ["fetch", "--prune", "origin"], "origin の取得に失敗しました。");
+    const refs = await git(
+        box,
+        ["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin"],
+        "ブランチの一覧を取得できません。",
+    );
+    for (const name of refs.split("\n").filter((b) => b.startsWith("system-upgrade-sft-"))) {
+        for (const t of tiers) {
+            if ((await optional(box, ["merge-base", "--is-ancestor", `origin/${name}`, `origin/${t}`])) === null)
+                continue;
+            if (await g.branchDelete(name)) err(`[INFO] 作業ブランチ ${name} を消しました。`);
+            else err(`[WARNING] 作業ブランチ ${name} を消せませんでした（GitHub の画面で消してください）。`);
+            await optional(box, ["branch", "-D", name]);
+            break;
+        }
+    }
 }
 
 /** 管理者用のクローン（admin ブランチ）にも main を取り込む。古いままだと、管理者は古い版の sft で操作することになる */
@@ -212,8 +228,8 @@ async function confirm(ask: Ask, question: string): Promise<void> {
     if (a !== "yes") throw new Stop(1, "中断しました。続けるときは、同じコマンドをもう一度実行してください。");
 }
 
-/** 作業ブランチを origin/main から作り、版とワークフローを書き換えて push する。終わったら、実行前のブランチに戻る */
-async function prepareBranch(box: Toolbox, work: string, version: string): Promise<void> {
+/** 作業ブランチを from（ふつうは origin/main）から作り、版とワークフローを書き換えて push する。終わったら、実行前のブランチに戻る */
+async function prepareBranch(box: Toolbox, work: string, version: string, from: string): Promise<void> {
     const { files, output } = box;
     const dirty = await git(box, ["status", "--porcelain", "--untracked-files=no"], "git status を取得できません。");
     if (dirty.trim() !== "")
@@ -222,7 +238,7 @@ async function prepareBranch(box: Toolbox, work: string, version: string): Promi
             "追跡しているファイルに、未コミットの変更があります。コミットするか退避してから、実行してください。",
         );
     const before = (await optional(box, ["symbolic-ref", "--short", "HEAD"]))?.trim() || "main";
-    await git(box, ["checkout", "-B", work, "origin/main"], `作業ブランチの作成に失敗しました: ${work}`);
+    await git(box, ["checkout", "-B", work, from], `作業ブランチの作成に失敗しました: ${work}`);
     try {
         const pkg = JSON.parse(files.readText(PKG)) as { dependencies?: Record<string, string> };
         pkg.dependencies = { ...pkg.dependencies, [PACKAGE]: version };

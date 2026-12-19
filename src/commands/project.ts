@@ -2,7 +2,7 @@
  * sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/project/update-workflows.ts）・
  * update-secret（src/core/project/update-secret.ts）・status（src/core/project/project-status.ts）・verify（src/core/project/project-verify.ts）・
  * reconnect（src/core/project/project-reconnect.ts）・add-tier・remove-tier（src/core/project/project-tier.ts）・create（src/core/project/project-create.ts）。
- * upgrade は、sft の版の固定を、全段階まで上げる（作業ブランチ → 段階ごとの PR とマージ。src/core/project/project-upgrade.ts）。
+ * upgrade は、sft の版の固定を、1 回の実行で 1 段階ずつ上げる（作業ブランチ → PR とマージ。src/core/project/project-upgrade.ts）。
  * create は、どこで実行しても、作業フォルダ（~/sft-work。src/io/work-root.ts）へ移ってから動く
  *
  * @packageDocumentation
@@ -29,7 +29,7 @@ import { askYesNo } from "../ui/confirm.ts";
 export const projectCommand: Command = {
     name: "project",
     summary:
-        "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を全段階まで上げる）",
+        "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を 1 段階ずつ上げる）",
     options: [
         {
             flag: "create [--owner OWNER] [--project XXXX] [--resume N | --only N]",
@@ -69,7 +69,7 @@ export const projectCommand: Command = {
         {
             flag: "upgrade <版> | upgrade --check",
             summary:
-                "force-* に固定した sft の版を、全段階まで上げる（版とワークフローを書き換え、develop → staging → main の順に PR を出し、段階ごとに確認してマージする。途中で止めても、同じコマンドで続きから）。--check は、固定している版と npm の札を表示する（札を取れなければ、終了コード 2）",
+                "force-* に固定した sft の版を上げる。1 回の実行で 1 段階だけ（develop → staging → main の順に、同じコマンドを実行する。版とワークフローを書き換え、PR を出し、確認してマージする）。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示する（札を取れなければ、終了コード 2）",
         },
         {
             flag: "update-secret",

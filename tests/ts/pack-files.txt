@@ -95,6 +95,7 @@ dist/core/project/update-secret.js
 dist/core/project/update-workflows.js
 dist/core/project/verify-gh.js
 dist/core/project/verify-samples.js
+dist/core/project/version-report.js
 dist/core/shared/ai-answers.js
 dist/core/shared/ai-guard.js
 dist/core/shared/ai-guide.js

@@ -33,6 +33,7 @@ import { installPinned } from "./core/shared/install-pinned.ts";
 import { maskSecrets } from "./core/shared/mask.ts";
 import type { Toolbox } from "./core/shared/toolbox.ts";
 import { type EventsIo, eventsToolbox, stdioEventsIo } from "./io/events-box.ts";
+import { readVersion } from "./io/package-version.ts";
 import { findPinnedProject } from "./io/pinned-project.ts";
 import { realToolbox } from "./io/toolbox.ts";
 
@@ -181,6 +182,8 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
 
     if (context.env.SFT_DEBUG === "1") box.output.err(`[受け渡し] ${context.selfEntry} → ${plan.entry}`);
     context.env[DELEGATED] = `${CONTRACT}|${plan.entry}`;
+    // 渡した先が「このパソコンの全体の版」を表示できるように（sft --version）
+    context.env.SFT_ENTRY_VERSION = readVersion();
     context.delegated = true;
     return (context.load ?? loadEntry)(plan.entry);
 }

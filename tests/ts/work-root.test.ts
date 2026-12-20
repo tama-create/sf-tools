@@ -8,13 +8,13 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { enterWorkRoot, workRootPath } from "../../src/io/work-root.ts";
+import { enterWorkRoot, slashPath, workRootPath } from "../../src/io/work-root.ts";
 import { fakeToolbox } from "./fake-toolbox.ts";
 
 test("作業フォルダは、ホームの下の sft-work。SFT_WORK_DIR で上書きできる", () => {
-    assert.equal(workRootPath(undefined, "/home/u"), join("/home/u", "sft-work"));
-    assert.equal(workRootPath("", "/home/u"), join("/home/u", "sft-work"));
-    assert.equal(workRootPath(tmpdir(), "/home/u"), join(tmpdir()));
+    assert.equal(workRootPath(undefined, "/home/u"), slashPath(join("/home/u", "sft-work")));
+    assert.equal(workRootPath("", "/home/u"), slashPath(join("/home/u", "sft-work")));
+    assert.equal(workRootPath(tmpdir(), "/home/u"), slashPath(join(tmpdir())));
 });
 
 test("なければ作って移り、場所を知らせる。作れなければ、false", () => {
@@ -36,4 +36,9 @@ test("なければ作って移り、場所を知らせる。作れなければ�
         process.chdir(before);
         rmSync(tmp, { recursive: true, force: true });
     }
+});
+
+test("パスの区切りは、Windows だけ / にそろえる", () => {
+    assert.equal(slashPath("C:\\Users\\u\\sft-work", "win32"), "C:/Users/u/sft-work");
+    assert.equal(slashPath("/home/u/a\\b", "linux"), "/home/u/a\\b");
 });

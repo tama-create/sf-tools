@@ -58,6 +58,25 @@ test("PR の作成・マージ・クローズ: 番号は出力の URL の末尾�
     assert.equal(await bad.prMerge("1"), false);
 });
 
+test("PR のマージ: ブランチ保護で押せない間は待つ。越えるマージは --admin を付ける", async () => {
+    const states = ["UNKNOWN", "BLOCKED", "CLEAN"];
+    const t = fakeToolbox(
+        (c) => {
+            const j = ghArgs(c);
+            if (j.includes("mergeStateStatus")) return result({ stdout: `${states.shift() ?? "CLEAN"}\n` });
+            return j.startsWith("pr view") ? result({ stdout: `${SHA}\n` }) : result();
+        },
+        [],
+        ENV,
+    );
+    const r = new E2eRepo(t.box, true, REPO);
+    assert.equal(await r.prMerge("42"), true);
+    assert.equal(t.calls.filter((c) => ghArgs(c).includes("mergeStateStatus")).length, 3);
+    assert.equal(ghArgs(t.calls.at(-1) as Call).includes("--admin"), false);
+    assert.equal(await r.prMergeBypass("42"), true);
+    assert.equal(t.calls.at(-1)?.args.at(-1), "--admin");
+});
+
 test("コメントの確認: 反映の遅れに備えてやり直す。見つからなければ false。取得の失敗は「含まれていない」と取り違えない", async () => {
     let n = 0;
     const later = fakeToolbox(() => result({ stdout: ++n < 3 ? "古いコメント" : "古いコメント\n---\n検証 OK" }), [], {

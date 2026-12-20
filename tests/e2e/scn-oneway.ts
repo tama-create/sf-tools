@@ -4,7 +4,7 @@
 //      PR の先端のコミットに、リリースの印（sf-tools/released-P。github-actions[bot]）が付く。P の組織にだけ、クラスができる
 //   2. 積み重ね（R2）: deploy-target.txt から、クラスの本体を外して push → P へ PR → wf-validate が失敗する（抜けた部品が、ログに出る）。PR は閉じる
 //   3. 順序（R1）: deploy-target.txt を戻して push（先端のコミットが変わり、P の印がない）→ N へ PR → wf-sequence の「順序チェック」が失敗し、⛔ のコメントが付く
-//   4. 最後の守り: その PR を、そのままマージする（テスト用の組織は無料プランで、Ruleset がなく、マージできる）→ wf-release が
+//   4. 最後の守り: その PR を、そのままマージする（ブランチ保護があれば、管理者が越えてマージする）→ wf-release が
 //      「一方通行の確認」で止める（組織へ出さない。N の組織にクラスがない・N の印が付かない・Slack に通知される）
 //   後始末: P の組織のクラスを削除し、P・N のブランチに入れたファイル（実行前から有ったものは除く）を消し、PR を閉じ、ブランチを消す。
 //   前提: P・N の組織が鍵一式にある・どちらの組織にも Hello World のクラスがない（あれば、実行できない。node tests/e2e/cleanup-cli.ts --yes で消す）
@@ -243,8 +243,8 @@ export async function oneWay(s: ScnEnv): Promise<string | null> {
     await repo.cancelPrRuns(br); // 走っている検証（wf-validate）を止めてから、マージする（マージのあとは、wf-release を止めないよう、取り消さない）
     bRel = await repo.gh.latestPrRun("wf-release.yml", br);
     if (
-        !(await chk.chk("止められた PR を、そのままマージした（Ruleset がない組織での、うっかりのマージ）", () =>
-            repo.prMerge(prn as string),
+        !(await chk.chk("止められた PR を、そのままマージした（管理者がブランチ保護を越える、うっかりのマージ）", () =>
+            repo.prMergeBypass(prn as string),
         ))
     )
         return null;

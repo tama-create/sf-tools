@@ -1,8 +1,10 @@
 # <img src="https://raw.githubusercontent.com/tama-create/sf-tools/main/site/assets/icon.png" alt="" width="40" height="40" align="top"> sf-tools（sft） — Salesforce 開発自動化ツール
 
-> ⚠️ **開発中です（Work in Progress）。** まだ、安定して使える状態ではありません。動作や仕様は、予告なく変わり、**動作の保証はありません**。
-> このツールは、**Salesforce の組織のメタデータを変更・削除できます**。試すときは、必ず **Sandbox か Developer Edition** で行い、本番の組織では使わないでください。利用は自己責任です（ライセンスは [The Unlicense](https://github.com/tama-create/sf-tools/blob/main/LICENSE)。無保証・現状のままの提供）。
-> 不具合や要望は Issues に書いていただけますが、対応は約束できません。セキュリティの報告は [SECURITY.md](https://github.com/tama-create/sf-tools/blob/main/SECURITY.md) を見てください。
+> **使ってみて、ご意見をください。** Salesforce の開発を、もっと楽で安全にしたくて作っているツールです。公開したばかりで、実際の業務での利用実績はまだありません。
+> 「ここが分かりにくい」「こう変わったら使ってみたい」「うちの現場ではこうしている」など、どんな声でも歓迎します。いただいた意見をもとに、育てていきたいと考えています。
+> 👉 **[意見・感想・不具合を書く](https://github.com/tama-create/sf-tools/issues/new/choose)**（GitHub のアカウントが必要です。公開の場なので、組織の名前や接続の情報は書かないでください。セキュリティの報告は [SECURITY.md](https://github.com/tama-create/sf-tools/blob/main/SECURITY.md) を見てください）
+
+> ⚠️ **動作は保証できません。** このツールは、**Salesforce の組織のメタデータを変更・削除できます**。まず **Sandbox か Developer Edition** で試し、十分に確かめてから本番で使ってください。利用は自己責任です（ライセンスは [The Unlicense](https://github.com/tama-create/sf-tools/blob/main/LICENSE)。無保証・現状のままの提供）。個人で開発しているため、返事や対応に時間がかかったり、ご要望にそえなかったりすることがあります。
 
 > **この README は概要です。** 詳しい使い方・管理者向けの手順・コマンドの説明は、**[文書サイト](https://tama-create.github.io/sf-tools/)** にあります。
 

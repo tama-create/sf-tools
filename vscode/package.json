@@ -2,7 +2,7 @@
     "name": "sf-tools-vscode",
     "displayName": "sf-tools（sft）",
     "description": "Salesforce の開発とリリースを、ボタンで安全に進める VS Code の拡張機能です。",
-    "version": "1.4.5",
+    "version": "1.4.6",
     "private": true,
     "publisher": "tama-create",
     "icon": "media/icon.png",

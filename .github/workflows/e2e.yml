@@ -14,7 +14,7 @@ name: e2e（実環境の通し検証）
 # 【いつ動くか】
 #   ・安定版（npm の latest）を公開する前だけ、main に対して、試す版の番号を指定して、手動で動かす（workflow_dispatch。
 #     `gh workflow run e2e.yml --ref main -f sft_version=<試験版の番号>`）。要否と手順の正本は CLAUDE.md 1.3.3。mm・rr では動かさない
-#     （1 回で約 55 分かかり、テスト用の組織（非公開のリポジトリ）の Actions の無料枠（月 2,000 分）を、約 40 分ぶん使う）。
+#     （pull・upgrade のシナリオを足す前の実測で、1 回約 55 分、テスト用の組織（非公開のリポジトリ）の Actions の無料枠（月 2,000 分）を約 40 分ぶん。足したあとは未実測で、これより増える）。
 #     公開していない src/ や templates/ の変更は、この e2e では確かめられない（入れるのは npm の版。今のブランチから使うのは tests/e2e だけ）。
 #     重い変更（リリース・削除の流れ・sft project create）を早めに確かめたいときは、試験版を公開して、同じ手動の実行を使う。
 #   ・月 1 回（毎月 2 日 03:00 日本時間。schedule。main に対して）。公開済みの sft（既定 next）で、利用者が受け取るものを見張る。
@@ -62,7 +62,7 @@ jobs:
   windows:
     name: e2e（Windows・全部）
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     environment: e2e
     # macOS のジョブへ渡す: Windows が作って、残したテスト用リポジトリの名前（force-e2e-日時。秘密ではない）
     outputs:
@@ -148,7 +148,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.E2E_GH_TOKEN }}
           E2E_ALLOW_ACTIONS: "1"
-        run: node "$HOME/sf-tools/tests/e2e/scenario.ts" -y log-secrets manual-delete update-secret sync-wf cross-os validate-fail metasync-diff restart-org one-way tier-switch
+        run: node "$HOME/sf-tools/tests/e2e/scenario.ts" -y log-secrets manual-delete update-secret sync-wf cross-os validate-fail metasync-diff restart-org one-way pull upgrade tier-switch
 
       # 残ったテスト用リポジトリの名前（名前の形式が合う中で、最新の 1 つ）を、macOS のジョブへ渡す。名前の形式の確認は、macOS 側の scenario.ts もする
       - name: テスト用リポジトリの名前を、macOS のジョブへ渡す

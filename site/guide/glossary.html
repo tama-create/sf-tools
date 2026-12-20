@@ -42,7 +42,7 @@
     <tr><td><strong>ランチャー</strong>（<code>sft</code> が開くメニュー）</td><td>sf-tools の毎日のコマンド（Check・Dryrun・Deploy・Push &amp; PR など）を、メニューの番号で選んで実行する画面です。番号を 1 文字押すだけで（Enter は不要）実行し、終わるとメニューに戻ります。プロジェクトのフォルダで <code>sft</code> と打つと開きます（<code>sft job</code> の最後にも開きます）。コマンドの名前を覚えなくても使えるので、開発者の方には、ランチャーをおすすめします</td></tr>
     <tr><td><strong>リポジトリ</strong></td><td>ファイルと、その変更の履歴を、しまっておく場所です（GitHub 上にあります）</td></tr>
     <tr><td><strong>クローン</strong>（clone）</td><td>リポジトリを、自分のパソコンにコピーすることです。コピーしたものも、クローンと呼びます</td></tr>
-    <tr><td><strong>作業フォルダ</strong></td><td>作業用のフォルダを、まとめて置く場所です。どこでも構いません（おすすめは <code>C:\sf</code> のような短い名前）</td></tr>
+    <tr><td><strong>作業フォルダ</strong></td><td>作業用のフォルダを、まとめて置く場所です。全員共通で、ホームの <code>sft-work</code> です</td></tr>
     <tr><td><strong>作業単位</strong></td><td>1 つの作業のためのフォルダです（<code>JOB-日付</code> など）。同じプロジェクトを、別々の作業として、同時に開くための入れ物です</td></tr>
   </tbody>
 </table>
@@ -61,7 +61,7 @@
     <tr><td><strong>作業用のブランチ</strong></td><td>開発者が、1 つの作業のために作るブランチです。<code>sft job</code> が、<code>main</code> の最新から、ジョブ名と同じ名前で作ります。変更は、ここで行い、PR で共有の環境のブランチへ取り込みます</td></tr>
     <tr><td><strong>環境ブランチ</strong>（保護ブランチ）</td><td>共有の段階に対応するブランチ（<code>main</code> / <code>staging</code> / <code>develop</code>）のことです。プロジェクトの <code>sf-tools/config/branches.txt</code> に書かれています。この上では、直接、作業しません。<code>sft push</code>・<code>sft pr</code>・<code>sft deploy</code> などは、この上では止まります。フック（pre-push）も、このブランチへの直接のプッシュを止めます。変更は、作業用のブランチから PR を出して、取り込みます。文書によって「環境ブランチ」「保護ブランチ」と呼びますが、同じものです</td></tr>
     <tr><td><strong>ブランチ保護</strong>（Ruleset）</td><td>大切なブランチを守るための、GitHub の設定です（Ruleset は、GitHub でのこの設定の名前です）。<code>sft project create</code> が、<code>main</code> と <code>staging</code> に、<code>protect-main</code>・<code>protect-staging</code> という名前で設定します。ブランチの削除と、強制プッシュ（履歴の書き換え）を禁止し、PR をマージする前に、必須チェックが通ることを求めます。リポジトリの管理者は、このルールを越えられます（自動のワークフローが、管理者の Token で <code>main</code> に送るためです）。無料プランの非公開リポジトリなどでは、設定できないことがあります（<a href="../admin/setup.html#in-rules">セットアップ</a>）</td></tr>
-    <tr><td><strong>必須チェック</strong></td><td>「これが成功しないと、PR をマージできない」と、ブランチ保護に登録したチェックです。sf-tools では、<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> の 3 つです。名前が、ワークフローのジョブの名前と合っていないと、いつまでも満たされず、PR をマージできなくなります（<a href="../admin/workflows.html#required-checks">ワークフロー</a>）</td></tr>
+    <tr><td><strong>必須チェック</strong></td><td>「これが成功しないと、PR をマージできない」と、ブランチ保護に登録したチェックです。sf-tools では、<code>デプロイ検証</code>・<code>順序チェック</code> の 2 つです。名前が、ワークフローのジョブの名前と合っていないと、いつまでも満たされず、PR をマージできなくなります（<a href="../admin/workflows.html#required-checks">ワークフロー</a>）</td></tr>
   </tbody>
 </table>
 

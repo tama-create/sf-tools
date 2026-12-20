@@ -28,9 +28,9 @@ test("見出し: 判定が失敗したら、理由つきで出す（判定中は
         { ...base, nextStatus: `HEAD=${HEAD}\nERROR=手元が違います\n`, error: "手元が違います" },
         plain,
     );
-    assert.match(failed.lines[1] ?? "", /（確認できません: 手元が違います） Enter で確かめ直す/);
+    assert.match(failed.branchLine, /（確認できません: 手元が違います） Enter で確かめ直す/);
     const again = statusLines({ ...base, nextStatus: null, checking: true, error: "手元が違います" }, plain);
-    assert.match(again.lines[1] ?? "", /確かめています/);
+    assert.match(again.branchLine, /確かめています/);
 });
 
 test("ランチャー: 判定が終わらなければ、時間切れの理由を出す。Enter でやり直せる", async () => {
@@ -127,14 +127,14 @@ test("前回の結果: 同じブランチで 1 日以内なら、先端が違っ
     ); // 印がない
     const prev = parsePrevStatus(file("JOB-1", NOW - 1000), "JOB-1", NOW);
     const checking = statusLines({ ...base, nextStatus: file("JOB-1", NOW - 1000), prev, checking: true }, plain);
-    assert.match(checking.lines[1] ?? "", /✓ develop ⇒ ▸ staging \(次のPR\) ⇒ × main {2}（前回の結果。更新中…）/);
+    assert.match(checking.branchLine, /✓ develop ⇒ ▸ staging \(次のPR\) ⇒ × main {2}（前回の結果。更新中…）/);
     assert.equal(checking.wantCheck, true);
     const idle = statusLines({ ...base, nextStatus: file("JOB-1", NOW - 1000), prev }, plain);
-    assert.match(idle.lines[1] ?? "", /（前回の結果）$/);
+    assert.match(idle.branchLine, /（前回の結果）$/);
     // 今の先端の判定が失敗しているときは、前回の結果より理由を優先する
     const failed = statusLines({ ...base, nextStatus: null, prev, error: "手元が違います" }, plain);
-    assert.match(failed.lines[1] ?? "", /確認できません: 手元が違います/);
-    assert.doesNotMatch(failed.lines[1] ?? "", /前回の結果/);
+    assert.match(failed.branchLine, /確認できません: 手元が違います/);
+    assert.doesNotMatch(failed.branchLine, /前回の結果/);
 });
 
 const STATUS = `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop staging main\n`;
@@ -256,12 +256,12 @@ test("見出し: 最初の段階が次の PR 先なら、「このコミット�
         { ...base, nextStatus: `HEAD=${HEAD}\nNEXT=develop\nPR=\nSKIPPED=false\nTIERS=develop staging main\n` },
         plain,
     );
-    assert.match(first.lines[1] ?? "", /▸ develop \(次のPR・このコミットは未リリース\)/);
+    assert.match(first.branchLine, /▸ develop \(次のPR・このコミットは未リリース\)/);
     const second = statusLines(
         { ...base, nextStatus: `HEAD=${HEAD}\nNEXT=staging\nPR=\nSKIPPED=false\nTIERS=develop staging main\n` },
         plain,
     );
-    assert.match(second.lines[1] ?? "", /▸ staging \(次のPR\)/);
+    assert.match(second.branchLine, /▸ staging \(次のPR\)/);
 });
 
 test("ランチャー: 判定が終わって内容が同じでも、画面に残った「更新中」は消すために描き直す（残ると、終わったあとも更新中に見える）", async () => {
@@ -294,7 +294,7 @@ test("ランチャー: 判定が終わって内容が同じでも、画面に残
     });
     assert.equal(code, 0);
     const frames = t.err.join("\n").split(">> LAUNCHER <<").slice(1);
-    assert.match(frames[frames.length - 1] ?? "", /Branch: .*次のPR/);
+    assert.match(frames[frames.length - 1] ?? "", /▸ develop +次の PR 先/);
     assert.doesNotMatch(frames[frames.length - 1] ?? "", /更新中/); // 最後に画面に残る内容に、更新中がない
     assert.ok(frames.some((f) => /更新中/.test(f)));
 });

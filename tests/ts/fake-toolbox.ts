@@ -69,6 +69,10 @@ export function fakeToolbox(
                 prompts.push(prompt);
                 return keys.shift() ?? null;
             },
+            readChoice: async (prompt) => {
+                prompts.push(prompt);
+                return keys.shift() ?? null;
+            },
             readLine: async (prompt) => {
                 prompts.push(prompt);
                 return keys.shift() ?? null;

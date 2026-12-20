@@ -13,26 +13,23 @@
 #   - 起動しない場合: マージ・クローズ、ブランチへの直接の push、コンフリクトのある PR。workflow_dispatch・schedule はない
 #
 # 【ジョブ】
-#   1. 対象ファイル確認（check-branch）: sft ci check-branch。デプロイ対象があるかを判定し、出力 skip を返す。常に実行する
-#   2. デプロイ検証（validate）: check-branch のあと（needs）。skip が true のときは、スキップされる
-#   ジョブ名「対象ファイル確認」「デプロイ検証」は、ブランチ保護（Ruleset protect-main / protect-staging）の必須チェック
-#   （名前の正本は sf-tools の src/core/shared/branches.ts の requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。
-#   スキップされたジョブは、必須チェックとしては成功として扱われる
+#   デプロイ検証（validate）の 1 つだけ。はじめの手順（sft ci check-branch）でデプロイの対象があるかを判定し、なければ、残りの手順を
+#   飛ばして成功で終わる。判定を別のジョブにしないのは、Actions の料金がジョブごとに 1 分単位のため。
+#   ジョブ名「デプロイ検証」は、ブランチ保護（Ruleset protect-main / protect-staging）の必須チェック
+#   （名前の正本は sf-tools の src/core/shared/branches.ts の requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる
 #
 # 【処理の流れ】
-#   対象ファイル確認: 1. PR のマージ結果を取得 2. sft を入れる 3. sft ci check-branch（段階の判定・対象ファイルの確認）
-#   デプロイ検証:
-#     1. PR のマージ結果を取得  2. Node.js 24  3. Salesforce CLI（npm install -g @salesforce/cli）
-#     4. sft を入れる（npm ci --prefix sf-tools。npm のキャッシュは sf-tools/package-lock.json を鍵にする）
-#     5. PR の先端のコミットを、全履歴で force-promote-check に取得する
-#     6. その force-promote-check/sf-tools にも sft を入れる（npm ci --prefix force-promote-check/sf-tools --ignore-scripts。PR が版を変えても、確認は PR 側の sft で動く）
-#     7. sft ci validate-stack（一方通行の確認 R0・R2。出力 stack_exit）。PR の先端の sft は、組織にログインする前に動かして終える
-#     8. sft ci select-org（マージ先 main → *_PROD、staging → *_STG、それ以外 → *_DEV。GITHUB_ENV に書く）
-#     8.5 sft ci login（JWT。秘密鍵は、必ず消す）
-#     8.6 sf-tools/release/branch_name.txt に、ソースブランチ名を書く
-#     8.7 sft ci validate-release（出力 exit_code。STACK_EXIT を見る）
-#     9. （常に）sft ci validate-comment（PR にコメント）
-#    10. （常に）sft ci validate-gate（exit_code で終了。空は 1）
+#     1. PR のマージ結果を取得  2. Node.js 24  3. sft を入れる（npm ci --prefix sf-tools。npm のキャッシュは sf-tools/package-lock.json を鍵にする）
+#     4. sft ci check-branch（段階の判定・対象ファイルの確認。出力 skip）。skip が true なら、ここで終わる
+#     5. Salesforce CLI（npm install -g @salesforce/cli）  6. PR の先端のコミットを、全履歴で force-promote-check に取得する
+#     7. その force-promote-check/sf-tools にも sft を入れる（npm ci --prefix force-promote-check/sf-tools --ignore-scripts。PR が版を変えても、確認は PR 側の sft で動く）
+#     8. sft ci validate-stack（一方通行の確認 R0・R2。出力 stack_exit）。PR の先端の sft は、組織にログインする前に動かして終える
+#     9. sft ci select-org（マージ先 main → *_PROD、staging → *_STG、それ以外 → *_DEV。GITHUB_ENV に書く）
+#    10. sft ci login（JWT。秘密鍵は、必ず消す）
+#    11. sf-tools/release/branch_name.txt に、ソースブランチ名を書く
+#    12. sft ci validate-release（出力 exit_code。STACK_EXIT を見る）
+#    13. （対象があれば常に）sft ci validate-comment（PR にコメント）
+#    14. （対象があれば常に）sft ci validate-gate（exit_code で終了。空は 1）
 #
 # 【必要な Secrets / Variables】
 #   Secrets: SF_PRIVATE_KEY・SF_CONSUMER_KEY_PROD・SF_CONSUMER_KEY_STG・SF_CONSUMER_KEY_DEV
@@ -55,35 +52,8 @@ env:
   SFT: node ${{ github.workspace }}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
 
 jobs:
-  check-branch:
-    name: 対象ファイル確認
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      skip: ${{ steps.check.outputs.skip }}
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: sf-tools/package-lock.json
-      - name: 自動化ツール（sft）を入れる
-        run: npm ci --prefix sf-tools --ignore-scripts
-      - id: check
-        name: デプロイ対象ファイルを確認
-        env:
-          # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
-        run: $SFT ci check-branch
-
   validate:
     name: デプロイ検証
-    needs: check-branch
-    if: needs.check-branch.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     # PR へのコメント投稿・一方通行の確認（リリースの印と、印を付けた実行を読む）に必要
@@ -103,17 +73,28 @@ jobs:
           cache: npm
           cache-dependency-path: sf-tools/package-lock.json
 
-      - name: Salesforce CLI をインストール
-        run: npm install -g @salesforce/cli
-
       - name: 自動化ツール（sft）を入れる
         run: npm ci --prefix sf-tools --ignore-scripts
+
+      - name: デプロイ対象ファイルを確認
+        id: check
+        env:
+          # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
+        run: $SFT ci check-branch
+
+      # ここから下は、デプロイの対象があるときだけ（対象がなければ、ジョブは成功で終わる）
+      - name: Salesforce CLI をインストール
+        if: steps.check.outputs.skip != 'true'
+        run: npm install -g @salesforce/cli
 
       # 一方通行の確認用に、PR の先端のコミット（head.sha）を、全履歴で取得する
       #（作業ツリーを分けるためのフォルダ force-promote-check に取得する）。
       # PR の先端の sft（PR の作者が書き換えられる）は、組織にログインする前に、動かして終える
       # （ログイン後だと、組織の認証情報がある環境で、PR のコードが動くため）
       - name: 一方通行の確認用に、PR の先端のコミットを取得
+        if: steps.check.outputs.skip != 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -123,9 +104,11 @@ jobs:
       # force-promote-check（PR の先端のコミット）の中の sft は、そのコミットの sf-tools/package.json の版に固定されているため、
       # その版を、そこにも入れる（入れないと、固定した版が入っていないとして止まる）
       - name: 自動化ツール（sft）を、PR の先端のコミットにも入れる
+        if: steps.check.outputs.skip != 'true'
         run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
 
       - name: 一方通行の確認（積み重ね）
+        if: steps.check.outputs.skip != 'true'
         id: stack
         working-directory: force-promote-check
         env:
@@ -135,6 +118,7 @@ jobs:
         run: $SFT ci validate-stack
 
       - name: 接続先組織を選択（マージ先ブランチに応じて切り替え）
+        if: steps.check.outputs.skip != 'true'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
           SF_CONSUMER_KEY_PROD: ${{ secrets.SF_CONSUMER_KEY_PROD }}
@@ -149,12 +133,14 @@ jobs:
         run: $SFT ci select-org
 
       - name: Salesforce 組織にログイン
+        if: steps.check.outputs.skip != 'true'
         env:
           SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
           ORG_ALIAS: ci-org
         run: $SFT ci login
 
       - name: デプロイ対象ブランチを設定
+        if: steps.check.outputs.skip != 'true'
         env:
           SOURCE_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
@@ -163,6 +149,7 @@ jobs:
           echo "対象ブランチ: ${SOURCE_BRANCH}"
 
       - name: Salesforce にデプロイ検証を実行（反映なし）
+        if: steps.check.outputs.skip != 'true'
         id: sf_validate
         env:
           SF_TARGET_ORG: ci-org
@@ -170,7 +157,7 @@ jobs:
         run: $SFT ci validate-release
 
       - name: 検証結果を PR に投稿
-        if: always()
+        if: always() && steps.check.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -183,7 +170,7 @@ jobs:
         run: $SFT ci validate-comment
 
       - name: 検証失敗時はマージをブロック
-        if: always()
+        if: always() && steps.check.outputs.skip == 'false'
         env:
           EXIT_CODE: ${{ steps.sf_validate.outputs.exit_code }}
         run: $SFT ci validate-gate

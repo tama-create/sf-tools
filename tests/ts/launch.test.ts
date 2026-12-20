@@ -20,7 +20,6 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { decidePlan, PACKAGE_NAME, type PinFacts, REGISTRY_PREFIX } from "../../src/core/shared/delegate.ts";
 import { launchInClone } from "../../src/io/job-deps.ts";
-import { CTRL_C } from "../../src/io/keys.ts";
 import { readVersion } from "../../src/io/package-version.ts";
 import { findPinnedProject } from "../../src/io/pinned-project.ts";
 import { DELEGATED, type LaunchContext, launch } from "../../src/launch.ts";
@@ -410,21 +409,6 @@ test("探す: git が教える一番上が、今の場所の上になければ�
     await assert.rejects(findPinnedProject(inner), /今の場所の上にありません/);
 });
 
-test("版が違うとき、人が N・q・入力なしなら 1、Ctrl+C なら 130。入れない", async () => {
-    const made = makeProject("断る", { installed: null });
-    for (const [keys, code] of [
-        [["n"], 1],
-        [["q"], 1],
-        [[], 1],
-        [[CTRL_C], 130],
-    ] as [string[], number][]) {
-        const c = context(made.deep, [...keys]);
-        assert.equal(await launch(c.value), code);
-        assert.equal(c.fake.calls.length, 0);
-        assert.deepEqual(c.loaded, []);
-    }
-});
-
 test("sft mcp: 版が入っていなくても、質問しない（標準入力は通信路）。入れ方を知らせて 1 で止まる", async () => {
     const made = makeProject("mcp", { installed: null });
     // 入力に「y」を用意しても、読まれない・npm ci は動かない
@@ -438,9 +422,9 @@ test("sft mcp: 版が入っていなくても、質問しない（標準入力�
     assert.ok(!shown.includes("入れますか"), "質問は出さない");
 });
 
-test("Y なら npm ci で入れて、そろったら渡す。そろわなければ、渡さずに止まる", async () => {
+test("人が使うときは、聞かずに npm ci で入れて、そろったら渡す。そろわなければ、渡さずに止まる", async () => {
     const made = makeProject("入れる", { installed: null });
-    const ok = context(made.deep, ["y"]);
+    const ok = context(made.deep);
     ok.fake.box.run = async (command, args) => {
         assert.equal(command, "npm");
         assert.deepEqual(args.slice(0, 3), ["ci", "--prefix", made.tools]);
@@ -450,6 +434,7 @@ test("Y なら npm ci で入れて、そろったら渡す。そろわなけれ�
     };
     assert.equal(await launch(ok.value), 7);
     assert.deepEqual(ok.loaded, [made.entry]);
+    assert.equal(ok.fake.prompts.length, 0);
 
     for (const response of [result({ code: 1 }), result()]) {
         const broken = makeProject(`入らない-${response.code}`, { installed: null });
@@ -484,7 +469,8 @@ test("npm ci の出力と、失敗の例外の文は、伏せ字にする。分�
 });
 
 /** CI や AI の端末の印を引き継がずに、本物の Node で動かす */
-const quietEnv = { ...process.env, GITHUB_ACTIONS: "", SF_TOOLS_AI: "", [DELEGATED]: "" };
+// SF_TOOLS_AI: --version が、版の一覧を取るための通信をしないように（AI 操作では、版の 1 行だけ）
+const quietEnv = { ...process.env, GITHUB_ACTIONS: "", SF_TOOLS_AI: "1", [DELEGATED]: "" };
 
 test("本物の起動: プロジェクトの下から動かすと、中の版が動き、終了コードも返る", async () => {
     const made = makeProject("本物 日本語 #1 %", { installed: "9.9.9" });
@@ -510,13 +496,13 @@ test("本物の起動: 中の入口を、つないだ場所（別の書き方の
     assert.ok(!stderr.includes("[受け渡し]"), stderr);
 });
 
-test("本物の起動: 固定のない場所では全体の版が動く。版が違えば、入力なしでは入れずに 1", async () => {
+test("本物の起動: 固定のない場所では全体の版が動く。版が違えば、Actions では入れずに 1", async () => {
     const outside = await exec(process.execPath, [globalEntry, "--version"], { cwd: base, env: quietEnv });
     assert.equal(outside.stdout.trim(), readVersion());
     const made = makeProject("本物の違い", { installed: "9.9.8" });
     const running = exec(process.execPath, [globalEntry, "--version"], {
         cwd: made.deep,
-        env: quietEnv,
+        env: { ...quietEnv, GITHUB_ACTIONS: "true" },
         timeout: 20_000,
     });
     running.child.stdin?.end();
@@ -548,4 +534,12 @@ test("sft job のクローン後: 固定した版へ、引数なしで渡す（j
         if (delegated === undefined) delete process.env[DELEGATED];
         else process.env[DELEGATED] = delegated;
     }
+});
+
+test("版の戻し（project upgrade --rollback）は、固定した版に渡さず、今の版で動く（固定した版が壊れていても戻せる）", async () => {
+    const made = makeProject("戻す");
+    const c = context(made.deep, [], {}, ["project", "upgrade", "--rollback"]);
+    await launch(c.value);
+    assert.deepEqual(c.loaded, []);
+    assert.equal(DELEGATED in c.env, false);
 });

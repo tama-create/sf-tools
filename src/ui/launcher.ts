@@ -22,6 +22,7 @@
 import { targetsAllEmpty } from "../core/daily/promote-check.ts";
 import {
     apexlogState,
+    fillUpstream,
     makePaint,
     parseGitStatus,
     parseNextError,
@@ -198,8 +199,10 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
      * 戻り値: "none" 描かなかった / "flow" 下へ流した / "place" 前のメニューを消して、同じ場所に描いた（カーソルは、メニューの下）
      */
     const draw = async (onlyIfChanged = false): Promise<"none" | "flow" | "place"> => {
-        const st = await box.run("git", ["status", "--porcelain=v2", "--branch"]).catch(() => null);
-        const statusText = st !== null && st.code === 0 ? st.stdout : "";
+        const st = await box
+            .run("git", ["status", "--porcelain=v2", "--branch", "--untracked-files=all"])
+            .catch(() => null);
+        const statusText = await fillUpstream(box, st !== null && st.code === 0 ? st.stdout : "");
         const git = parseGitStatus(statusText);
         const empty = targetsEmpty(git.branch);
         const key = `${git.head} ${empty}`;
@@ -341,7 +344,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
                 return 0;
             }
             if (key === "q" || key === "Q") {
-                err(paint.dim("  終了しました"));
+                err(paint.dim("  終了します")); // このあとに後始末があるので、済んだ言い方にしない
                 err("");
                 return 0;
             }
@@ -365,11 +368,15 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
         }
         if (chosen === null) continue; // Enter: 描き直す
         if (deps.confirmBeforeRun === true && chosen.confirm === true) {
-            // 誤って押したときのため、動かす前に確かめる（聞いた行と、打ったキーと改行で、メニューの下に 1 行増える）
-            const answer = await box.input.readKey(
-                `  「${chosen.label}」を実行しますか？ ${paint.dim(chosen.description)} [Y/N]: `,
-            );
-            if (cursorRow >= 0) cursorRow++;
+            // 誤って押したときのため、動かす前に確かめる（打って Enter。聞いた行ごとに、メニューの下に 1 行増える）。
+            // 何も打たない Enter は聞き直す（メニューの番号のあとに押した Enter で、答えにしない）
+            let answer: string | null = "";
+            while (answer === "") {
+                answer = await box.input.readChoice(
+                    `  「${chosen.label}」を実行しますか？ ${paint.dim(chosen.description)} [Y/N]: `,
+                );
+                if (cursorRow >= 0) cursorRow++;
+            }
             if (answer !== "y" && answer !== "Y") {
                 if (answer === null) {
                     err("");

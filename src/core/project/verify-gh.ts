@@ -201,6 +201,29 @@ export class VerifyGh {
         return this.latest(wf, branch, "pull_request");
     }
 
+    /** PR のイベントで起動し、ジョブが動いた（skipped でない）最新の実行の ID。マージせずに閉じた PR の実行を、リリースと取り違えないため（なければ 0・読めなければ null） */
+    async latestRanPrRun(wf: string, branch: string): Promise<number | null> {
+        const out = await this.gh([
+            "run",
+            "list",
+            "-R",
+            this.repo,
+            "--workflow",
+            wf,
+            "--branch",
+            branch,
+            "--event",
+            "pull_request",
+            "--limit",
+            "20",
+            "--json",
+            "databaseId,conclusion",
+            "--jq",
+            '[.[] | select(.conclusion != "skipped")][0].databaseId // 0',
+        ]);
+        return out !== null && /^[0-9]+$/.test(out) ? Number(out) : null;
+    }
+
     private async status(id: number, field: "status" | "conclusion" | "attempt"): Promise<string> {
         return (
             (await this.gh(["run", "view", String(id), "-R", this.repo, "--json", field, "--jq", `.${field}`])) ?? ""
@@ -242,6 +265,12 @@ export class VerifyGh {
             if (i < this.t.conclusionTries) await this.sleep();
         }
         return out;
+    }
+
+    /** 失敗した実行が、始まってもいないか（GitHub Actions の無料枠の使い切り・支払いの問題。ジョブの注記で分かる。ログは出ない） */
+    async notStarted(id: number): Promise<boolean> {
+        const out = await this.gh(["run", "view", String(id), "-R", this.repo]);
+        return out?.includes("The job was not started because") ?? false;
     }
 
     /** 実行の中のステップの結果（同じ名前が複数あれば最初のもの）。見つからなければ空。tries を省くと VERIFY_CONCLUSION_TRIES 回 */

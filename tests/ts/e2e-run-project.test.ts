@@ -5,15 +5,7 @@ import { VerifyGh } from "../../src/core/project/verify-gh.ts";
 import { RepoState } from "../e2e/repo-state.ts";
 import { parseRunArgs } from "../e2e/run.ts";
 import { Checker } from "../e2e/run-core.ts";
-import {
-    delegInput,
-    detectLayout,
-    projectInfo,
-    suffixOf,
-    tiersOf,
-    verifyBasics,
-    verifyNoLeaks,
-} from "../e2e/run-project.ts";
+import { detectLayout, projectInfo, suffixOf, tiersOf, verifyBasics, verifyNoLeaks } from "../e2e/run-project.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 test("オプション: 既定は残す・確認あり。--cleanup・--with-args・--layout・-y・--no-actions・--no-add-tier を読む", () => {
@@ -71,14 +63,6 @@ test("プロジェクトの名前と場所・段階の末尾・層数からの�
     assert.deepEqual(tiersOf(1), ["main"]);
     assert.deepEqual(tiersOf(2), ["staging", "main"]);
     assert.deepEqual(tiersOf(3), ["develop", "staging", "main"]);
-});
-
-test("管理者用のクローンに固定した版がなければ、受け渡しの確認の答え（Y）を足す", () => {
-    assert.equal(delegInput({ isDir: () => false }, "/w/admin/force-x"), "Y\n");
-    assert.equal(
-        delegInput({ isDir: (p) => p.endsWith("node_modules/@tama-create/sf-tools") }, "/w/admin/force-x"),
-        "",
-    );
 });
 
 function repoWith(

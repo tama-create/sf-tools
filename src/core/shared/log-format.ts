@@ -45,6 +45,22 @@ export function screenLines(level: LogLevel, message: string, color: boolean): s
     return [paint(`[${level}] ${message}`)];
 }
 
+const taggedLine = /^\s*\[(HEADER|INFO|SUCCESS|WARNING|ERROR|FATAL)\]/;
+const headingLine = /^=== .* ===$/;
+
+/** 画面に出す文の、段階の印（[SUCCESS] など）で始まる行と、見出し（=== … ===）の行に、色を付ける。color が false なら、そのまま */
+export function colorLines(text: string, color: boolean): string {
+    if (!color) return text;
+    return text
+        .split("\n")
+        .map((line) => {
+            const level = (taggedLine.exec(line)?.[1] ?? (headingLine.test(line) ? "HEADER" : "")) as LogLevel | "";
+            const code = level === "" ? undefined : colors[level];
+            return code === undefined ? line : `\u001b[${code}m${line}\u001b[0m`;
+        })
+        .join("\n");
+}
+
 // 端末の色などの制御と、絵文字。範囲は今の _strip_term_codes と同じ
 // （U+2000〜U+2FFF・U+FE0F・U+10000〜U+3FFFF。… や — もここに入る）
 const escapeSequence = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[a-zA-Z]`, "g");

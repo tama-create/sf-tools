@@ -151,11 +151,11 @@ export async function localJob(
     const { rc, chk, info } = h;
     const repoDir = `${info.work}/${job}/${info.repoName}`;
     const alias = rc.env.E2E_JOB_ALIAS ?? "e2e-job";
-    // ① sft job: ジョブ名（--name）・確認（Y）・固定した版を npm ci で入れる確認（Y。新しいクローンには、最初は入っていない）。
+    // ① sft job: ジョブ名（--name）・確認（Y）。固定した版は、聞かれずに npm ci で入る（新しいクローンには、最初は入っていない）。
     //   入れたあと、sft は、同じプロセスのまま、中の版に引き継ぐ。このとき、先に読み込まれた入力の残りが失われる（人が端末で打つときは、起きない）ため、
     //   ここの入力は、ここまで。組織のエイリアスの質問は、入力が尽きて、中断（終了コード 1）になる。作成と版の導入ができたことを、確かめる
     const pinned = `${repoDir}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js`;
-    await execSft(rc, `sft-job-${job}`, info.work, ["job", "--name", job, ...info.jobArgs], { input: "Y\nY\n" });
+    await execSft(rc, `sft-job-${job}`, info.work, ["job", "--name", job, ...info.jobArgs], { input: "Y\n" });
     if (
         !(await chk.chk(
             `${label}: sft job で、ジョブ（ブランチ ${job}）を作り、clone し、固定した版を入れた`,

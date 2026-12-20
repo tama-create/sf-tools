@@ -52,13 +52,13 @@ export async function tierApexCount(s: ScnEnv, tier: string): Promise<number | n
 /** main の branches.txt の、段階の一覧（取得できなければ null） */
 export async function mainTiers(s: ScnEnv): Promise<string[] | null> {
     const text = await s.repo.gh.fileText("main", "sf-tools/config/branches.txt");
-    return text === null
-        ? null
-        : text
-              .replace(/\r/g, "")
-              .split("\n")
-              .map((l) => l.trim())
-              .filter((l) => l !== "" && !l.startsWith("#"));
+    const tiers = (text ?? "")
+        .replace(/\r/g, "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l !== "" && !l.startsWith("#"));
+    // main の行がない一覧は、形が崩れている
+    return tiers.includes("main") ? tiers : null;
 }
 
 /** Slack の通知が成功したか（ログに、Slack の応答 ok:true がある） */

@@ -207,9 +207,9 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 **全体の `sft` から、force-* の中の版に処理を渡す**
 1. 今いる場所から、**Git の作業ツリーの一番上まで**で、`sf-tools/package.json` の依存に sf-tools があるフォルダを探す。それより上の固定は使わない（上の階層に置かれたプログラムを、確認なしで動かさないため）。一番上は git に聞く（`git rev-parse --show-toplevel`。`.git` という名前があるだけでは信じない）。git の中でなければ固定なし。**git に聞けない・ほかの理由で失敗する・返った一番上が今の場所の上にないときは止まる**。git の指定の環境変数（`GIT_DIR`・`GIT_WORK_TREE`・`GIT_COMMON_DIR`・`GIT_CEILING_DIRECTORIES`）は、消して聞く。場所は、ジャンクションやリンクをたどった実際の場所で比べる。固定は、`dependencies`（か `devDependencies`）に `1.2.3` の形で書き、`package-lock.json` の版が同じで、入手元（`resolved`）が npm の公式の置き場のその版の包み（完全一致）で、`integrity` があること。入っているパッケージの名前も確かめる。**どれか 1 つでも違えば、自分の版で動かずに止まる**。
-2. 固定した版が入っていない・違う・npm が入れ終えていない（`node_modules/.package-lock.json` にない）ときは、事実を出して、`npm ci --prefix sf-tools --ignore-scripts` を動かす（確認つき。AI と Actions のときは止まる。`sft mcp` は、標準入力が通信路なので、聞かずに止まる）。**中の版を直接起動して違うとき（Actions・フックの呼び方: 4.6・5.7）は、聞かず・入れずに止まる**（入れ直しても、読み込み済みの古いコードが動き続けるため）。どの呼び方でも、入れ直した回に、入った版の入口が動いている自分と同じなら、動かさずに止まる。
+2. 固定した版が入っていない・違う・npm が入れ終えていない（`node_modules/.package-lock.json` にない）ときは、事実を出して、`npm ci --prefix sf-tools --ignore-scripts` を動かす（人が使うときは、聞かずに入れる。入るのは npm の公式の置き場のこのパッケージの版だけ。AI と Actions のときは止まる。`sft mcp` は、標準入力が通信路なので、聞かずに止まる）。**中の版を直接起動して違うとき（Actions・フックの呼び方: 4.6・5.7）は、聞かず・入れずに止まる**（入れ直しても、読み込み済みの古いコードが動き続けるため）。どの呼び方でも、入れ直した回に、入った版の入口が動いている自分と同じなら、動かさずに止まる。
 3. そろったら、**同じプロセスの中で**、入っている版の入口を `import(pathToFileURL(...))` で読み込んで渡す（Windows で Node を 2 回起こさない。`C:\` のパスは、そのままでは `import()` に渡せないため、file URL にする）。
-4. **force-* の中で、固定した版と違う版のまま動くことはない。** 全体の `sft` が自分で動くのは、固定のない場所（`project create`・`--help`・`--version`）だけ。
+4. **force-* の中で、固定した版と違う版のまま動くことはない（例外は、戻すための `sft project upgrade --rollback` だけ。4.3）。** 全体の `sft` が自分で動くのは、固定のない場所（`project create`・`--help`・`--version`）だけ。
 5. 全体の `sft` と、中の版との受け渡しの約束（入口の名前・引数の形）は、凍結する（4.7）。
 
 **Windows**: npm が `sft.cmd` と `sft.ps1` を作るので、PowerShell・コマンドプロンプト・Git Bash のどれからでも打てる。ただし、Windows の既定の実行ポリシー（Restricted）では、`sft.ps1` が「スクリプトの実行が無効」で止まる。文書サイトに、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` の案内と、`sft.cmd` で呼ぶ案内を書く。
@@ -220,16 +220,19 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 
 ### 4.3 更新（`sft project upgrade`）
 
-- **force-* の sf-tools の版は、管理者が `sft project upgrade <版>` で上げる。** ワークフローの更新（`update-workflows`）と同じ道を通す:
-  1. `sft job` で、main から作業ブランチを切る。
-  2. `sft project upgrade <版>` が、`sf-tools/package.json`・`package-lock.json` を書き換える（コミットしない。ワークフローは書き換えない: 新しい版の雛形を知っているのは、新しい版だけのため）。`--check` は、固定している版と npm の札を表示するだけ。
-  3. 続きの手順（`npm ci --prefix sf-tools --ignore-scripts` → `sft project update-workflows` → `sft push`）を表示する。ワークフローは、新しい版の雛形で更新する。
-  4. feature の PR として、develop → staging → main の順に上げる（一方通行。各段階の Actions は、その段階のブランチの版で動く）。
-- **一方通行の規則**: リリースの対象（deploy-target）が空の PR には、通常は R0〜R3 を確かめない。そのままでは、版の更新の PR が、develop を飛ばして main に入れられる。そこで、**sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**。wf-release の「印だけ付ける」ジョブ（`mark_only`）が、組織へは出さずに印だけを付ける。
+- **force-* の sf-tools の版は、管理者が `sft project upgrade [<版>]` で、予行演習をしてから全段階まで一気に上げる。**版を省くと公開中の最新の安定版（`latest`）。試験版は版を指定したときだけで、版の指定なしでは下げない。 戻すときは `sft project upgrade --rollback`（全段階を一度で）:
+  1. `origin/main` から作業ブランチ `system-upgrade-sft-<版>` を作り、版を書き換え、**その版の雛形**でワークフローを上書きして push する。
+  2. 予行演習: 段階ごとに一時的な PR を作り、`wf-validate`（組織は変えない）だけを確かめて、閉じて消す。1 つでも失敗したら、何も上げない。
+  3. 確認して、develop → staging → main の順に、同じコミットで PR → 検査 → マージ → リリース（一方通行は守る）。
+  - 利用者の環境で e2e は動かさない（組織に作って消すため、本番では危険）。コマンド全体の確かめは、安定版の公開前の e2e の役目。
+  - `--rollback` は、固定した版に渡さず全体の sft で動かす（固定した版が壊れていても戻せるように）。戻るのはツールの版だけで、組織の中身は戻らない。
+  - 版の履歴（`sft --version --history`）は、段階のブランチの Git の履歴から読む（記録用のファイルは作らない。利用者のパソコンの情報は集めない）。
+  - 下の段階だけが別の版で止まっているときは、その版の作業ブランチから新しい作業ブランチを作る（main から作ると、ぶつかる）。
+- **一方通行の規則**: リリースの対象（deploy-target）が空の PR には、通常は R0〜R3 を確かめない。そのままでは、版の更新の PR が、develop を飛ばして main に入れられる。そこで、**sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**。wf-release の印だけを付ける手順（`mark_only`）が、組織へは出さずに印だけを付ける。
   - 対象に `sf-tools/config/` は含めない。`branches.txt` は「main のものが唯一のスイッチ」で、`add-tier`・`remove-tier` は main を変える PR を作る（`doc/design/tier-scaling-design.md`）。段階を外す・足す PR に、前の段階の印を求めると、手順が成り立たない。
 - 人が新しい版に気づく場所: ランチャーが「sf-tools の新しい版があります（今 1.3.0 → 1.4.0）」と表示する（自動では入れ替えない）。npm に問い合わせるのは 1 日 1 回まで。
 - Dependabot は使わない（2.3）。
-- 既知の制限: 古い版が、新しい版の `project upgrade --finish` に処理を渡して、ワークフローと `sf-tools/config` の追加分を更新する受け渡しは、まだ作っていない（形を変える移し方が要るときに作る: 4.7）。
+- 既知の制限: ワークフローは雛形をそのまま写す。廃止したワークフローの削除と、`sf-tools/config` の追加分の更新は、`upgrade` では行わない（形を変える移し方が要るときに作る: 4.7）。
 
 ### 4.4 ビルド
 
@@ -271,7 +274,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 凍結した入口 `bin/sft.js` の場所（`sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js`） | 全 force-* の yml とフックに書かれる。中の `dist/` の作りは、自由に変えてよい |
 | 全体の `sft` と、force-* の中の版の受け渡し（4.2） | 全体の版と、中の版は、別々に上がる |
 | `sf-tools/package.json` と `sf-tools/package-lock.json` の場所と形（固定の書き方: 4.2） | 固定を読むのは、全体に入れた古い版。場所や形を変えると、古い版は「固定なし」と見て、自分の版で動いてしまう |
-| `sft project upgrade` の、古い版から新しい版への受け渡し（4.3） | 古い版のコードが、新しい版を呼ぶ |
+| `sft project upgrade` で版を上げるとき（4.3） | 固定した版のコードが、新しい版の雛形を写して使う |
 | 進み具合の記録（2.4.2）・ログの 1 行の形 | 古い版で書いたものを、新しい版が読む |
 | 画面とのやり取りの形（`--events` の JSON の行: 6.5）・MCP の道具の名前と引数（6.6） | VS Code の拡張機能・エージェントと、force-* の中の版は、別々に上がる。同じメジャー版の間は、足すだけにする |
 
@@ -367,7 +370,8 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 | 部品（`src/ui/`） | 役割 |
 |---|---|
-| キー 1 つ | 番号・Y/N/q |
+| キー 1 つ | ランチャーの番号 |
+| 打って Enter | コマンドの中の番号・Y/N/q（押し間違いで進まないように。空の Enter は聞き直し） |
 | 1 行の入力 | 空 Enter は無視・q で中断 |
 | Enter 待ち | |
 | Y/N/q の確認 | 質問の名前つき（5.4）。AI のときは確認待ち（終了コード 20） |

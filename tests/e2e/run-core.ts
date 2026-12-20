@@ -102,6 +102,8 @@ export type ExecOptions = {
     tee?: boolean;
     /** 追加の環境変数（undefined は、その変数を消す） */
     env?: Record<string, string | undefined>;
+    /** この実行だけの上限（秒）。省くと E2E_CMD_TIMEOUT（既定 1200） */
+    timeoutSec?: number;
 };
 
 /** 実行できるフォルダか（テスト用の作業フォルダの中だけ） */
@@ -127,6 +129,14 @@ const positive = (v: string | undefined, fallback: number): number => {
  * 長い処理が、止まったのか、動いているのか分かるように、E2E_HEARTBEAT_SEC 秒（既定 30）おきに、経過時間を表示する。
  * E2E_CMD_TIMEOUT 秒（既定 1200）を超えたら、打ち切る（終了コード 124）。dir がなければ 125（実行しない）
  */
+/** 実行中の sft（中断の後始末が、同じフォルダで同時に動かないように、終わりを待つ） */
+const inflight = new Set<Promise<unknown>>();
+
+/** 実行中の sft が、すべて終わるまで待つ */
+export async function settled(): Promise<void> {
+    while (inflight.size > 0) await Promise.allSettled([...inflight]);
+}
+
 export async function execSft(
     ctx: ExecCtx,
     label: string,
@@ -143,7 +153,7 @@ export async function execSft(
     const outFile = `${ctx.tmp}/${label}.out`;
     ctx.writeFile(outFile, "");
     const hbMs = positive(ctx.env.E2E_HEARTBEAT_SEC, 30) * 1000;
-    const timeoutMs = positive(ctx.env.E2E_CMD_TIMEOUT, 1200) * 1000;
+    const timeoutMs = (options.timeoutSec ?? positive(ctx.env.E2E_CMD_TIMEOUT, 1200)) * 1000;
     const [cmd, ...prefix] = ctx.sft;
     if (cmd === undefined) throw new Error("実行する sft が指定されていません。");
     ctx.log("INFO", `  実行: sft ${args.join(" ")}（出力: ${outFile}。上限 ${timeoutMs / 1000} 秒）`);
@@ -158,6 +168,7 @@ export async function execSft(
             PATH: `${ctx.shimDir}${delimiter}${basePath}`,
             Path: `${ctx.shimDir}${delimiter}${basePath}`,
             SF_LAUNCHER_ACTIVE: "1", // 対話のメニュー（ランチャー）を起動しない
+            SFT_WORK_DIR: nativePath(dir, ctx.platform), // sft job・project create が、本物の ~/sft-work を使わないように
             ...ctx.extraEnv,
             ...options.env,
         },
@@ -174,6 +185,9 @@ export async function execSft(
             process.stderr.write(maskText(complete, ctx.env));
         },
     });
+    inflight.add(running);
+    const done = () => inflight.delete(running);
+    running.then(done, done);
     let result: Awaited<typeof running> | null = null;
     while (result === null) {
         result = await Promise.race([running, ctx.sleep(hbMs).then(() => null)]);

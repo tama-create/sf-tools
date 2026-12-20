@@ -98,3 +98,17 @@ test("コマンド: 使い方の誤り・知らないフックは 1", async () =
     assert.equal(await hookCommand.run(["run", "post-merge"], world().box), 1);
     assert.equal(await hookCommand.run(["run", "pre-commit", "x"], world().box), 1);
 });
+
+test("pre-push: main の取り込みで固定した版が変わったら、その場で入れてから中止する。AI 操作では入れない", async () => {
+    const plan = { kind: "install" as const, folder: "/repo/sf-tools", locked: "1.2.3", installed: "1.2.2" };
+    for (const [env, installs] of [
+        [{}, 1],
+        [{ SF_TOOLS_AI: "1" }, 0],
+    ] as const) {
+        const t = world({ mainMissing: "abc x" });
+        t.box.env = (name) => (env as Record<string, string>)[name];
+        assert.equal(await runPrePush(t.box, { ...deps(), pinPlan: async () => plan }), 1);
+        assert.equal(t.calls.filter((c) => c.command === "npm").length, installs);
+        assert.match(t.err.join("\n"), /もう一度プッシュしてください/);
+    }
+});

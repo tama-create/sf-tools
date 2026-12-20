@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { nativePath } from "./guards.ts";
 import { execSft, runOk, runRefused } from "./run-core.ts";
-import { delegInput, gitOut } from "./run-project.ts";
+import { gitOut } from "./run-project.ts";
 import type { Scenario, ScnEnv } from "./scenario-core.ts";
 
 const secretUpdatedAt = async (s: ScnEnv, name: string): Promise<string> =>
@@ -33,12 +33,11 @@ export async function updateSecret(s: ScnEnv): Promise<string | null> {
     if (before === "") return "Secret SF_PRIVATE_KEY の更新日時を取得できません（Secret がありません）";
     const namesBefore = await secretNames(s);
     if (namesBefore === null) return "Secret の一覧を取得できません";
-    const deleg = delegInput(rc, clone);
 
     // --- 存在しないパス: 拒否され、更新されない ---
     await chk.chk("存在しない鍵のパスは、拒否された（終了コード 0 以外）", () =>
         runRefused(rc, "sft-update-secret-badpath", clone, ["project", "update-secret"], {
-            input: `${deleg}Y\n1\n${info.work}/no-such-dir/server.key\n`,
+            input: `Y\n1\n${info.work}/no-such-dir/server.key\n`,
             tee: false,
         }),
     );
@@ -94,9 +93,8 @@ export async function syncWf(s: ScnEnv): Promise<string | null> {
     if (((await git("status", "--porcelain")) ?? "x") !== "")
         return "管理者用のクローンに、未コミットの変更があります（元に戻せなくなるため、実行しません）";
     const head0 = await git("rev-parse", "HEAD");
-    const deleg = delegInput(rc, clone);
     const wf = (label: string, extra: string[], input: string): Promise<number> =>
-        execSft(rc, label, clone, ["project", "update-workflows", ...extra], { input: `${deleg}${input}`, tee: false });
+        execSft(rc, label, clone, ["project", "update-workflows", ...extra], { input, tee: false });
 
     // 改変する前に登録する（途中で止まっても、終了時に、HEAD の状態へ戻し、作った不要なファイルを消す。この 2 つだけ）
     restore.add("管理者用のクローンの .github/workflows（HEAD の状態）", async () => {

@@ -31,7 +31,7 @@ export const BRANCHES_REL = "sf-tools/config/branches.txt";
 /** クローン（REPO_DIR）の中で動く道具の箱 */
 export const repoBox = (ctx: CreateCtx, repoDir: string): Toolbox => scopeBox(ctx.admin, repoDir);
 
-/** Phase 1: 準備の確認（git・gh・node・npm・sf・code の有無と版、Java・VS Code の拡張、gh の認証）。足りなければ案内を出して止める */
+/** Phase 1: 準備の確認（git・gh・node・npm・sf・code・openssl の有無と版、Java・VS Code の拡張、gh の認証）。足りなければ案内を出して止める */
 export async function phaseCheckEnv(ctx: CreateCtx): Promise<void> {
     const box = ctx.admin;
     const err = (l: string) => box.output.err(l);
@@ -40,12 +40,12 @@ export async function phaseCheckEnv(ctx: CreateCtx): Promise<void> {
         throw new CreateStop(1, "このスクリプトは、管理者用の作業フォルダ（admin）から実行してください。");
     err("[INFO] 必要なツールを確認中...");
     let missing = false;
-    for (const cmd of ["git", "gh", "node", "npm", "sf", "code"]) {
+    for (const cmd of ["git", "gh", "node", "npm", "sf", "code", "openssl"]) {
         // code は Windows で code.cmd（決まった引数だけを渡す）
         const r = await exec(
             box,
             cmd,
-            ["--version"],
+            cmd === "openssl" ? ["version"] : ["--version"], // openssl は、古い版だと --version がない
             cmd === "code" ? { allowCmdShell: true, timeoutMs: 60_000 } : { timeoutMs: 60_000 },
         );
         if (r === null) {

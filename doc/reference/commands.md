@@ -31,14 +31,14 @@
 | `sft menu` | 画面（ランチャー・VS Code の拡張機能）に出す項目の表を、JSON で出す（読み取りだけ） | 人・AI |  |
 | `sft metasync` | 組織のメタデータを、main ブランチへ同期する（管理者向け） | GitHub Actions・人 |  |
 | `sft pr` | 次の段階へ PR を出す（出し先を確かめる） | 人・AI |  |
-| `sft project` | プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版の固定を上げる） | 人 |  |
+| `sft project` | プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す） | 人 |  |
 | `sft pull` | 組織で自分が作った部品を取り込み、deploy-target.txt に追記する | 人・AI | Pull（組織で作った部品を取り込む） |
 | `sft push` | カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる） | 人・AI | Push & PR（変更をコミット・プッシュして、PR を出す） |
 | `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | GitHub Actions・人 |  |
 | `sft status` | いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ） | 人・AI |  |
 | `sft switch-org` | 接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗して新しい接続設定が書かれていなければ、元に戻す） | 人 | SwitchOrg（接続組織を切り替える） |
 | `sft update-cli` | npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する） | 人 |  |
-| `sft version` | 版を表示する | 人・AI・GitHub Actions |  |
+| `sft version` | 版を表示する（公開されている版・プロジェクトで使われている版も） | 人・AI・GitHub Actions |  |
 
 ## 3. コマンドごと
 
@@ -97,7 +97,7 @@ GitHub Actions から呼ぶ手順（promote-check など）
 | `select-org` | 接続先の組織を選ぶ（BASE_REF と、段階ごとの SF_CONSUMER_KEY_*・SF_USERNAME_*・SF_INSTANCE_URL_*。GITHUB_ENV に書く） |
 | `login` | JWT で組織にログインする（SF_PRIVATE_KEY・SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL・ORG_ALIAS）。秘密鍵は、必ず消す |
 | `check-branch` | wf-validate・wf-release の対象ファイル確認（HEAD_REF・BASE_REF・GITHUB_OUTPUT。REPOSITORY・PR_NUMBER があれば、対象が空で版・ワークフローだけを変える PR に mark_only=true も出す） |
-| `promote-check --pr <番号> [--only sequence\|stack] [--tooling] [--json] [-v]` | 一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用。-v は受け付けるだけ） |
+| `promote-check --pr <番号> [--only sequence\|stack] [--tooling] [--json] [-v]` | 一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後に印だけを付けるとき用。-v は受け付けるだけ） |
 | `promote-check --plan [--json] [--quick]` | 手元のブランチの、次に出してよい段階を計算する（--quick は --plan 専用: R2（同じブランチの前のリリースの部品）の確認と、直近 60 秒以内の取得を省く） |
 
 **終了コード（共通のほか）**
@@ -194,9 +194,9 @@ git フックの本体（フックから呼ばれる。run は AI 操作でも�
 
 | コード | 意味 |
 |---|---|
-| `20` | 確認待ち（AI 操作で、job.existing・job.create の答えがない） |
+| `20` | 確認待ち（AI 操作で、job.resume・job.existing・job.create の答えがない） |
 
-**AI 操作の質問**: `job.existing`・`job.create`
+**AI 操作の質問**: `job.resume`・`job.existing`・`job.create`
 
 ### 3.9 `sft log`
 
@@ -286,13 +286,13 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 ### 3.14 `sft project`
 
-プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版の固定を上げる）
+プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す）
 
 **オプション**
 
 | オプション | 内容 |
 |---|---|
-| `create [--owner OWNER] [--project XXXX] [--resume N \| --only N]` | 新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く） |
+| `create [--owner OWNER] [--project XXXX] [--resume N \| --only N]` | 新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダ ~/sft-work に作る。どこで実行してもよい。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く） |
 | `update-workflows` | 違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない） |
 | `update-workflows --check` | 違いがあるかだけを調べる（警告・確認なし。違えば 1） |
 | `update-workflows --remove <ファイル名>` | 雛形から廃止されたワークフローを削除する |
@@ -301,7 +301,7 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 | `reconnect <main\|staging\|develop>` | 1 つの段階の接続先の組織を付け替える（ブラウザでログインし、外部クライアントアプリを作って、Secrets・Variables を更新する） |
 | `add-tier <staging\|develop>` | 段階を増やす（組織につなぎ、ブランチを作り、branches.txt に足す PR を作る。外した段階は、つなぎ直さずに戻せる） |
 | `remove-tier <staging\|develop> [--purge-secrets]` | 段階を外す PR を作る（ブランチ・接続情報は残す）。--purge-secrets は、マージ後に接続情報を消す |
-| `upgrade <版> \| upgrade --check` | force-* に固定した sft の版を上げる（package.json・ロックを書き換える。コミットはしない）。--check は、固定している版と npm の札を表示する（札を取れなければ、終了コード 2） |
+| `upgrade [<版>] \| upgrade --rollback \| upgrade --check` | force-* に固定した sft の版を上げる（版を省くと、公開中の最新の安定版。試験版は版を指定する）。予行演習（検証だけ。組織は変えない）のあと、確認して develop → staging → main を一気に上げる。--rollback は、全段階を前の版に一度で戻す。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示する（札を取れなければ、終了コード 2） |
 | `update-secret` | GitHub Actions の JWT 認証の Secrets・Variables を更新する（秘密鍵だけの更新は、接続テストなし。ほかは接続テストのうえ） |
 | `-v, --verbose` | 受け付けるだけで、表示は変わらない |
 
@@ -410,4 +410,10 @@ npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗して�
 
 ### 3.21 `sft version`
 
-版を表示する
+版を表示する（公開されている版・プロジェクトで使われている版も）
+
+**オプション**
+
+| オプション | 内容 |
+|---|---|
+| `--history` | このプロジェクトの版の履歴（いつ・どの段階・どの版に・だれ）を表示する |

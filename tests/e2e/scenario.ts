@@ -33,7 +33,7 @@ import { isTargetRepo } from "./guards.ts";
 import { RepoState } from "./repo-state.ts";
 import { findLatestProject } from "./report.ts";
 import { checkSf, loadGuardedEnv, makeRunCtx } from "./run-context.ts";
-import { Checker, formatElapsed, onTermination } from "./run-core.ts";
+import { Checker, formatElapsed, onTermination, settled } from "./run-core.ts";
 import { projectInfo } from "./run-project.ts";
 import { Restorer, repoSnapshot, type Scenario, type ScnEnv, snapshotDiff } from "./scenario-core.ts";
 import { ADMIN_SCENARIOS } from "./scn-admin.ts";
@@ -41,6 +41,7 @@ import { GITHUB_SCENARIOS } from "./scn-github.ts";
 import { ONEWAY_SCENARIOS } from "./scn-oneway.ts";
 import { ORG_SCENARIOS } from "./scn-org.ts";
 import { TIER_SCENARIOS } from "./scn-tier.ts";
+import { UPDATE_SCENARIOS } from "./scn-update.ts";
 
 /** シナリオの一覧（実行の順番どおり）。tier-switch は段階を変えるため、最後 */
 export const SCENARIOS: readonly Scenario[] = [
@@ -52,6 +53,7 @@ export const SCENARIOS: readonly Scenario[] = [
     ORG_SCENARIOS[2] as Scenario,
     ...ONEWAY_SCENARIOS,
     GITHUB_SCENARIOS[2] as Scenario,
+    ...UPDATE_SCENARIOS,
     ...TIER_SCENARIOS,
 ];
 
@@ -133,6 +135,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     let fails = 0;
     // Ctrl-C・キャンセルでも、書き込んだものを元に戻す（戻す処理は、書き込む前に登録してある）
     const stopWatching = onTermination(async () => {
+        await settled();
         await restore.runAll();
         rc.removeDir(rc.tmp);
     }, log);

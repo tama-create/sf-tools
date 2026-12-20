@@ -113,7 +113,7 @@ node tools/docs-stamp.ts --list
 ## 8. force-* のローカルの構成
 
 ```
-{作業フォルダ}/                   ← 場所は任意。sft project create・sft job を実行する場所
+{作業フォルダ}/                   ← ~/sft-work（SFT_WORK_DIR で変更可）。sft project create・sft job は、どこで実行してもここに作る
 ├── admin/                        ← 管理者用（force-XXXX のクローンと、途中の状態 .sf-init-XXXX.env / .progress）
 └── {ジョブ名}/force-XXXX/        ← sft job が作る（VS Code で開く単位）
     ├── sf-tools/package.json     ← sft の版の固定（package-lock.json も記録する。node_modules/ は記録しない）
@@ -155,7 +155,7 @@ node tools/docs-stamp.ts --list
 - sf-tools の `main` は Ruleset `protect-main`（削除禁止・強制プッシュ禁止・PR 必須・必須チェック）。
 - 必須チェックは `TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（`test-ts.yml` の `check`）。ジョブ名を変えるときは、Ruleset も合わせる（変える前にユーザーに確認する）。
 - e2e は必須チェックにしない（動かない PR が永久に止まるため）。
-- `force-*` の Ruleset の必須チェックは**ジョブ名だけ**（`対象ファイル確認`・`デプロイ検証`・`順序チェック`）。`ワークフロー名 / ジョブ名` で登録すると PR が永久に止まる。
+- `force-*` の Ruleset の必須チェックは**ジョブ名だけ**（`デプロイ検証`・`順序チェック`）。`ワークフロー名 / ジョブ名` で登録すると PR が永久に止まる。
 
 ### 9.6 e2e
 

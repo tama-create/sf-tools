@@ -43,8 +43,7 @@ export async function readSecretValue(input: Input, prompt: string): Promise<Sec
 export type Choice = { kind: "chosen"; index: number } | { kind: "quit" } | { kind: "interrupted" };
 
 /**
- * 番号で選ぶ（1 から）。9 個までは、キー 1 つ（端末では Enter が要らない）。10 個からは、番号を打って Enter。
- * 範囲の外・数字でない入力は、聞き直す
+ * 番号で選ぶ（1 から）。番号を打って Enter（9 個までは、画面では候補のボタンになる）。範囲の外・数字でない入力は、聞き直す
  */
 export async function chooseNumber(
     input: Input,
@@ -56,7 +55,7 @@ export async function chooseNumber(
     for (const [i, item] of items.entries()) output.err(`  ${i + 1}) ${item}`);
     const prompt = `  番号を選んでください（1〜${items.length} / q で中断）: `;
     for (;;) {
-        const got = items.length <= 9 ? await input.readKey(prompt) : await input.readLine(prompt);
+        const got = items.length <= 9 ? await input.readChoice(prompt) : await input.readLine(prompt);
         if (got === null) return { kind: "quit" };
         if (got === ctrlC) return { kind: "interrupted" };
         const v = got.trim();

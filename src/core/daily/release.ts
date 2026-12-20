@@ -286,6 +286,11 @@ export async function runRelease(
         }
     }
 
+    // Actions のログには確認の表示が出ないため、何を消すかを、ここで必ず残す（sf の出力には、消すものの名前が出ない）
+    if (destructive !== null) {
+        for (const item of manifestPairs(destructive)) log("INFO", `  削除するもの: ${item}`);
+    }
+
     // --- RELEASE ---
     const deploy = ["project", "deploy", "start", "--target-org", org, "--manifest", deployXml, ...extra];
     if (destructive !== null) deploy.push("--pre-destructive-changes", removeXml);

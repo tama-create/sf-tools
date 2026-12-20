@@ -7,7 +7,7 @@
 
 import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/project/verify-gh.ts";
 import type { Runner } from "../../src/core/shared/toolbox.ts";
-import { type Env, isTargetApex, isTargetEca, isTargetRepo, maskLine, tierAlias } from "./guards.ts";
+import { type Env, isTargetApex, isTargetEca, isTargetPage, isTargetRepo, maskLine, tierAlias } from "./guards.ts";
 
 export type RemoteCtx = {
     run: Runner;
@@ -103,6 +103,21 @@ export async function listTargetEcas(ctx: RemoteCtx): Promise<string[] | null> {
     return out === null ? null : only(jsonValues(out, "fullName"), isTargetEca);
 }
 
+/** Salesforce に残った pull の確認用のページの一覧（名前のみ）。取得に失敗したら null */
+export async function listTargetPages(ctx: RemoteCtx): Promise<string[] | null> {
+    requireGuard(ctx);
+    const out = await listWithRetry(ctx, "sf", [
+        "data",
+        "query",
+        "--query",
+        "SELECT Name FROM ApexPage WHERE Name LIKE 'SftE2ePull%'",
+        "--target-org",
+        currentAlias(ctx.env),
+        "--json",
+    ]);
+    return out === null ? null : only(jsonValues(out, "Name"), isTargetPage);
+}
+
 /** Salesforce のテスト用 Apex クラス（Hello World とそのテスト）の一覧（名前のみ）。取得に失敗したら null */
 export async function listTargetApex(ctx: RemoteCtx, hello: string, helloTest: string): Promise<string[] | null> {
     requireGuard(ctx);
@@ -160,6 +175,13 @@ export function apexDestructiveXml(names: readonly string[]): string {
 const EMPTY_PACKAGE = `${XML_HEAD}\n<Package xmlns="http://soap.sforce.com/2006/04/metadata"><version>${API_VERSION}</version></Package>\n`;
 const SFDX_PROJECT = `${JSON.stringify({ packageDirectories: [{ path: "force-app", default: true }], namespace: "", sourceApiVersion: API_VERSION })}\n`;
 
+/** sf が失敗したときに、原因が分かるように、出力の末尾を、伏せ字を通して出す */
+function showSfFailure(ctx: RemoteCtx, r: { code: number; stdout: string; stderr: string } | null): void {
+    if (r !== null && r.code === 0) return;
+    const lines = `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.split("\n").filter((l) => l.trim() !== "");
+    for (const l of lines.slice(-10)) ctx.log?.("WARNING", `    ${maskLine(l.replace(/\r$/, ""), ctx.env)}`);
+}
+
 /** 削除用のデプロイ（destructiveChanges）を、一時フォルダで行い、フォルダを必ず消す。成否は sf の終了コード */
 async function destructiveDeploy(ctx: RemoteCtx, destructiveXml: string): Promise<boolean> {
     const work = ctx.makeTempDir("e2e-eca-del");
@@ -187,6 +209,7 @@ async function destructiveDeploy(ctx: RemoteCtx, destructiveXml: string): Promis
                 { cwd: work },
             )
             .catch(() => null);
+        showSfFailure(ctx, r);
         return r !== null && r.code === 0;
     } finally {
         // 一時フォルダを消せなくても（Windows で、sf の子プロセスが、少しの間、フォルダを掴んでいることがある）、デプロイの成否は失わない。
@@ -318,4 +341,61 @@ export async function apexCount(ctx: RemoteCtx, name: string): Promise<number | 
     }
     const m = /"totalSize": *([0-9]+)/.exec(r.stdout);
     return m === null ? null : Number(m[1]);
+}
+
+/** pull の確認用の Visualforce ページを、組織へ直接作る（テストが要らない種類）。名前が対象の形でなければ、作らずに例外 */
+export async function deployPage(ctx: RemoteCtx, name: string): Promise<boolean> {
+    requireGuard(ctx);
+    if (!isTargetPage(name)) throw new Error(`デプロイ対象外のページ名です: ${name}`);
+    const work = ctx.makeTempDir("e2e-run");
+    try {
+        ctx.writeFile(
+            `${work}/package.xml`,
+            `${XML_HEAD}\n<Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>${name}</members><name>ApexPage</name></types><version>${API_VERSION}</version></Package>\n`,
+        );
+        ctx.writeFile(`${work}/pages/${name}.page`, "<apex:page>e2e</apex:page>\n");
+        ctx.writeFile(
+            `${work}/pages/${name}.page-meta.xml`,
+            `${XML_HEAD}\n<ApexPage xmlns="http://soap.sforce.com/2006/04/metadata"><apiVersion>${API_VERSION}</apiVersion><label>${name}</label></ApexPage>\n`,
+        );
+        const r = await ctx
+            .run(
+                "sf",
+                [
+                    "project",
+                    "deploy",
+                    "start",
+                    "--metadata-dir",
+                    ".",
+                    "--target-org",
+                    currentAlias(ctx.env),
+                    "--wait",
+                    "10",
+                    "--concise",
+                ],
+                { cwd: work },
+            )
+            .catch(() => null);
+        showSfFailure(ctx, r);
+        return r !== null && r.code === 0;
+    } finally {
+        try {
+            ctx.removeDir(work);
+        } catch (e) {
+            ctx.log?.(
+                "WARNING",
+                `  一時フォルダを消せませんでした（次回の前掃除で消えます）: ${e instanceof Error ? e.message : String(e)}`,
+            );
+        }
+    }
+}
+
+/** pull の確認用の Visualforce ページを消す。名前が対象の形でなければ、消さずに例外 */
+export async function deletePage(ctx: RemoteCtx, name: string): Promise<boolean> {
+    requireGuard(ctx);
+    if (!isTargetPage(name)) throw new Error(`削除対象外のページ名です: ${name}`);
+    return destructiveDeploy(
+        ctx,
+        `${XML_HEAD}\n<Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>${name}</members><name>ApexPage</name></types><version>${API_VERSION}</version></Package>\n`,
+    );
 }

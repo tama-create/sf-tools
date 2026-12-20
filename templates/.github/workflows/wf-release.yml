@@ -6,34 +6,36 @@
 # Actions の画面での名前は「[release] デプロイ」（最上位の name:）。
 # 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。
 # デプロイ対象が空で、sft の版（sf-tools/package.json・package-lock.json）か .github/workflows/ だけを変える PR は、
-# 組織へは何も出さずに、リリースの印だけを付ける（ジョブ「印だけ付ける」。architecture.md 4.3。付けないと、次の段階の PR が R1 で止まる）。
+# 組織へは何も出さずに、リリースの印だけを付ける（手順「リリースの印だけを付ける」。architecture.md 4.3。付けないと、次の段階の PR が R1 で止まる）。
 #
 # 【起動の条件】
 #   - pull_request の closed で、マージ先が main / staging / develop のとき（マージせずに閉じた PR でも起動するが、
-#     リリースのジョブは、マージされたときだけ動く）
+#     ジョブはマージされたときだけ動く）
 #   - 手動の実行（workflow_dispatch）は、ない（PR を通らずに組織へ出せるため。doc/design/one-way-promotion-design.md 2.5）。
 #     失敗したリリースのやり直しは、その実行の「Re-run jobs」で行う（同じイベント・同じコミットのため、確認も同じく通る）
 #
 # 【ジョブ】
-#   1. リリース対象確認（check-branch）: sft ci check-branch。出力 skip（true / false）・mark_only（印だけ付けるとき true）
-#      ジョブ名は、必須チェック「対象ファイル確認」と、わざと別（同じ名前だと、先の PR で付いた成功が、次の段階の PR の
-#      必須チェックを満たしてしまうため）
-#   2. リリース実行（release）: PR がマージされ、skip が true でないときだけ。権限: contents: read・pull-requests: read・
-#      statuses: write・actions: read。同時実行は、マージ先のブランチごとに 1 つずつ（queue: max で、待機中も残す）
-#   3. 印だけ付ける（mark-only）: PR がマージされ、skip が true で、mark_only が true のときだけ。同じ concurrency。
-#      印を付ける前に、リリースのジョブと同じく、一方通行の確認（R0〜R3）を行う（破っていれば、印を付けない）
+#   リリース実行（release）の 1 つだけ。PR がマージされたときだけ動く（閉じただけの PR では、起動しない）。
+#   はじめの手順（sft ci check-branch）の出力 skip（true / false）・mark_only（印だけ付けるとき true）で、残りの手順を分ける。
+#   判定を別のジョブにしないのは、Actions の料金がジョブごとに 1 分単位のため。
+#   ジョブ名は、必須チェック（デプロイ検証・順序チェック）と重ねない（同じ名前だと、先の PR で付いた成功が、次の段階の PR の
+#   必須チェックを満たしてしまうため）。権限: contents: read・pull-requests: read・statuses: write・actions: read。
+#   同時実行は、マージ先のブランチごとに 1 つずつ（queue: max で、待機中も残す）
 #
 # 【処理の流れ】
-#   リリース実行:
 #     1. この PR のマージのコミット（merge_commit_sha）を、全履歴で取得（あとの PR の変更を混ぜない）
-#     2. Node.js 24・Salesforce CLI・sft（npm ci --prefix sf-tools --ignore-scripts）
-#     3. sft ci release-info（リリース先を、ログと Actions の要約に出す）
-#     4. PR の先端のコミットを force-promote-check に取得し、その sf-tools にも sft を入れて、sft ci promote-check --pr（R0〜R3。破っていれば、組織へは出さない。
+#     2. Node.js 24・sft（npm ci --prefix sf-tools --ignore-scripts）
+#     3. sft ci check-branch（対象も版・ワークフローの変更もなければ、ここで終わる）
+#   対象があるとき:
+#     4. Salesforce CLI  5. sft ci release-info（リリース先を、ログと Actions の要約に出す）
+#     6. PR の先端のコミットを force-promote-check に取得し、その sf-tools にも sft を入れて、sft ci promote-check --pr（R0〜R3。破っていれば、組織へは出さない。
 #        PR の先端の sft は、組織にログインする前に動かして終える）
-#     5. sft ci select-org → login（マージ先 main → prod、staging → staging、develop → develop のエイリアス）
-#     6. sft ci release-run（branch_name.txt を書いて、release --release --no-open --target <別名>）
-#     7. sft ci release-mark（成功したときだけ。3 回まで試し、だめなら失敗）
-#     8. （常に）sft ci slack-release（失敗しても、ステップは失敗にしない）
+#     7. sft ci select-org → login（マージ先 main → prod、staging → staging、develop → develop のエイリアス）
+#     8. sft ci release-run（branch_name.txt を書いて、release --release --no-open --target <別名>）
+#     9. sft ci release-mark（成功したときだけ。3 回まで試し、だめなら失敗）
+#    10. （常に）sft ci slack-release（失敗しても、ステップは失敗にしない）
+#   版・ワークフローだけを変える PR:
+#     6 と同じ取得のあと、sft ci promote-check --pr --tooling（R0〜R3）→ sft ci release-mark（MARK_ONLY=true。組織にはログインしない）
 #
 # 【必要な Secrets / Variables】
 #   Secrets: SF_PRIVATE_KEY・SF_CONSUMER_KEY_PROD / _STG / _DEV・SLACK_BOT_TOKEN（任意）
@@ -58,42 +60,10 @@ env:
   SFT: node ${{ github.workspace }}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
 
 jobs:
-  check-branch:
-    name: リリース対象確認
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      skip: ${{ steps.check.outputs.skip }}
-      mark_only: ${{ steps.check.outputs.mark_only }}
-    permissions:
-      contents: read
-      pull-requests: read   # 変更するファイルの一覧（版・ワークフローの変更の確認）を読むため
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: sf-tools/package-lock.json
-      - name: 自動化ツール（sft）を入れる
-        run: npm ci --prefix sf-tools --ignore-scripts
-      - id: check
-        name: デプロイ対象ファイルを確認
-        env:
-          # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          # リリース先（PR のマージ先）
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
-        run: $SFT ci check-branch
-
   release:
     name: リリース実行
-    needs: check-branch
-    # PR がマージされたときだけ、リリースする
-    if: github.event.pull_request.merged == true && needs.check-branch.outputs.skip != 'true'
+    # PR がマージされたときだけ動かす（マージせずに閉じた PR では、ジョブを起動しない = 料金もかからない）
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 180
     # 一方通行の確認（PR・コミットの状態・Actions の実行を読む）と、リリースの印（commit status）を付けるための権限
@@ -123,13 +93,28 @@ jobs:
           cache: npm
           cache-dependency-path: sf-tools/package-lock.json
 
-      - name: Salesforce CLI をインストール
-        run: npm install --global @salesforce/cli
-
       - name: 自動化ツール（sft）を入れる
         run: npm ci --prefix sf-tools --ignore-scripts
 
+      - name: デプロイ対象ファイルを確認
+        id: check
+        env:
+          # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          # リリース先（PR のマージ先）
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: $SFT ci check-branch
+
+      # ---- ここから下は、リリースの対象があるとき（印だけのときは、PR の先端の取得まで）----
+      - name: Salesforce CLI をインストール
+        if: steps.check.outputs.skip != 'true'
+        run: npm install --global @salesforce/cli
+
       - name: リリース先を確認
+        if: steps.check.outputs.skip != 'true'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_TITLE_RAW: ${{ github.event.pull_request.title || '' }}
@@ -140,6 +125,7 @@ jobs:
       # 破っていれば、ここでジョブを失敗にし、組織へは出さない。
       # PR の先端の sft は、組織にログインする前に、動かして終える（ログイン後だと、組織の認証情報がある環境で、PR のコードが動くため）
       - name: 一方通行の確認用に、PR の先端のコミットを取得
+        if: steps.check.outputs.skip != 'true' || steps.check.outputs.mark_only == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -149,9 +135,11 @@ jobs:
       # force-promote-check（PR の先端のコミット）の中の sft は、そのコミットの sf-tools/package.json の版に固定されているため、
       # その版を、そこにも入れる（入れないと、固定した版が入っていないとして止まる）
       - name: 自動化ツール（sft）を、PR の先端のコミットにも入れる
+        if: steps.check.outputs.skip != 'true' || steps.check.outputs.mark_only == 'true'
         run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
 
       - name: 一方通行の確認（順序・積み重ね・環境ブランチ）
+        if: steps.check.outputs.skip != 'true'
         id: promote
         working-directory: force-promote-check
         env:
@@ -161,6 +149,7 @@ jobs:
         run: $SFT ci promote-check --pr "$PR_NUMBER"
 
       - name: 接続先組織を選択（マージ先ブランチに応じて切り替え）
+        if: steps.check.outputs.skip != 'true'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           SF_CONSUMER_KEY_PROD: ${{ secrets.SF_CONSUMER_KEY_PROD }}
@@ -175,6 +164,7 @@ jobs:
         run: $SFT ci select-org
 
       - name: Salesforce 組織にログイン
+        if: steps.check.outputs.skip != 'true'
         env:
           SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
           # main → prod・staging → staging・develop → develop（sft release --target のエイリアス）
@@ -182,12 +172,14 @@ jobs:
         run: $SFT ci login
 
       - name: Salesforce にリリースを実行
+        if: steps.check.outputs.skip != 'true'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: $SFT ci release-run
 
       - name: リリースの印を付ける
+        if: steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -198,7 +190,7 @@ jobs:
         run: $SFT ci release-mark
 
       - name: Slack に結果を通知
-        if: always()
+        if: always() && steps.check.outputs.skip == 'false'
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
@@ -211,44 +203,10 @@ jobs:
           PROMOTE_OUTCOME: ${{ steps.promote.outcome }}
         run: $SFT ci slack-release
 
-  mark-only:
-    name: 印だけ付ける
-    needs: check-branch
-    # デプロイ対象がなく、版・ワークフローだけを変える PR（組織へは何も出さない）。印がないと、次の段階の PR が R1 で止まる
-    if: github.event.pull_request.merged == true && needs.check-branch.outputs.skip == 'true' && needs.check-branch.outputs.mark_only == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # 一方通行の確認（PR・コミットの状態・Actions の実行を読む）と、リリースの印（commit status）を付けるための権限
-    permissions:
-      contents: read
-      pull-requests: read
-      statuses: write
-      actions: read
-    concurrency:
-      group: release-${{ github.event.pull_request.base.ref }}
-      cancel-in-progress: false
-      queue: max
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: sf-tools/package-lock.json
-      - name: 自動化ツール（sft）を入れる
-        run: npm ci --prefix sf-tools --ignore-scripts
-      # 印を付ける前に、リリースのジョブと同じく、一方通行の確認（R0〜R3）を行う。破っていれば、印を付けない
-      - name: 一方通行の確認用に、PR の先端のコミットを取得
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: force-promote-check
-          fetch-depth: 0
-      - name: 自動化ツール（sft）を、PR の先端のコミットにも入れる
-        run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
-      - name: 一方通行の確認（順序・積み重ね・環境ブランチ）
+      # ---- ここから下は、版・ワークフローだけを変える PR（組織へは何も出さない）。印がないと、次の段階の PR が R1 で止まる ----
+      # 印だけを付けるとき（版・ワークフローだけの PR）も、リリースと同じく、一方通行の確認（R0〜R3）をしてから付ける。破っていれば、付けない
+      - name: 印の前の一方通行の確認
+        if: steps.check.outputs.skip == 'true' && steps.check.outputs.mark_only == 'true'
         working-directory: force-promote-check
         env:
           SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
@@ -257,6 +215,7 @@ jobs:
         run: $SFT ci promote-check --pr "$PR_NUMBER" --tooling
 
       - name: リリースの印だけを付ける（組織へは出さない）
+        if: steps.check.outputs.skip == 'true' && steps.check.outputs.mark_only == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}

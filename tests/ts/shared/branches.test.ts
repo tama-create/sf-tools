@@ -35,7 +35,7 @@ test("予約名: prod / staging / develop / main だけ（大文字小文字を�
 });
 
 test("必須チェックの名前", () => {
-    assert.deepEqual(requiredStatusCheckNames(), ["対象ファイル確認", "デプロイ検証", "順序チェック"]);
+    assert.deepEqual(requiredStatusCheckNames(), ["デプロイ検証", "順序チェック"]);
 });
 
 function tiers(text: string | null, strict = false): string {

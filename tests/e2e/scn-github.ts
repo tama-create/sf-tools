@@ -4,7 +4,6 @@ import { EMPTY_TARGET, HELLO_SET, VERIFY_APEX_HELLO } from "../../src/core/proje
 import { nativePath } from "./guards.ts";
 import { scanSecrets } from "./report.ts";
 import { execSft } from "./run-core.ts";
-import { delegInput } from "./run-project.ts";
 import type { Scenario, ScnEnv } from "./scenario-core.ts";
 
 const ESC = String.fromCharCode(27);
@@ -96,7 +95,7 @@ async function statusRun(s: ScnEnv): Promise<{ code: number; out: string }> {
     const { rc, info } = s;
     const clone = `${info.work}/admin/${info.repoName}`;
     const code = await execSft(rc, "sft-status", clone, ["project", "status"], {
-        input: `${delegInput(rc, clone)}Y\n`,
+        input: "Y\n",
         tee: false,
     });
     return { code, out: stripAnsi(rc.readFile(`${rc.tmp}/sft-status.out`) ?? "") };

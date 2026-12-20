@@ -2,7 +2,8 @@
  * sft project: プロジェクトの作成と保守（管理者向け）。いまは update-workflows（src/core/project/update-workflows.ts）・
  * update-secret（src/core/project/update-secret.ts）・status（src/core/project/project-status.ts）・verify（src/core/project/project-verify.ts）・
  * reconnect（src/core/project/project-reconnect.ts）・add-tier・remove-tier（src/core/project/project-tier.ts）・create（src/core/project/project-create.ts）。
- * upgrade は、sft の版の固定を上げる（package.json・ロックの書き換えまで。ワークフローは update-workflows）
+ * upgrade は、sft の版の固定を、予行演習のあと全段階まで上げる（--rollback で前の版に戻す。src/core/project/project-upgrade.ts）。
+ * create は、どこで実行しても、作業フォルダ（~/sft-work。src/io/work-root.ts）へ移ってから動く
  *
  * @packageDocumentation
  */
@@ -21,18 +22,19 @@ import { createAsk } from "../core/shared/ai-answers.ts";
 import type { Command } from "../core/shared/command.ts";
 import { realCreateDeps } from "../io/create-deps.ts";
 import { realUpdateSecretDeps } from "../io/update-secret-deps.ts";
+import { enterWorkRoot } from "../io/work-root.ts";
 import { askYesNo } from "../ui/confirm.ts";
 
 /** sft project のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const projectCommand: Command = {
     name: "project",
     summary:
-        "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版の固定を上げる）",
+        "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す）",
     options: [
         {
             flag: "create [--owner OWNER] [--project XXXX] [--resume N | --only N]",
             summary:
-                "新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダで実行。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く）",
+                "新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダ ~/sft-work に作る。どこで実行してもよい。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く）",
         },
         {
             flag: "update-workflows",
@@ -65,9 +67,9 @@ export const projectCommand: Command = {
             summary: "段階を外す PR を作る（ブランチ・接続情報は残す）。--purge-secrets は、マージ後に接続情報を消す",
         },
         {
-            flag: "upgrade <版> | upgrade --check",
+            flag: "upgrade [<版>] | upgrade --rollback | upgrade --check",
             summary:
-                "force-* に固定した sft の版を上げる（package.json・ロックを書き換える。コミットはしない）。--check は、固定している版と npm の札を表示する（札を取れなければ、終了コード 2）",
+                "force-* に固定した sft の版を上げる（版を省くと、公開中の最新の安定版。試験版は版を指定する）。予行演習（検証だけ。組織は変えない）のあと、確認して develop → staging → main を一気に上げる。--rollback は、全段階を前の版に一度で戻す。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示する（札を取れなければ、終了コード 2）",
         },
         {
             flag: "update-secret",
@@ -118,7 +120,10 @@ export const projectCommand: Command = {
             box.output.err(`[ERROR] ${e instanceof Error ? e.message : String(e)}`);
             return 1;
         }
-        if (sub === "create") return runProjectCreate(rest, box, realCreateDeps(box, templateDir), ask);
+        if (sub === "create") {
+            if (!enterWorkRoot(box)) return 1;
+            return runProjectCreate(rest, box, realCreateDeps(box, templateDir), ask);
+        }
         if (sub === "verify") return runProjectVerify(rest, box, { folderName: basename(process.cwd()) }, ask);
         if (sub === "update-secret")
             return runUpdateSecret(

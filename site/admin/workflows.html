@@ -21,9 +21,9 @@
   <ul>
     <li>ワークフローは、<code>sft project create</code> が作る <strong>4 つ</strong>（validate・sequence・release・metasync）です。</li>
     <li>リリースは<strong>一方通行</strong>です。<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<strong>同じコミットのまま</strong>上げます。前の段階に出していないコミットは、次の段階へ出せません（<a href="#one-way">一方通行の決まり</a>）。</li>
-    <li><code>main</code> / <code>staging</code> への PR は、3 つのチェック（<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code>）が通らないと、マージできません（ブランチ保護が効いているとき）。</li>
+    <li><code>main</code> / <code>staging</code> への PR は、2 つのチェック（<code>デプロイ検証</code>・<code>順序チェック</code>）が通らないと、マージできません（ブランチ保護が効いているとき）。</li>
     <li>リリースや同期の処理の中身は、ワークフローが、プロジェクトに固定した版の sf-tools を npm から入れて使います。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で上げるまで、変わりません。</li>
-    <li>ただし、<strong>ワークフローのファイル自体</strong>の修正は、自動では届きません。<code>sft project update-workflows</code>（管理者専用）で、作成済みのプロジェクトに反映します。</li>
+    <li><strong>ワークフローのファイル自体</strong>の修正も、<code>sft project upgrade</code> で版を上げると、一緒に入ります。版を変えずに雛形との違いだけを直すときは、<code>sft project update-workflows</code>（管理者専用）を使います。</li>
     <li><code>sft project update-workflows --check</code> は、差分があるかを調べるだけです（何も変更しません）。</li>
   </ul>
 </div>
@@ -64,31 +64,30 @@
 </ul>
 
 <h3 id="required-checks">マージの前の必須チェック</h3>
-<p>必須チェックとは、「これが成功しないと、PR をマージできない」と、ブランチ保護（GitHub の Ruleset）に登録したチェックです。<code>sft project create</code> は、<code>main</code> と <code>staging</code> のブランチ保護（<code>protect-main</code> / <code>protect-staging</code>）に、次の 3 つを登録します。</p>
+<p>必須チェックとは、「これが成功しないと、PR をマージできない」と、ブランチ保護（GitHub の Ruleset）に登録したチェックです。<code>sft project create</code> は、<code>main</code> と <code>staging</code> のブランチ保護（<code>protect-main</code> / <code>protect-staging</code>）に、次の 2 つを登録します。</p>
 <table>
   <thead><tr><th>必須チェックの名前</th><th>どのワークフローのジョブか</th><th>失敗するとき</th></tr></thead>
   <tbody>
-    <tr><td><code>対象ファイル確認</code></td><td><code>wf-validate</code> と <code>wf-sequence</code> の両方にあります（PR の画面には、同じ名前で 2 つ並びます）</td><td>ふつうは失敗しません（デプロイの対象があるかを調べるだけです）</td></tr>
     <tr><td><code>デプロイ検証</code></td><td><code>wf-validate</code></td><td>同じブランチから前に同じ段階へ出した部品が、今回のターゲットファイルから抜けているとき（一方通行の決まり）・dry-run の検証が失敗したとき</td></tr>
     <tr><td><code>順序チェック</code></td><td><code>wf-sequence</code></td><td>PR の先端のコミットが、前の段階にまだ出ていないとき（一方通行の決まり）・環境ブランチ（<code>main</code> / <code>staging</code> / <code>develop</code> など）から、直接 PR を出したとき</td></tr>
   </tbody>
 </table>
 <ul>
-  <li>必須チェックは、<strong>ジョブの名前だけ</strong>で照合されます。ワークフローの名前を付けた形（「<code>validate / 対象ファイル確認</code>」など）は、<strong>永久に満たされず</strong>、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください（<a href="maintenance.html#status"><code>sft project status</code></a> が、食い違いを見つけます）。</li>
-  <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、スキップされます（ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、<code>順序チェック</code> を行います）。スキップされたチェックは、GitHub の仕様で、成功として扱われるので、マージは止まりません。</li>
+  <li>必須チェックは、<strong>ジョブの名前だけ</strong>で照合されます。ワークフローの名前を付けた形（「<code>validate / デプロイ検証</code>」など）は、<strong>永久に満たされず</strong>、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください（<a href="maintenance.html#status"><code>sft project status</code></a> が、食い違いを見つけます）。</li>
+  <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、中の手順を飛ばして成功で終わります（ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、<code>順序チェック</code> を行います）。成功になるので、マージは止まりません。</li>
   <li><code>develop</code> などへの PR には、ブランチ保護がないため、検証が失敗しても、マージは止まりません（結果の表示だけです）。</li>
   <li>ブランチ保護が作れなかったプロジェクト（無料プランの非公開リポジトリなど）では、どのチェックが失敗しても、マージは止まりません。また、リポジトリの Admin（管理者の権限を持つ人）は、ブランチ保護を迂回できます。<strong>その場合でも、一方通行の決まりを破った PR は、マージのあとの <code>wf-release</code> が、組織へ出しません</strong>（<a href="#one-way">最後の守り</a>）。</li>
 </ul>
 <div class="box warn">
   <div class="title">ジョブの名前を、変えないでください</div>
-  <p>ワークフローのジョブの名前（<code>name:</code>）を手で変えると、必須チェックが永久に満たされず、PR をマージできなくなります。<code>wf-release</code> の「<code>リリース対象確認</code>」は、必須チェックの「<code>対象ファイル確認</code>」と、<strong>わざと別の名前</strong>にしてあります（同じ名前だと、先の段階の PR で付いた成功が、次の段階の PR の必須チェックを、満たしてしまう恐れがあるためです）。</p>
+  <p>ワークフローのジョブの名前（<code>name:</code>）を手で変えると、必須チェックが永久に満たされず、PR をマージできなくなります。<code>wf-release</code> のジョブ「<code>リリース実行</code>」は、必須チェックと<strong>重ならない名前</strong>にしてあります（同じ名前だと、先の段階の PR で付いた成功が、次の段階の PR の必須チェックを、満たしてしまう恐れがあるためです）。</p>
 </div>
 
 <h3 id="wf-validate">wf-validate（デプロイ前検証）</h3>
 <p>PR を作るたび・更新するたびに、<code>sft release</code> を、検証のモード（dry-run。組織には反映しない）で実行し、結果を PR にコメントします。</p>
 <ul>
   <li>検証の前に、一方通行の決まりの「積み重ね」（<a href="#one-way">R2</a>）を確かめます。破っていれば、dry-run をせずに失敗し、抜けた部品を、ログと PR のコメントに出します。</li>
-  <li>ジョブは 2 つです。<code>対象ファイル確認</code> が、ターゲットファイル（<code>sf-tools/release/&lt;ソースブランチ名&gt;/</code> の <code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身があるかを調べ、あれば <code>デプロイ検証</code> が動きます。</li>
+  <li>ジョブは <code>デプロイ検証</code> の 1 つです。はじめの手順で、ターゲットファイル（<code>sf-tools/release/&lt;ソースブランチ名&gt;/</code> の <code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身があるかを調べ、なければ、残りの手順を飛ばします（Actions の料金はジョブごとに 1 分単位なので、ジョブを分けません）。</li>
   <li>検証に使う組織は、マージ先で決まります。<code>main</code> への PR は <code>main</code> の組織、<code>staging</code> への PR は <code>staging</code> の組織、<strong>それ以外（<code>develop</code> や、作業用のブランチへの PR）は <code>develop</code> の組織</strong>です。検証するのは、有効な段階（<code>main</code> の <code>branches.txt</code>）だけです。<code>develop</code> が無効な構成（<code>main</code> のみ・<code>main</code> + <code>staging</code>）では、<code>develop</code> の組織を使う PR の検証はスキップされ、必須チェックも「スキップ」として通ります。</li>
   <li>PR へのコメントは、毎回、新しく追加します。見出しは「✅ 検証成功」「❌ 検証失敗（終了コード）」、途中の手順で止まった・取り消された・時間切れになったときは「⚠️ 検証が実行されませんでした」です。長いログは、末尾の 3000 文字だけを載せます。</li>
   <li>Slack には通知しません。</li>
@@ -113,7 +112,7 @@
 <h3 id="wf-release">wf-release（デプロイ）</h3>
 <p>PR を <code>main</code> / <code>staging</code> / <code>develop</code> にマージすると、マージ先に対応する組織へ、<code>sft release --release</code> でリリースし（組織に反映し）、結果を Slack に通知します。</p>
 <ul>
-  <li>ジョブは 3 つです。<code>リリース対象確認</code> がターゲットファイルに中身があるかを調べ、あれば <code>リリース実行</code> が動きます。中身がない・マージせずに閉じた PR では、リリースせず、Slack にも通知しません。中身がなくても、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRでは、<code>印だけ付ける</code> が動き、組織へは何も出さずに、リリースの印だけを付けます（次の段階へ進めるためです）。</li>
+  <li>ジョブは <code>リリース実行</code> の 1 つです。はじめの手順で、ターゲットファイルに中身があるかを調べます。中身がなければ、リリースせず、Slack にも通知しません。マージせずに閉じた PR では、ジョブ自体が動きません。中身がなくても、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRでは、組織へは何も出さずに、リリースの印だけを付けます（次の段階へ進めるためです）。</li>
   <li><strong>最後の守り:</strong> リリースの前に、一方通行の決まり（R0〜R3 のすべて）を、もう一度確かめます。破っていれば、<strong>組織へ出さずに</strong>失敗し、Slack に「リリースを止めました」と通知します。ブランチ保護が効かない組織で、止められた PR をマージしても、組織は変わりません。</li>
   <li><strong>リリースの印:</strong> リリースが成功したら、PR の先端のコミットに、コミットの状態（commit status）<code>sf-tools/released-&lt;段階&gt;</code> を付けます。次の段階への PR の順序の確認は、この印を見ます。</li>
   <li>ログインするのは、マージ先の組織だけです（<code>main</code> → <code>main</code> の組織、<code>staging</code> → <code>staging</code> の組織、<code>develop</code> → <code>develop</code> の組織）。</li>
@@ -179,7 +178,7 @@ sft project update-workflows --remove wf-old.yml   # 雛形から廃止された
 
 <h3 id="when">いつ必要になるか</h3>
 <p>4 つのワークフローは、<code>sf-tools/package.json</code> に固定した版の sf-tools を入れて、<code>sft</code> を呼びます。リリースや同期の処理の中身は、<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で版を上げたときに新しくなります。</p>
-<p><code>sft project update-workflows</code> が必要なのは、版を上げて、<strong>ワークフローのファイル自体</strong>（起動の条件・ジョブの構成・使う Secret など）の雛形が変わったときです。違いがあるかは、<code>sft project update-workflows --check</code> で調べられます。比べる相手は、いま動いている版（プロジェクトの中では、固定した版）の雛形です。</p>
+<p><code>sft project upgrade</code> は、新しい版の雛形でワークフローを上書きするので、版を上げるときに、このコマンドは要りません。<code>sft project update-workflows</code> は、版を変えずに、ワークフローを雛形に戻す・合わせるときに使います（手で書き換えてしまったときなど）。違いがあるかは、<code>sft project update-workflows --check</code> で調べられます。比べる相手は、いま動いている版（プロジェクトの中では、固定した版）の雛形です。</p>
 
 <div class="box admin">
   <div class="title">管理者専用</div>

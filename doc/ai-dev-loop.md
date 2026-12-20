@@ -40,12 +40,12 @@
    - `sft deploy`: 反映先の組織（エイリアス）・ターゲットファイルの要点（反映する数・削除するもの）・直前の `sft dryrun -n` の結果
    - `sft push`: `origin/main` を取り込むこと・変更の一覧（`git status` の要点）・未プッシュのコミット・コミットのメッセージの案
    - `sft pr`（PR）: PR の先（例: develop）・ブランチ・題名・本文と、`pr.create=n` で動かしたときの状況の表示
-   - `sft job`（新しい作業）: プロジェクト（`OWNER/force-XXXX`。今の force-* の `git remote` から取る）・ジョブ名・作るブランチ（main の最新から）・クローン先（作業フォルダ/ジョブ名/force-XXXX）
+   - `sft job`（新しい作業）: プロジェクト（`OWNER/force-XXXX`。今の force-* の `git remote` から取る）・ジョブ名・作るブランチ（main の最新から）・クローン先（~/sft-work/ジョブ名/force-XXXX）
 2. 「はい」をもらった質問だけに、答えを渡して動かす
    - `SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="deploy.force=y" sft deploy -n`
    - `SF_TOOLS_AI=1 sft push -m <メッセージのファイル>`（メッセージは、案を人に見せて決めたものを、ファイルに書いて渡す。`#` で始まる行・前後の空行は除かれる）
    - `SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="pr.create=y" sft pr --create --title "<題名>" --body-file <本文のファイル>`（PR を作り、URL を表示する。題名は 1 行。本文は、案を人に見せて決めたものを、一時ファイルに書いて渡し、終わったら消す）
-   - `cd <作業フォルダ> && SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="job.create=y" sft job --project XXXX --owner OWNER --name <ジョブ名>`（作業フォルダは、ジョブフォルダの親。今の force-* のフォルダの 2 つ上。`--project`・`--owner`・`--name` は必ず付ける。付けないと、入力で確認待ちになる）。終わったら、クローン先を伝え、「そのフォルダで `sft` を実行してください」と人に頼む（AI のときはランチャーを開かない）
+   - `SF_TOOLS_AI=1 SF_TOOLS_ANSWERS="job.create=y" sft job --project XXXX --owner OWNER --name <ジョブ名>`（どこで実行しても、ホームの `sft-work` に作られる。`--project`・`--owner`・`--name` は必ず付ける。付けないと、入力で確認待ちになる）。終わったら、クローン先を伝え、「そのフォルダで `sft` を実行してください」と人に頼む（AI のときはランチャーを開かない）
 3. 「はい」は、**その 1 回の実行・その質問にだけ**使う。前の「はい」を、別の実行・別の質問に使わない（確認待ちのあとに、動かし直すときも、その回に人からもらった答えだけを渡す）
 4. 終わったら、結果（成功・失敗・作られたもの）を報告する。失敗は、表示されたエラーをそのまま添える
 
@@ -57,6 +57,7 @@
 | `pull.select` | `sft pull` | 選択中の N 件を取り込みますか？ |
 | `pr.create` | `sft pr` | 〜にPRを出しますか？（staging・main へは、前の段階の組織で確かめたかも聞く） |
 | `log.start`・`log.replace` | `sft log start` | デバッグログの取得の開始・置き換え（区分 D のため、AI は通常動かさない） |
+| `job.resume` | `sft job` | （同じジョブ名の、途中のジョブのフォルダがあるとき）このフォルダで、続けますか？ |
 | `job.existing` | `sft job` | （GitHub に同じ名前のブランチがあるとき）このブランチを使って、続けますか？（表示された最後のコミットの作者・日時も、人に伝える） |
 | `job.create` | `sft job` | ▶ よろしいですか？（ジョブ名・ブランチ・クローン先の確認） |
 
@@ -84,7 +85,7 @@
 | PR（`sft pr`。ランチャーの項目ではない） | 「次はどこに PR？」「状況を見て」 | `sft pr`（`pr.create=n`。状況の表示だけ） | A |
 | PR を出す（`sft pr`） | 「PR を出して」 | `sft pr --create --title … --body-file …`（`pr.create=y`） | B |
 | （なし） | 「ログを見て」 | `sft log pull` → `logs/apex/latest.md` | A |
-| （なし） | 「新しい作業を始めて」「ジョブを作って」 | `sft job --project XXXX --owner OWNER --name <ジョブ名>`（作業フォルダで。`job.create=y`） | B |
+| （なし） | 「新しい作業を始めて」「ジョブを作って」 | `sft job --project XXXX --owner OWNER --name <ジョブ名>`（`job.create=y`） | B |
 | Start・SwitchOrg | 「作業を始めて（VS Code・ランチャーを開く）」「組織を切り替えて」 | （C: 人に頼む） | C |
 
 - 「PR」だけと言われたら、まず状況の表示（`pr.create=n`）を見せ、PR を出すかは、あらためて聞く（PR を作るのは B のため）

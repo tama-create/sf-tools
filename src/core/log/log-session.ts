@@ -96,7 +96,7 @@ async function consentLocal(box: Toolbox, deps: SessionDeps, org: string): Promi
     }
     let on = false;
     for (;;) {
-        const k = await box.input.readKey("  自動で取りますか？ [Y/N/q]: ");
+        const k = await box.input.readChoice("  自動で取りますか？ [Y/N/q]: ");
         if (k === null || k === "\u0003") return false; // 入力の終わり・Ctrl+C: 今回は取らない（答えは保存しない）
         const a = k.trim().toLowerCase();
         if (a === "y" || a === "n" || a === "q") {
@@ -163,7 +163,12 @@ function quietBox(box: Toolbox): Toolbox {
     return {
         ...box,
         output: { out: toLog, err: toLog },
-        input: { readKey: async () => null, readLine: async () => null, readSecret: async () => null },
+        input: {
+            readKey: async () => null,
+            readChoice: async () => null,
+            readLine: async () => null,
+            readSecret: async () => null,
+        },
     };
 }
 
@@ -574,6 +579,10 @@ export async function beginLog(box: Toolbox, deps: SessionDeps, org: string): Pr
     );
     return {
         leave: async () => {
+            // 組織に問い合わせるので数秒かかる。黙っていると固まって見えるため、待ちに入る前に知らせる
+            err(
+                "[INFO] デバッグログの後始末をしています（組織のログの設定を消します。数秒から数十秒かかります。閉じずにお待ちください）...",
+            );
             ctl.abort();
             await bg;
             await leave(box, deps, mark);

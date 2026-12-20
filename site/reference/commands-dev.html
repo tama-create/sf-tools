@@ -28,7 +28,7 @@
 
 <h2 id="sf-job"><code>sft job</code></h2>
 <pre><code>sft job [--project XXXX] [--owner OWNER] [--name ジョブ名]</code></pre>
-<p>新しい作業を始めます。<strong>作業フォルダ</strong>（ジョブフォルダを置く場所）で実行します。<code>admin</code> や <code>force-*</code> の中では動きません。</p>
+<p>新しい作業を始めます。どこで実行しても、<strong>作業フォルダ</strong>（ホームの <code>sft-work</code>）に、ジョブフォルダを作ります。</p>
 <table>
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>
   <tbody>
@@ -40,6 +40,7 @@
 <ol>
   <li>プロジェクトを決めます（<a href="#sf-job-project">下記</a>）。<code>gh</code> にログインしていなければ止まります。</li>
   <li>ジョブ名を入力し、内容を確認します（<code>N</code> / <code>q</code> で中断）。</li>
+  <li>同じジョブ名のフォルダが、このリポジトリの同じ名前のブランチのクローンなら、「このフォルダで、続けますか？」と聞き、作り直さずに 5 の手順へ進みます（中断したジョブの続き。フォルダは、自動では消しません）。クローンが途中で止まったフォルダや、中身が違うフォルダのときは、止まります。</li>
   <li>GitHub の <code>main</code> の最新から、ジョブ名のブランチを作り、<code>./ジョブ名/force-XXXX</code> にクローンします（<code>core.longpaths=true</code> 付き）。同じ名前のブランチがあるときは、使うかを聞きます。</li>
   <li>クローン先で、引数なしの <code>sft</code> と同じ手順（版の確認 → 組織への接続 → VS Code → ランチャー）を行います。</li>
 </ol>
@@ -47,7 +48,7 @@
   <li>オーナーである必要はありません。リポジトリを読み書きする権限は、GitHub が確かめます。</li>
   <li>ブランチを新しく作ったときは、始めた日時とコミットを、クローンの git の設定に残します（<a href="#sf-pull"><code>sft pull</code></a> が、対象の期間に使います）。</li>
   <li>途中で止まっても、作ったブランチ・フォルダは消しません。</li>
-  <li><strong>AI が動かすとき</strong>（<code>SF_TOOLS_AI=1</code>）は、クローンまでで終わります。質問の名前は <code>job.existing</code>・<code>job.create</code> で、答えがなければ終了コード 20 で止まります。</li>
+  <li><strong>AI が動かすとき</strong>（<code>SF_TOOLS_AI=1</code>）は、クローンまでで終わります。質問の名前は <code>job.resume</code>・<code>job.existing</code>・<code>job.create</code> で、答えがなければ終了コード 20 で止まります。</li>
 </ul>
 
 <h3 id="sf-job-project">プロジェクトの決まり方</h3>
@@ -61,13 +62,13 @@
 <h2 id="sf-start"><code>sft</code>（引数なし）</h2>
 <p>開発環境を起動します（作業の再開）。<code>force-*</code> フォルダの中で実行します。</p>
 <ol>
-  <li>プロジェクトが固定した版の <code>sft</code> に引き継ぎます。固定した版が入っていなければ、確認のうえ <code>npm ci --prefix sf-tools --ignore-scripts</code> で入れます（AI と Actions では止まります）。固定の書き方が壊れているときは、動かさずに止まります。</li>
+  <li>プロジェクトが固定した版の <code>sft</code> に引き継ぎます。固定した版が入っていなければ、聞かずに <code>npm ci --prefix sf-tools --ignore-scripts</code> で入れます（AI と Actions では止まります）。固定の書き方が壊れているときは、動かさずに止まります。</li>
   <li>新しい版（sf-tools・Salesforce CLI）があれば、1 行で知らせます（自動では更新しません。<code>SFT_NO_UPDATE_CHECK=1</code> で省略）。</li>
   <li>組織に接続済みならログインを省きます。未接続・認証が切れているときは、エイリアスとログイン先を聞いて、ブラウザでログインします（環境変数 <code>SF_INIT_LOGIN_URL_START</code> でログイン先を指定できます）。</li>
   <li>接続の設定を書き、VS Code を開きます。AI 向けの案内の行がプロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> になければ警告します（書き換えません）。</li>
   <li><code>sft doctor</code>（手元の準備）を動かします。時間のかかる分（<code>sf</code>・Java の確認と部品の準備）は、ランチャーの裏で動きます。</li>
   <li>デバッグログを取るなら、裏で取り始めます（<a href="#sf-log"><code>sft log</code></a>）。</li>
-  <li>ランチャーを開きます。閉じるときに、デバッグログの後始末をします。</li>
+  <li>ランチャーを開きます。閉じるときに、デバッグログの後始末をします（その旨を出し、すべて済んでから「終了しました」と出します）。</li>
 </ol>
 
 <h2 id="launcher">ランチャー</h2>
@@ -142,7 +143,7 @@
 <pre><code>sft push [-m ファイル] [-v]</code></pre>
 <ol>
   <li>保護ブランチの上・ブランチの上にいないとき・今のフォルダの外にステージ済みの変更があるとき・マージの途中は、何もせず止まります。</li>
-  <li><code>origin/main</code> を取り込みます（ぶつかったら取り消して止まります）。</li>
+  <li><code>origin/main</code> を取り込みます（ぶつかったら取り消して止まります）。取り込みで固定した版が変わったら、続ける前に <code>npm ci</code> で入れます（AI 操作では、入れずに確認待ちの 20）。</li>
   <li>カレントフォルダの下の変更を対象にし、秘密の値を持つファイルに見える名前があれば中止して、ターゲットファイルを確かめます。</li>
   <li>コミットメッセージを VS Code で入力します（<code>-m</code> でファイルから。空なら何もしません）。コミットして、push します（上流が <code>origin</code> の同じ名前のブランチでなければ、同じ名前のブランチへ送り、上流を設定し直します）。送れていないコミットだけがあるときは、（<code>main</code> の取り込みのあと）push だけ行います。</li>
   <li>次の段階へ PR を出すかを聞きます（<code>sft pr --auto</code>）。<code>Y</code> で <code>gh</code> が PR を作ります（題名はブランチ名・本文はコミットの一覧。<code>sf-tools/config/reviewers.txt</code> があればレビュアーを指定）。<code>gh</code> が使えなければ、ブラウザで PR の作成画面を開きます。</li>
@@ -193,7 +194,7 @@ sft pr --create --title 題名 --body-file 本文のファイル</code></pre>
 
 <h2 id="sf-promote-check">一方通行の確認（<code>sft ci promote-check</code>）</h2>
 <p>決まり（R0〜R3）の判定の本体です。<code>sft pr</code> とワークフローが呼びます。読み取りのみで、人が打つ必要はありません。終了コードは 0 = 満たす・1 = 破っている・2 = 判断できない、です。</p>
-<p>主なオプションは、<code>--pr 番号</code>（確かめる PR）・<code>--only sequence|stack</code>（確かめる決まりを絞る）・<code>--json</code>（結果を JSON で出す）・<code>--plan</code>（手元のブランチの、次に出してよい段階を計算する）です。<code>--tooling</code> は、PR の対象が空でも、版・ワークフローだけを変える PR として、前の段階の印を求めます（マージ後に「印だけ付ける」ジョブが使います）。<code>--quick</code> は <code>--plan</code> と一緒にだけ使えます。同じブランチの前のリリースの部品の確認（R2）と、直近 60 秒以内の取得を省きます。</p>
+<p>主なオプションは、<code>--pr 番号</code>（確かめる PR）・<code>--only sequence|stack</code>（確かめる決まりを絞る）・<code>--json</code>（結果を JSON で出す）・<code>--plan</code>（手元のブランチの、次に出してよい段階を計算する）です。<code>--tooling</code> は、PR の対象が空でも、版・ワークフローだけを変える PR として、前の段階の印を求めます（マージ後に印だけを付けるとき用です）。<code>--quick</code> は <code>--plan</code> と一緒にだけ使えます。同じブランチの前のリリースの部品の確認（R2）と、直近 60 秒以内の取得を省きます。</p>
 
 <h2 id="sf-switch-org"><code>sft switch-org</code></h2>
 <p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗して、新しい接続設定が書かれていなければ、元の設定に戻します。</p>

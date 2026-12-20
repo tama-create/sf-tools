@@ -123,7 +123,7 @@ test("sft status の出力を読んで、表示の行にする: 正しい形・�
         "組織: o",
         "変更: 0 件",
         "デバッグログ: 取得中 (20:37/13本)",
-        "Branch: ✓ develop ⇒ ▸ staging (次のPR)",
+        "リリースの段階: ✓ develop ⇒ ▸ staging (次のPR)",
     ]);
     assert.equal("status" in rich && rich.status.wantCheck, true);
     assert.equal("status" in ok && ok.status.wantCheck, false, "古い sft（項目なし）は、判定を頼まない");
@@ -458,4 +458,19 @@ test("チェックボックスの質問は、sft が出す行（questionEvent・
             [2, "Flow:F", false],
         ],
     );
+});
+
+test("sft status の段階: 形の合う行だけを読み、並びがあれば横 1 行の内容は出さない", () => {
+    const base = { v: 1, branch: "b", org: "o", changes: 0, branchLine: "Branch: ▸ develop", stageNote: "（更新中…）" };
+    const stage = { name: "develop", state: "next", note: "次の PR 先" };
+    const read = (stages: unknown) => {
+        const r = parseStatus(JSON.stringify({ ...base, stages }));
+        assert.ok("status" in r);
+        return r.status;
+    };
+    const full = read([stage, { name: "x", state: "other", note: "" }, null]);
+    assert.deepEqual(full.stages, [stage]);
+    assert.equal(full.stageNote, "（更新中…）");
+    assert.ok(!statusLines(full).some((l) => l.includes("develop")));
+    assert.equal(statusLines(read(undefined)).at(-1), "リリースの段階: ▸ develop");
 });

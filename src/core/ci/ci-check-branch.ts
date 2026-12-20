@@ -1,10 +1,10 @@
 /**
- * sft ci check-branch: wf-validate の「対象ファイル確認」ジョブの中身。templates/.github/workflows/wf-validate.yml の
+ * sft ci check-branch: wf-validate の「デプロイ対象ファイルを確認」の手順の中身。templates/.github/workflows/wf-validate.yml の
  * 段階の切り替え（有効な段階だけ動かす）と、デプロイ対象ファイルの確認（doc/design/architecture.md 4.6）。
  * 入力は環境変数 HEAD_REF（PR の元のブランチ）・BASE_REF（マージ先）。結果は GITHUB_OUTPUT に skip=true|false で書く。
- * wf-release の「リリース対象確認」も、同じ手順を使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
+ * wf-release の判定の手順も、同じものを使う（BASE_REF = PR のマージ先。main・staging・develop のどれか）。REPOSITORY・PR_NUMBER
  * （と GH_TOKEN）があれば、対象が空で skip=true のとき、PR が変えるファイルに版・ワークフロー（sf-tools/package.json・
- * package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の「印だけ付ける」ジョブが使う。architecture.md 4.3）。
+ * package-lock.json・.github/workflows/）があるかを調べ、あれば mark_only=true も書く（wf-release の印だけを付ける手順が使う。architecture.md 4.3）。
  * 終了コード: 0 = 判定できた（skip の値を見る）／ 1 = main を取得できない・HEAD_REF が空（段階が分からないまま進めない）。版・ワークフローの変更の確認で gh が失敗したときは、印を付けず、警告して続ける
  *
  * @packageDocumentation
@@ -140,7 +140,7 @@ export async function runCheckBranch(box: Toolbox): Promise<number> {
         setSkip(true);
         say(`デプロイ対象なし（${deploy} / ${remove} に内容なし）のためスキップします。`);
         // 版・ワークフローだけを変える PR は、組織へは何も出さないが、次の段階が R1 で止まらないよう、リリースの印だけは付ける
-        // （wf-release の「印だけ付ける」ジョブが見る。REPOSITORY・PR_NUMBER があるときだけ。変更の一覧を読めなければ、印は付けない）
+        // （wf-release の印だけを付ける手順が見る。REPOSITORY・PR_NUMBER があるときだけ。変更の一覧を読めなければ、印は付けない）
         const tooling = await toolingChange(box);
         if (tooling.state === "yes") {
             if (outFile) box.files.appendText(outFile, "mark_only=true\n");

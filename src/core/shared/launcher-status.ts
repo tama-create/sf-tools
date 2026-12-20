@@ -4,9 +4,13 @@
  *   1 行目: 「  >> LAUNCHER <<   <ブランチ> \@ <組織> ／ 変更 N 件 ／ Log: <デバッグログの状態>」（ないものは出さない）
  *           ブランチの上にいなければ「（ブランチの上にいません）」（と組織）だけ
  *   Log の WARNING があれば「⚠ Log: …」をもう 1 行。環境ブランチの上なら「⚠ 環境ブランチの上です…」で終わる
- *   2 行目: 「Branch: <段階の並び>」（sf-tools/logs/next-status.txt。HEAD= が今の先端と同じで、形が正しく、
+ *   2 行目から: リリースの段階を、1 段階 1 行で縦に出す（「✓ 出し終わった・▸ 次に出す・× まだ」と説明）。注記（下の「（…）」）は、並びの下の行。
+ *           並びを出せないときは「リリースの段階: （…）」の 1 行。同じ内容の横 1 行（「Branch: …」）は branchLine で返す（拡張機能の古い版向け）。
+ *           判定しなくても分かる次の 2 つは、最初の段階を「▸」にした並びを出し、判定は頼まない（黄色の注意にしない）。
+ *             - 対象のファイル（作業ツリー）が両方とも空: 「（出す対象は、まだありません）」
+ *             - 対象を書いたが、コミット前の変更か、push していないコミットがある: 「（Push すると出せます）」
+ *           それ以外は sf-tools/logs/next-status.txt（HEAD= が今の先端と同じで、形が正しく、
  *           SKIPPED= が今の対象のファイル（作業ツリー）の空・空でないと合うときだけ使う）。
- *           対象を書いたファイルにコミット前の変更があるときは「コミット前の変更があります」（次の PR 先は出さない・判定も頼まない）
  *           使えないときは、裏の判定（sft pr --status）を頼み、動いているあいだは「（確かめています…）」、
  *           終わった・頼めないときは「（Enter で確かめる）」。判定が失敗した・終わらなかったときは、理由つきの「（確認できません: …）」
  * 表示する値は cleanText で掃除する（制御文字・幅のない文字・文字の向きを変える文字・BOM を除き、画面を崩させない）
@@ -14,6 +18,7 @@
  * @packageDocumentation
  */
 
+import type { Toolbox } from "./toolbox.ts";
 /** 色を付ける関数の組（色なしなら、そのまま返す） */
 export type Paint = Record<
     "bold" | "green" | "cyan" | "yellow" | "red" | "dim" | "boldGreen" | "boldCyan" | "boldRed",
@@ -54,22 +59,40 @@ export function cleanText(value: string): string {
     return out;
 }
 
-/** git の状態（ブランチ・先端のコミット・変更の数） */
-export type GitState = { branch: string; head: string; changes: number };
+/** git の状態（ブランチ・先端のコミット・変更の数。unpushed は、上流より先のコミットがあるときだけ true） */
+export type GitState = { branch: string; head: string; changes: number; unpushed?: boolean };
 
-/** git status --porcelain=v2 --branch の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行） */
+/** git status --porcelain=v2 --branch --untracked-files=all の出力から、ブランチ・先端のコミット・変更の数（変更と追跡していないファイルの行。新しいフォルダの中も、ファイルごとに 1 行） */
 export function parseGitStatus(text: string): GitState {
     let branch = "";
     let head = "";
     let changes = 0;
+    let unpushed = false;
     for (const raw of text.split("\n")) {
         const line = raw.replace(/\r$/, "");
         if (line.startsWith("# branch.oid ")) head = line.slice("# branch.oid ".length);
         else if (line.startsWith("# branch.head ")) branch = line.slice("# branch.head ".length);
+        else if (line.startsWith("# branch.ab ")) unpushed = !line.startsWith("# branch.ab +0 ");
         else if (line === "" || line.startsWith("#")) continue;
         else changes++;
     }
-    return { branch: branch === "(detached)" ? "" : branch, head: head === "(initial)" ? "" : head, changes };
+    return {
+        branch: branch === "(detached)" ? "" : branch,
+        head: head === "(initial)" ? "" : head,
+        changes,
+        ...(unpushed ? { unpushed } : {}),
+    };
+}
+
+/**
+ * git status の出力に branch.ab の行がないとき（上流がない・消えた）は、どのリモートのブランチにもないコミットがあるかを調べ、
+ * あれば「上流より先」の行を足す（PR のマージでリモートのブランチが消えたあとの追加の修正を、「未プッシュ」と分かるようにする）
+ */
+export async function fillUpstream(box: Toolbox, statusText: string): Promise<string> {
+    if (statusText === "" || statusText.includes("# branch.ab ") || statusText.includes("# branch.oid (initial)"))
+        return statusText;
+    const r = await box.run("git", ["rev-list", "-n", "1", "HEAD", "--not", "--remotes"]).catch(() => null);
+    return r !== null && r.code === 0 && r.stdout.trim() !== "" ? `# branch.ab +1 -0\n${statusText}` : statusText;
 }
 
 /** git status --porcelain=v2 の出力で、このブランチの対象のファイル（deploy-target.txt・remove-target.txt）にコミット前の変更があるか */
@@ -215,8 +238,31 @@ export type StatusInput = {
 
 const PAD = " ".repeat(19); // 「  >> LAUNCHER <<   」と同じ幅
 
+/** リリースの段階の 1 行。state は、出し終わった・次に出す・まだ */
+export type Stage = { name: string; state: "done" | "next" | "wait"; note: string };
+
+/**
+ * 見出しの行（lines）と、裏の判定を頼むか（wantCheck）。stages・stageNote は段階の縦の並びと、その注記。
+ * branchLine は、同じ内容の横 1 行（環境ブランチの上では、その注意。ブランチの上にいなければ空）
+ */
+export type StatusView = {
+    lines: string[];
+    wantCheck: boolean;
+    stages: Stage[];
+    stageNote: string;
+    branchLine: string;
+};
+
+const MARKS = { done: "✓", next: "▸", wait: "×" } as const;
+
+function stageLines(stages: Stage[], paint: Paint): string[] {
+    const width = Math.max(...stages.map((s) => s.name.length));
+    const color = { done: paint.green, next: paint.boldCyan, wait: paint.dim };
+    return stages.map((s) => `${PAD}${color[s.state](`${MARKS[s.state]} ${s.name.padEnd(width)}  ${s.note}`)}`);
+}
+
 /** 見出しの行と、裏の判定を頼むか（使える next-status.txt がなく、ブランチの上にいるとき） */
-export function statusLines(input: StatusInput, paint: Paint): { lines: string[]; wantCheck: boolean } {
+export function statusLines(input: StatusInput, paint: Paint): StatusView {
     const lines: string[] = [];
     const branch = cleanText(input.git.branch);
     const { org } = input;
@@ -229,15 +275,37 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
     if (log.text !== "") parts += `${sep}Log: ${log.text}`;
     lines.push(`  ${paint.bold(">> LAUNCHER <<")}   ${parts}`);
     if (log.warn !== "") lines.push(`${PAD}${paint.yellow(`⚠ Log: ${log.warn}`)}`);
-    if (branch === "") return { lines, wantCheck: false };
+    const noStages = { stages: [] as Stage[], stageNote: "" };
+    if (branch === "") return { lines, wantCheck: false, ...noStages, branchLine: "" };
     if (branch === "main" || input.envBranches.includes(branch)) {
-        lines.push(`${PAD}${paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います")}`);
-        return { lines, wantCheck: false };
+        const warn = paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います");
+        lines.push(`${PAD}${warn}`);
+        return { lines, wantCheck: false, ...noStages, branchLine: warn };
     }
-    // 対象を書いてもコミット前は、PR に入らないので、次の PR 先を出さない
-    if (input.uncommitted && input.targetsEmpty === false) {
-        lines.push(`${PAD}Branch: ${paint.yellow("コミット前の変更があります（Push のあとで確かめます）")}`);
-        return { lines, wantCheck: false };
+    // 段階の並びがあれば縦に（注記は下の行）、なければ横 1 行の内容をそのまま出す
+    const view = (rel: string, stages: Stage[], stageNote: string, wantCheck: boolean): StatusView => {
+        if (stages.length === 0) lines.push(`${PAD}リリースの段階: ${rel}`);
+        else {
+            lines.push(...stageLines(stages, paint));
+            if (stageNote !== "") lines.push(`${PAD}${paint.dim(stageNote)}`);
+        }
+        return { lines, wantCheck, stages, stageNote, branchLine: `Branch: ${rel}` };
+    };
+    // これから出すぶんは、最初の段階からになる（判定しなくても分かる）
+    const names = ["develop", "staging", "main"].filter((t) => t === "main" || input.envBranches.includes(t));
+    const fromFirst = (note: string) =>
+        `${names
+            .map((t, i) => (i === 0 ? paint.boldCyan(`▸ ${t}`) : paint.dim(`× ${t}`)))
+            .join(` ${paint.dim("⇒")} `)}  ${paint.dim(note)}`;
+    const firstStages = names.map((name, i): Stage =>
+        i === 0 ? { name, state: "next", note: "次の PR 先" } : { name, state: "wait", note: "まだ" },
+    );
+    const nothing = "（出す対象は、まだありません）";
+    // 対象が空のとき・対象を書いても送る前（PR に入らない）のときは、GitHub に問い合わせない
+    const unsent = input.targetsEmpty === false && (input.uncommitted || input.git.unpushed);
+    if (input.targetsEmpty === true || unsent) {
+        const note = unsent ? "（Push すると出せます）" : nothing;
+        return view(fromFirst(note), firstStages, note, false);
     }
     const ask = paint.dim("（Enter で確かめる）");
     let st = parseNextStatus(input.nextStatus, input.git.head);
@@ -250,16 +318,27 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
         usedPrev = true;
     }
     let rel: string;
+    let stages: Stage[] = [];
+    let stageNote = "";
     let wantCheck = usedPrev;
     if (st && input.refresh) wantCheck = true; // 前回の結果を出しながら、裏で判定し直す
     if (st?.skipped) {
-        rel = `出すものなし（ターゲットファイル sf-tools/release/${branch}/ が空）`;
+        rel = fromFirst(nothing);
+        stages = firstStages;
+        stageNote = nothing;
     } else if (st) {
         const dup = new Set(st.tiers).size !== st.tiers.length;
         const nidx = st.tiers.indexOf(st.next);
         if (dup || (st.next !== "none" && nidx < 0)) {
             rel = ask; // 段階の重複・次の段階が一覧にない（形の崩れ）
         } else {
+            const { next, pr } = st;
+            stages = st.tiers.map((name, i): Stage => {
+                if (next === "none" || i < nidx) return { name, state: "done", note: "リリース済み" };
+                if (i > nidx) return { name, state: "wait", note: "まだ" };
+                const first = nidx === 0 ? "（このコミットは未リリース）" : "";
+                return { name, state: "next", note: pr !== "" ? `PR #${pr} 発行中` : `次の PR 先${first}` };
+            });
             rel = st.tiers
                 .map((t, i) => {
                     if (st.next === "none" || i < nidx) return paint.green(`✓ ${t}`);
@@ -285,8 +364,11 @@ export function statusLines(input: StatusInput, paint: Paint): { lines: string[]
               ? paint.yellow(`（確認できません: ${why}）`) + paint.dim(" Enter で確かめ直す")
               : ask;
     }
-    if (st && input.checking) rel += `  ${paint.dim(usedPrev ? "（前回の結果。更新中…）" : "（更新中…）")}`;
-    else if (usedPrev) rel += `  ${paint.dim("（前回の結果）")}`;
-    lines.push(`${PAD}Branch: ${rel}`);
-    return { lines, wantCheck };
+    let suffix = usedPrev ? "（前回の結果）" : "";
+    if (st && input.checking) suffix = usedPrev ? "（前回の結果。更新中…）" : "（更新中…）";
+    if (suffix !== "") {
+        rel += `  ${paint.dim(suffix)}`;
+        stageNote = stageNote === "" ? suffix : `${stageNote}${suffix}`;
+    }
+    return view(rel, stages, stageNote, wantCheck);
 }

@@ -2,6 +2,7 @@
  * sft（引数なし・force-* の中）: 組織に接続し、手元の準備（doctor）をして、ランチャーを開く（本体は src/core/daily/start.ts）。
  * 手元の準備のうち時間のかかる分（sf・Java の確認・LWC の部品）は、ランチャーの裏で動かし、メニューを先に出す。
  * デバッグログを自動で取るなら、ランチャーの裏（同じプロセスの中）で取り続け、閉じたら後始末する（src/core/log/log-session.ts）。
+ * 後始末の前にその旨を出し、すべて済んでから「終了しました」と出す。
  * 起動の前に、新しい版（sf-tools・Salesforce CLI）の知らせを 1 行ずつ出す（自動では更新しない。SFT_NO_UPDATE_CHECK=1 で省く）。
  * サブコマンドの表の 1 行ではなく、入口（src/cli.ts）と sft job（クローンのあと）から呼ぶ
  *
@@ -63,6 +64,7 @@ async function startMain(box: Toolbox, commands: readonly Command[], doctor: Com
     // Branch の判定は、組織への接続・doctor より先に始める（メニューが出るときに、終わっているか、終わりかけにする）
     const early = startEarlyCheck(commands, box);
     const background = createBackground(box);
+    let opened = false;
     const code = await runStart(box, {
         folderName: basename(process.cwd()),
         prompts: loginPrompts(box.input),
@@ -73,8 +75,9 @@ async function startMain(box: Toolbox, commands: readonly Command[], doctor: Com
             background.start((quiet) => runDoctorSlow(quiet, realDoctorDeps(quiet)));
             return 0;
         },
-        launcher: (orgSwitched) =>
-            openLauncher(
+        launcher: (orgSwitched) => {
+            opened = true;
+            return openLauncher(
                 commands,
                 box,
                 orgSwitched,
@@ -92,12 +95,15 @@ async function startMain(box: Toolbox, commands: readonly Command[], doctor: Com
                 },
                 early,
                 background,
-            ),
+            );
+        },
         log: (org) => beginLog(box, realSessionDeps(box), org),
     });
     // ランチャーを閉じたときに準備が残っていれば、終わらせてから抜ける（npm install を途中で切らない）
     if (!background.done()) box.output.err("[INFO] 手元の準備の終わりを待っています...");
     await background.wait();
     for (const l of background.take()) box.output.err(l);
+    // ランチャーを閉じたあとの後始末・準備がすべて済んでから、終わりを知らせる
+    if (opened) box.output.err("終了しました");
     return code;
 }

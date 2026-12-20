@@ -227,3 +227,16 @@ test("push の宛先はいつも明示する。上流が別のブランチなら
         "refs/heads/feat:refs/heads/feat",
     ]);
 });
+
+test("取り込みで固定した版が変わったら、コミットの前に入れる。AI 操作では入れずに 20", async () => {
+    const plan = { kind: "install" as const, folder: "/repo/sf-tools", locked: "1.2.3", installed: "1.2.2" };
+    const t = world({ staged: true });
+    t.files.set("msg.txt", "件名\n");
+    assert.equal(await runPush(["-m", "msg.txt"], t.box, { ...t.deps, pinPlan: async () => plan }), 0);
+    const order = t.calls.map((c) => (c.command === "npm" ? "npm" : c.args.includes("commit") ? "commit" : ""));
+    assert.deepEqual(order.filter(Boolean), ["npm", "commit"]);
+    const ai = world({ staged: true }, { SF_TOOLS_AI: "1" });
+    ai.files.set("msg.txt", "件名\n");
+    assert.equal(await runPush(["-m", "msg.txt"], ai.box, { ...ai.deps, pinPlan: async () => plan }), 20);
+    assert.equal(ai.calls.filter((c) => c.command === "npm" || c.args.includes("commit")).length, 0);
+});

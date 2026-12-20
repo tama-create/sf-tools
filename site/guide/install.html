@@ -165,14 +165,14 @@ $LASTEXITCODE</code></pre>
   <div class="title"><code>npx sft</code> は使わないでください</div>
   <p>npm の <code>sft</code> という名前は、別の人のパッケージです。パッケージ名は <code>@tama-create/sf-tools</code> です。</p>
 </div>
-<p><strong>プロジェクトの版:</strong> 各プロジェクト（<code>force-XXXX</code>）は、使う版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。プロジェクトの中で <code>sft</code> を打つと、固定した版に引き継がれて動きます。固定した版がまだ入っていなければ、確認のうえ <code>npm ci --prefix sf-tools</code> で入れます。信頼できないリポジトリの中では、<code>sft</code> を動かさないでください（git のフックと同じ扱いです）。</p>
+<p><strong>プロジェクトの版:</strong> 各プロジェクト（<code>force-XXXX</code>）は、使う版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。プロジェクトの中で <code>sft</code> を打つと、固定した版に引き継がれて動きます。固定した版がまだ入っていなければ、そのまま <code>npm ci --prefix sf-tools</code> で入れます（入るのは、npm の公式の置き場の版だけです）。信頼できないリポジトリの中では、<code>sft</code> を動かさないでください（git のフックと同じ扱いです）。</p>
 
 <h3 id="auto-update">更新のしかた</h3>
 <p>sf-tools もツールも、<strong>勝手には更新しません</strong>。作業の途中で動きが変わらないためです。</p>
 <table>
   <thead><tr><th>もの</th><th>更新する人と方法</th></tr></thead>
   <tbody>
-    <tr><td>プロジェクトが固定した sf-tools の版</td><td>管理者が <code>sft project upgrade &lt;版&gt;</code> で上げ、ふつうの変更と同じく PR で反映します</td></tr>
+    <tr><td>プロジェクトが固定した sf-tools の版</td><td>管理者が <code>sft project upgrade</code> で上げます（予行演習のあと、PR を作って各段階にマージするところまで行います）</td></tr>
     <tr><td>パソコンに入れた <code>sft</code></td><td>各自が、入れるときと同じ <code>npm install -g</code> を実行します</td></tr>
     <tr><td>npm・Salesforce CLI・Git（Windows のみ）</td><td>各自が <code>sft update-cli</code> を実行します。失敗したものは、最後に一覧で出ます</td></tr>
   </tbody>

@@ -263,7 +263,9 @@ test("一括の掃除: staging・develop の組織が鍵一式にあれば、そ
     const aliases = w.calls.filter((c) => c.args[1] === "login").map((c) => c.args.at(-1));
     assert.deepEqual(aliases, ["sf-tools-e2e-admin", "sf-tools-e2e-admin-stg", "sf-tools-e2e-admin-dev"]);
     // 一覧の取得は、その段階の組織を向く
-    const targets = w.calls.filter((c) => c.args[0] === "data").map((c) => c.args[c.args.indexOf("--target-org") + 1]);
+    const targets = w.calls
+        .filter((c) => c.args[0] === "data" && c.args.join(" ").includes("FROM ApexClass"))
+        .map((c) => c.args[c.args.indexOf("--target-org") + 1]);
     assert.deepEqual(targets, ["sf-tools-e2e-admin", "sf-tools-e2e-admin-stg", "sf-tools-e2e-admin-dev"]);
 });
 

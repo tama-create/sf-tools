@@ -14,14 +14,14 @@
  *   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
  *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。呼び出し元が確認済み（deps.confirmed）なら省く（sft project create から呼ばれたとき）
  *   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
- *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sf-tools の取得のステップも。--no-metasync で省く）。NG があれば止める
+ *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sft の取得のステップも。--no-metasync で省く）。NG があれば止める
  *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
  *      空の削除対象）、段階ごとに PR → wf-validate → マージ → wf-release。失敗したワークフローは、ログの末尾を表示して 1 回だけ再実行する。
- *      段階ごとに確かめる: その段階の JWT ログインが成功・ほかの段階のログインは skipped・接続ユーザーが登録済みでログに出ている・
- *      ログに SfToolsE2eHello が出ている（Slack の通知の成功と、ほかの段階のログインのステップが見つからない場合は、注意の表示だけ）。確認の失敗は記録して続け、流れの失敗は案内を出して 1
+ *      段階ごとに確かめる: JWT ログインのステップが成功・接続ユーザーが登録済み・ログの SF_USERNAME がその段階の接続ユーザー・
+ *      リリースは、ログに SfToolsE2eHello が出ている（Slack の通知の成功は、注意の表示だけ）。確認の失敗は記録して続け、流れの失敗は案内を出して 1
  *   5. 削除（--validate-only 以外）: main（--components は develop）の先頭から verify-*-delete-HHMMSS（ファイルの削除と削除対象）を作り、
- *      同じ順に PR → wf-validate → マージ → wf-release と、同じ確認。--with-objects は続けて verify-comp-delete2-HHMMSS（項目・オブジェクト。
- *      ログに SfToolsE2eHello__c が出ていること）
+ *      同じ順に PR → wf-validate → マージ → wf-release と、同じ確認（削除は、名前の代わりに、ログのデプロイが成功し、削除の対象が
+ *      「組織にない」として外されていないことを確かめる）。--with-objects は続けて verify-comp-delete2-HHMMSS（項目・オブジェクト）
  *   5b. 作業用ブランチを消す（名前が verify-(hello|comp)(-delete|-delete2)-HHMMSS で、開いている PR がないものだけ）。途中で止めたときは残す
  *   6. 確認の成功・失敗の件数。終了コード: 0 = すべて成功（--plan を含む）/ 1 = 失敗した確認がある・止めた / 20 = 確認待ち（AI 操作）
  * ログファイルは、sft project の入口が sf-tools/logs/project-verify.log に書く（src/core/log/log-box.ts）
@@ -38,7 +38,7 @@ import type { Toolbox } from "../shared/toolbox.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 import { EMPTY_TARGET, HELLO_SET, VerifyGh, type VerifySet } from "./verify-gh.ts";
-import { labelsFileIsOurs, SAMPLE_LABELS_PATH, SAMPLE_OBJ, sampleSet } from "./verify-samples.ts";
+import { labelsFileIsOurs, SAMPLE_LABELS_PATH, sampleSet } from "./verify-samples.ts";
 
 /** sft project verify が使う部品（フォルダ名・セットアップの診断など） */
 export type ProjectVerifyDeps = {
@@ -58,12 +58,15 @@ class Stop extends Error {
 }
 
 const JOB_RE = /^verify-(hello|comp)(-delete2?)?-[0-9]{6}$/;
-const TIER_ORDER = ["develop", "staging", "main"] as const;
 
-/** ワークフローの、段階のログインのステップ名（文言を中立化する前に作られたリポジトリは、古い名前） */
-export function loginStepNames(tier: string): string[] {
-    const old: Record<string, string> = { main: "本番組織", staging: "ステージング組織", develop: "開発組織" };
-    return [`${tier} の組織にログイン（JWT）`, `${old[tier] ?? tier}にログイン（JWT）`];
+/** ワークフローの雛形（templates/.github/workflows/）の、Salesforce へのログインのステップ名（テストで、一致を確かめる） */
+export const LOGIN_STEP = "Salesforce 組織にログイン";
+/** 同じく、sft を入れるステップ名 */
+export const INSTALL_STEP = "自動化ツール（sft）を入れる";
+
+/** ログの環境変数の表示に、その接続ユーザーでログインする指定があるか（行末まで一致。前方一致だと、sandbox の接尾辞つきと取り違える） */
+function loggedInAs(log: string, user: string): boolean {
+    return log.split("\n").some((l) => l.trimEnd().endsWith(` SF_USERNAME: ${user}`));
 }
 
 /** リモートのブランチの一覧から、段階（リリースの順）。main がなければ null */
@@ -119,49 +122,37 @@ async function runOk(r: Run, id: number, label: string): Promise<boolean> {
     return true;
 }
 
-/** 段階のログインのステップの結果。候補の名前を 1 回ずつ読み、どれもなければ新しい名前を既定の回数まで読み直す */
-async function loginConclusion(r: Run, id: number, tier: string): Promise<string> {
-    const names = loginStepNames(tier);
-    for (const n of names) {
-        const c = await r.g.stepConclusion(id, n, 1);
-        if (c !== "") return c;
-    }
-    return r.g.stepConclusion(id, names[0] as string);
+/**
+ * 削除を、組織に反映したか。削除のログには、消すものの名前が出ない版があるため、デプロイの成功と、
+ * 削除の対象が「組織にない」として外されていないことで確かめる。ログに「削除するもの:」の行があれば、対象の名前が出ていることも確かめる
+ */
+function deletionDone(log: string, marker = ""): boolean {
+    if (!log.includes("Status: Succeeded") || log.includes("削除の対象から外しました")) return false;
+    const listed = marker === "" ? [] : log.split("\n").filter((l) => l.includes(" 削除するもの: "));
+    return listed.length === 0 || listed.some((l) => l.includes(marker));
 }
 
-/** 段階ごとの確認（その段階の組織に入り、別の組織に入っていないか） */
+/** 段階ごとの確認（その段階の接続ユーザーで、組織に入ったか） */
 async function evidence(r: Run, tier: string, id: number, kind: string): Promise<void> {
     const sfx = tierSuffix(tier);
     const user = r.vars.get(`SF_USERNAME_${sfx}`) ?? "";
     check(
         r,
         `${kind}（${tier}）: ${tier} の組織への JWT ログインが成功した`,
-        (await loginConclusion(r, id, tier)) === "success",
+        (await r.g.stepConclusion(id, LOGIN_STEP)) === "success",
     );
-    for (const u of TIER_ORDER) {
-        if (u === tier) continue;
-        const c = await loginConclusion(r, id, u);
-        if (c !== "")
-            check(
-                r,
-                `${kind}（${tier}）: ${u} の組織へのログインは、実行されていない（別の組織に入っていない）`,
-                c === "skipped",
-            );
-        else
-            err(
-                r,
-                `[WARNING]   [注意] ${kind}（${tier}）: ${u} のログインのステップを、見つけられませんでした（古いワークフローの可能性）。`,
-            );
-    }
     check(r, `${kind}（${tier}）: ${tier} の接続ユーザー（SF_USERNAME_${sfx}）が、登録されている`, user !== "");
+    if (kind === "削除") {
+        await r.g.logHas(id, "Status: Succeeded"); // ログ全体が返るまで読み直す
+    } else check(r, `${kind}（${tier}）: ログに、${r.set.marker} が出ている`, await r.g.logHas(id, r.set.marker));
+    const log = (await r.g.log(id)) ?? "";
+    if (kind === "削除") check(r, `${kind}（${tier}）: 削除を、組織に反映した`, deletionDone(log, r.set.marker));
     if (user !== "")
         check(
             r,
             `${kind}（${tier}）: ログインしたユーザーが、${tier} の接続ユーザー（${user}）と一致する`,
-            await r.g.logHas(id, user),
+            loggedInAs(log, user),
         );
-    check(r, `${kind}（${tier}）: ログに、${r.set.marker} が出ている`, await r.g.logHas(id, r.set.marker));
-    const log = (await r.g.log(id)) ?? "";
     const slack = log.split("\n").some((l) => /Slack (の応答|response)/.test(l) && l.includes('"ok":true'));
     if (!slack)
         err(
@@ -283,12 +274,12 @@ async function metasyncCheck(r: Run): Promise<void> {
     check(
         r,
         "環境（wf-metasync）: Salesforce 組織への JWT ログインが成功した",
-        (await r.g.stepConclusion(id, "Salesforce 組織にログイン")) === "success",
+        (await r.g.stepConclusion(id, LOGIN_STEP)) === "success",
     );
     check(
         r,
-        "環境（wf-metasync）: sf-tools の取得が成功した（公開リポジトリを、Token なしで clone）",
-        (await r.g.stepConclusion(id, "自動化ツール（sf-tools）を取得")) === "success",
+        "環境（wf-metasync）: sft の取得（npm ci）が成功した",
+        (await r.g.stepConclusion(id, INSTALL_STEP)) === "success",
     );
 }
 
@@ -683,10 +674,11 @@ async function deletePhase(r: Run, f: Flags, t: Target, jobs: Jobs): Promise<{ o
                 stopped = true;
                 break;
             }
+            await g.logHas(id, "Status: Succeeded"); // ログ全体が返るまで読み直す
             check(
                 r,
-                `削除・項目とオブジェクト（${tier}）: ログに、${SAMPLE_OBJ} が出ている`,
-                await g.logHas(id, SAMPLE_OBJ),
+                `削除・項目とオブジェクト（${tier}）: 削除を、組織に反映した`,
+                deletionDone((await g.log(id)) ?? ""),
             );
             r.left = r.left.filter((x) => x !== tier);
         }

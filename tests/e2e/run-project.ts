@@ -281,11 +281,6 @@ export async function verifyBasics(rc: RunCtx, chk: Checker, repo: RepoState, ti
     );
 }
 
-/** 管理者用のクローンに、固定した版が入っていないと、最初の sft の実行が「npm ci で入れますか？」と聞く（受け渡し: architecture.md 4.2）。その答え（Y）の入力 */
-export function delegInput(rc: Pick<RunCtx, "isDir">, clone: string): string {
-    return rc.isDir(`${clone}/sf-tools/node_modules/@tama-create/sf-tools`) ? "" : "Y\n";
-}
-
 /** 管理者用フォルダ（admin）と、admin ブランチの確認（新しく作ったときだけ） */
 export async function verifyAdmin(
     rc: RunCtx,
@@ -386,9 +381,7 @@ export async function verifyAdmin(
         );
     // sft project update-workflows: admin ブランチでは実行できる（--check は、読み取りのみ）。main（保護ブランチ）では断られる
     await chk.chk("admin ブランチで、sft project update-workflows --check が実行できる", () =>
-        runOk(rc, "sft-update-wf-admin", clone, ["project", "update-workflows", "--check"], {
-            input: delegInput(rc, clone),
-        }),
+        runOk(rc, "sft-update-wf-admin", clone, ["project", "update-workflows", "--check"], {}),
     );
     if (
         await chk.chk(
@@ -397,9 +390,7 @@ export async function verifyAdmin(
         )
     ) {
         await chk.chk("main ブランチ（保護ブランチ）では、sft project update-workflows が断られる", () =>
-            runRefused(rc, "sft-update-wf-main", clone, ["project", "update-workflows", "--check"], {
-                input: delegInput(rc, clone),
-            }),
+            runRefused(rc, "sft-update-wf-main", clone, ["project", "update-workflows", "--check"], {}),
         );
         await chk.chk("断られた理由が、保護ブランチ（環境ブランチ）である", () =>
             (rc.readFile(`${rc.tmp}/sft-update-wf-main.out`) ?? "").includes("では実行できません"),

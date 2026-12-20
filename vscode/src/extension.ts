@@ -50,13 +50,25 @@ import {
     parseProcessList,
     parseStatus,
     pendingText,
+    type Stage,
     statusLines,
     visibleItems,
 } from "./menu-model";
 import { showOrgForm } from "./org-form";
 
-/** 知らせの行（状況のパネル）・コマンドの項目（コマンドのパネル） */
-type Node = { kind: "item"; item: MenuItem } | { kind: "note"; text: string };
+/** 知らせの行・リリースの段階の見出しと行（状況のパネル）・コマンドの項目（コマンドのパネル） */
+type Node =
+    | { kind: "item"; item: MenuItem }
+    | { kind: "note"; text: string }
+    | { kind: "stages"; stages: Stage[]; note: string }
+    | { kind: "stage"; stage: Stage };
+
+/** 段階の行の印と色（出し終わった・次に出す・まだ） */
+const STAGE_ICONS: Record<Stage["state"], readonly [string, string]> = {
+    done: ["check", "testing.iconPassed"],
+    next: ["triangle-right", "charts.blue"],
+    wait: ["circle-outline", ""],
+};
 
 /** 固定された sft の場所（プロジェクトの最初のフォルダの中）。なければ null */
 function pinnedSft(): string | null {
@@ -115,7 +127,10 @@ class MenuProvider {
         return {
             onDidChangeTreeData: this.changed.event,
             getTreeItem: (node) => this.getTreeItem(node),
-            getChildren: () => (kind === "status" ? this.statusNodes : this.commandNodes),
+            getChildren: (node) => {
+                if (node === undefined) return kind === "status" ? this.statusNodes : this.commandNodes;
+                return node.kind === "stages" ? node.stages.map((stage): Node => ({ kind: "stage", stage })) : [];
+            },
         };
     }
     /** 読み直しの通し番号。判定を待つあいだに、別の読み直しが始まったら、古い結果で表示を上書きしない */
@@ -137,7 +152,11 @@ class MenuProvider {
                 kind: "note",
                 text: status === null ? "状況を読めません（node と sft の状態を確かめてください）" : status.error,
             });
-        else for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
+        else {
+            for (const text of statusLines(status.status)) nodes.push({ kind: "note", text });
+            const { stages, stageNote } = status.status;
+            if (stages.length > 0) nodes.push({ kind: "stages", stages, note: stageNote });
+        }
         return { nodes, wantCheck: status !== null && !("error" in status) && status.status.wantCheck };
     }
 
@@ -211,6 +230,19 @@ class MenuProvider {
     }
 
     getTreeItem(node: Node): vscode.TreeItem {
+        if (node.kind === "stages") {
+            const t = new vscode.TreeItem("リリースの段階", vscode.TreeItemCollapsibleState.Expanded);
+            t.iconPath = new vscode.ThemeIcon("info");
+            t.description = node.note;
+            return t;
+        }
+        if (node.kind === "stage") {
+            const t = new vscode.TreeItem(node.stage.name);
+            t.description = node.stage.note;
+            const [icon, color] = STAGE_ICONS[node.stage.state];
+            t.iconPath = new vscode.ThemeIcon(icon, color === "" ? undefined : new vscode.ThemeColor(color));
+            return t;
+        }
         if (node.kind === "note") {
             const t = new vscode.TreeItem(node.text);
             t.iconPath = new vscode.ThemeIcon("info");

@@ -133,8 +133,14 @@ export function sequenceSlackText(input: {
     return `:no_entry: *一方通行の決まりにより、この PR はマージできません*\n• ${slackEscape(input.detail)}\n${pr}\n• 前の段階に、同じコミットを出してから、出し直してください`;
 }
 
+/**
+ * 版上げの予行演習（sft project upgrade）の、マージしない PR か。順序の検査は失敗のまま（マージできない）にして、通知とコメントだけを出さない
+ */
+const isRehearsal = (branch: string | undefined): boolean => (branch ?? "").startsWith("system-rehearsal-");
+
 /** 「Slack に順序未確認を通知」: 失敗しても、ステップは失敗にしない */
 export async function runSlackSequence(box: Toolbox): Promise<number> {
+    if (isRehearsal(box.env("FEATURE_RAW"))) return EXIT.ok;
     const text = sequenceSlackText({
         envBranch: box.env("ENV_BRANCH") === "true",
         feature: box.env("FEATURE_RAW") ?? "",
@@ -193,6 +199,7 @@ export function sequenceCommentBody(input: {
 
 /** 「順序の結果を PR に投稿」: 同じ PR では、既存のコメント（目印: sf-tools:sequence）を更新する */
 export async function runSequenceComment(box: Toolbox): Promise<number> {
+    if (isRehearsal(box.env("FEATURE"))) return EXIT.ok;
     const repo = box.env("REPOSITORY") ?? "";
     const number = box.env("PR_NUMBER") ?? "";
     const listed = await box.run("gh", [

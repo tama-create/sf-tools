@@ -95,6 +95,7 @@ dist/core/project/update-secret.js
 dist/core/project/update-workflows.js
 dist/core/project/verify-gh.js
 dist/core/project/verify-samples.js
+dist/core/project/version-report.js
 dist/core/shared/ai-answers.js
 dist/core/shared/ai-guard.js
 dist/core/shared/ai-guide.js
@@ -107,6 +108,7 @@ dist/core/shared/events.js
 dist/core/shared/exit-codes.js
 dist/core/shared/gh-identity.js
 dist/core/shared/identity.js
+dist/core/shared/install-pinned.js
 dist/core/shared/launcher-status.js
 dist/core/shared/lines.js
 dist/core/shared/log-format.js
@@ -147,6 +149,7 @@ dist/io/tool-versions.js
 dist/io/toolbox.js
 dist/io/update-cli-deps.js
 dist/io/update-secret-deps.js
+dist/io/work-root.js
 dist/launch.js
 dist/ui/confirm.js
 dist/ui/launcher.js

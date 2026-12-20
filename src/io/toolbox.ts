@@ -5,6 +5,7 @@
  *   - 書き込み・追記・フォルダ作成・削除は、リンクをたどらない。今のフォルダと ~/.sf-jwt・~/.sft の中は、途中のフォルダのリンクも拒む。
  *     それ以外の場所は、そのファイル自体がリンクなら拒む（削除は、リンクそのものは消せる）
  *   - 画面への出力（標準出力・標準エラー）は、知っている形の秘密を伏せる
+ *   - 端末に出すときは、段階の印（[SUCCESS] など）の行と見出しに色を付ける（NO_COLOR があれば付けない）
  *   - 環境変数 SFT_SECRET_STDIN=1 のときだけ、端末でなくても、秘密の入力を標準入力から読む
  *   - walkFiles は、.git と node_modules をたどらない
  *
@@ -22,6 +23,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { colorLines } from "../core/shared/log-format.ts";
 import { maskSecrets } from "../core/shared/mask.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { terminalInput } from "./keys.ts";
@@ -43,6 +45,9 @@ function refuseLink(path: string): void {
     else if (inside(join(home, ".sf-jwt")) || inside(join(home, ".sft"))) assertNoLink(path, home);
     else if (isLink(path)) throw new Error(`リンクの先には書き込めません: ${path}`);
 }
+
+/** 端末に出すときだけ色を付ける（NO_COLOR があれば付けない。ログのファイル・VS Code の画面には、色を入れない） */
+const wantsColor = (stream: { isTTY?: boolean }) => stream.isTTY === true && process.env.NO_COLOR === undefined;
 
 /** 本物の道具の箱を作る */
 export function realToolbox(): Toolbox {
@@ -107,8 +112,8 @@ export function realToolbox(): Toolbox {
         clock: { now: () => new Date(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
         output: {
             // 知っている形の秘密は、どのコマンドの出力でも伏せる（外のコマンドの応答を、そのまま出す所があるため）
-            out: (line) => console.log(maskSecrets(line)),
-            err: (line) => console.error(maskSecrets(line)),
+            out: (line) => console.log(colorLines(maskSecrets(line), wantsColor(process.stdout))),
+            err: (line) => console.error(colorLines(maskSecrets(line), wantsColor(process.stderr))),
         },
         input: terminalInput(process.stdin, process.stderr, { stdinSecret: process.env.SFT_SECRET_STDIN === "1" }),
     };

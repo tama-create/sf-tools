@@ -122,7 +122,7 @@ Git・GitHub・VSCode・Slack をそれぞれ得意な役割で使い、
 開発者の誤操作で共有環境（本番・staging・develop）が壊れない構造も、最初から組み込んでいる。
 
 - **共有環境へは、手元からリリースできない**（dry-run も含む）。接続先のエイリアスが予約名（`prod` / `staging` / `develop` / `main`）か、組織の種類が本番（または確認できない）なら、`sft release` / `sft deploy` が止める。共有環境へのリリースは、PR のレビューを通して、GitHub Actions だけで行う
-- **main / staging は、`sft project create` が Ruleset で保護する**。必須チェック（対象ファイル確認・デプロイ検証・順序チェック）が通らない PR は、マージできない（Ruleset を作れない無料プランの Private リポジトリなどを除く）
+- **main / staging は、`sft project create` が Ruleset で保護する**。必須チェック（デプロイ検証・順序チェック）が通らない PR は、マージできない（Ruleset を作れない無料プランの Private リポジトリなどを除く）
 - **GitHub Actions から組織への接続は JWT 認証**。秘密鍵・証明書の作成、Salesforce 側のアプリ（外部クライアントアプリ）の作成、GitHub Secrets への登録までを、`sft project create` が自動で行う
 - **リリース・削除できない種類のメタデータは、ターゲットファイルに書いた時点で知らせる**（`sft check` が、`sft admin test-types` で実機確認した可否の表 `config/metadata-capability.txt` を読む）。対象範囲の目標は、変更セットで扱える 337 種類（公式の Metadata Coverage Report、API v64.0。`config/changeset-types.txt`）。Developer Edition で確認済みの種類を、メタデータ同期の標準セット（`metadata.txt` の雛形）にしている
 

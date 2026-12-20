@@ -6,7 +6,9 @@
  */
 
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
+import type { Plan } from "../shared/delegate.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { installPinned } from "../shared/install-pinned.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { runCheck } from "./check.ts";
 import type { CapabilityRow } from "./metadata-types.ts";
@@ -16,6 +18,8 @@ export type HookDeps = {
     capability: () => ReadonlyMap<string, CapabilityRow> | null;
     /** push する参照の一覧（git が、フックの標準入力に渡す。1 行 = 「<ローカルの ref> <sha> <リモートの ref> <sha>」）。端末から手で動かしたときは、空 */
     readPushRefs: () => Promise<string>;
+    /** 固定した版がそろっているかの判定（取り込んだあとに使う）。省略のときは確かめない */
+    pinPlan?: () => Promise<Plan>;
 };
 
 /** pre-commit: ターゲットファイルを検証して、エラーならコミットを中止する */
@@ -37,7 +41,8 @@ export function isFetchableName(name: string): boolean {
 
 /**
  * pre-push: 保護ブランチの上からのプッシュ・保護ブランチへのプッシュを拒否し、ターゲットファイルを検証して、
- * origin/<自ブランチ> と origin/main の未取り込みのコミットを merge で取り込む。取り込んだら、そのプッシュを中止する（もう一度プッシュすると通る）
+ * origin/<自ブランチ> と origin/main の未取り込みのコミットを merge で取り込む。取り込んだら、そのプッシュを中止する（もう一度プッシュすると通る）。
+ * 取り込みで固定した版が変わったら、その場で新しい版を入れる（次の push やコミットが、版の違いで止まらないように）。AI 操作では入れずに、案内だけ出す
  */
 export async function runPrePush(box: Toolbox, deps: HookDeps): Promise<number> {
     const log = (level: string, text: string) => box.output.err(`[${level}] ${text}`);
@@ -142,10 +147,21 @@ export async function runPrePush(box: Toolbox, deps: HookDeps): Promise<number> 
     const r2 = await pull("main", false);
     if (r2 !== null) return r2;
 
-    if (merged)
-        return die(
-            "リモートの変更を、現在のブランチに取り込みました（早送りを含む）。このプッシュには、取り込みが含まれないため、中止しました。",
+    if (merged) {
+        const pin = await deps.pinPlan?.();
+        if (pin?.kind === "install") {
+            if (box.env("SF_TOOLS_AI") === "1" || !(await installPinned(pin, box)))
+                log(
+                    "WARNING",
+                    `固定した版が ${pin.locked} に変わりました。このフォルダで sft を一度実行してください。`,
+                );
+        }
+        log(
+            "WARNING",
+            "リモートの変更を、現在のブランチに取り込みました（早送りを含む）。このプッシュには、取り込みが含まれないため、中止しました。もう一度プッシュしてください。",
         );
+        return EXIT.failure;
+    }
     log("SUCCESS", "すべてのチェックが完了しました。プッシュを継続します。");
     return EXIT.ok;
 }

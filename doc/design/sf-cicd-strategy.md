@@ -179,7 +179,7 @@ templates/.github/workflows/  ─project create→   .github/workflows/
 | **wf-release**（`[release] デプロイ`） | PR のマージで、一方通行の決まり（R0〜R3）を確かめ直し、対応組織へリリース → リリースの印 → Slack 通知 | マージは止められないが、破っていれば組織へ出さない（最後の守り） |
 | **wf-metasync**（`[metasync] メタ同期`） | 本番組織のメタデータを main へ定期同期 | — |
 
-**必須チェック:** Ruleset（`protect-main` / `protect-staging`）に登録するのは、ワークフローの**ジョブ名だけ**（`対象ファイル確認`・`デプロイ検証`・`順序チェック`。正本は `src/core/shared/branches.ts` の `requiredStatusCheckNames`）。`ワークフロー名 / ジョブ名` の形では永久に満たされず、PR がマージできなくなる。ジョブ名を変えるときは、既存の force-* の Ruleset も直す（食い違いは `sft project status` が検出する）。デプロイ対象のない PR は、検証のジョブがスキップされ、必須チェックとしては成功として扱われる。
+**必須チェック:** Ruleset（`protect-main` / `protect-staging`）に登録するのは、ワークフローの**ジョブ名だけ**（`デプロイ検証`・`順序チェック`。正本は `src/core/shared/branches.ts` の `requiredStatusCheckNames`）。`ワークフロー名 / ジョブ名` の形では永久に満たされず、PR がマージできなくなる。ジョブ名を変えるときは、既存の force-* の Ruleset も直す（食い違いは `sft project status` が検出する）。デプロイ対象のない PR は、ジョブは残りの手順を飛ばして成功で終わる（判定を別のジョブにしないのは、Actions の料金がジョブごとに 1 分単位のため）。
 
 ### 4.3 Slack 通知
 
@@ -200,7 +200,7 @@ wf-validate の結果は、Slack ではなく PR のコメントで知らせる�
 PR の作成・更新（opened / synchronize / reopened。マージ先は問わない）をトリガーに、`sft release` を **検証モード（`--release` なし = dry-run）** で実行する。
 
 **処理フロー:**
-1. ジョブ「対象ファイル確認」: `sf-tools/release/<ソースブランチ名>/` のターゲットファイルに実質的な行がなければ、検証をスキップする
+1. 手順「デプロイ対象ファイルを確認」: `sf-tools/release/<ソースブランチ名>/` のターゲットファイルに実質的な行がなければ、検証をスキップする
 2. ジョブ「デプロイ検証」: PR の先端のコミットを `force-promote-check/` に取得し、`sft ci validate-stack`（`promote-check --only stack` = R0・R2。積み重ね）を実行する。**組織にログインする前に終える**（PR の作者が書き換えられる sft を、組織の認証情報がある環境で動かさないため）
 3. マージ先ブランチに応じて接続する Salesforce 組織を選択し、JWT でログイン。2 の確認で破っていれば、dry-run をせずに失敗する
 4. `branch_name.txt` にソースブランチ名を書き、`sft release` を検証モードで実行
@@ -221,7 +221,7 @@ DEV の組織を登録していない構成（main のみ・main + staging）で
 
 main / staging への PR 時（opened / synchronize / reopened）にプロモーション順序を検証する（develop への PR では動かない）。
 **branches.txt は常に `origin/main` から読み込む**（PR のマージコミットには含まれない場合があるため）。
-ジョブ「対象ファイル確認」は、ソースブランチのターゲットファイルに実質的な行がなければ、順序チェックをスキップする（ソースが環境ブランチのときは、スキップしない）。
+順序チェックの判定の手順は、ソースブランチのターゲットファイルに実質的な行がなければ、順序チェックをスキップする（ソースが環境ブランチのときは、スキップしない）。
 
 **動作:**
 - マージ元が branches.txt 記載のブランチ（環境ブランチ）→ **エラーでブロック**（PR へのコメント + Slack 通知も行う）
@@ -237,8 +237,8 @@ main / staging への PR 時（opened / synchronize / reopened）にプロモー
 PR が main / staging / develop にマージされたあとに、マージ先ブランチに対応する Salesforce 組織へリリースを実行する。手動の workflow_dispatch はない（PR を通らずに組織へ出す道をなくすため）。失敗したリリースのやり直しは、その実行の「Re-run jobs」。
 
 **処理フロー:**
-1. ジョブ「リリース対象確認」: ターゲットファイルに実質的な行がなければ、リリースをスキップする（Slack にも通知しない）
-2. ジョブ「リリース実行」: リリース先情報を GitHub Actions Summary に記録
+1. 手順「デプロイ対象ファイルを確認」: ターゲットファイルに実質的な行がなければ、リリースをスキップする（Slack にも通知しない）
+2.  リリース先情報を GitHub Actions Summary に記録
 3. **一方通行の確認（最後の守り）**: PR の先端のコミットを `force-promote-check/` に取得し、`sft ci promote-check --pr <番号>`（`--only` なし = R0〜R3）を実行する。破っていれば、組織へ出さずに失敗する。PR の先端の sft は、**組織にログインする前に**動かして終える（ログイン後だと、組織の認証情報がある環境で PR のコードが動くため）
 4. マージ先に応じた組織だけに JWT で認証（main → prod、staging → staging、develop → develop）
 5. `sf-tools/release/branch_name.txt` にソースブランチ名を書く（ローカルでは `sft doctor` が書く）
@@ -246,7 +246,7 @@ PR が main / staging / develop にマージされたあとに、マージ先ブ
 7. 成功したら、PR の先端のコミットに、リリースの印（commit status `sf-tools/released-<段階>`）を付ける（3 回まで試し、だめならジョブを失敗にする。権限 `statuses: write`）
 8. 成否に関わらず **Slack へ結果を通知**（止めたときは「リリースを止めました」）
 
-同時実行の制御: マージ先のブランチごとに、1 つずつ動く（待機中のものも、すべて残す）。ジョブ名「リリース対象確認」は、必須チェックの「対象ファイル確認」と、わざと別の名前にしてある（同じコミットが次の段階の PR にも使われるため。`doc/design/wf-distribution-strategy.md` の 2.1）。
+同時実行の制御: マージ先のブランチごとに、1 つずつ動く（待機中のものも、すべて残す）。ジョブ名「リリース実行」は、必須チェックと重ならない名前にしてある（同じコミットが次の段階の PR にも使われるため。`doc/design/wf-distribution-strategy.md` の 2.1）。
 
 ### 5.4 下流ブランチへの伝播はしない
 
@@ -299,7 +299,7 @@ sf-tools/release/<作業用ブランチ名>/   ← force-* のリポジトリの
 
 ### 6.3 デプロイ対象なしの扱い
 
-deploy-target.txt と remove-target.txt の両方が空（コメント・空行・`[files]`・`[members]` のみ）の場合、wf-validate・wf-sequence・wf-release はジョブ「対象ファイル確認」「リリース対象確認」でスキップする（必須チェックとしては成功）。`sft release` を直接実行した場合も、「デプロイ対象なし。正常終了します。」で終了コード `0` で終わる。CI でも失敗扱いにはならない。
+deploy-target.txt と remove-target.txt の両方が空（コメント・空行・`[files]`・`[members]` のみ）の場合、wf-validate・wf-sequence・wf-release は判定の手順で、残りの手順を飛ばす（必須チェックとしては成功）。`sft release` を直接実行した場合も、「デプロイ対象なし。正常終了します。」で終了コード `0` で終わる。CI でも失敗扱いにはならない。
 deploy-target.txt が空で remove-target.txt にだけ対象があれば、削除だけを行う。
 
 ---
@@ -331,7 +331,7 @@ PAT の作成は、Note・Scopes・Expiration を入力済みの作成ページ�
 
 `sft project create` が自動で設定する（どれが失敗しても WARNING で続行する）。
 - **基本設定（`gh repo edit`）:** 既定のブランチ main・マージの方法をすべて許可・マージ後のブランチの自動削除を無効 など
-- **Ruleset `protect-main` / `protect-staging`:** 削除の禁止・強制プッシュの禁止・必須のステータスチェック 3 つ（ジョブ名だけ: `対象ファイル確認`・`デプロイ検証`・`順序チェック`。4.2）。バイパスはリポジトリの Admin。ブランチ構成に関係なく両方を作る。無料プランの Private リポジトリなど、Ruleset が使えない場合は、マージは止まらない
+- **Ruleset `protect-main` / `protect-staging`:** 削除の禁止・強制プッシュの禁止・必須のステータスチェック 2 つ（ジョブ名だけ: `デプロイ検証`・`順序チェック`。4.2）。バイパスはリポジトリの Admin。ブランチ構成に関係なく両方を作る。無料プランの Private リポジトリなど、Ruleset が使えない場合は、マージは止まらない
 - **ブランチ構成:** `sf-tools/config/branches.txt` に記載されたブランチが存在すること
 
 ### 7.3 ローカル環境

@@ -46,7 +46,7 @@
 
 ### 2.2 ワークフローでの判定
 
-- 判定は、`sft ci check-branch`（wf-validate の「対象ファイル確認」・wf-release の「リリース対象確認」）が行う。入力は PR の元のブランチとマージ先で、結果は `skip=true|false`。`skip=true` のとき、組織に書き込むジョブ（wf-validate の「デプロイ検証」・wf-release の「リリース実行」）は動かない
+- 判定は、`sft ci check-branch`（wf-validate・wf-release の「デプロイ対象ファイルを確認」の手順）が行う。入力は PR の元のブランチとマージ先で、結果は `skip=true|false`。`skip=true` のとき、組織に書き込む手順（wf-validate の検証・wf-release のリリース）は動かない
 - **PR のマージの経路も、PR の検証の経路も、必ずこの判定を通る**。無効の段階には、リリースも検証もしない
 - main を取得できないときは、段階を判定できないので、ジョブを失敗にする（有効か分からないまま、組織に書き込まない）。`branches.txt` が main にないときは、判断の材料がないので、警告を出して今までの動き（3 つの段階を有効とみなし、各ワークフローの判定に任せる）にする
 
@@ -140,12 +140,12 @@ sft project remove-tier develop --purge-secrets  # 接続情報を消す（行�
   |---|---|---|
   | 1 | 管理者用のクローンで `remove-tier <対象の段階>`（確認に Y） | PR ができる。Secrets / Variables・Ruleset・ブランチが、実行の前と同じ |
   | 2 | その PR をマージする | origin/main の `branches.txt` に対象の段階がない |
-  | 3 | feature ブランチから対象の段階への PR（デプロイ対象のある、小さな Apex）を作る | wf-validate の「対象ファイル確認」のログに「段階として無効」。「デプロイ検証」は skipped |
-  | 4 | 3 の PR をマージする | wf-release の「リリース対象確認」のログに「段階として無効」。「リリース実行」は skipped |
+  | 3 | feature ブランチから対象の段階への PR（デプロイ対象のある、小さな Apex）を作る | wf-validate の判定の手順のログに「段階として無効」。検証の手順は skipped |
+  | 4 | 3 の PR をマージする | wf-release の判定の手順のログに「段階として無効」。リリースの手順は skipped |
   | 5 | 対象の段階のブランチの SHA | 変わらない（伝播しない） |
   | 6 | `add-tier <対象の段階>`（接続情報が残っているので、「つなぎ直さずに戻す」に Y） | ブラウザのログインなしで PR ができる |
   | 7 | 6 の PR をマージする | origin/main の `branches.txt` に対象の段階がある |
   | 8 | feature ブランチから対象の段階への PR をもう一度作る | wf-validate の「デプロイ検証」が動き、成功する。PR は、マージせずに閉じる |
 
-  - 組織に書き込まないことは、組織に書き込むジョブ（「デプロイ検証」「リリース実行」）が skipped であることで確かめる
+  - 組織に書き込まないことは、組織に書き込む手順（検証・リリース）が skipped であることで確かめる
   - 後始末（中断・失敗を含め、必ず行う）: 対象の段階の行が origin/main にないまま終わったら、元の `branches.txt` の中身で書き戻す。3・8 の PR とブランチは閉じて消す。終了時に、Secrets / Variables・Ruleset が、実行の前と同じであることを確かめる

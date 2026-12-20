@@ -96,7 +96,9 @@ test("答えを聞いて保存し、裏で取り始めて取得役になる。�
     assert.match(s.files.get("logs/apex/.consent") ?? "", /^ORG_ID=00D000000000001$/m);
     assert.doesNotMatch(s.err.join("\n"), /TraceFlag/); // 裏の表示は、画面に出さない
     assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /自動の取り始め: デバッグログを取り始めました/);
-    await session.leave();
+    const leaving = session.leave();
+    assert.match(s.err.at(-1) ?? "", /後始末をしています/); // 待ちに入る前に知らせる
+    await leaving;
     assert.ok(
         s.calls.some((c) =>
             c.args

@@ -7,7 +7,7 @@ import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/
 import { nativePath, tierAvailable, tierUrl } from "./guards.ts";
 import { apexCount, deleteApex, deployHello } from "./remote.ts";
 import { execSft, insideTestWork, runOk } from "./run-core.ts";
-import { delegInput, gitOut } from "./run-project.ts";
+import { gitOut } from "./run-project.ts";
 import type { Scenario, ScnEnv } from "./scenario-core.ts";
 import { aliasRestore, aliasSnapshot, sfAdminLogin } from "./session.ts";
 import { installShims } from "./shims.ts";
@@ -72,9 +72,9 @@ export async function crossOs(s: ScnEnv): Promise<string | null> {
     );
     await chk.chk("確認できるテキストファイルがある（0 件ではない）", () => lf > 0);
 
-    // --- 2. フック: sft hook install で入れる → CR がない・凍結した入口を呼ぶ・実行できる（凍結した入口を入れる npm ci の確認に Y）---
+    // --- 2. フック: sft hook install で入れる → CR がない・凍結した入口を呼ぶ・実行できる（凍結した入口は、聞かれずに入る）---
     await chk.chk("sft hook install で、フックを入れた", () =>
-        runOk(rc, "sft-xos-hook", clone, ["hook", "install"], { input: delegInput(rc, clone), tee: false }),
+        runOk(rc, "sft-xos-hook", clone, ["hook", "install"], { tee: false }),
     );
     for (const h of ["pre-commit", "pre-push"]) {
         const file = nativePath(`${clone}/.git/hooks/${h}`);
@@ -96,7 +96,6 @@ export async function crossOs(s: ScnEnv): Promise<string | null> {
     // --- 3. ワークフローが、雛形と同じ（作業用のブランチの上で）---
     await chk.chk("sft project update-workflows --check が成功した（ワークフローが、雛形と同じ）", () =>
         runOk(rc, "sft-xos-sync", clone, ["project", "update-workflows", "--check"], {
-            input: delegInput(rc, clone),
             tee: false,
         }),
     );
@@ -201,7 +200,7 @@ export async function restartOrg(s: ScnEnv): Promise<string | null> {
     if (user0 === stgUser) return "元の接続先が、すでに staging の組織です（切り替えの確認ができません）";
 
     const switchTo = (label: string, alias: string): Promise<number> =>
-        execSft(rc, label, clone, ["switch-org"], { input: `${delegInput(rc, clone)}${alias}\n2\n`, tee: false });
+        execSft(rc, label, clone, ["switch-org"], { input: `${alias}\n2\n`, tee: false });
     // 切り替える前に登録する（途中で止まっても、終了時に戻す）
     const back = restore.add(`ジョブのクローンの接続先を、元の ${alias0} に戻す（${clone}）`, async () => {
         const code = await switchTo("sft-restart-back", alias0);

@@ -8,8 +8,10 @@ import { runPr } from "../core/daily/pr.ts";
 import { runPush } from "../core/daily/push.ts";
 import { createAsk } from "../core/shared/ai-answers.ts";
 import type { Command } from "../core/shared/command.ts";
+import { decidePlan } from "../core/shared/delegate.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { openBrowser } from "../io/open-browser.ts";
+import { findPinnedProject } from "../io/pinned-project.ts";
 import { realPromoteDeps } from "../io/promote-deps.ts";
 import { realTempDeps } from "../io/temp-dir.ts";
 import { askYesNo } from "../ui/confirm.ts";
@@ -33,6 +35,7 @@ export const pushCommand: Command = {
         runPush(args, box, {
             ...realTempDeps("sf-push-"),
             capability: () => loadCapabilityTable(box.env),
+            pinPlan: async (root) => decidePlan(await findPinnedProject(root)),
             // push のあと、次の段階への PR を聞いて、gh で作る（出し先は sft pr と同じ判定）
             offerPr: () =>
                 runPr(

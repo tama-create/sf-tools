@@ -32,7 +32,7 @@ test("e2e.yml: TypeScript の道具を呼ぶ（古い道具・Bash 3.2 の前提
     assert.ok(has('run.ts" -y --no-actions --no-add-tier --cleanup'), "macOS: クライアント側だけ");
     assert.ok(
         has(
-            'scenario.ts" -y log-secrets manual-delete update-secret sync-wf cross-os validate-fail metasync-diff restart-org one-way tier-switch',
+            'scenario.ts" -y log-secrets manual-delete update-secret sync-wf cross-os validate-fail metasync-diff restart-org one-way pull upgrade tier-switch',
         ),
     );
     assert.ok(!/scenario\.ts" -y .*dist-main/.test(wf), "dist-main は動かさない");

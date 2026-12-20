@@ -38,5 +38,5 @@ export function aiInput(box: Toolbox): { input: Input; stopped: () => boolean } 
         box.output.err(`[確認待ち] (名前なし): ${prompt.trim()}`);
         throw new AiInputStop();
     };
-    return { input: { readKey: stop, readLine: stop, readSecret: stop }, stopped: () => stopped };
+    return { input: { readKey: stop, readChoice: stop, readLine: stop, readSecret: stop }, stopped: () => stopped };
 }

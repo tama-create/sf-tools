@@ -28,6 +28,8 @@ export const isTargetJwtDir = (name: string): boolean => new RegExp(`^force-e2e-
 export const isTargetTmp = (name: string): boolean => /^e2e-(run|eca-del|sfdx-url)\.[A-Za-z0-9]{6}$/.test(name);
 /** テスト用の Apex クラスの名前か（SfToolsE2eHello・SfToolsE2eHelloTest） */
 export const isTargetApex = (name: string): boolean => /^SfToolsE2eHello(Test)?$/.test(name);
+/** pull の確認で組織に作る Visualforce ページの名前か（SftE2ePull + 時刻 6 桁） */
+export const isTargetPage = (name: string): boolean => /^SftE2ePull[0-9]{6}$/.test(name);
 
 /** 新しいテスト用のプロジェクト名（これが作業フォルダ名になり、リポジトリは force-<名前> になる）。時刻は、ローカルの日時 */
 export function newProjectName(now: Date): string {

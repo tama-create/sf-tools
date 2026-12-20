@@ -2,6 +2,7 @@
  * sft push: カレント配下をコミットしてプッシュする。
  * 先に止めるもの: detached HEAD・保護ブランチ・今のフォルダの外のステージ済みの変更・途中のマージ。
  * origin/main を取り込み（main 以外のとき）・カレント配下だけをステージ・秘密の値を持つファイルに見える名前があれば中止・ターゲットファイルを検証・コミットメッセージを VS Code で入力（-m で省く）→ commit → push（上流が origin の同じ名前のブランチでなければ、git push -u origin <ブランチ>（送り先は refs/heads/<ブランチ> まで指定）で上流を設定し直して送る。失敗したら、git の出力を見せて 1）。
+ * 取り込みで固定した版（sf-tools/package-lock.json）が変わったら、続ける前に、新しい版を入れる（古い版のままだと、コミットのフックが止まる）。AI 操作では、入れずに確認待ち（20）。
  * カレント配下に変更がなく、未プッシュのコミットがあれば、（origin/main の取り込みのあと）push だけ行う。AI 操作（SF_TOOLS_AI=1）で -m がなければ、確認待ち（終了コード 20）で、取り込みの前に止める（push だけになる場合も）。
  * push が成功したら・コミットも push もするものがなかったときも（人が動かすときだけ）、最後に次の段階への PR を出すか聞き、Y なら gh で作る（sft pr --auto。gh が使えなければ、ブラウザで PR 作成の画面を開く。PR が出せなくても、push の結果は成功のまま）。
  * 終了コード: 0 = 正常（何もせず終了した場合を含む）／ 1 = エラー／ 20 = 確認待ち
@@ -10,7 +11,9 @@
  */
 
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
+import type { Plan } from "../shared/delegate.ts";
 import { EXIT } from "../shared/exit-codes.ts";
+import { installPinned } from "../shared/install-pinned.ts";
 import { scopeBox } from "../shared/scoped-box.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { runCheck } from "./check.ts";
@@ -28,6 +31,8 @@ export type PushDeps = {
     capability: () => ReadonlyMap<string, CapabilityRow> | null;
     /** push のあと、次の段階への PR を出す案内（sft pr --auto）。AI 操作・省略のときは行わない。戻り値が 0 以外でも、push の結果は変えない */
     offerPr?: () => Promise<number>;
+    /** 固定した版がそろっているかの判定（取り込みのあとに使う）。省略のときは確かめない */
+    pinPlan?: (root: string) => Promise<Plan>;
 };
 
 /**
@@ -165,6 +170,17 @@ export async function runPush(args: readonly string[], box: Toolbox, deps: PushD
             if (merged.output !== "") box.output.err(merged.output.trimEnd());
             await gitIn(root, "merge", "--abort").catch(() => null);
             return die("origin/main とのマージに失敗しました。");
+        }
+        // 取り込みで、固定した版が上がることがある。古い版のままだと、コミット・push のフックが止まるので、先に入れる
+        const pin = await deps.pinPlan?.(root);
+        if (pin?.kind === "broken") return die(pin.reason);
+        if (pin?.kind === "install") {
+            if (box.env("SF_TOOLS_AI") === "1") {
+                log("WARNING", `取り込みで、固定した版が ${pin.locked} に変わりました。`);
+                log("ERROR", `[確認待ち] (名前なし): npm ci --prefix "${pin.folder}" で、固定した版を入れますか？`);
+                return EXIT.needAnswer;
+            }
+            if (!(await installPinned(pin, box))) return die("固定した版を入れられませんでした。");
         }
     }
 

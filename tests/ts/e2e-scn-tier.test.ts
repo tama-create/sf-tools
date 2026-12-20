@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { hasDispatchTrigger } from "../e2e/scn-tier.ts";
+import { hasDispatchTrigger, RELEASE_STEP, VALIDATE_STEP } from "../e2e/scn-tier.ts";
 
 test("hasDispatchTrigger: 実物の雛形 wf-release は、手動の起動の条件がない（コメントの説明に反応しない）", () => {
     const def = readFileSync("templates/.github/workflows/wf-release.yml", "utf8");
@@ -15,4 +15,12 @@ test("hasDispatchTrigger: 条件としての workflow_dispatch は、どの書�
     assert.equal(hasDispatchTrigger("on: [push, workflow_dispatch]\n"), true);
     assert.equal(hasDispatchTrigger("on: workflow_dispatch\n"), true);
     assert.equal(hasDispatchTrigger("on:\n  push:\n# workflow_dispatch は、ない\n"), false);
+});
+
+test("段階が無効のときに skipped を確かめる手順の名前は、ワークフローの雛形にある", () => {
+    for (const [file, step] of [
+        ["wf-validate.yml", VALIDATE_STEP],
+        ["wf-release.yml", RELEASE_STEP],
+    ])
+        assert.ok(readFileSync(`templates/.github/workflows/${file}`, "utf8").includes(`- name: ${step}\n`), step);
 });

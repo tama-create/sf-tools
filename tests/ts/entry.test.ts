@@ -10,7 +10,10 @@ const entry = fileURLToPath(new URL("../../bin/sft.js", import.meta.url));
 const exec = promisify(execFile);
 
 test("入口から --version を動かすと、版が出る", async () => {
-    const { stdout } = await exec(process.execPath, [entry, "--version"]);
+    // SF_TOOLS_AI: 版の一覧を取るための通信をしないように
+    const { stdout } = await exec(process.execPath, [entry, "--version"], {
+        env: { ...process.env, SF_TOOLS_AI: "1" },
+    });
     assert.equal(stdout.trim(), readVersion());
 });
 

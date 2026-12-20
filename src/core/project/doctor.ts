@@ -167,7 +167,9 @@ export async function checkJava(
 /** フック: 入っているものが、この版のフックと違えば入れ直す（sft project create も使う） */
 export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath" | "makeExecutable">): Promise<void> {
     if (!box.files.exists(HOOK_ENTRY)) {
-        box.output.err(`[INFO] sft の凍結した入口（${HOOK_ENTRY}）がないため、フックは入れ替えません。`);
+        box.output.err(
+            "[INFO] このフォルダの sf-tools には sft が入っていないため、Git のフックは入れません（開発は、sft job で作るフォルダで行います）。",
+        );
         return;
     }
     const same = (["pre-commit", "pre-push"] as const).every((w) => {

@@ -1,10 +1,19 @@
 // sft project verify のテスト（src/core/project/project-verify.ts・src/core/project/verify-gh.ts）
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { loginStepNames, runProjectVerify, verifyTiers } from "../../../src/core/project/project-verify.ts";
+import { INSTALL_STEP, LOGIN_STEP, runProjectVerify, verifyTiers } from "../../../src/core/project/project-verify.ts";
 import { base64, HELLO_SET, VerifyGh } from "../../../src/core/project/verify-gh.ts";
 import type { Answer, Ask } from "../../../src/core/shared/ai-answers.ts";
 import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
+
+// ステップ名は、雛形にあるものだけを成功にする（確認が、雛形にない名前を探していると、テストが落ちる）
+const WF_DIR = "templates/.github/workflows";
+const TEMPLATE_STEPS = new Set(
+    readdirSync(WF_DIR).flatMap((f) =>
+        [...readFileSync(`${WF_DIR}/${f}`, "utf8").matchAll(/^\s*- name: (.+?)\s*$/gm)].map((m) => m[1] as string),
+    ),
+);
 
 type Run = { wf: string; branch: string; base: string; attempt: number; fails: number };
 type World = {
@@ -108,7 +117,8 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
                 if (a.includes("--log")) {
                     const sfx = { main: "PROD", staging: "STG", develop: "DEV" }[r.base] ?? "";
                     return result({
-                        stdout: `login ${w.vars[`SF_USERNAME_${sfx}`] ?? ""}\nSfToolsE2eHello__c\nSlack の応答: {"ok":true}\n`,
+                        // 削除のログには、消すものの名前が出ない（デプロイの結果だけ）
+                        stdout: `  SF_USERNAME: ${w.vars[`SF_USERNAME_${sfx}`] ?? ""}\n${r.branch.includes("delete") ? "Status: Succeeded" : "SfToolsE2eHello"}\nSlack の応答: {"ok":true}\n`,
                     });
                 }
                 if (jq === ".status") return result({ stdout: "completed\n" });
@@ -117,10 +127,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
                 const step = /select\(\.name==(".*")\)/.exec(jq)?.[1];
                 if (step) {
                     const name = JSON.parse(step) as string;
-                    for (const tier of ["main", "staging", "develop"])
-                        if (loginStepNames(tier)[0] === name)
-                            return result({ stdout: tier === r.base ? "success\n" : "skipped\n" });
-                    return result({ stdout: "success\n" });
+                    return result({ stdout: TEMPLATE_STEPS.has(name) ? "success\n" : "" });
                 }
             }
             return result();
@@ -170,9 +177,10 @@ test("通し: 環境の確認・リリース・削除（staging → main）・�
     );
     assert.deepEqual(s.created, ["verify-hello-090507", "verify-hello-delete-090507"]);
     assert.deepEqual(s.deleted, ["verify-hello-090507", "verify-hello-delete-090507"]);
-    assert.match(text, /\[OK\] 環境（wf-metasync）: sf-tools の取得が成功した/);
+    assert.match(text, /\[OK\] 環境（wf-metasync）: sft の取得（npm ci）が成功した/);
     assert.match(text, /\[OK\] リリース（staging）: ログインしたユーザーが、staging の接続ユーザー（s@x）と一致する/);
     assert.match(text, /\[OK\] 削除（main）: main の組織への JWT ログインが成功した/);
+    assert.match(text, /\[OK\] 削除（main）: 削除を、組織に反映した/);
     assert.match(text, /再実行で成功しました/);
     assert.match(text, /確認: \d+ 件成功 \/ 0 件失敗/);
     assert.match(text, /再実行で成功したワークフローが 1 件/);
@@ -249,7 +257,7 @@ test("--components: develop だけ。--with-objects は削除を 2 段階に。-
         ["verify-comp-090507→develop", "verify-comp-delete-090507→develop", "verify-comp-delete2-090507→develop"],
     );
     assert.deepEqual(s.deleted, ["verify-comp-090507", "verify-comp-delete-090507", "verify-comp-delete2-090507"]);
-    assert.match(s.err.join("\n"), /\[OK\] 削除・項目とオブジェクト（develop）: ログに、SfToolsE2eHello__c が出ている/);
+    assert.match(s.err.join("\n"), /\[OK\] 削除・項目とオブジェクト（develop）: 削除を、組織に反映した/);
     const dep = s.calls.find(
         (c) => c.args.join(" ").includes("verify-comp-090507/deploy-target.txt") && c.args.includes("PUT"),
     );
@@ -300,4 +308,9 @@ test("サンプル: 段階ごとのパス・削除対象・labels のファイ�
     for (const p of all.paths("all")) assert.notEqual(all.content(p), null, p);
     assert.equal(labelsFileIsOurs("<fullName>SfToolsE2eHello</fullName>"), true);
     assert.equal(labelsFileIsOurs("<fullName>SfToolsE2eHello</fullName>\n<fullName>X</fullName>"), false);
+});
+
+test("確認で探すステップ名は、ワークフローの雛形にある", () => {
+    const wf = readFileSync(new URL("../../../templates/.github/workflows/wf-release.yml", import.meta.url), "utf8");
+    for (const step of [LOGIN_STEP, INSTALL_STEP]) assert.ok(wf.includes(`name: ${step}`), step);
 });

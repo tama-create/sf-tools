@@ -34,7 +34,7 @@ function world(partial: Partial<World> = {}): World {
         secrets: ["PAT_TOKEN", "SLACK_BOT_TOKEN", "SF_PRIVATE_KEY", "SF_CONSUMER_KEY_PROD"],
         branches: ["main"],
         workflows: ["wf-metasync.yml", "wf-release.yml", "wf-sequence.yml", "wf-validate.yml"],
-        rulesets: { "1": { name: "protect-main", checks: ["対象ファイル確認", "デプロイ検証", "順序チェック"] } },
+        rulesets: { "1": { name: "protect-main", checks: ["デプロイ検証", "順序チェック"] } },
         originMain: {
             "sf-tools/config/branches.txt": "main\n",
             ".github/workflows/wf-release.yml": GOOD_WF,
@@ -167,13 +167,14 @@ test("診断: 一覧を読めないときは ？ で数えない。Ruleset の�
     w.rulesets["1"] = { name: "protect-main", checks: ["validate / 対象ファイル確認"] };
     const t = setup(w);
     assert.equal(await runDiag(t.box, "acme/force-x", ["main"]), 1);
-    assert.match(
-        t.err.join("\n"),
-        /余分: validate \/ 対象ファイル確認 \/ 足りない: 対象ファイル確認・デプロイ検証・順序チェック/,
-    );
+    assert.match(t.err.join("\n"), /余分: validate \/ 対象ファイル確認 \/ 足りない: デプロイ検証・順序チェック/);
     const down = fakeToolbox(() => result({ code: 1 }));
     assert.equal(await runDiag(down.box, "acme/force-x", ["main"]), 1); // リポジトリがない、だけが不足
     assert.match(down.err.join("\n"), /？ Secrets の一覧を、確認できませんでした/);
+    const free = fakeToolbox(() => result({ code: 1, stderr: "gh: Upgrade to GitHub Pro (HTTP 403)" }));
+    await runDiag(free.box, "acme/force-x", ["main"]);
+    assert.match(free.err.join("\n"), /無料プランの非公開リポジトリでは使えないため/);
+    assert.doesNotMatch(free.err.join("\n"), /Ruleset の一覧を、確認できませんでした/);
 });
 
 test("判定の部品: orgKindLabel・tierSwitchWfProblems", async () => {

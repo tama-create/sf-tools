@@ -8,7 +8,7 @@
  *      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
  *      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
  *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
- *      必須のチェックは、ジョブ名だけ）。使えないプランなどの失敗は WARNING で続けるが、
+ *      必須のチェックは、ジョブ名だけ）。無料プランの非公開リポジトリは 1 行の知らせで飛ばし、ほかの失敗は WARNING で続けるが、
  *      同名の Ruleset を消したあとの作成に失敗したら、止める
  *  10. Salesforce の接続: ~/.sf-jwt/<REPO_NAME>/server.key・server.crt（あれば再利用を聞く。発行先が空なら証明書だけ作り直す）→
  *      SF_PRIVATE_KEY（base64 の 1 行。標準入力）→ 段階ごとに registerJwtSecretEca（eca.ts）。前回完了した段階は飛ばす（進捗の記録と、
@@ -105,6 +105,8 @@ export async function phasePatToken(ctx: CreateCtx): Promise<void> {
         "    1. ページの一番下の「Generate token」ボタンを押す",
         "         （入力済みの内容は、そのままで構いません）",
         `           Note: sf-metasync-${project} / Expiration: No expiration / Scopes: repo, workflow`,
+        "         ※ 名前は、どのプロジェクトの Token かを、後で見分けるためです。",
+        "           期限なしは、期限が切れると自動の同期が止まるためです（不要になったら、GitHub で削除できます）",
         "    2. 表示された Token（ghp_ で始まる文字列）を、コピーする",
         "         ※ Token は、この 1 回しか表示されません",
         "    3. このターミナルに戻って、貼り付けて、Enter を押す",
@@ -156,17 +158,15 @@ export async function phaseSlack(ctx: CreateCtx): Promise<void> {
         "  ブラウザで Slack API ページを開きます。",
         "  以下の手順で Bot Token を取得してください:",
         "",
-        "    1. 「Create New App」→「From scratch」をクリック",
-        "    2. 以下を設定して「Create App」をクリック:",
-        `       App Name  : sf-notify-${project}`,
+        "    1. 「Create New App」をクリック",
+        "    2. 「From scratch」の下の「Pick features」を選んで「Continue」",
+        "    3. 以下を設定して「Continue」:",
+        `       App name  : sf-notify-${project}`,
         "       Workspace : 通知先のワークスペースを選択",
-        "    3. 左メニュー「OAuth & Permissions」をクリック",
-        "    4. 「ボットトークンのスコープ」→「OAuth スコープを追加する」をクリック",
-        "       chat:write と入力して追加",
-        "    5. 左メニュー「Install App」→「Install to <ワークスペース名>」をクリック",
-        "    6. 「許可する」をクリック",
-        "       → 「Installed App Settings」ページが表示される",
-        "    7. ページ内「Bot User OAuth Token」（xoxb-...）をコピー",
+        "    4. 検索欄に chat:write と入力して選び「Continue」（次の画面は、何も足さずに「Continue」）",
+        "    5. 「Create and Install」→「許可する」",
+        "    6. 「Go to App Settings」→ 左メニュー「OAuth & Permissions」",
+        "    7. 「OAuth Tokens」の「Bot User OAuth Token」（xoxb-...）をコピー",
         "",
     ]);
     await ctx.deps.openBrowser("https://api.slack.com/apps").catch(() => undefined);
@@ -442,6 +442,15 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     ]);
     if (edit?.code === 0) err("[SUCCESS] リポジトリ基本設定を適用しました。");
     else err("[WARNING] リポジトリ基本設定の適用に失敗しました。手動で設定してください。");
+    // 無料プランの非公開リポジトリは、Ruleset が使えない。失敗に見えないよう、1 行で知らせて終える
+    const probe = await exec(box, "gh", ["api", `repos/${repo}/rulesets`, "--jq", "length"]);
+    if (probe !== null && probe.code !== 0 && /Upgrade to GitHub/i.test(`${probe.stdout}\n${probe.stderr}`)) {
+        err(
+            "[INFO] [2/3] ブランチの保護（Ruleset）は、無料プランの非公開リポジトリでは使えないため、設定しません（想定どおりです）。",
+        );
+        err("[SUCCESS] 完了: GitHub リポジトリ設定 OK。");
+        return;
+    }
     // 失敗を WARNING にする理由: 無料プランの Private リポジトリなど、Ruleset が使えない場合があるため
     for (const [i, branch] of [
         [2, "main"],

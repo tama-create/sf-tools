@@ -94,7 +94,7 @@ test("Phase 4: 設定ファイル（ないものだけ）・release/・.gitmessa
     assert.equal(s.t.files.get(`${REPO}/.gitmessage`), "# msg\n");
     const cfg = s.t.calls.find((c) => c.args.join(" ") === "config commit.template .gitmessage");
     assert.equal(cfg?.options?.cwd, REPO);
-    assert.match(s.t.err.join("\n"), /凍結した入口/);
+    assert.match(s.t.err.join("\n"), /Git のフックは入れません/);
     // sft の版の固定（sf-tools/package.json と、ロックファイルを作る npm の呼び出し）
     assert.equal(
         s.t.files.get(`${REPO}/sf-tools/package.json`),

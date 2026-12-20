@@ -120,5 +120,5 @@ export function isReservedOrgAlias(alias: string): boolean {
 
 /** ブランチ保護（Ruleset）の必須ステータスチェックの名前。ワークフローのジョブ名（ワークフロー名は含めない） */
 export function requiredStatusCheckNames(): string[] {
-    return ["対象ファイル確認", "デプロイ検証", "順序チェック"];
+    return ["デプロイ検証", "順序チェック"];
 }

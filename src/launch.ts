@@ -9,11 +9,14 @@
  *   - 受けた側は、この環境変数をすぐ消し（子のプロセスが、版の確認を飛ばさないように）、もう一度は渡さない。
  *     宛先が自分でなければ、止まる（同じ所へ、何度も渡さないように）
  *
- * 固定した版が入っていない・違うときは、入れるかを聞き、Y なら npm ci --ignore-scripts で入れる。AI 操作では確認待ち（20）、
+ * 固定した版が入っていない・違うときは、人が使うときは、聞かずに npm ci --ignore-scripts で入れる（入れないと先へ進めないため。
+ * 入るのは、npm の公式の置き場の、このパッケージの版だけ: core/shared/delegate.ts が、ほかの指定を止める）。AI 操作では確認待ち（20）、
  * GitHub Actions では聞かずに止まる。--events のときは、使ってよいコマンドかを先に判定し、出入りを JSON の行にして、最後に結果の行を出す
  * （events-protocol.md）。起動の失敗の文は、伏せ字を通して 1 行で出す。
  *
- * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる。
+ * 例外: sft project upgrade --rollback は、固定した版に渡さず、今動いている版で動く（固定した版が壊れていても、戻せるように）。
+ *
+ * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる（Actions 以外では、sft を一度実行する案内を添える）。
  * 入れ直しても、読み込み済みの古いコードが動き続けるため。
  * `sft mcp` も、聞かずに止まる（標準入力が MCP の通信路で、質問を読むと通信を壊すため）
  *
@@ -28,18 +31,17 @@ import { runsWithEvents } from "./core/shared/command.ts";
 import { decidePlan, PACKAGE_NAME, type Plan } from "./core/shared/delegate.ts";
 import { encodeEvent } from "./core/shared/events.ts";
 import { EXIT } from "./core/shared/exit-codes.ts";
-import { createLineWriter } from "./core/shared/lines.ts";
+import { installPinned } from "./core/shared/install-pinned.ts";
 import { maskSecrets } from "./core/shared/mask.ts";
 import type { Toolbox } from "./core/shared/toolbox.ts";
 import { type EventsIo, eventsToolbox, stdioEventsIo } from "./io/events-box.ts";
+import { readVersion } from "./io/package-version.ts";
 import { findPinnedProject } from "./io/pinned-project.ts";
 import { realToolbox } from "./io/toolbox.ts";
-import { askYesNo } from "./ui/confirm.ts";
 
 /** 中の版へ渡したことを、渡した先に知らせる環境変数の名前 */
 export const DELEGATED = "SFT_DELEGATED";
 const CONTRACT = 1;
-const INSTALL_LIMIT_MS = 10 * 60_000;
 
 /** 起動の手順が使う事実と部品（引数・入口の場所・作業フォルダ・環境変数・道具の箱・中の版の読み込み・--events の入出力） */
 export type LaunchContext = {
@@ -119,9 +121,11 @@ async function install(
 ): Promise<number | null> {
     const { output } = box;
     const fact = `固定した版の ${PACKAGE_NAME} が入っていません（固定: ${plan.locked} / 入っている版: ${plan.installed ?? "なし"}）`;
-    const question = `npm ci --prefix "${plan.folder}" で、固定した版を入れますか？`;
     if (context.env.GITHUB_ACTIONS === "true" || isInside(plan.folder, context.selfEntry)) {
         output.err(`[ERROR] ${fact}`);
+        // Git のフックなど、中の版を直接起動したとき: 全体の sft を一度動かせば、そろう
+        if (context.env.GITHUB_ACTIONS !== "true")
+            output.err("このフォルダで sft を一度実行すると、固定した版が入ります。そのあと、もう一度操作してください");
         return EXIT.failure;
     }
     if (context.argv.find((a) => !a.startsWith("-")) === "mcp") {
@@ -130,35 +134,13 @@ async function install(
         output.err(`${plan.folder} で npm ci --ignore-scripts を実行してから、もう一度起動してください`);
         return EXIT.failure;
     }
-    output.err(`[WARNING] ${fact}`);
     if (context.argv.includes("--ai") || context.env.SF_TOOLS_AI === "1") {
         // 名前のない質問は、AI からは答えられない（人に頼む合図）
-        output.err(`[確認待ち] (名前なし): ${question}`);
+        output.err(`[WARNING] ${fact}`);
+        output.err(`[確認待ち] (名前なし): npm ci --prefix "${plan.folder}" で、固定した版を入れますか？`);
         return EXIT.needAnswer;
     }
-    const answer = await askYesNo(box.input, question);
-    if (answer === "interrupted") return EXIT.interrupted;
-    if (answer !== "yes") return EXIT.failure;
-
-    const writers = {
-        stdout: createLineWriter((line) => output.err(line)),
-        stderr: createLineWriter((line) => output.err(line)),
-    };
-    const result = await box.run(
-        "npm",
-        ["ci", "--prefix", plan.folder, "--ignore-scripts", "--no-audit", "--no-fund"],
-        {
-            timeoutMs: INSTALL_LIMIT_MS,
-            onChunk: (chunk, stream) => writers[stream].push(chunk),
-        },
-    );
-    writers.stdout.flush();
-    writers.stderr.flush();
-    if (result.code !== 0) {
-        output.err("[ERROR] npm ci が失敗しました");
-        return EXIT.failure;
-    }
-    return null;
+    return (await installPinned(plan, box)) ? null : EXIT.failure;
 }
 
 async function start(context: LaunchContext, box: Toolbox): Promise<number> {
@@ -175,6 +157,9 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
         );
         return EXIT.failure;
     }
+
+    // 版の戻し（--rollback）は、固定した版に渡さず、全体の sft で動かす。固定した版が壊れていても、戻せるように
+    if (argv[0] === "project" && argv[1] === "upgrade" && argv.includes("--rollback")) return main(argv, box);
 
     let plan = await planAt(context.cwd);
     let installedNow = false;
@@ -202,6 +187,8 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
 
     if (context.env.SFT_DEBUG === "1") box.output.err(`[受け渡し] ${context.selfEntry} → ${plan.entry}`);
     context.env[DELEGATED] = `${CONTRACT}|${plan.entry}`;
+    // 渡した先が「このパソコンの全体の版」を表示できるように（sft --version）
+    context.env.SFT_ENTRY_VERSION = readVersion();
     context.delegated = true;
     return (context.load ?? loadEntry)(plan.entry);
 }

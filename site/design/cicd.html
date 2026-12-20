@@ -131,7 +131,7 @@
   <li><strong>環境ブランチからの直接の PR</strong>（例: develop → staging、staging → main）は、<strong>エラーにします</strong>（R3。必須チェック「順序チェック」が失敗し、PR へのコメントと Slack の通知も行います）。</li>
   <li>緊急の修正（Hotfix）も、例外にしません。</li>
 </ul>
-<p>実際にマージを止めるのは、ブランチ保護（GitHub の Ruleset。<code>main</code> と <code>staging</code> に設定）の<strong>必須チェック</strong>です。「これが成功しないと、PR をマージできない」チェックのことで、<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> の 3 つを登録します。無料プランの非公開リポジトリなどで、ブランチ保護を設定できなかったとき・リポジトリの管理者がブランチ保護を越えたときは、マージは止まりません。<strong>そのときも、マージのあとの <code>wf-release</code> が、同じ決まりを確かめ直し、破っていれば組織へ出しません</strong>（最後の守り。Slack に「リリースを止めました」）。</p>
+<p>実際にマージを止めるのは、ブランチ保護（GitHub の Ruleset。<code>main</code> と <code>staging</code> に設定）の<strong>必須チェック</strong>です。「これが成功しないと、PR をマージできない」チェックのことで、<code>デプロイ検証</code>・<code>順序チェック</code> の 2 つを登録します。無料プランの非公開リポジトリなどで、ブランチ保護を設定できなかったとき・リポジトリの管理者がブランチ保護を越えたときは、マージは止まりません。<strong>そのときも、マージのあとの <code>wf-release</code> が、同じ決まりを確かめ直し、破っていれば組織へ出しません</strong>（最後の守り。Slack に「リリースを止めました」）。</p>
 <div class="box">
   <div class="title">下りの伝播はしません</div>
   <p><code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ、サーバーで自動で伝えることは、しません（<code>wf-propagate</code> も、同期の伝播も、ありません）。<code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が、push のたびに、開発のブランチへ取り込みます。環境のブランチは、PR で上がってくる開発のブランチだけで更新され、<code>main</code> とずれてかまいません。</p>
@@ -165,7 +165,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
 ├── wf-sequence.yml                          ├── wf-sequence.yml
 ├── wf-release.yml                           ├── wf-release.yml
 └── wf-metasync.yml                          └── wf-metasync.yml</code></pre>
-<p><strong>版を固定する:</strong> 4 つのワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci</code> で入れて、<code>sft</code> を呼びます。手元と同じ版で動き、sf-tools の更新で、急に動きが変わることはありません。版を上げるのは管理者です（<a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a>）。ワークフローの定義は、<a href="../admin/workflows.html#sync"><code>sft project update-workflows</code></a> で合わせます。どちらも、作業用のブランチで行い、PR で取り込みます。</p>
+<p><strong>版を固定する:</strong> 4 つのワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci</code> で入れて、<code>sft</code> を呼びます。手元と同じ版で動き、sf-tools の更新で、急に動きが変わることはありません。版を上げるのは管理者です（<a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a>。ワークフローの定義も、新しい版のものに一緒に入れ替わり、PR で各段階に取り込みます）。</p>
 
 <table>
   <thead><tr><th>ワークフロー</th><th>目的</th><th>ブロックするか</th></tr></thead>
@@ -194,7 +194,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
 <h3 id="validate">wf-validate（PR の検証）</h3>
 <p>PR を作る・更新するたびに（マージ先は問いません）、<code>sft release</code> を<strong>検証モード（dry-run）</strong>で実行します。</p>
 <ol>
-  <li>ターゲットファイルに、反映も削除も書いていなければ、検証を飛ばす（ジョブ「対象ファイル確認」）</li>
+  <li>ターゲットファイルに、反映も削除も書いていなければ、検証を飛ばす（はじめの手順で判定し、残りを飛ばして成功で終わる）</li>
   <li>一方通行の決まりの「積み重ね」（R2）を確かめる（PR の先端のコミットで。組織にログインする前に行う）。破っていれば、検証をせずに失敗する</li>
   <li>マージ先のブランチに応じて、接続する Salesforce 組織を選び、JWT 認証でログインする</li>
   <li>検証モードでリリースを実行する（ジョブ「デプロイ検証」）</li>
@@ -223,7 +223,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
 <h3 id="release-wf">wf-release（リリース）</h3>
 <p>PR を <code>main</code> / <code>staging</code> / <code>develop</code> にマージしたあとに、マージ先に対応する組織へ、リリースします。手動では実行できません（PR を通らずに組織へ出す道をなくすため。失敗したリリースのやり直しは、その実行の「Re-run jobs」）。</p>
 <ol>
-  <li>ターゲットファイルに、反映も削除も書いていなければ、リリースを飛ばす（ジョブ「リリース対象確認」。Slack にも通知しない）</li>
+  <li>ターゲットファイルに、反映も削除も書いていなければ、リリースを飛ばす（はじめの手順で判定する。Slack にも通知しない）</li>
   <li>リリース先を、Actions の Summary に記録する</li>
   <li>一方通行の決まりを、すべて（R0〜R3）確かめ直す。破っていれば、<strong>組織へ出さずに</strong>失敗する（最後の守り）</li>
   <li>マージ先に応じた組織だけに、JWT 認証でログインする（<code>main</code> → 本番、<code>staging</code> → ステージング、<code>develop</code> → 開発）</li>

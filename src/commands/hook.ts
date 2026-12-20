@@ -8,9 +8,11 @@
 import { runPreCommit, runPrePush } from "../core/daily/hook.ts";
 import { hookVersionProblem, runHookInstall, runHookRemove } from "../core/project/hook-install.ts";
 import type { Command } from "../core/shared/command.ts";
+import { decidePlan } from "../core/shared/delegate.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";
 import { loadCapabilityTable } from "../io/capability-file.ts";
 import { realHookInstallDeps } from "../io/hook-install-deps.ts";
+import { findPinnedProject } from "../io/pinned-project.ts";
 import { readPushRefs } from "../io/push-refs.ts";
 
 /** sft hook のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
@@ -34,7 +36,11 @@ export const hookCommand: Command = {
     exitCodes: [{ code: 1, summary: "コミット・プッシュを中止する" }],
     questions: [],
     run: async (args, box) => {
-        const deps = { capability: () => loadCapabilityTable(box.env), readPushRefs };
+        const deps = {
+            capability: () => loadCapabilityTable(box.env),
+            readPushRefs,
+            pinPlan: async () => decidePlan(await findPinnedProject(process.cwd())),
+        };
         const [sub, which, ...rest] = args.filter((a) => a !== "-v" && a !== "--verbose");
         if (sub === "install" && which === undefined) return runHookInstall(box, realHookInstallDeps());
         if (sub === "remove" && which === undefined) return runHookRemove(box);

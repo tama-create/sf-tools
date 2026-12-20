@@ -1,5 +1,7 @@
 # sf-tools（sft）
 
+> Run your daily Salesforce DX tasks (Check, Dryrun, Deploy, Push & PR) from the VS Code sidebar. UI in Japanese.
+
 force-* プロジェクトの毎日の操作（Check・Dryrun・Deploy・Push & PR）を、サイドバーのボタンで動かす VS Code の拡張機能です。
 
 判定の中身は持ちません。プロジェクトに固定された版の `sft`（`@tama-create/sf-tools`）を呼ぶだけです。

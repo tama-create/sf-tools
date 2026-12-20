@@ -520,6 +520,40 @@ export async function ensureCertSubject(box: Toolbox, dir: string, repoName: str
 }
 
 /**
+ * できた組（鍵と証明書）を、置き場所の組と置き換える。片方だけ書けて食い違わないように、失敗したら元の組に戻す。
+ * 書く前に消す（リンクの先に書かない）。同期の処理なので、Ctrl+C が置き換えの途中に割り込むことはない
+ */
+function replacePair(box: Toolbox, dir: string, from: readonly string[], to: readonly string[]): void {
+    const put = (texts: readonly (string | null)[]) =>
+        to.forEach((path, i) => {
+            box.files.removeFile(path);
+            const text = texts[i];
+            if (typeof text === "string") box.files.writeText(path, text);
+        });
+    let next: string[];
+    let before: (string | null)[];
+    try {
+        next = from.map((path) => box.files.readText(path));
+        before = to.map((path) => (box.files.exists(path) ? box.files.readText(path) : null));
+    } catch {
+        throw new CreateStop(1, `鍵と証明書を読めないため、置き換えませんでした: ${dir}`);
+    }
+    try {
+        put(next);
+    } catch {
+        try {
+            put(before);
+        } catch {
+            throw new CreateStop(
+                1,
+                `鍵と証明書の保存に失敗し、元にも戻せませんでした。${dir} の server.key と server.crt を両方消して、もう一度実行してください。`,
+            );
+        }
+        throw new CreateStop(1, `鍵と証明書の保存に失敗しました（元の状態に戻しました）: ${dir}`);
+    }
+}
+
+/**
  * JWT 用の秘密鍵（RSA 2048・PKCS#1）と証明書（自己署名・3650 日・CN=sf-jwt-<REPO_NAME>）を作る。両方あれば、発行先だけを直す。
  * replace が true なら、両方あっても作り直す。新しい組は別の名前で作り、できてから置き換える（途中で失敗しても、古い組は残る）
  */
@@ -571,19 +605,7 @@ export async function generateJwtCert(
         // openssl は、発行先が空でも成功を返す（Salesforce が拒否するため、ここで確かめる）
         if ((await certSubject(box, newCrt)) !== "ok")
             throw new CreateStop(1, `生成した証明書の発行先（subject）が空、または読み取れません: ${newCrt}`);
-        // 新しい組ができたので、置き換える。書く前に消す（リンクの先に書かない）
-        try {
-            for (const [from, to] of [
-                [newKey, key],
-                [newCrt, crt],
-            ] as const) {
-                const text = box.files.readText(from);
-                box.files.removeFile(to);
-                box.files.writeText(to, text);
-            }
-        } catch {
-            throw new CreateStop(1, `鍵と証明書の保存に失敗しました: ${dir}`);
-        }
+        replacePair(box, dir, [newKey, newCrt], [key, crt]);
     } finally {
         for (const f of scratch) box.files.removeFile(f);
     }

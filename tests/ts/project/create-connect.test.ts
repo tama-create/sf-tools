@@ -287,3 +287,23 @@ test("鍵の作り直しに失敗しても、古い鍵と証明書は残り、�
     assert.equal(s.t.files.get(`${dir}/server.crt`), "OLDCRT");
     assert.equal(s.t.files.get(`${dir}/server.key.new`), undefined);
 });
+
+test("鍵の置き換えで証明書を書けなくても、元の組に戻し、食い違わせない", async () => {
+    const dir = "/home/u/.sf-jwt/force-shop";
+    const s = makeCtx({ extra: sfWorld() }, [], async (_n, q) => (q.includes("再利用") ? "no" : "yes"), {
+        SF_INIT_LOGIN_URL_PROD: "login",
+    });
+    s.t.files.set(ENV, stateText);
+    s.t.files.set(`${dir}/server.key`, "OLD");
+    s.t.files.set(`${dir}/server.crt`, "OLDCRT");
+    fakeOpenssl(s);
+    const write = s.t.box.files.writeText;
+    s.t.box.files.writeText = (path, text) => {
+        if (path === `${dir}/server.crt` && text === "CERT") throw new Error("disk full");
+        write(path, text);
+    };
+    await assert.rejects(phaseSfAuth(s.ctx), /元の状態に戻しました/);
+    assert.equal(s.t.files.get(`${dir}/server.key`), "OLD");
+    assert.equal(s.t.files.get(`${dir}/server.crt`), "OLDCRT");
+    assert.equal(s.t.files.get(`${dir}/server.key.new`), undefined);
+});

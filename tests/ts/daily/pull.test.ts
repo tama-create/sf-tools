@@ -21,6 +21,8 @@ type World = {
     committed?: Record<string, string>;
     /** HEAD だけが違うとき（main を取り込んだあと） */
     head?: Record<string, string>;
+    /** origin/main だけが違うとき */
+    main?: Record<string, string>;
     branch?: string;
     record?: boolean;
     suspects?: string[];
@@ -117,7 +119,10 @@ function world(w: World) {
         metasyncJs: "metasync.js",
         configDir: "cfg",
         digestFile: (p) => t.files.get(p) ?? null,
-        digestBlob: async (ref, p) => (ref === "HEAD" ? (w.head ?? committed) : committed)[p] ?? null,
+        digestBlob: async (ref, p) => {
+            const at = ref === "HEAD" ? w.head : ref === "origin/main" ? w.main : undefined;
+            return (at ?? committed)[p] ?? null;
+        },
         copyFile: (from, to) => t.files.set(to, t.files.get(from) as string),
         ask: async () => w.answer ?? "yes",
         capability: () => null,
@@ -148,12 +153,53 @@ test("本番の組織・種類を確認できない組織からは、取り込�
     }
 });
 
-test("開始後に手元で変えたファイルは、上書きも追記もせず、6 で終わる", async () => {
+const STATE = "sf-tools/logs/pull-state.json";
+const BACKUP = "sf-tools/logs/pull-backup/20261201-090507";
+
+test("手元で直したファイルも、組織の内容で上書きする。未コミットの直しは控えを残し、置き換えたことを知らせる", async () => {
     const t = world({ local: { [CLS]: "mine" }, committed: { [CLS]: "old" } });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(CLS), "from org");
+    assert.equal(t.files.get(`${BACKUP}/${CLS}`), "mine");
+    assert.match(t.files.get(TARGET) ?? "", /A\.cls/);
+    assert.match(t.text(), /手元の直しを、組織の内容で置き換えました.*ApexClass:A/);
+    assert.match(t.text(), /控えを残しました（1 ファイル）/);
+    // コミット済みなら、Git で戻せるので、控えは作らない
+    const done = world({ local: { [CLS]: "mine" }, committed: { [CLS]: "old" }, head: { [CLS]: "mine" } });
+    assert.equal(await done.run(), 0);
+    assert.equal(done.files.get(CLS), "from org");
+    assert.ok(![...done.files.keys()].some((f) => f.includes("pull-backup")));
+    assert.match(done.text(), /置き換えました/);
+});
+
+test("繰り返し: 直してデプロイ → 画面で直す → 取り込む、を 2 周できる。組織が変わっていなければ、手元の直しを残す", async () => {
+    let files: Record<string, string> = {};
+    const pull = async (org: string, local: string) => {
+        const t = world({
+            org: [{ type: "ApexClass", fullName: "A", files: { [CLS]: org } }],
+            local: { ...files, [CLS]: local },
+            committed: { [CLS]: "old" },
+        });
+        assert.equal(await t.run(), 0);
+        files = { [STATE]: t.files.get(STATE) ?? "{}", [TARGET]: t.files.get(TARGET) ?? "" };
+        return t;
+    };
+    assert.equal((await pull("ui 1", "edit 1")).files.get(CLS), "ui 1");
+    const kept = await pull("ui 1", "edit 2（まだデプロイしていない）");
+    assert.equal(kept.files.get(CLS), "edit 2（まだデプロイしていない）");
+    assert.match(kept.text(), /手元の直しを残しました/);
+    // デプロイした直後の取り込み（手元と同じ）も、次の見分けのために記録する
+    assert.equal((await pull("edit 2", "edit 2")).files.get(CLS), "edit 2");
+    assert.equal((await pull("edit 2", "edit 3")).files.get(CLS), "edit 3");
+    assert.equal((await pull("ui 2", "edit 3")).files.get(CLS), "ui 2");
+});
+
+test("手元で消した部品は、取り込まず、6 で終わる", async () => {
+    const t = world({ committed: { [CLS]: "old" } });
     assert.equal(await t.run(), 6);
-    assert.equal(t.files.get(CLS), "mine");
+    assert.equal(t.files.get(CLS), undefined);
     assert.equal(t.files.get(TARGET), undefined);
-    assert.match(t.text(), /衝突 ApexClass:A/);
+    assert.match(t.text(), /衝突 ApexClass:A: 手元で消した部品/);
 });
 
 test("前回の pull で書いた内容のままなら、組織で直したものを取り込み直せる", async () => {
@@ -335,10 +381,17 @@ test("展開した静的リソース: 応答の先頭が meta でも、フォル
     assert.equal(t.files.get(TARGET), `[files]\n${meta}\n\n[members]\n`);
 });
 
-test("main を取り込んだあと（HEAD と開始時が違う）は、衝突", async () => {
-    const t = world({ local: { [CLS]: "from main" }, committed: { [CLS]: "old" }, head: { [CLS]: "from main" } });
-    assert.equal(await t.run(), 6);
-    assert.equal(t.files.get(CLS), "from main");
+test("main から来た変更を置き換えるときは、ほかの人の変更が消えていないか確かめるよう知らせる", async () => {
+    const t = world({
+        local: { [CLS]: "from main" },
+        committed: { [CLS]: "old" },
+        head: { [CLS]: "from main" },
+        main: { [CLS]: "from main" },
+    });
+    assert.equal(await t.run(), 0);
+    assert.equal(t.files.get(CLS), "from org");
+    assert.match(t.text(), /main でも変わっている部品です.*ApexClass:A/);
+    assert.doesNotMatch(t.text(), /手元の直しを、組織の内容で置き換えました/);
 });
 
 test("手元では別の場所にある部品は、衝突にして、二重に作らない", async () => {

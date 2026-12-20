@@ -222,21 +222,44 @@ export type Versions = {
     history: boolean;
 };
 
-/** 扱い: exclude = 対象外・append = 追記だけ・copy = 上書きして追記・conflict = 衝突 */
-export type Verdict = "exclude" | "append" | "copy" | "conflict";
+/**
+ * 扱い: exclude = 対象外・append = 追記だけ・copy = 上書きして追記・keep = 組織が前回の取り込みから変わっていないので、手元を残す・
+ * deleted = 手元で消した部品なので、取り込まない
+ */
+export type Verdict = "exclude" | "append" | "copy" | "keep" | "deleted";
 
 /**
  * 1 部品（files = その部品のすべてのファイル。取得した側と手元の側の和集合）の扱い。
- * recorded = 開始時のコミットの記録がある。pulled = 作業ツリーが、前回の pull で書いた内容のまま
+ * 手元で直していても、組織の内容で上書きする（「デプロイ → 画面で直す → 取り込む」を繰り返すため。差分は Git で分かる。コミットしていない
+ * 直しは、呼ぶ側が控えを残す）。unchangedInOrg = 組織の内容が、前回の取り込みのときのまま（手元の、まだ出していない直しを消さない）。
+ * recorded = 開始時のコミットの記録がある
  */
-export function judge(files: readonly Versions[], recorded: boolean, pulled: boolean): Verdict {
+export function judge(files: readonly Versions[], recorded: boolean, unchangedInOrg: boolean): Verdict {
     const same = (pick: (v: Versions) => string | null) => files.every((v) => v.fetched === pick(v));
     if (same((v) => v.main) || same((v) => v.base)) return "exclude";
     if (same((v) => v.worktree)) return "append";
-    const isNew = files.every((v) => v.worktree === null && v.base === null && (recorded || !v.history));
-    if (isNew) return "copy";
-    if (recorded && files.every((v) => v.worktree === v.head && v.head === v.base)) return "copy";
-    return pulled ? "copy" : "conflict";
+    if (unchangedInOrg) return "keep";
+    const had = files.some((v) => v.base !== null || v.head !== null || (!recorded && v.history));
+    return had && files.every((v) => v.worktree === null) ? "deleted" : "copy";
+}
+
+/** 上書きする 1 ファイルについて、人に知らせること（record = 前回の取り込みで書いた内容の印。なければ undefined） */
+export function replaced(
+    v: Versions,
+    recorded: boolean,
+    record: string | null | undefined,
+): { mine: boolean; unsaved: boolean; others: boolean } {
+    const no = { mine: false, unsaved: false, others: false };
+    // 手元にない・組織と同じ・前回の取り込みのまま・開始時のままなら、失うものはない（main の新しい版は、push のときに Git が合わせる）
+    if (v.worktree === null || v.worktree === v.fetched || v.worktree === record) return no;
+    if (recorded && v.worktree === v.base) return no;
+    return {
+        mine: v.worktree !== v.main,
+        // コミットしていない直しは、Git では戻せない
+        unsaved: v.worktree !== v.head,
+        // 取り込み済みの main の変更（ほかの人の分）が、組織の古い内容で消えるおそれ
+        others: (!recorded && v.main !== null) || (v.main !== null && v.main !== v.base),
+    };
 }
 
 /** deploy-target.txt の [files] に、まだないパスを足す。人が書いた行は変えない。足したパスも返す */

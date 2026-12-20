@@ -26,7 +26,8 @@ function showTail(s: ScnEnv, label: string): void {
 // ------------------------------------------------------------------------------
 // pull: sft pull。main の組織に Visualforce ページを 1 つ作り、手元だけのブランチ（push しない）に取り込む
 //   確認: --dry-run は一覧に出すだけで手元を変えない → Enter で取り込む → ファイルができる・deploy-target.txt に追記される・コミットはしない →
-//         手元を書き換えてから、もう一度実行すると、衝突（終了コード 6）で、手元の内容が残る
+//         手元を書き換えてから、もう一度実行しても、組織が変わっていなければ、手元の内容が残る →
+//         組織でも直してから実行すると、組織の内容で上書きし、コミットしていない手元の直しは、控えに残る
 //   書き込み: main の組織のページ（終了時に消す）・作業フォルダの中の一時フォルダ・sf のエイリアス（終了時に戻す）。GitHub へは、書き込まない
 // ------------------------------------------------------------------------------
 export async function pullFromOrg(s: ScnEnv): Promise<string | null> {
@@ -102,8 +103,16 @@ export async function pullFromOrg(s: ScnEnv): Promise<string | null> {
     await chk.chk("コミットしていない（HEAD が変わらない）", async () => (await git("rev-parse", "HEAD")) === head);
 
     rc.writeFile(nativePath(`${clone}/${file}`), "<apex:page>local change</apex:page>\n");
-    await chk.chk("手元を書き換えたあとは、衝突（終了コード 6）になった", () => pull("sft-pull-conflict", [], 6));
-    await chk.chk("衝突したとき、手元の内容は残っている", () => read(file).includes("local change"));
+    await chk.chk("手元を書き換えたあとも、成功した（組織は変わっていない）", () => pull("sft-pull-keep", []));
+    await chk.chk("組織が変わっていないので、手元の直しが残っている", () => read(file).includes("local change"));
+    await chk.chk("組織のページを直した", () => deployPage(org, page, "org change"));
+    await chk.chk("組織でも直したあとの sft pull が成功した", () => pull("sft-pull-overwrite", []));
+    await chk.chk("手元が、組織の内容になった", () => read(file).includes("org change"));
+    await chk.chk("コミットしていなかった手元の直しが、控えに残っている", () => {
+        const said = rc.readFile(`${rc.tmp}/sft-pull-overwrite.out`) ?? "";
+        const backup = /sf-tools\/logs\/pull-backup\/[0-9-]+/.exec(said)?.[0];
+        return backup !== undefined && read(`${backup}/${file}`).includes("local change");
+    });
     await chk.chk(`main の組織のページ ${page} を消した`, () => back.now());
     return null;
 }
@@ -238,7 +247,7 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
 export const UPDATE_SCENARIOS: Scenario[] = [
     {
         name: "pull",
-        desc: "main の組織にページを 1 つ作り、sft pull で手元に取り込む。手元を書き換えたあとは衝突になる",
+        desc: "main の組織にページを 1 つ作り、sft pull で手元に取り込む。組織で直したものは、手元を上書きし、未コミットの直しは控えに残る",
         writes: "main の組織に Visualforce ページ SftE2ePull時刻 を作ります（終了時に消します）。GitHub へは書き込みません",
         run: pullFromOrg,
     },

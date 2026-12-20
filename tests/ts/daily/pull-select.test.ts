@@ -12,6 +12,7 @@ import {
     lineDiff,
     overwrittenByOthers,
     pullTypes,
+    replaced,
     samePart,
     targetPaths,
     type Versions,
@@ -134,18 +135,40 @@ test("judge: main か開始時と同じなら外し、手元と同じなら追�
     assert.equal(judge([v({ worktree: "org", head: "org" })], true, false), "append");
 });
 
-test("judge: 開始後に手元で変えていなければ上書き。変えていれば衝突。前回の pull の内容のままなら上書き", () => {
-    assert.equal(judge([v({})], true, false), "copy");
-    assert.equal(judge([v({ worktree: "mine" })], true, false), "conflict");
-    assert.equal(judge([v({ head: "mine", worktree: "mine" })], true, false), "conflict");
-    assert.equal(judge([v({ worktree: "mine" })], true, true), "copy");
+test("judge: 手元で直していても、組織の内容で上書きする（コミットの前でも、あとでも）。開始時の記録がなくても同じ", () => {
+    for (const recorded of [true, false]) {
+        assert.equal(judge([v({})], recorded, false), "copy");
+        assert.equal(judge([v({ worktree: "mine" })], recorded, false), "copy");
+        assert.equal(judge([v({ head: "mine", worktree: "mine" })], recorded, false), "copy");
+    }
 });
 
-test("judge: 開始時の記録がなければ、手元にあるファイルは上書きしない。履歴に一度もない新しい部品だけ取り込む", () => {
-    assert.equal(judge([v({})], false, false), "conflict");
+test("judge: 組織が前回の取り込みから変わっていなければ、手元の直しを残す", () => {
+    assert.equal(judge([v({ worktree: "mine" })], true, true), "keep");
+    assert.equal(judge([v({ worktree: "org" })], true, true), "append");
+});
+
+test("judge: 新しい部品は取り込む。手元で消した部品は、取り込まない", () => {
     const fresh = v({ worktree: null, head: null, main: null, base: null, history: false });
     assert.equal(judge([fresh], false, false), "copy");
-    assert.equal(judge([v({ worktree: null, head: null, main: null, base: null })], false, false), "conflict");
+    assert.equal(judge([{ ...fresh, history: true }], true, false), "copy");
+    assert.equal(judge([{ ...fresh, history: true }], false, false), "deleted");
+    assert.equal(judge([v({ worktree: null })], true, false), "deleted");
+    assert.equal(judge([v({ worktree: null }), v({})], true, false), "copy");
+});
+
+test("replaced: 失うもの（自分の直し・未コミット・main から来た変更）だけを知らせる", () => {
+    const none = { mine: false, unsaved: false, others: false };
+    assert.deepEqual(replaced(v({}), true, undefined), none);
+    assert.deepEqual(replaced(v({ worktree: "last", head: "old" }), true, "last"), none);
+    assert.deepEqual(replaced(v({ worktree: null }), true, undefined), none);
+    assert.deepEqual(replaced(v({ worktree: "mine" }), true, undefined), { ...none, mine: true, unsaved: true });
+    assert.deepEqual(replaced(v({ worktree: "mine", head: "mine" }), true, undefined), { ...none, mine: true });
+    // main を取り込んだあと: 自分は直していないが、ほかの人の変更が消えるおそれ
+    const merged = v({ worktree: "new", head: "new", main: "new" });
+    assert.deepEqual(replaced(merged, true, undefined), { ...none, others: true });
+    // main は変わったが、まだ取り込んでいない（push のときに Git が合わせる）
+    assert.deepEqual(replaced(v({ main: "new" }), true, undefined), none);
 });
 
 test("appendTargets: [files] の末尾に足し、同じ行は足さず、[members] と人の行は変えない", () => {

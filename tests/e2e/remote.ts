@@ -344,7 +344,7 @@ export async function apexCount(ctx: RemoteCtx, name: string): Promise<number | 
 }
 
 /** pull の確認用の Visualforce ページを、組織へ直接作る（テストが要らない種類）。名前が対象の形でなければ、作らずに例外 */
-export async function deployPage(ctx: RemoteCtx, name: string): Promise<boolean> {
+export async function deployPage(ctx: RemoteCtx, name: string, body = "e2e"): Promise<boolean> {
     requireGuard(ctx);
     if (!isTargetPage(name)) throw new Error(`デプロイ対象外のページ名です: ${name}`);
     const work = ctx.makeTempDir("e2e-run");
@@ -353,7 +353,7 @@ export async function deployPage(ctx: RemoteCtx, name: string): Promise<boolean>
             `${work}/package.xml`,
             `${XML_HEAD}\n<Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>${name}</members><name>ApexPage</name></types><version>${API_VERSION}</version></Package>\n`,
         );
-        ctx.writeFile(`${work}/pages/${name}.page`, "<apex:page>e2e</apex:page>\n");
+        ctx.writeFile(`${work}/pages/${name}.page`, `<apex:page>${body}</apex:page>\n`);
         ctx.writeFile(
             `${work}/pages/${name}.page-meta.xml`,
             `${XML_HEAD}\n<ApexPage xmlns="http://soap.sforce.com/2006/04/metadata"><apiVersion>${API_VERSION}</apiVersion><label>${name}</label></ApexPage>\n`,

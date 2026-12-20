@@ -24,7 +24,7 @@ export const pullCommand: Command = {
     ],
     users: ["human", "ai"],
     exitCodes: [
-        { code: 6, summary: "衝突（手元の内容を上書きできないため、取り込まなかった部品がある）" },
+        { code: 6, summary: "衝突（手元では別の場所にある・手元で消したため、取り込まなかった部品がある）" },
         { code: 20, summary: "確認待ち（AI 操作で、pull.select の答えがない）" },
     ],
     questions: ["pull.select"],

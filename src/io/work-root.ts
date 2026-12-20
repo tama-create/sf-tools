@@ -13,9 +13,17 @@ import type { Toolbox } from "../core/shared/toolbox.ts";
 /** 作業フォルダの名前（ホームの下） */
 export const WORK_DIR_NAME = "sft-work";
 
-/** 作業フォルダの絶対パス。SFT_WORK_DIR があれば、それ（相対なら、今いるフォルダから） */
+/**
+ * パスの区切りを `/` にそろえる（Windows だけ。macOS / Linux では、`\\` はファイル名に使える文字なので、そのまま）。
+ * 現在のフォルダやホームは、表示するパスの元になる。そのあと `/` でつなぐので、ここでそろえないと、区切りが混ざって表示される
+ */
+export function slashPath(path: string, platform: string = process.platform): string {
+    return platform === "win32" ? path.replace(/\\/g, "/") : path;
+}
+
+/** 作業フォルダの絶対パス（区切りは `/`）。SFT_WORK_DIR があれば、それ（相対なら、今いるフォルダから） */
 export function workRootPath(override: string | undefined, home: string = homedir()): string {
-    return override ? resolve(override) : join(home, WORK_DIR_NAME);
+    return slashPath(override ? resolve(override) : join(home, WORK_DIR_NAME));
 }
 
 /** 作業フォルダを（なければ作って）今いるフォルダにする。できなければ、理由を出して false */

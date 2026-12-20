@@ -12,6 +12,7 @@ import type { JobDeps } from "../core/daily/job.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import type { LaunchContext } from "../launch.ts";
 import { chooseNumber, readOrQuit } from "../ui/prompt.ts";
+import { slashPath } from "./work-root.ts";
 
 /** クローン先に移って、引数なしの sft を起動する。戻り値は終了コード。移れなければ null */
 export async function launchInClone(
@@ -46,7 +47,7 @@ export function realJobDeps(box: Toolbox): JobDeps {
             },
         },
         folderName: basename(process.cwd()),
-        cwd: process.cwd(),
+        cwd: slashPath(process.cwd()),
         startLauncher: (repoDir) => launchInClone(box, repoDir),
     };
 }

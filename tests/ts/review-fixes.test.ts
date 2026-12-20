@@ -258,7 +258,12 @@ test("JWT の鍵の作り直し: openssl の前に、出力先を消す（リン
         return run(command, args, options);
     };
     await assert.rejects(generateJwtCert(t.box, () => {}, "/d", "r"));
-    assert.deepEqual(done.slice(0, 4), ["rm /d/server.key.tmp", "rm /d/server.key", "rm /d/server.crt", "genrsa"]);
+    assert.deepEqual(done.slice(0, 4), [
+        "rm /d/server.key.tmp",
+        "rm /d/server.key.new",
+        "rm /d/server.crt.new",
+        "genrsa",
+    ]);
 });
 
 test("取得役: 合図の古い記録は引き継ぐ。止めの依頼で止まるときは stopped を書く。要らなくなったら取らない", async () => {

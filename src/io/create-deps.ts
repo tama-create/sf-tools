@@ -13,6 +13,7 @@ import { pidAlive } from "./log-deps.ts";
 import { openBrowser } from "./open-browser.ts";
 import { readVersion } from "./package-version.ts";
 import { realUpdateSecretDeps } from "./update-secret-deps.ts";
+import { slashPath } from "./work-root.ts";
 
 /** sft project create の外の部品の本物を作る */
 export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): ProjectCreateDeps {
@@ -34,7 +35,7 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
                 return v !== null && !/^[qQ]$/.test(v);
             },
         },
-        cwd: process.cwd(),
+        cwd: slashPath(process.cwd()),
         templatesDir: fileURLToPath(new URL("../../templates", import.meta.url)),
         gitmessageFile: fileURLToPath(new URL("../../config/install/gitmessage", import.meta.url)),
         workflowTemplateDir,

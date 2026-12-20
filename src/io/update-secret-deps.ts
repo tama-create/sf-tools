@@ -8,6 +8,7 @@ import type { UpdateSecretDeps } from "../core/project/update-secret.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { chooseNumber, readOrQuit, readSecretValue } from "../ui/prompt.ts";
 import { realTempDeps } from "./temp-dir.ts";
+import { slashPath } from "./work-root.ts";
 
 /** sft project update-secret の外の部品の本物を作る */
 export function realUpdateSecretDeps(box: Toolbox): UpdateSecretDeps {
@@ -38,7 +39,7 @@ export function realUpdateSecretDeps(box: Toolbox): UpdateSecretDeps {
                 return r.kind === "chosen" ? r.index : "quit";
             },
         },
-        home: homedir(),
+        home: slashPath(homedir()),
         platform: process.platform,
         nowText: () => {
             const d = box.clock.now();

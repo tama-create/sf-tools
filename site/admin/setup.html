@@ -283,7 +283,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p>はじめに、JWT 認証に使う<strong>秘密鍵と証明書</strong>を、この PC の <code>~/.sf-jwt/force-XXXX/</code>（<code>server.key</code>・<code>server.crt</code>）に作ります。前回の実行で作ったものが残っているときは、使い続けるかを聞かれます（Y/N/q）。</p>
 <ul>
   <li><code>Y</code>: そのまま使います（ふつうは、こちら）。</li>
-  <li><code>N</code>: 消して、新しく作り直します。秘密鍵が変わるので、接続が済んでいる段階も、すべて接続し直します（ブラウザでのログインも、やり直します）。<strong>作り直したら、接続が終わるまで必ず続けてください。</strong>新しい秘密鍵は先に GitHub に登録されるため、途中で止まると、再開して完了するまで CI が組織に接続できません。</li>
+  <li><code>N</code>: 新しく作り直します（新しい鍵ができてから、古い鍵と入れ替えます。作るのに失敗したときは、古い鍵が残ります）。秘密鍵が変わるので、接続が済んでいる段階も、すべて接続し直します（ブラウザでのログインも、やり直します）。<strong>作り直したら、接続が終わるまで必ず続けてください。</strong>新しい秘密鍵は先に GitHub に登録されるため、途中で止まると、再開して完了するまで CI が組織に接続できません。</li>
 </ul>
 <figure class="photo"><img src="../assets/setup/jwt-reuse.png" alt="既存の証明書を再利用するかを聞かれているターミナル" loading="lazy"><figcaption>前に作った証明書があると、聞かれます</figcaption></figure>
 <p>続けて、段階ごとに（<code>main</code> → <code>staging</code> → <code>develop</code> の順。選んだ構成にある段階だけ）、次のように進みます。</p>

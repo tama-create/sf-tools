@@ -37,10 +37,32 @@ export class E2eRepo {
     prCreate(head: string, title: string, base = "main"): Promise<string | null> {
         return this.gh.prCreate(head, title, PR_BODY, base);
     }
-    /** PR をマージする（マージコミット） */
+    /** PR をマージする（マージコミット）。ブランチ保護の必須チェックが終わる（画面のマージのボタンが押せる）まで待つ */
     async prMerge(n: string): Promise<boolean> {
+        await this.waitMergeable(n);
         const head = await this.gh.prHead(n);
         return head !== null && this.gh.prMerge(n, head);
+    }
+    /** 必須チェックが通っていない PR を、管理者がブランチ保護を越えてマージする（うっかりのマージの再現） */
+    async prMergeBypass(n: string): Promise<boolean> {
+        const head = await this.gh.prHead(n);
+        if (head === null) return false;
+        const args = ["pr", "merge", n, "-R", this.repo, "--merge", "--match-head-commit", head, "--admin"];
+        return (await this.gh.gh(args)) !== null;
+    }
+    /**
+     * mergeStateStatus が BLOCKED・UNKNOWN（読めないときも）の間は待つ。E2E_MERGE_TRIES 回（既定 60）まで、E2E_POLL_SEC おき。
+     * 上限を超えても、マージは試みる（断られれば、prMerge が false）
+     */
+    private async waitMergeable(n: string): Promise<void> {
+        const tries = positive(this.box.env("E2E_MERGE_TRIES"), 60);
+        const pollMs = verifyTiming(this.box).pollMs;
+        const args = ["pr", "view", n, "-R", this.repo, "--json", "mergeStateStatus", "--jq", ".mergeStateStatus"];
+        for (let i = 1; i <= tries; i++) {
+            const status = await this.gh.gh(args);
+            if (status !== null && status !== "BLOCKED" && status !== "UNKNOWN") return;
+            if (i < tries) await this.box.clock.sleep(pollMs);
+        }
     }
     /** PR を、マージせずに閉じる（ブランチは残る）。wf-sequence の確認で、わざと順序外・環境ブランチからの PR を出したあとに使う */
     prClose(n: string): Promise<boolean> {

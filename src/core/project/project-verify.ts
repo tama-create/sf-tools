@@ -16,7 +16,7 @@
  *   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
  *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sft の取得のステップも。--no-metasync で省く）。NG があれば止める
  *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
- *      空の削除対象）、段階ごとに PR → wf-validate → マージ → wf-release。失敗したワークフローは、ログの末尾を表示して 1 回だけ再実行する。
+ *      空の削除対象）、段階ごとに PR → wf-validate（main・staging は wf-sequence も）→ マージ → wf-release。失敗したワークフローは、ログの末尾を表示して 1 回だけ再実行する。
  *      段階ごとに確かめる: JWT ログインのステップが成功・接続ユーザーが登録済み・ログの SF_USERNAME がその段階の接続ユーザー・
  *      リリースは、ログに SfToolsE2eHello が出ている（Slack の通知の成功は、注意の表示だけ）。確認の失敗は記録して続け、流れの失敗は案内を出して 1
  *   5. 削除（--validate-only 以外）: main（--components は develop）の先頭から verify-*-delete-HHMMSS（ファイルの削除と削除対象）を作り、
@@ -161,7 +161,7 @@ async function evidence(r: Run, tier: string, id: number, kind: string): Promise
         );
 }
 
-/** PR → wf-validate → マージ → wf-release。最後まで進めば、wf-release の実行 ID。途中で失敗すれば null */
+/** PR → wf-validate（main・staging は wf-sequence も）→ マージ → wf-release。最後まで進めば、wf-release の実行 ID。途中で失敗すれば null */
 async function prFlow(
     r: Run,
     label: string,
@@ -172,8 +172,12 @@ async function prFlow(
 ): Promise<number | null> {
     const bVal = await r.g.latestPrRun("wf-validate.yml", branch);
     const bRel = await r.g.latestPrRun("wf-release.yml", branch);
-    if (!check(r, `${label}: ワークフローの実行の一覧を読めた`, bVal !== null && bRel !== null)) return null;
-    if (bVal === null || bRel === null) return null;
+    // main・staging は、ブランチ保護が「順序チェック」も必須にする。終わる前にマージすると、GitHub に断られる
+    const ordered = base !== "develop" && mode !== "validate";
+    const bSeq = ordered ? await r.g.latestPrRun("wf-sequence.yml", branch) : 0;
+    const listed = bVal !== null && bRel !== null && bSeq !== null;
+    if (!check(r, `${label}: ワークフローの実行の一覧を読めた`, listed)) return null;
+    if (bVal === null || bRel === null || bSeq === null) return null;
     const pr = await r.g.prCreate(branch, title, `sft project verify による検証（${r.what}）。`, base);
     if (!check(r, `${label}: PR を作成した（${base} 向け）`, pr !== null) || pr === null) return null;
     const head = await r.g.prHead(pr);
@@ -189,6 +193,12 @@ async function prFlow(
                 `[WARNING]   [注意] ${label}: wf-validate のログに、${r.set.marker} が出ていません（検証の成否には、含めません）。`,
             );
         return check(r, `${label}: PR を、マージせずに閉じた`, await r.g.prClose(pr)) ? val : null;
+    }
+    if (ordered) {
+        const seq = await r.g.waitPrRun("wf-sequence.yml", branch, bSeq, head);
+        if (!check(r, `${label}: wf-sequence（順序チェック）が実行され、完了した`, seq !== null) || seq === null)
+            return null;
+        if (!check(r, `${label}: wf-sequence が成功した`, await runOk(r, seq, `${label}: wf-sequence`))) return null;
     }
     if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr, head))) return null;
     if (mode === "release" && !r.left.includes(base)) r.left.push(base); // マージした時点から、組織にクラスが入った可能性がある

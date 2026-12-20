@@ -24,6 +24,7 @@ type World = {
     mergeFails?: boolean;
     user?: string;
     labels?: string; // develop の labels のファイルの中身
+    sequenceFails?: boolean; // 順序チェックが、再実行しても失敗する
 };
 
 function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<string, string> = {}) {
@@ -38,6 +39,8 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
         const fails = w.failOnce === wf ? 1 : 0;
         if (fails) w.failOnce = undefined;
         runs.set(++nextId, { wf, branch, base, attempt: 1, fails });
+        // PR を作ると、順序チェックも動く（main・staging への PR だけ）
+        if (wf === "wf-validate.yml" && base !== "develop") add("wf-sequence.yml", branch, base);
     };
     const t = fakeToolbox(
         (c: Call) => {
@@ -123,7 +126,10 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
                 }
                 if (jq === ".status") return result({ stdout: "completed\n" });
                 if (jq === ".attempt") return result({ stdout: `${r.attempt}\n` });
-                if (jq === ".conclusion") return result({ stdout: r.fails > 0 ? "failure\n" : "success\n" });
+                if (jq === ".conclusion") {
+                    const stuck = w.sequenceFails === true && r.wf === "wf-sequence.yml";
+                    return result({ stdout: r.fails > 0 || stuck ? "failure\n" : "success\n" });
+                }
                 const step = /select\(\.name==(".*")\)/.exec(jq)?.[1];
                 if (step) {
                     const name = JSON.parse(step) as string;
@@ -187,6 +193,16 @@ test("通し: 環境の確認・リリース・削除（staging → main）・�
     assert.doesNotMatch(text, /ghp_abcdefghij/); // 失敗のログの Token は伏せる
     const put = s.calls.find((c) => c.args.join(" ").includes("deploy-target.txt") && c.args.includes("PUT"));
     assert.ok(put?.args.includes(`content=${base64(HELLO_SET.deployTarget())}`));
+});
+
+test("順序チェックが失敗したら、マージしない（main・staging は、ブランチ保護が順序チェックも必須にする）", async () => {
+    const s = setup({ branches: ["main"], vars: VARS, files: new Set(), sequenceFails: true });
+    assert.equal(await runProjectVerify(["--no-metasync"], s.box, s.deps, s.ask), 1);
+    assert.match(s.err.join("\n"), /\[NG\] .*wf-sequence が成功した/);
+    assert.equal(
+        s.calls.some((c) => c.args[0] === "pr" && c.args[1] === "merge"),
+        false,
+    );
 });
 
 test("--plan は表示だけ。--cleanup は削除だけ（# @ignore-missing）。同名のファイルがあれば止める", async () => {

@@ -254,15 +254,16 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 </ul>
 <p><strong>手順:</strong></p>
 <ol>
-  <li><strong>レビュアーを決める:</strong> GitHub の <code>main</code> ブランチで <strong>Add file → Create new file</strong> を開き、<code>.github/CODEOWNERS</code> という名前で、次の 1 行を書いて、<code>main</code> に直接コミットします（リポジトリの管理者が行います）。
+  <li><strong>レビュアーを決める:</strong> GitHub の <code>main</code> ブランチで <strong>Add file → Create new file</strong> を開き、<code>.github/CODEOWNERS</code> という名前で、次の 1 行を書きます。<strong>Commit changes...</strong> を押したら、<strong>Commit directly to the main branch</strong> を選んで（最初は、別のブランチを作るほうが選ばれています）、<strong>Bypass rules and commit changes</strong> を押します（リポジトリの管理者が行います）。
     <pre><code>* @レビュアー1のユーザー名 @レビュアー2のユーザー名</code></pre></li>
   <li><strong>ルールを足す:</strong> <strong>Settings → Rules → Rulesets → New ruleset → New branch ruleset</strong> を開き、次のように設定して、作成します。
     <ul>
       <li><strong>Ruleset Name:</strong> <code>review-main</code></li>
       <li><strong>Enforcement status:</strong> Active</li>
       <li><strong>Bypass list:</strong> <code>Repository admin</code> を必ず足します（足さないと、メタデータの自動の同期が <code>main</code> に送れなくなります）</li>
-      <li><strong>Target branches:</strong> <code>main</code></li>
+      <li><strong>Target branches:</strong> <strong>Add target → Include default branch</strong>（<code>main</code> が対象になります）</li>
       <li><strong>Require a pull request before merging</strong> にチェックを入れ、<strong>Required approvals</strong> を <code>1</code> にして、<strong>Require review from Code Owners</strong> にもチェックを入れます</li>
+      <li>ほかの項目は、そのままで、いちばん下の <strong>Create</strong> を押します（GitHub が、パスキーなどの本人確認を求めることがあります）</li>
     </ul></li>
 </ol>
 <p>これで、レビュアーのうち <strong>誰か 1 人が承認する</strong>と、PR をマージできるようになります。</p>

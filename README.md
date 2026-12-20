@@ -1,4 +1,6 @@
-# sf-tools — Salesforce 開発自動化ツール（`sft`）
+<img src="https://raw.githubusercontent.com/tama-create/sf-tools/main/site/assets/icon.png" alt="sf-tools のアイコン" width="96">
+
+# sf-tools（sft） — Salesforce 開発自動化ツール
 
 > ⚠️ **開発中です（Work in Progress）。** まだ、安定して使える状態ではありません。動作や仕様は、予告なく変わり、**動作の保証はありません**。
 > このツールは、**Salesforce の組織のメタデータを変更・削除できます**。試すときは、必ず **Sandbox か Developer Edition** で行い、本番の組織では使わないでください。利用は自己責任です（ライセンスは [The Unlicense](https://github.com/tama-create/sf-tools/blob/main/LICENSE)。無保証・現状のままの提供）。

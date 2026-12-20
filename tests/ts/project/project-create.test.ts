@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CreateStop, parseKv } from "../../../src/core/project/create-state.ts";
-import { parseCreateArgs, runProjectCreate } from "../../../src/core/project/project-create.ts";
+import { parseCreateArgs, recommendReview, runProjectCreate } from "../../../src/core/project/project-create.ts";
 import { ADMIN, makeCtx, REPO, type W } from "../create-fixture.ts";
 import { result } from "../fake-toolbox.ts";
 
@@ -13,10 +13,14 @@ const ID = ["--owner", "acme", "--project", "shop"];
 function setup(w: W = {}, keys: string[] = [], lines: (string | null)[] = []) {
     const s = makeCtx(w, keys);
     const queue = [...lines];
-    const deps = { ...s.ctx.deps, workflowTemplateDir: "/tpl/.github/workflows" };
+    const opened: string[] = [];
+    const openBrowser = async (url: string) => {
+        opened.push(url);
+    };
+    const deps = { ...s.ctx.deps, workflowTemplateDir: "/tpl/.github/workflows", openBrowser };
     deps.prompts = { ...deps.prompts, line: async () => (queue.length > 0 ? (queue.shift() as string | null) : null) };
     const run = (args: string[]) => runProjectCreate(args, s.t.box, deps, s.ctx.ask);
-    return { ...s, deps, run, text: () => s.t.err.join("\n") };
+    return { ...s, deps, run, opened, text: () => s.t.err.join("\n") };
 }
 
 test("引数: --only・--resume は 1〜10 の整数だけ。不明なオプション・値のない --owner は止める", () => {
@@ -161,4 +165,17 @@ test("古いロックの引き継ぎ: 別の実行が引き継ぎ中なら、止
     assert.match(s.text(), /別の実行が引き継いでいます/);
     assert.match(s.text(), /takeover を消してください/);
     assert.equal(s.t.files.get(LOCK), "999\n");
+});
+
+test("最後のおすすめ: 手順書の場所を出し、Enter で開く・s なら開かない・端末でなければ聞かない", async () => {
+    for (const [interactive, key, opens] of [
+        [true, "", 1],
+        [true, "s", 0],
+        [false, "", 0],
+    ] as const) {
+        const s = setup({}, [], [key]);
+        await recommendReview(s.t.box, { ...s.deps, interactive });
+        assert.match(s.text(), /admin\/setup\.html#review-required/);
+        assert.equal(s.opened.length, opens, `${interactive} ${key}`);
+    }
 });

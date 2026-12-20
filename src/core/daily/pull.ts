@@ -8,13 +8,15 @@
  *   3. git fetch origin（失敗したら止まる）→ lib/metasync.js list で、組織の一覧と接続中のユーザーの ID を取る
  *   4. 候補と、表示だけのものを表示して、確認する（Enter = * の付いた選択中のものを取り込む・番号 = その番号だけを取り込む（複数は
  *      1,3 のようにカンマか空白で区切る）・q = 中止。VS Code ではチェックボックス。`--dry-run` はここまで）
- *   5. 一時のプロジェクトに取得し、部品ごとに、上書きしてよいかを判定する（pull-select.ts の judge）
+ *   5. 一時のプロジェクトに取得し、部品ごとに扱いを決める（pull-select.ts の judge）。手元で直していても、組織の内容で上書きする
+ *      （「デプロイ → 組織の画面で直す → 取り込む」を繰り返せるように）。ただし、組織が前回の取り込みから変わっていなければ、手元を残す
  *   6. 書く内容に秘密の疑いがないか調べる（lib/metasync.js scan。疑いのある部品は、コピーも追記もしない）
- *   7. コピー → deploy-target.txt の [files] に追記 → sft check と同じ検査。書いた内容の印は、sf-tools/logs/pull-state.json に残す
+ *   7. まだコミットしていない手元の直しを上書きするときは、控えを sf-tools/logs/pull-backup/<日時>/ に残す → コピー → deploy-target.txt の [files] に追記 → sft check と同じ検査。書いた内容の印は、sf-tools/logs/pull-state.json に残す
  * 部品のフォルダ（LWC など）の中の、.forceignore に当たるファイルと __tests__ などは、上書きも削除もしない
- * 【安全】判定に迷うもの（衝突・手元では別の場所にある・取得できない）は、上書きも追記もせず、理由を表示する
+ * 【安全】手元では別の場所にあるもの・手元で消したもの・取得できないものは、上書きも追記もせず、理由を表示する。手元の直しや、main から来たほかの人の変更を
+ *   置き換えたときは、部品の名前を出して、差分を確かめるよう知らせる
  * 【終了コード】0 = 成功（取得できない・秘密の疑いで飛ばした部品があっても）／ 1 = 失敗（取り込み後の検査の失敗は、衝突より優先）／
- *   6 = 衝突があった（手元の変更があるもの・手元で別の場所にあるもの）／ 20 = AI 操作の確認待ち（pull.select）
+ *   6 = 衝突があった（手元で別の場所にあるもの・手元で消したもの）／ 20 = AI 操作の確認待ち（pull.select）
  *
  * 設計: doc/design/sft-pull-design.md
  *
@@ -42,12 +44,13 @@ import {
     lineDiff,
     overwrittenByOthers,
     pullTypes,
+    replaced,
     tailOf,
     targetPaths,
     type Versions,
 } from "./pull-select.ts";
 
-/** 衝突（手元の変更があるため、取り込まなかった部品がある） */
+/** 衝突（手元では別の場所にある・手元で消したため、取り込まなかった部品がある） */
 export const PULL_CONFLICT = 6;
 
 /** sft pull が使う部品（一時フォルダ・中身の印・コピー） */
@@ -67,6 +70,8 @@ export type PullDeps = {
 };
 
 const STATE_FILE = "sf-tools/logs/pull-state.json";
+/** コミットしていない手元の直しの控え（Git の管理外） */
+const BACKUP_DIR = "sf-tools/logs/pull-backup";
 const ALLOW_FILE = "./sf-tools/config/metasync-secret-allow.txt";
 /** 新しく作ったときだけ取り込む種類（ほかは、複数の人の設定や、配下の他人の部品が混ざる） */
 const NEW_ONLY = new Set(["PermissionSet", "CustomObject"]);
@@ -107,6 +112,12 @@ export function parseSince(text: string): number {
     const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
     if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getTime();
     return Date.parse(text);
+}
+
+/** 控えのフォルダの名前（手元の時刻。YYYYMMDD-HHMMSS） */
+function stamp(d: Date): string {
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
 }
 
 type Ctx = { box: Toolbox; deps: PullDeps; log: (level: string, text: string) => void };
@@ -605,16 +616,16 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
         const unit = await unitOf(c, entry, rels, temp, start, local, ignored);
         const existing = unit.versions.some((v) => v.main !== null || v.base !== null);
         const record = state[branch]?.[label(entry)];
-        const pulled =
+        const unchangedInOrg =
             record !== undefined &&
-            unit.files.every(
-                (path, i) =>
-                    (unit.versions[i] as Versions).worktree === (record[path] ?? null) &&
-                    (path in record || (unit.versions[i] as Versions).base === null),
-            );
-        const verdict = judge(unit.versions, start.recorded, pulled);
+            unit.files.every((path, i) => (unit.versions[i] as Versions).fetched === (record[path] ?? null));
+        const verdict = judge(unit.versions, start.recorded, unchangedInOrg);
         if (verdict === "exclude") {
             same++;
+            continue;
+        }
+        if (verdict === "keep") {
+            skipped.push(`${label(entry)}: 組織は前回の取り込みから変わっていないので、手元の直しを残しました`);
             continue;
         }
         if (NEW_ONLY.has(entry.type) && existing) {
@@ -630,9 +641,9 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
                 }
             continue;
         }
-        if (verdict === "conflict")
+        if (verdict === "deleted")
             conflicts.push(
-                `${label(entry)}: 手元の内容を上書きできません（開始後に手元で変えた、または開始時の記録がありません）。VS Code の「Diff Source Against Org」で比べてください`,
+                `${label(entry)}: 手元で消した部品です。取り込むなら、git で元に戻してから、もう一度 pull してください`,
             );
         else if (verdict === "append") appends.push(unit);
         else copies.push(unit);
@@ -647,17 +658,33 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
     const safe = copies.filter(clean);
     const appended = appends.filter(clean);
 
+    const replacedMine: string[] = [];
+    const others: string[] = [];
+    const unsaved: string[] = [];
     for (const u of safe) {
-        const record: Record<string, string | null> = {};
+        const record = state[branch]?.[label(u.entry)];
+        const notes = u.files.map((path, i) => replaced(u.versions[i] as Versions, start.recorded, record?.[path]));
+        if (notes.some((n) => n.mine)) replacedMine.push(label(u.entry));
+        if (notes.some((n) => n.others)) others.push(label(u.entry));
+        unsaved.push(...u.files.filter((_, i) => notes[i]?.unsaved));
+    }
+    // 控えは、1 つも上書きしないうちに、全部残す（途中で失敗しても、手元の直しは消えていない）
+    const backup = `${BACKUP_DIR}/${stamp(box.clock.now())}`;
+    for (const path of unsaved) c.deps.copyFile(path, `${backup}/${path}`);
+
+    for (const u of safe) {
         u.files.forEach((path, i) => {
             const v = u.versions[i] as Versions;
             if (v.fetched === null) box.files.removeFile(path);
             else if (v.fetched !== v.worktree) c.deps.copyFile(`${temp}/${path}`, path);
-            record[path] = v.fetched;
         });
+    }
+    // 手元と同じだったもの（デプロイしたまま）も記録する。次に、組織で変わったかを見分けるため
+    for (const u of [...safe, ...appended]) {
+        const record = Object.fromEntries(u.files.map((path, i) => [path, (u.versions[i] as Versions).fetched]));
         state[branch] = { ...(state[branch] ?? {}), [label(u.entry)]: record };
     }
-    if (safe.length > 0) {
+    if (safe.length + appended.length > 0) {
         box.files.makeDir("sf-tools/logs");
         box.files.writeText(STATE_FILE, `${JSON.stringify(state, null, 1)}\n`);
     }
@@ -669,6 +696,15 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
     for (const u of safe) out(`  ✔ ${label(u.entry)}`);
     for (const s of skipped) out(`  - ${s}`);
     for (const s of conflicts) out(`  ✖ 衝突 ${s}`);
+    if (replacedMine.length > 0)
+        log("WARNING", `手元の直しを、組織の内容で置き換えました。差分を確かめてください: ${replacedMine.join("、")}`);
+    if (unsaved.length > 0)
+        log("INFO", `コミットしていなかった手元の直しは、控えを残しました（${unsaved.length} ファイル）: ${backup}/`);
+    if (others.length > 0)
+        log(
+            "WARNING",
+            `main でも変わっている部品です。ほかの人の変更が消えていないか、差分で必ず確かめてください: ${others.join("、")}`,
+        );
     for (const u of done) {
         const main = u.fetched.find((f) => f.endsWith(".flow-meta.xml"));
         if (u.entry.type === "Flow" && main !== undefined) {

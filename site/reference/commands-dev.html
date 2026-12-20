@@ -157,7 +157,7 @@
   <li>段階のブランチ（<code>main</code>・<code>staging</code>・<code>develop</code>）では止まります。接続先が本番の組織・種類を確認できない組織のときも、止まります。最初に <code>git fetch origin</code> をします。</li>
   <li>対象の期間は、<code>sft job</code> でジョブを始めた日時からです。記録がないブランチ（別の PC で作った・前からある）では、日付は聞かず、直近 3 日分で探します（それより前は <code>--since 2026-12-01</code> のように指定します。AI 操作は、<code>--since</code> が必須です）。</li>
   <li><code>sf-tools/config/metadata.txt</code> の種類（と、項目・入力規則などの子の種類）を一覧し、接続中のユーザーが保存した部品を候補にします。調べない種類は、<code>sf-tools/config/pull-exclude.txt</code>（任意。1 行に 1 種類）に書きます。</li>
-  <li>取得して、<code>origin/main</code> や開始時と同じ内容のものは外します。開始後に手元で変えたファイルは、上書きせず「衝突」にします。</li>
+  <li>取得して、<code>origin/main</code> や開始時と同じ内容のものは外します。手元のファイルは、手元で直していても、組織の内容で上書きします。まだコミットしていない直しは、控えを <code>sf-tools/logs/pull-backup/&lt;日時&gt;/</code> に残します。前回の取り込みから組織が変わっていなければ、手元の直しを残します。手元の直しや、<code>main</code> から来たほかの人の変更を置き換えたときは、部品の名前を出します。</li>
   <li>秘密の疑いがある内容は、取り込みません（<code>sf-tools/config/metasync-secret-allow.txt</code> の許可は、ここでも効きます）。</li>
   <li>追記したあと、<code>sft check</code> と同じ確認をします。</li>
 </ol>
@@ -170,7 +170,7 @@
   <li>LWC などのフォルダの中の、<code>.forceignore</code> に当たるファイルと <code>__tests__</code> は、上書きも削除もしません。</li>
   <li>他の人が後から保存した部品（自分が作ったもの・ターゲットファイルやジョブのコミットにあるもの）は、警告します。</li>
   <li><code>sfdx-project.json</code> のパッケージのフォルダが 2 つ以上あるプロジェクトは、対象外です。</li>
-  <li>終了コードは 6 = 衝突があった（手元の変更があるもの・手元で別の場所にあるもの）。取得できない部品や秘密の疑いで飛ばした部品があるだけなら 0 です。取り込み後の確認に失敗したら 1 です。AI の質問の名前は <code>pull.select</code>（<code>y</code> = 選択中の全部）です。</li>
+  <li>終了コードは 6 = 衝突があった（手元で別の場所にあるもの・手元で消したもの）。取得できない部品や秘密の疑いで飛ばした部品があるだけなら 0 です。取り込み後の確認に失敗したら 1 です。AI の質問の名前は <code>pull.select</code>（<code>y</code> = 選択中の全部）です。</li>
 </ul>
 
 <h2 id="sf-pr"><code>sft pr</code></h2>

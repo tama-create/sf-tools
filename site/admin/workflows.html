@@ -53,7 +53,7 @@
     <tr><td><code>wf-validate.yml</code></td><td>[validate] デプロイ前検証</td><td>PR の作成・更新（ソースブランチへのプッシュ）・再オープン・編集（マージ先の変更を含む）のとき。マージ先のブランチは問いません</td><td>できない</td></tr>
     <tr><td><code>wf-sequence.yml</code></td><td>[sequence] マージ順序チェック</td><td><code>main</code> / <code>staging</code> への PR の作成・更新・再オープン・編集のとき</td><td>できない</td></tr>
     <tr><td><code>wf-release.yml</code></td><td>[release] デプロイ</td><td><code>main</code> / <code>staging</code> / <code>develop</code> への PR をマージしたあと</td><td><strong>できない</strong>（PR を通らずに組織へ出す道をなくすため。失敗したリリースのやり直しは、その実行の「Re-run jobs」）</td></tr>
-    <tr><td><code>wf-metasync.yml</code></td><td>[metasync] メタ同期</td><td>平日（月〜金）の日本時間 9:00 / 12:00 / 15:00 / 18:00（3 時間おき）に自動で。9:00 の回は、毎日 1 回の全件取得（<code>--full</code>）です。GitHub の混雑で、開始が遅れることがあります。変更の検知を使うときは、Variable <code>SF_METASYNC_DETECT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>）を設定します。一覧の指紋を使うときは、Variable <code>SF_METASYNC_FINGERPRINT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>。<code>shadow</code> は検証用で取得を省かない。<code>on</code> は「変更なし」の回の取得を省く）を設定します。秘密情報の検査は、Variable <code>SF_METASYNC_SECRET_SCAN</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>on</code> = 疑いがあれば、コミットせずに止めて Slack に通知。<code>shadow</code> は<strong>止めずに同期・コミット・push し</strong>、ログと Slack で警告するだけ）で切り替えます。1.4.2 以前の版の雛形から作ったワークフローは、未設定が <code>shadow</code> のままです（<code>sft project update-workflows</code> で新しい雛形にすると <code>on</code> になります）。追加の取得（レポート・ダッシュボード・メールテンプレート・標準オブジェクト上の項目などを、名前を指定してもう 1 回取る）は、Variable <code>SF_METASYNC_EXTRA</code>（<code>off</code> / <code>on</code>。未設定は <code>off</code>）で切り替えます。公開リポジトリでは、常に取得せずに止まります</td><td>できる。ただし、ブランチは <code>main</code> を選ぶ（<code>main</code> 以外では、最初のステップで失敗し、同期しない）</td></tr>
+    <tr><td><code>wf-metasync.yml</code></td><td>[metasync] メタ同期</td><td>平日（月〜金）の日本時間 9:00 / 12:00 / 15:00 / 18:00（3 時間おき）に自動で。9:00 の回は、毎日 1 回の全件取得（<code>--full</code>）です。GitHub の混雑で、開始が遅れたり、その回が動かなかったりすることがあります（<a href="#metasync-time">時刻をきちんと守りたいとき</a>）。変更の検知を使うときは、Variable <code>SF_METASYNC_DETECT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>）を設定します。一覧の指紋を使うときは、Variable <code>SF_METASYNC_FINGERPRINT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>。<code>shadow</code> は検証用で取得を省かない。<code>on</code> は「変更なし」の回の取得を省く）を設定します。秘密情報の検査は、Variable <code>SF_METASYNC_SECRET_SCAN</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>on</code> = 疑いがあれば、コミットせずに止めて Slack に通知。<code>shadow</code> は<strong>止めずに同期・コミット・push し</strong>、ログと Slack で警告するだけ）で切り替えます。1.4.2 以前の版の雛形から作ったワークフローは、未設定が <code>shadow</code> のままです（<code>sft project update-workflows</code> で新しい雛形にすると <code>on</code> になります）。追加の取得（レポート・ダッシュボード・メールテンプレート・標準オブジェクト上の項目などを、名前を指定してもう 1 回取る）は、Variable <code>SF_METASYNC_EXTRA</code>（<code>off</code> / <code>on</code>。未設定は <code>off</code>）で切り替えます。公開リポジトリでは、常に取得せずに止まります</td><td>できる。ただし、ブランチは <code>main</code> を選ぶ（<code>main</code> 以外では、最初のステップで失敗し、同期しない）</td></tr>
   </tbody>
 </table>
 <ul>
@@ -157,6 +157,67 @@
   <li><strong>Slack には、成功・失敗は通知しません</strong>（秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときだけ通知します）。失敗に気づくには、Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」を見ます。</li>
   <li>定期の実行と手動の実行が重なっても、1 つずつ動きます（待っている実行は、新しい実行に置き換えられます）。手元で実行した <code>sft metasync</code> と重なってプッシュが拒まれたときは、失敗するので、もう一度実行してください。</li>
 </ul>
+
+<h3 id="metasync-time">取り込みの時刻をきちんと守りたいとき</h3>
+<p><code>wf-metasync</code> は、平日の 9 時・12 時・15 時・18 時に動くように設定していますが、<strong>この時刻どおりに動くとは限りません</strong>。GitHub の定期実行は、混み具合によって、数時間遅れたり、その回が動かなかったりします。時刻は、目安だと考えてください。</p>
+<p>ふつうは、このままで構いません。「毎朝、始業の前に必ず」のように、時刻の正確さが要るときは、<strong>起動の合図だけを、GitHub の外から送ります</strong>。取り込みの処理は、GitHub Actions のままです。</p>
+<table>
+  <thead><tr><th>方法</th><th>よいところ</th><th>気をつけること</th></tr></thead>
+  <tbody>
+    <tr><td>管理者のパソコンで、コマンドを打つ</td><td>準備が要らない</td><td>打ち忘れると、動かない</td></tr>
+    <tr><td>Windows のタスクスケジューラ・Mac の cron / launchd</td><td>自動で動く。いつもの <code>gh</code> のログインを使える</td><td>パソコンが動いていない時間は、起動できない</td></tr>
+    <tr><td>Linux サーバーの cron・Cloudflare Workers など</td><td>夜中でも動く</td><td>GitHub の Token を、外に預けることになる</td></tr>
+  </tbody>
+</table>
+<h4>コマンドで動かす</h4>
+<p>リポジトリに書き込める権限のあるアカウントで、<code>gh</code> にログインしておきます。</p>
+<pre><code>gh workflow run wf-metasync.yml --ref main -R オーナー/force-XXXX</code></pre>
+<h4>Windows のタスクスケジューラに登録する</h4>
+<p>平日の 9 時に動かす例です。PowerShell で 1 回実行すると、登録されます。登録した本人が Windows にログインしているあいだだけ動きます。</p>
+<pre><code>schtasks /Create /TN "sft-metasync-force-XXXX" /SC WEEKLY /D "MON,TUE,WED,THU,FRI" /ST 09:00 /TR "gh workflow run wf-metasync.yml --ref main -R オーナー/force-XXXX"</code></pre>
+<p>やめるときは、<code>schtasks /Delete /TN "sft-metasync-force-XXXX"</code> を実行します。</p>
+<h4>Mac で登録する</h4>
+<p>いつも起きている Mac なら、cron が簡単です。<code>crontab -e</code> を実行して、次の 1 行を書きます。眠っていて過ぎた回は、動きません。<code>gh</code> は、場所まで書きます（<code>which gh</code> で分かります）。</p>
+<pre><code>0 9 * * 1-5 /opt/homebrew/bin/gh workflow run wf-metasync.yml --ref main -R オーナー/force-XXXX</code></pre>
+<p>眠ることのある Mac なら、launchd を使うと、過ぎた回が、起きたときに動きます。次の内容を <code>~/Library/LaunchAgents/sft-metasync-force-XXXX.plist</code> に保存します。</p>
+<pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"&gt;
+&lt;plist version="1.0"&gt;&lt;dict&gt;
+  &lt;key&gt;Label&lt;/key&gt;&lt;string&gt;sft-metasync-force-XXXX&lt;/string&gt;
+  &lt;key&gt;ProgramArguments&lt;/key&gt;&lt;array&gt;
+    &lt;string&gt;/opt/homebrew/bin/gh&lt;/string&gt;&lt;string&gt;workflow&lt;/string&gt;&lt;string&gt;run&lt;/string&gt;&lt;string&gt;wf-metasync.yml&lt;/string&gt;
+    &lt;string&gt;--ref&lt;/string&gt;&lt;string&gt;main&lt;/string&gt;&lt;string&gt;-R&lt;/string&gt;&lt;string&gt;オーナー/force-XXXX&lt;/string&gt;
+  &lt;/array&gt;
+  &lt;key&gt;StartCalendarInterval&lt;/key&gt;&lt;array&gt;
+    &lt;dict&gt;&lt;key&gt;Weekday&lt;/key&gt;&lt;integer&gt;1&lt;/integer&gt;&lt;key&gt;Hour&lt;/key&gt;&lt;integer&gt;9&lt;/integer&gt;&lt;key&gt;Minute&lt;/key&gt;&lt;integer&gt;0&lt;/integer&gt;&lt;/dict&gt;
+    &lt;dict&gt;&lt;key&gt;Weekday&lt;/key&gt;&lt;integer&gt;2&lt;/integer&gt;&lt;key&gt;Hour&lt;/key&gt;&lt;integer&gt;9&lt;/integer&gt;&lt;key&gt;Minute&lt;/key&gt;&lt;integer&gt;0&lt;/integer&gt;&lt;/dict&gt;
+    &lt;dict&gt;&lt;key&gt;Weekday&lt;/key&gt;&lt;integer&gt;3&lt;/integer&gt;&lt;key&gt;Hour&lt;/key&gt;&lt;integer&gt;9&lt;/integer&gt;&lt;key&gt;Minute&lt;/key&gt;&lt;integer&gt;0&lt;/integer&gt;&lt;/dict&gt;
+    &lt;dict&gt;&lt;key&gt;Weekday&lt;/key&gt;&lt;integer&gt;4&lt;/integer&gt;&lt;key&gt;Hour&lt;/key&gt;&lt;integer&gt;9&lt;/integer&gt;&lt;key&gt;Minute&lt;/key&gt;&lt;integer&gt;0&lt;/integer&gt;&lt;/dict&gt;
+    &lt;dict&gt;&lt;key&gt;Weekday&lt;/key&gt;&lt;integer&gt;5&lt;/integer&gt;&lt;key&gt;Hour&lt;/key&gt;&lt;integer&gt;9&lt;/integer&gt;&lt;key&gt;Minute&lt;/key&gt;&lt;integer&gt;0&lt;/integer&gt;&lt;/dict&gt;
+  &lt;/array&gt;
+&lt;/dict&gt;&lt;/plist&gt;</code></pre>
+<p>保存したら、<code>launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sft-metasync-force-XXXX.plist</code> で登録します。やめるときは、<code>launchctl bootout gui/$(id -u)/sft-metasync-force-XXXX</code> を実行します。</p>
+<h4>サーバーや Cloudflare Workers から動かす</h4>
+<p>定期実行から、GitHub の API を呼びます。Linux なら、次のコマンドをスクリプトにして、cron に登録します。</p>
+<pre><code>curl -fsS -X POST \
+  -H "Authorization: Bearer $GITHUB_TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  https://api.github.com/repos/オーナー/force-XXXX/actions/workflows/wf-metasync.yml/dispatches \
+  -d '{"ref":"main"}'</code></pre>
+<div class="box warn">
+  <div class="title">Token の扱いに気をつけてください</div>
+  <ul>
+    <li>Token は、Fine-grained にして、対象をこのリポジトリだけ、権限を <strong>Actions の Read and write</strong> だけにします。プロジェクトの <code>PAT_TOKEN</code> を使い回さないでください（権限が広すぎます）。</li>
+    <li>Actions の権限だけでも、失敗したリリースのやり直し（Re-run jobs）など、ほかのワークフローの操作ができます。スクリプトに直接書かず、サーバーや Cloudflare の、秘密の値を置く場所に入れてください。</li>
+  </ul>
+</div>
+<p>どの方法でも、次の点は同じです。</p>
+<ul>
+  <li>手動の起動と同じ扱いになるので、毎回、全件を取得します（9 時の回と同じ）。回数を増やすほど、Actions の時間を使います。</li>
+  <li>はじめから入っている定期実行は、止めなくて構いません。重なっても、1 つずつ動きます。</li>
+  <li>ワークフローのファイルの時刻を手で書き換えても、<code>sft project upgrade</code> で、雛形の時刻に戻ります。</li>
+</ul>
+<p>確かめた範囲: <code>gh</code> のコマンドでの起動は、GitHub で動くことを確かめています。タスクスケジューラ・cron・launchd・Cloudflare Workers への登録は、<strong>まだ確かめていません</strong>。はじめは、予定の時刻のあとに、Actions の画面で動いたかを見てください。</p>
 
 <h3 id="secrets">Secrets と Variables</h3>
 <p>ワークフローは、GitHub に登録した Secret（隠しておく値）と Variable（見えてもよい値）を使います。登録は <code>sft project create</code> が行い、あとからの登録し直しは、<a href="secrets.html">秘密の情報の管理</a>のページで説明しています。</p>

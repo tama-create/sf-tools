@@ -52,13 +52,19 @@
     return u === here;
   }
 
+  /* ---- タブのアイコン ---- */
+  var icon = document.createElement("link");
+  icon.rel = "icon";
+  icon.href = root + "assets/icon.png";
+  document.head.appendChild(icon);
+
   /* ---- 上のバー ---- */
   var top = document.getElementById("top");
   if (top) {
     top.className = "top";
     top.innerHTML =
       '<button class="menu-btn" type="button" aria-label="メニュー">メニュー</button>' +
-      '<a class="brand" href="' + root + 'index.html">sf-tools<small>ドキュメント</small></a>' +
+      '<a class="brand" href="' + root + 'index.html"><img src="' + root + 'assets/icon.png" alt="">sf-tools（sft）<small>ドキュメント</small></a>' +
       '<span class="spacer"></span>' +
       '<button class="theme" type="button" aria-label="表示の切り替え">表示切替</button>' +
       '<a class="link" href="' + REPO + '">GitHub</a>';

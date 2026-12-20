@@ -16,7 +16,7 @@
  *   7. Phase を順に動かす（「続きをやる」は Phase 1 を足す）。Phase 2 以降の成功ごとに、進捗（SF_INIT_DONE_PHASE・SF_INIT_DONE_AT・
  *      SF_INIT_SFT_VERSION）を上書きする（--only のときは書かない）。失敗したら、やり直し方を出して止める
  *   8. 後処理（終わりが Phase 10 のとき）: Token の値の行を消す → 最初のメタデータの同期（wf-metasync を起動して待ち、クローンに pull）→
- *      動作の確認を聞く（通しの実行・端末のときだけ）→ admin ブランチにして push → 完了の印を付けて状態ファイルを消す → 完了画面
+ *      動作の確認を聞く（通しの実行・端末のときだけ）→ admin ブランチにして push → 完了の印を付けて状態ファイルを消す → 完了画面（最後に、PR のレビュー承認の設定のおすすめ）
  *      （--only 10 は、Token の行の削除と admin ブランチの push はするが、同期・完了の印・状態ファイルの削除はしない）
  * 【版の固定】 sft 自身の更新はしない。進捗に sft の版を書き、版が違う
  *   進捗からは再開しない（doc/design/architecture.md 2.4.2）。Ctrl+C は無効にしない
@@ -901,6 +901,14 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         "         ・日常の開発には使わないでください（開発は、上の sft job で作るジョブフォルダで行います）",
         `    ${verifyLine}`,
         `    ${syncLine}`,
+        "",
+    ]);
+    // 会社ごとにやり方が違うので自動では設定せず、最後に目立つ形で手順の場所を案内する
+    banner(admin, "★ おすすめの設定: PR のレビュー承認を必須にする");
+    out(admin, [
+        "  決めた人が承認するまで、本番（main）へマージできないようにできます。",
+        "  会社のやり方に合わせて、GitHub の画面で設定してください。手順:",
+        "    https://tama-create.github.io/sf-tools/admin/setup.html#review-required",
         "",
     ]);
     return 0;

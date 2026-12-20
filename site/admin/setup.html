@@ -57,6 +57,22 @@
   </tbody>
 </table>
 
+<h3 id="team-plan">ブランチ保護を使うなら、GitHub Team にする（任意）</h3>
+<p>非公開リポジトリのブランチ保護（<a href="#in-rules">最初のコミットと、保護のルール</a>）は、GitHub の組織が<strong>無料プラン（Free）だと使えません</strong>。使うときは、<code>sft project create</code> を実行する前に、組織を <strong>GitHub Team</strong> にします（組織のオーナーが行います）。料金は 1 人あたり月 4 ドル（税別）で、Actions の無料の枠も、月 2,000 分から 3,000 分に増えます（どちらも 2026 年 12 月の時点）。</p>
+<ol class="steps">
+  <li><p>ブラウザで、組織の <strong>Settings → Billing and licensing → Licensing</strong> を開き、<strong>Upgrade to Team</strong> を押します（見つからないときは、<code>https://github.com/organizations/組織名/billing/plans</code> で、Team を選びます）。</p></li>
+  <li><p>支払いの周期と、人数を確かめます。年払いでも割引はないので、まず様子を見るなら <strong>Pay monthly</strong>（月払い）にします。年払いが選ばれていることがあります。</p>
+    <figure class="photo"><img src="../assets/setup/github-team-upgrade.png" alt="支払いの周期（Pay monthly）と人数を選び、Upgrade your organization を押す画面" loading="lazy"><figcaption>周期と人数（2 人の例）</figcaption></figure></li>
+  <li><p>請求先と、支払いのカードを確かめます。<strong>名前と住所は、ローマ字で入力します</strong>（漢字を入れると「should not contain special characters」というエラーになります）。住所が古いままになっていないかも、確かめます。</p></li>
+  <li><p><strong>Upgrade your organization</strong> を押します。</p>
+    <figure class="photo"><img src="../assets/setup/github-team-done.png" alt="Your organization has successfully been upgraded to GitHub Team と表示された画面" loading="lazy"><figcaption>この表示が出たら、完了です</figcaption></figure></li>
+</ol>
+<ul>
+  <li>月の途中で変えると、初回の請求が、月額より少なくなることがあります。実際の金額は、<strong>Billing and licensing → Payment history</strong> で確かめられます。</li>
+  <li>支払い方法を登録すると、Actions の無料の枠を超えた分が、請求されることがあります。超えたくないときは、<strong>Budgets and alerts</strong> の予算の設定を確かめます。</li>
+  <li>すでに作ったプロジェクトには、ブランチ保護は自動では付きません。GitHub の <strong>Settings → Rules → Rulesets</strong> で、<a href="#in-rules">下の内容</a>のルール（<code>protect-main</code>・<code>protect-staging</code>）を作ります。</li>
+</ul>
+
 <h3 id="org-sheet">段階と組織を、先に書き出す</h3>
 <p>どの段階に、どの組織をつなぐかを、始める前に書き出しておくと、ステップ 8 のログインで取り違えません（使わない段階は、空欄のままで構いません。印刷するか、写して使います）。</p>
 <table>
@@ -226,7 +242,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>
-  <li>無料プランの非公開リポジトリでは、ブランチ保護を設定できません。その場合は「ブランチの保護（Ruleset）は、無料プランの非公開リポジトリでは使えないため、設定しません（想定どおりです）」と 1 行出て、先へ進みます（ほかの理由で作れないときは、警告が出て、先へ進みます）。ただし、同じ名前のルールを消したあとの作り直しに失敗したときは、そこで止まります。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。</li>
+  <li>無料プランの非公開リポジトリでは、ブランチ保護を設定できません。その場合は「ブランチの保護（Ruleset）は、無料プランの非公開リポジトリでは使えないため、設定しません（想定どおりです）」と 1 行出て、先へ進みます（ほかの理由で作れないときは、警告が出て、先へ進みます）。ただし、同じ名前のルールを消したあとの作り直しに失敗したときは、そこで止まります。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。ブランチ保護を使いたいときは、<a href="#team-plan">GitHub Team にします</a>。</li>
 </ul>
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>

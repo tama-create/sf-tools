@@ -155,7 +155,7 @@ node tools/docs-stamp.ts --list
 - sf-tools の `main` は Ruleset `protect-main`（削除禁止・強制プッシュ禁止・PR 必須・必須チェック）。
 - 必須チェックは `TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（`test-ts.yml` の `check`）。ジョブ名を変えるときは、Ruleset も合わせる（変える前にユーザーに確認する）。
 - e2e は必須チェックにしない（動かない PR が永久に止まるため）。
-- `force-*` の Ruleset の必須チェックは**ジョブ名だけ**（`対象ファイル確認`・`デプロイ検証`・`順序チェック`）。`ワークフロー名 / ジョブ名` で登録すると PR が永久に止まる。
+- `force-*` の Ruleset の必須チェックは**ジョブ名だけ**（`デプロイ検証`・`順序チェック`）。`ワークフロー名 / ジョブ名` で登録すると PR が永久に止まる。
 
 ### 9.6 e2e
 

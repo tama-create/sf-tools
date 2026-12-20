@@ -1,7 +1,7 @@
 // tests/e2e/scn-tier.ts - e2e のシナリオ: tier-switch（段階を外す → 検証・リリースが止まる → 戻す → また動く。doc/design/tier-scaling-design.md 6 章）
 //   2 段階以上のテスト用リポジトリで、いちばん下の有効な段階（3 段階なら develop・2 段階なら staging。以下「対象の段階」）を、
 //   管理者用のクローンから sft project remove-tier・add-tier で外して戻す。
-//   組織に書き込まないことは、組織に書き込むジョブ（wf-validate の「デプロイ検証」・wf-release の「リリース実行」）が skipped であることで確かめる。
+//   組織に書き込まないことは、組織に書き込む手順（wf-validate の検証・wf-release のリリース）が skipped であることで確かめる。
 //   書き込み: main の branches.txt（PR のマージ。終了時に、必ず元の中身に戻す）・対象の段階への PR とマージ（Hello World のファイル。終了時に消す）・
 //             作業用ブランチ（終了時に消す）。ブランチ・PR・接続情報は、実行の前と同じにして終える
 import { HELLO_SET } from "../../src/core/project/verify-gh.ts";
@@ -10,7 +10,10 @@ import { runOk } from "./run-core.ts";
 import { gitOut } from "./run-project.ts";
 import type { Scenario, ScnEnv } from "./scenario-core.ts";
 import { putHello } from "./scn-github.ts";
-import { jobConclusion } from "./scn-oneway.ts";
+
+/** 組織に書き込む手順の名前（雛形の name:） */
+export const VALIDATE_STEP = "Salesforce にデプロイ検証を実行（反映なし）";
+export const RELEASE_STEP = "Salesforce にリリースを実行";
 
 const BRANCHES = "sf-tools/config/branches.txt";
 const hms = (): string => {
@@ -173,8 +176,8 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
     if (!(await chk.chk(`wf-validate が完了した（無効の ${t} への PR）`, () => v !== null)) || v === null) return null;
     await chk.chk("wf-validate のログに「段階として無効」が出た", () => repo.gh.logHas(v as number, "段階として無効"));
     await chk.chk(
-        "wf-validate の「デプロイ検証」が skipped（組織に検証のデプロイをしない）",
-        async () => (await jobConclusion(s, v as number, "デプロイ検証")) === "skipped",
+        "wf-validate の検証の手順が skipped（組織に検証のデプロイをしない）",
+        async () => (await repo.gh.stepConclusion(v as number, VALIDATE_STEP)) === "skipped",
     );
     b0 = await repo.gh.latestPrRun("wf-release.yml", br);
     if (!(await chk.chk(`${t} への PR をマージした`, () => repo.prMerge(prn as string)))) return null;
@@ -186,8 +189,8 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
         return null;
     await chk.chk("wf-release のログに「段階として無効」が出た", () => repo.gh.logHas(r1, "段階として無効"));
     await chk.chk(
-        "wf-release の「リリース実行」が skipped（組織にリリースしない）",
-        async () => (await jobConclusion(s, r1, "リリース実行")) === "skipped",
+        "wf-release のリリースの手順が skipped（組織にリリースしない）",
+        async () => (await repo.gh.stepConclusion(r1, RELEASE_STEP)) === "skipped",
     );
 
     // --- 5: wf-release は、手動で実行できない（workflow_dispatch がない。PR を通らずに組織へ出す道はない。一方通行の決まり）---
@@ -231,7 +234,7 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
     if (!(await chk.chk(`wf-validate が完了した（戻した ${t} への PR）`, () => v !== null)) || v === null) return null;
     await chk.chk(
         `wf-validate の「デプロイ検証」が動いて成功した（${t} の組織で dry-run）`,
-        async () => (await jobConclusion(s, v as number, "デプロイ検証")) === "success",
+        async () => (await repo.gh.stepConclusion(v as number, VALIDATE_STEP)) === "success",
     );
 
     // 後始末（PR を閉じる・作ったブランチを消す・対象の段階に入れたファイルを消す）

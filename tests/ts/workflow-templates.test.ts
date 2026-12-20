@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { requiredStatusCheckNames } from "../../src/core/shared/branches.ts";
 
 const DIR = join(import.meta.dirname, "..", "..", "templates", ".github", "workflows");
 const files = readdirSync(DIR).filter((f) => f.endsWith(".yml"));
@@ -74,13 +75,14 @@ test("Secrets・利用者が決める値を、run の中に直接埋め込まな
     }
 });
 
-test("必須チェックのジョブ名を変えない（Ruleset が、名前で照合する）", () => {
+test("必須チェックのジョブ名を変えない（Ruleset が、名前で照合する）。ジョブは 1 本に 1 つ（料金はジョブごとに 1 分単位）", () => {
     const names = (f: string) => [...body(f).matchAll(/^ {4}name: (.+)$/gm)].map((m) => m[1]);
-    assert.deepEqual(names("wf-validate.yml"), ["対象ファイル確認", "デプロイ検証"]);
-    assert.deepEqual(names("wf-sequence.yml"), ["対象ファイル確認", "順序チェック"]);
-    // wf-release の最初のジョブは、必須チェックと、わざと別の名前
-    assert.deepEqual(names("wf-release.yml"), ["リリース対象確認", "リリース実行", "印だけ付ける"]);
+    assert.deepEqual(names("wf-validate.yml"), ["デプロイ検証"]);
+    assert.deepEqual(names("wf-sequence.yml"), ["順序チェック"]);
+    // wf-release は、必須チェックと、重ならない名前
+    assert.deepEqual(names("wf-release.yml"), ["リリース実行"]);
     assert.deepEqual(names("wf-metasync.yml"), ["メタデータ同期"]);
+    assert.deepEqual([...names("wf-validate.yml"), ...names("wf-sequence.yml")], requiredStatusCheckNames());
 });
 
 test("npm の自動キャッシュは、鍵を明示する（LWC の部品のロックファイルを鍵にしない）", () => {
@@ -93,31 +95,6 @@ test("npm の自動キャッシュは、鍵を明示する（LWC の部品のロ
             (body(f).match(/cache-dependency-path:/g) ?? []).length,
             f,
         );
-    }
-});
-
-test("リリースの印だけ付けるジョブは、組織へのログイン・リリースをしない", () => {
-    const b = body("wf-release.yml");
-    const mark = b.slice(b.indexOf("  mark-only:"));
-    assert.match(mark, /release-mark/);
-    assert.doesNotMatch(mark, /ci login|ci release-run|ci select-org/);
-    assert.match(mark, /statuses: write/);
-    // 印を付ける前に、一方通行の確認（R0〜R3）を行う（確かめずに印を与えない）
-    assert.ok(
-        mark.indexOf("ci promote-check --pr") > 0 &&
-            mark.indexOf("ci promote-check --pr") < mark.indexOf("ci release-mark"),
-    );
-    assert.doesNotMatch(mark, /promote-check --pr "\$PR_NUMBER" --only/);
-});
-
-test("wf-release の check-branch は、版・ワークフローの変更の確認のため、PR を読む権限を持つ（sequence も同じ）", () => {
-    for (const f of ["wf-release.yml", "wf-sequence.yml"]) {
-        const b = body(f);
-        const job = b.slice(b.indexOf("  check-branch:"), b.indexOf("\n\n", b.indexOf("  check-branch:")));
-        assert.match(job, /pull-requests: read/, f);
-        assert.match(job, /REPOSITORY:/, f);
-        assert.match(job, /GH_TOKEN:/, f);
-        assert.match(job, /PR_NUMBER:/, f);
     }
 });
 
@@ -172,45 +149,70 @@ const at = (text: string, re: RegExp, what: string): number => {
     return i;
 };
 
-test("wf-release: 一方通行の確認 → リリース → 印の順。マージした PR だけが動く", () => {
-    const r = job("wf-release.yml", "release");
-    assert.ok(at(r, /ci promote-check/, "promote-check") < at(r, /ci release-run/, "release-run"));
-    assert.ok(at(r, /ci release-run/, "release-run") < at(r, /ci release-mark/, "release-mark"));
-    assert.match(r, /if: github\.event\.pull_request\.merged == true/);
-    assert.match(r, /statuses: write/);
-    const m = job("wf-release.yml", "mark-only");
-    assert.ok(at(m, /ci promote-check/, "promote-check") < at(m, /ci release-mark/, "release-mark"));
-    assert.match(m, /ci promote-check --pr "\$PR_NUMBER" --tooling/, "マージ後は差分が空になるため、--tooling が要る");
-    assert.match(m, /if: github\.event\.pull_request\.merged == true/);
-});
+/** ジョブの手順の一覧（"- " ごと） */
+const stepsOf = (jobText: string): string[] => jobText.split(/^ {6}- /m).slice(1);
+/** 手順の if:（なければ空） */
+const ifOf = (step: string): string => /^ {8}if: (.+)$/m.exec(step)?.[1] ?? "";
+const SKIP = "steps.check.outputs.skip != 'true'";
+const ALWAYS = "always() && steps.check.outputs.skip == 'false'";
+const MARK = "steps.check.outputs.skip == 'true' && steps.check.outputs.mark_only == 'true'";
+const EITHER = "steps.check.outputs.skip != 'true' || steps.check.outputs.mark_only == 'true'";
 
-test("wf-validate: validate-stack → validate-release。コメントと判定は、常に動く", () => {
-    const b = body("wf-validate.yml");
-    assert.ok(at(b, /ci validate-stack/, "validate-stack") < at(b, /ci validate-release/, "validate-release"));
-    for (const s of ["validate-comment", "validate-gate"]) {
-        const i = at(b, new RegExp(`ci ${s}`), s);
-        const head = b.slice(Math.max(0, b.lastIndexOf("- name:", i)), i);
-        assert.match(head, /if: always\(\)/, `${s} が常に動かない`);
+/** 判定の手順より後ろ */
+const afterCheck = (f: string, j: string): string[] => {
+    const steps = stepsOf(job(f, j));
+    const i = steps.findIndex((s) => /^ {8}id: check$/m.test(s));
+    assert.ok(i >= 0, `${f}: 判定の手順がない`);
+    return steps.slice(i + 1);
+};
+
+test("判定のあとの手順は、すべて条件つき（対象がないのに、組織にログインしたり、書き込んだりしない）", () => {
+    for (const [f, j] of [
+        ["wf-validate.yml", "validate"],
+        ["wf-sequence.yml", "check-promotion-order"],
+    ] as const)
+        for (const s of afterCheck(f, j)) {
+            const c = ifOf(s);
+            assert.ok(c === SKIP || c === ALWAYS || c.startsWith(`${ALWAYS} && (`), `${f}: ${s.split("\n")[0]}: ${c}`);
+        }
+    for (const s of afterCheck("wf-release.yml", "release")) {
+        const c = ifOf(s);
+        assert.ok([SKIP, ALWAYS, MARK, EITHER].includes(c), `${s.split("\n")[0]}: ${c}`);
+        if (/ci (select-org|login|release-run)|salesforce\/cli/.test(s)) assert.equal(c, SKIP, s.split("\n")[0]);
+        if (c === MARK || c === EITHER) assert.doesNotMatch(s, /secrets\./, "印だけの手順は、秘密を受け取らない");
     }
 });
 
-test("wf-release: リリースのジョブは、スキップの判定を見て、一方通行の確認を絞らず・止められる形で呼ぶ。印だけのジョブは、スキップのときだけ", () => {
+test("wf-release: 一方通行の確認 → リリース → 印の順。マージした PR だけが動く。印だけのときも、確認してから付ける", () => {
     const r = job("wf-release.yml", "release");
-    assert.match(r, /if: github\.event\.pull_request\.merged == true && needs\.check-branch\.outputs\.skip != 'true'/);
-    const m = job("wf-release.yml", "mark-only");
-    assert.match(
-        m,
-        /needs\.check-branch\.outputs\.skip == 'true' && needs\.check-branch\.outputs\.mark_only == 'true'/,
-    );
-    for (const [name, text] of [
-        ["release", r],
-        ["mark-only", m],
+    assert.match(r, /^ {4}if: github\.event\.pull_request\.merged == true$/m);
+    assert.match(r, /statuses: write/);
+    const steps = stepsOf(r);
+    for (const [cond, order] of [
+        [SKIP, [/ci promote-check/, /ci release-run/, /ci release-mark/]],
+        [MARK, [/ci promote-check --pr "\$PR_NUMBER" --tooling/, /ci release-mark/]],
     ] as const) {
-        const line = text.split("\n").find((l) => l.includes("ci promote-check")) ?? "";
-        assert.doesNotMatch(line, /--only/, `${name}: promote-check を絞っている`);
-        const i = text.indexOf(line);
-        const step = text.slice(text.lastIndexOf("- name:", i), i);
-        assert.doesNotMatch(step, /continue-on-error/, `${name}: promote-check の失敗を許している`);
+        let last = -1;
+        for (const re of order) {
+            const i = steps.findIndex((s) => ifOf(s) === cond && re.test(s));
+            assert.ok(i > last, `${cond}: ${re} がないか、順番が違う`);
+            last = i;
+            // 前の失敗で止まる（if に always()・failure() がなく、continue-on-error もない）
+            assert.doesNotMatch(steps[i] ?? "", /continue-on-error|always\(\)|failure\(\)/, String(re));
+        }
+    }
+    for (const s of steps.filter((x) => /ci promote-check/.test(x))) assert.doesNotMatch(s, /--only/);
+    const mark = steps.filter((s) => ifOf(s) === MARK).join("");
+    assert.match(mark, /MARK_ONLY: 'true'/);
+    assert.doesNotMatch(mark, /ci login|ci release-run|ci select-org/);
+});
+
+test("wf-validate: validate-stack → validate-release。コメントと判定は、失敗したあとも動く", () => {
+    const b = body("wf-validate.yml");
+    assert.ok(at(b, /ci validate-stack/, "validate-stack") < at(b, /ci validate-release/, "validate-release"));
+    for (const s of ["validate-comment", "validate-gate"]) {
+        const step = stepsOf(job("wf-validate.yml", "validate")).find((x) => x.includes(`ci ${s}`)) ?? "";
+        assert.equal(ifOf(step), ALWAYS, `${s} が常に動かない`);
     }
 });
 
@@ -221,23 +223,6 @@ const stepOf = (jobText: string, runRe: RegExp): string => {
     assert.ok(s, `ステップがない: ${runRe}`);
     return s;
 };
-
-test("wf-release: 確認・リリース・印のステップは、前の失敗で止まる（if・continue-on-error を持たない）", () => {
-    for (const [j, res] of [
-        ["release", [/ci promote-check/, /ci release-run/, /ci release-mark/]],
-        ["mark-only", [/ci promote-check/, /ci release-mark/]],
-    ] as const) {
-        const text = job("wf-release.yml", j);
-        for (const re of res) {
-            const step = stepOf(text, re);
-            assert.doesNotMatch(
-                step,
-                /continue-on-error|^\s+if:/m,
-                `${j}: ${re} のステップが、前の失敗でも動く形になっている`,
-            );
-        }
-    }
-});
 
 test("一方通行の安全の約束: 手動起動・pull_request_target・wf-propagate がない。印は PR の先端に付け、リリースは merge_commit_sha で行う", () => {
     for (const f of ["wf-release.yml", "wf-validate.yml", "wf-sequence.yml"]) {
@@ -253,31 +238,31 @@ test("一方通行の安全の約束: 手動起動・pull_request_target・wf-pr
     assert.match(body("wf-validate.yml"), /statuses: read/);
 });
 
-test("wf-release: リリースの取得はマージのコミット・印は PR の先端。ジョブごとに確かめる", () => {
-    for (const j of ["release", "mark-only"]) {
-        const t = job("wf-release.yml", j);
-        assert.match(t, /HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/, `${j}: HEAD_SHA`);
-    }
+test("wf-release: リリースの取得はマージのコミット・印は PR の先端（印だけのときも）", () => {
     const r = job("wf-release.yml", "release");
+    assert.equal(r.match(/HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/g)?.length, 2);
     const checkout = stepOf(r, /ref: \$\{\{ github\.event\.pull_request\.merge_commit_sha \}\}/);
     assert.match(checkout, /fetch-depth: 0/);
 });
 
-test("wf-validate・wf-sequence: 対象がないときのスキップと、必要な権限", () => {
+test("wf-validate・wf-sequence・wf-release: 判定に要る値と、必要な権限", () => {
     for (const [f, j, perms] of [
-        ["wf-validate.yml", "validate", ["actions: read", "statuses: read"]],
+        ["wf-validate.yml", "validate", ["actions: read", "statuses: read", "pull-requests: write"]],
         ["wf-sequence.yml", "check-promotion-order", ["actions: read", "statuses: read", "pull-requests: write"]],
+        ["wf-release.yml", "release", ["actions: read", "statuses: write", "pull-requests: read"]],
     ] as const) {
         const t = job(f, j);
-        assert.match(t, /needs: check-branch/, f);
-        assert.match(t, /if: needs\.check-branch\.outputs\.skip != 'true'/, f);
         for (const p of perms) assert.ok(t.includes(p), `${f}: ${p} がない`);
+        const check = stepOf(t, /^ {8}id: check$/m);
+        assert.match(check, /HEAD_REF:/, f);
+        // 版・ワークフローの変更の確認には、PR を読むための値が要る（validate は使わない）
+        if (f !== "wf-validate.yml")
+            for (const v of ["REPOSITORY:", "GH_TOKEN:", "PR_NUMBER:"]) assert.ok(check.includes(v), `${f}: ${v}`);
     }
 });
 
-test("wf-sequence: 判定のステップは、force-promote-check の中の sft を指す自分の SFT を持つ", () => {
-    const t = job("wf-sequence.yml", "check-promotion-order");
-    const steps = t.split(/^ {6}- /m).filter((x) => /\$SFT /.test(x));
+test("wf-sequence: 判定の手順より後ろは、force-promote-check の中の sft を指す自分の SFT を持つ", () => {
+    const steps = afterCheck("wf-sequence.yml", "check-promotion-order").filter((x) => /\$SFT /.test(x));
     assert.ok(steps.length >= 1);
     for (const s of steps) assert.match(s, /SFT: node .*\/force-promote-check\/sf-tools\/node_modules\//);
 });
@@ -315,18 +300,17 @@ test("接続先の組織: select-org の BASE_REF は PR のマージ先。リ�
 test("同時実行: リリースと印だけは、マージ先ごとに同じグループで、取り消さない。metasync も取り消さない", () => {
     const g =
         "group: release-\\$\\{\\{ github\\.event\\.pull_request\\.base\\.ref \\}\\}\\n\\s+cancel-in-progress: false";
-    for (const j of ["release", "mark-only"]) assert.match(job("wf-release.yml", j), new RegExp(g), j);
+    assert.match(job("wf-release.yml", "release"), new RegExp(g));
     assert.match(body("wf-metasync.yml"), /group: metasync\n\s+cancel-in-progress: false/);
     for (const f of files) assert.doesNotMatch(body(f), /cancel-in-progress: true/, f);
 });
 
-test("権限: statuses: write は release と mark-only だけ。contents: write は metasync だけ", () => {
+test("権限: statuses: write は wf-release だけ。contents: write は metasync だけ", () => {
     for (const f of files) {
         const b = body(f);
         if (f !== "wf-metasync.yml") assert.doesNotMatch(b, /contents: write/, f);
         if (f !== "wf-release.yml") assert.doesNotMatch(b, /statuses: write/, f);
     }
-    assert.doesNotMatch(job("wf-release.yml", "check-branch"), /statuses: write|contents: write/);
 });
 
 test("PR の先端の取得（force-promote-check）は、全履歴で取る", () => {

@@ -97,7 +97,7 @@ GitHub Actions から呼ぶ手順（promote-check など）
 | `select-org` | 接続先の組織を選ぶ（BASE_REF と、段階ごとの SF_CONSUMER_KEY_*・SF_USERNAME_*・SF_INSTANCE_URL_*。GITHUB_ENV に書く） |
 | `login` | JWT で組織にログインする（SF_PRIVATE_KEY・SF_CONSUMER_KEY・SF_USERNAME・SF_INSTANCE_URL・ORG_ALIAS）。秘密鍵は、必ず消す |
 | `check-branch` | wf-validate・wf-release の対象ファイル確認（HEAD_REF・BASE_REF・GITHUB_OUTPUT。REPOSITORY・PR_NUMBER があれば、対象が空で版・ワークフローだけを変える PR に mark_only=true も出す） |
-| `promote-check --pr <番号> [--only sequence\|stack] [--tooling] [--json] [-v]` | 一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用。-v は受け付けるだけ） |
+| `promote-check --pr <番号> [--only sequence\|stack] [--tooling] [--json] [-v]` | 一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後に印だけを付けるとき用。-v は受け付けるだけ） |
 | `promote-check --plan [--json] [--quick]` | 手元のブランチの、次に出してよい段階を計算する（--quick は --plan 専用: R2（同じブランチの前のリリースの部品）の確認と、直近 60 秒以内の取得を省く） |
 
 **終了コード（共通のほか）**

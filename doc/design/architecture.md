@@ -228,7 +228,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
   - `--rollback` は、固定した版に渡さず全体の sft で動かす（固定した版が壊れていても戻せるように）。戻るのはツールの版だけで、組織の中身は戻らない。
   - 版の履歴（`sft --version --history`）は、段階のブランチの Git の履歴から読む（記録用のファイルは作らない。利用者のパソコンの情報は集めない）。
   - 下の段階だけが別の版で止まっているときは、その版の作業ブランチから新しい作業ブランチを作る（main から作ると、ぶつかる）。
-- **一方通行の規則**: リリースの対象（deploy-target）が空の PR には、通常は R0〜R3 を確かめない。そのままでは、版の更新の PR が、develop を飛ばして main に入れられる。そこで、**sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**。wf-release の「印だけ付ける」ジョブ（`mark_only`）が、組織へは出さずに印だけを付ける。
+- **一方通行の規則**: リリースの対象（deploy-target）が空の PR には、通常は R0〜R3 を確かめない。そのままでは、版の更新の PR が、develop を飛ばして main に入れられる。そこで、**sf-tools の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**。wf-release の印だけを付ける手順（`mark_only`）が、組織へは出さずに印だけを付ける。
   - 対象に `sf-tools/config/` は含めない。`branches.txt` は「main のものが唯一のスイッチ」で、`add-tier`・`remove-tier` は main を変える PR を作る（`doc/design/tier-scaling-design.md`）。段階を外す・足す PR に、前の段階の印を求めると、手順が成り立たない。
 - 人が新しい版に気づく場所: ランチャーが「sf-tools の新しい版があります（今 1.3.0 → 1.4.0）」と表示する（自動では入れ替えない）。npm に問い合わせるのは 1 日 1 回まで。
 - Dependabot は使わない（2.3）。

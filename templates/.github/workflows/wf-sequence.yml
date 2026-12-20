@@ -19,20 +19,18 @@
 #   - 起動しない場合: develop など、main / staging 以外への PR。closed・直接の push・コンフリクトのある PR
 #
 # 【ジョブ】
-#   1. 対象ファイル確認（check-branch）: sft ci sequence-branch。順序チェックが必要かを判定し、出力 skip を返す。常に実行する
-#   2. 順序チェック（check-promotion-order）: check-branch のあと。skip が true のときは、スキップされる
-#   ジョブ名「対象ファイル確認」「順序チェック」は、ブランチ保護の必須チェック（名前の正本は sf-tools の src/core/shared/branches.ts の
-#   requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる。スキップされたジョブは、必須チェック
-#   としては成功として扱われる
+#   順序チェック（check-promotion-order）の 1 つだけ。はじめの手順（sft ci sequence-branch）で順序チェックが必要かを判定し、
+#   要らなければ、残りの手順を飛ばして成功で終わる。判定を別のジョブにしないのは、Actions の料金がジョブごとに 1 分単位のため。
+#   ジョブ名「順序チェック」は、ブランチ保護の必須チェック（名前の正本は sf-tools の src/core/shared/branches.ts の
+#   requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる
 #
 # 【処理の流れ】
-#   対象ファイル確認: 1. PR のマージ結果を取得 2. sft を入れる 3. sft ci sequence-branch
-#     （環境ブランチからの PR は skip=false。対象が空なら skip=true。ただし、版・ワークフローを変える PR は skip=false）
-#   順序チェック:
-#     1. PR の先端のコミットを、全履歴で force-promote-check に取得  2. sft を入れる（force-promote-check の中の sf-tools に。PR の先端の版）
-#     3. sft ci sequence-check（出力 feature・detail・env_branch・out_of_order。0 でなければ失敗）
-#     4. （順序外・環境ブランチのとき。常に）sft ci slack-sequence（失敗しても、ステップは失敗にしない）
-#     5. （常に）sft ci sequence-comment（目印 <!-- sf-tools:sequence --> のコメントを更新）
+#     1. PR のマージ結果を取得 2. sft を入れる 3. sft ci sequence-branch（出力 skip）
+#        （環境ブランチからの PR は skip=false。対象が空なら skip=true。ただし、版・ワークフローを変える PR は skip=false）
+#     4. PR の先端のコミットを、全履歴で force-promote-check に取得  5. sft を入れる（force-promote-check の中の sf-tools に。PR の先端の版）
+#     6. sft ci sequence-check（出力 feature・detail・env_branch・out_of_order。0 でなければ失敗）
+#     7. （順序外・環境ブランチのとき）sft ci slack-sequence（失敗しても、ステップは失敗にしない）
+#     8. sft ci sequence-comment（目印 <!-- sf-tools:sequence --> のコメントを更新）
 #
 # 【必要な Secrets / Variables】
 #   Secrets: SLACK_BOT_TOKEN（任意）  Variables: SLACK_CHANNEL_ID（任意）
@@ -55,15 +53,15 @@ env:
   SFT: node ${{ github.workspace }}/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
 
 jobs:
-  check-branch:
-    name: 対象ファイル確認
+  check-promotion-order:
+    name: 順序チェック
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      skip: ${{ steps.check.outputs.skip }}
     permissions:
       contents: read
-      pull-requests: read   # 変更するファイルの一覧（版・ワークフローの変更の確認）を読むため
+      pull-requests: write   # 順序外・環境ブランチの ⛔ のコメントを、PR の会話欄に投稿するため（PR を読むのにも使う）
+      statuses: read         # リリースの印（commit status）を読むため
+      actions: read          # 印を付けた wf-release の実行を確かめるため
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -73,8 +71,8 @@ jobs:
           cache-dependency-path: sf-tools/package-lock.json
       - name: 自動化ツール（sft）を入れる
         run: npm ci --prefix sf-tools --ignore-scripts
-      - id: check
-        name: デプロイ対象ファイルを確認
+      - name: デプロイ対象ファイルを確認
+        id: check
         env:
           # 利用者が決められる値は、シェルに直接埋め込まず、環境変数で受け取る
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
@@ -83,21 +81,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: $SFT ci sequence-branch
 
-  check-promotion-order:
-    name: 順序チェック
-    needs: check-branch
-    if: needs.check-branch.outputs.skip != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      pull-requests: write   # 順序外・環境ブランチの ⛔ のコメントを、PR の会話欄に投稿するため（PR を読むのにも使う）
-      statuses: read         # リリースの印（commit status）を読むため
-      actions: read          # 印を付けた wf-release の実行を確かめるため
-    steps:
+      # ここから下は、順序の確認が必要なときだけ（要らなければ、ジョブは成功で終わる）
       # 一方通行の確認は、PR の先端のコミットを全履歴で取得した作業ツリーで行う
       #（作業ツリーを分けるためのフォルダ force-promote-check に取得する）
       - name: ソースコードを取得
+        if: steps.check.outputs.skip != 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -105,16 +93,13 @@ jobs:
           fetch-depth: 0
 
       # sft は、PR のマージ結果ではなく、先端のコミットの sf-tools/package.json の版を入れる
-      #（sf-tools は、force-promote-check の中。このジョブの SFT も、その中の sf-tools を指す）
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: force-promote-check/sf-tools/package-lock.json
-      - name: 自動化ツール（sft）を入れる
+      #（このあとの手順の SFT は、その中の sf-tools を指す）
+      - name: 自動化ツール（sft）を、PR の先端のコミットにも入れる
+        if: steps.check.outputs.skip != 'true'
         run: npm ci --prefix force-promote-check/sf-tools --ignore-scripts
 
       - name: マージ順序を検証
+        if: steps.check.outputs.skip != 'true'
         id: sequence_check
         working-directory: force-promote-check
         env:
@@ -126,7 +111,7 @@ jobs:
         run: $SFT ci sequence-check
 
       - name: Slack に順序未確認を通知
-        if: always() && (steps.sequence_check.outputs.out_of_order == 'true' || steps.sequence_check.outputs.env_branch == 'true')
+        if: always() && steps.check.outputs.skip == 'false' && (steps.sequence_check.outputs.out_of_order == 'true' || steps.sequence_check.outputs.env_branch == 'true')
         env:
           SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
           ENV_BRANCH: ${{ steps.sequence_check.outputs.env_branch }}
@@ -141,7 +126,7 @@ jobs:
         run: $SFT ci slack-sequence
 
       - name: 順序の結果を PR に投稿
-        if: always() && github.event_name == 'pull_request' && (steps.sequence_check.outputs.out_of_order != '' || steps.sequence_check.outputs.env_branch == 'true')
+        if: always() && steps.check.outputs.skip == 'false' && (steps.sequence_check.outputs.out_of_order != '' || steps.sequence_check.outputs.env_branch == 'true')
         env:
           SFT: node ${{ github.workspace }}/force-promote-check/sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js
           GH_TOKEN: ${{ github.token }}

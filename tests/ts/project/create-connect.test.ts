@@ -128,7 +128,7 @@ test("Phase 9: 同名の Ruleset を消してから作る（SF_TOOLS_BRANCH は�
     assert.deepEqual(body.conditions.ref_name.include, ["refs/heads/main"]);
     assert.deepEqual(
         body.rules[2].parameters.required_status_checks.map((c: { context: string }) => c.context),
-        ["対象ファイル確認", "デプロイ検証", "順序チェック"],
+        ["デプロイ検証", "順序チェック"],
     );
     const s = makeCtx({
         extra: (c) => {

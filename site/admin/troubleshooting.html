@@ -68,12 +68,12 @@
 
 <h3 id="required-checks"><code>main</code> / <code>staging</code> への PR が、マージできない（必須のチェックが「待機中」のまま）</h3>
 <p>PR の画面で、「Expected — Waiting for status to be reported」のような表示のまま、マージのボタンが押せないときの原因です。ブランチ保護（Ruleset）の<strong>必須チェックの名前が、ワークフローの実際のチェック名と合っていない</strong>ためです。名前が合わないと、条件は、永久に満たされません。</p>
-<p>必須チェックの名前を <code>validate / 対象ファイル確認</code> のように、ワークフロー名つきで登録していると、PR をマージできなくなります。正しい名前は、<strong>ジョブ名だけ</strong>の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（<code>sft project create</code> は、この 3 つで登録します）。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
+<p>必須チェックの名前を <code>validate / デプロイ検証</code> のように、ワークフロー名つきで登録していると、PR をマージできなくなります。正しい名前は、<strong>ジョブ名だけ</strong>の <code>デプロイ検証</code>・<code>順序チェック</code> です（<code>sft project create</code> は、この 2 つで登録します）。以前の版で作ったプロジェクトには <code>対象ファイル確認</code> も登録されています。版を上げるとこの名前のジョブはなくなるので、ルールから外してください。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
 <p>確かめ方と直し方は、次のとおりです。</p>
 <ol class="steps">
   <li><p>管理者用のフォルダ（<code>admin/force-XXXX</code>）で、<a href="maintenance.html#status"><code>sft project status</code></a> を実行します。「Ruleset protect-main: 必須チェックの名前が、ワークフローのジョブ名と合っていません」と出たら、これが原因です（余分な名前と、足りない名前も表示されます。組織や設定は変更しません）。</p></li>
   <li><p>GitHub のリポジトリの <strong>Settings → Rules → Rulesets</strong> で、<code>protect-main</code> と <code>protect-staging</code> を開きます。</p></li>
-  <li><p>「Require status checks to pass」の一覧を、<code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> の <strong>3 つだけ</strong>にします（ワークフロー名は付けません）。保存します。</p></li>
+  <li><p>「Require status checks to pass」の一覧を、<code>デプロイ検証</code>・<code>順序チェック</code> の <strong>2 つだけ</strong>にします（ワークフロー名は付けません）。保存します。</p></li>
 </ol>
 <p>新しく作るプロジェクトは、最初から、正しい名前で登録されます。<a href="workflows.html#sync"><code>sft project update-workflows</code></a> はワークフローのファイルだけを書き換え、ブランチ保護は変えないので、この直し方は、手で行う必要があります。必須チェックの仕組みは、<a href="workflows.html#required-checks">ワークフローのページ</a>にあります。</p>
 
@@ -171,7 +171,7 @@
 
 <h3 id="release-skip">マージしたのに、組織にリリースされない</h3>
 <ul>
-  <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身がないと、<code>wf-release</code> の「リリース実行」はスキップされます。Slack にも通知されません（版・ワークフローの PR は「印だけ付ける」が動きます。組織へは出しません）。</li>
+  <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身がないと、<code>wf-release</code> はリリースの手順を飛ばします。Slack にも通知されません（版・ワークフローの PR は、印だけを付けます。組織へは出しません）。</li>
   <li><code>wf-metasync</code> が <code>main</code> へ取り込んだ変更は、PR のマージではないので、リリースされません。その段階にリリースするには、その段階への PR を出して、マージします。</li>
   <li>一方通行の決まりを破った PR は、マージしても、<code>wf-release</code> が組織へ出しません（Slack に「リリースを止めました」）。<a href="#one-way">一方通行の決まりで止められた</a>を見てください。</li>
   <li><code>main</code> / <code>staging</code> / <code>develop</code> 以外のブランチへのマージでは、リリースは行われません。</li>

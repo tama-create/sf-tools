@@ -113,7 +113,7 @@ export const ciCommand: Command = {
         {
             flag: "promote-check --pr <番号> [--only sequence|stack] [--tooling] [--json] [-v]",
             summary:
-                "一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後の「印だけ付ける」用。-v は受け付けるだけ）",
+                "一方通行のリリース（develop → staging → main）を確かめる（--tooling: 対象が空でも、版・ワークフローを変える PR として、前の段階の印を求める。マージ後に印だけを付けるとき用。-v は受け付けるだけ）",
         },
         {
             flag: "promote-check --plan [--json] [--quick]",

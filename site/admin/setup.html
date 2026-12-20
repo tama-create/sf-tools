@@ -222,7 +222,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li><strong>ブランチ保護（Ruleset）:</strong> <code>main</code> と <code>staging</code> に、ルール（<code>protect-main</code>・<code>protect-staging</code>）を設定します。ブランチの構成に関係なく、両方を作ります。中身は、次のとおりです。
     <ul>
       <li>ブランチの削除と、強制プッシュ（履歴の書き換え）を禁止します。</li>
-      <li>PR をマージする前に、3 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>対象ファイル確認</code>・<code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
+      <li>PR をマージする前に、2 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>

@@ -258,7 +258,7 @@ async function ensureReleased(g: VerifyGh, work: string): Promise<void> {
         "length",
     ]);
     if (merged !== null && ["", "0"].includes(merged.trim())) return; // まだ何もマージしていない
-    const id = merged === null ? null : await g.latestPrRun("wf-release.yml", work);
+    const id = merged === null ? null : await g.latestRanPrRun("wf-release.yml", work);
     if (id && (await g.conclusion(id)) === "success") return;
     const where = id ? `runs/${id}` : "workflows/wf-release.yml";
     throw new Stop(

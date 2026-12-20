@@ -1,0 +1,26 @@
+name: 不具合の報告
+description: 動かない・エラーになる・説明と違う
+title: "[不具合] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **ここは公開の場です。** 組織の名前・ユーザー名・接続の情報・Token は、書かないでください（ログを貼る前に、消してください）。
+        Token や秘密鍵が漏れる、意図しない削除が起きる、などの**セキュリティの問題は、Issues に書かず**、[SECURITY.md](https://github.com/tama-create/sf-tools/blob/main/SECURITY.md) の方法で知らせてください。
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きましたか
+      description: したこと、起きたこと、期待していたこと
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版と環境
+      description: "例: sft 1.4.4 / Windows 11 / VS Code の拡張機能 1.4.6"
+  - type: textarea
+    id: log
+    attributes:
+      label: 画面の表示やログ（任意）
+      render: text

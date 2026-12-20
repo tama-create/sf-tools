@@ -1,0 +1,21 @@
+name: 要望・感想
+description: 「こう変わったら使いたい」「ここが分かりにくい」など、何でもどうぞ
+title: "[要望・感想] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        試してくださって、ありがとうございます。短い一言でも歓迎します。
+        **ここは公開の場です。** 組織の名前・ユーザー名・接続の情報・Token は、書かないでください。
+  - type: textarea
+    id: comment
+    attributes:
+      label: ご意見
+      description: こうしたい、ここで迷った、うちの現場ではこうしている、など
+    validations:
+      required: true
+  - type: textarea
+    id: background
+    attributes:
+      label: 使い方の背景（任意）
+      description: どんな立場・どんな開発の進め方で試したか

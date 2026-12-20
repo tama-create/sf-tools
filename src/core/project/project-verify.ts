@@ -200,7 +200,13 @@ async function prFlow(
             return null;
         if (!check(r, `${label}: wf-sequence が成功した`, await runOk(r, seq, `${label}: wf-sequence`))) return null;
     }
-    if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr, head))) return null;
+    if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr, head))) {
+        err(
+            r,
+            "[INFO]   PR のレビュー承認を必須にしていると、ここではマージできません。そのルール（手順書の review-main）の Enforcement status を Disabled にして、sft project verify をもう一度実行し、終わったら Active に戻してください。",
+        );
+        return null;
+    }
     if (mode === "release" && !r.left.includes(base)) r.left.push(base); // マージした時点から、組織にクラスが入った可能性がある
     const rel = await r.g.waitPrRun("wf-release.yml", branch, bRel, head);
     if (!check(r, `${label}: wf-release が実行され、完了した`, rel !== null) || rel === null) return null;

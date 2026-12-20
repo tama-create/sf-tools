@@ -28,12 +28,14 @@ function ghPat(scopes: string, admin = "true") {
     };
 }
 
-/** 偽物の openssl はファイルを作らないので、置いておいた .tmp を、genrsa の前の片付けで消さないようにする */
-function keepKeyTmp(s: ReturnType<typeof makeCtx>) {
-    const remove = s.t.box.files.removeFile;
-    s.t.box.files.removeFile = (p) => {
-        if (p.endsWith("server.key.tmp") && !s.t.calls.some((c) => c.args[0] === "genrsa")) return;
-        remove(p);
+/** 偽物の openssl はファイルを作らないので、genrsa と req の出力（-out）を、代わりに置く */
+function fakeOpenssl(s: ReturnType<typeof makeCtx>, keyText = "NEWKEY") {
+    const run = s.t.box.run;
+    s.t.box.run = async (command, args, options) => {
+        const r = await run(command, args, options);
+        if (command === "openssl" && r.code === 0 && (args[0] === "genrsa" || args[0] === "req"))
+            s.t.files.set(args[args.indexOf("-out") + 1] as string, args[0] === "genrsa" ? keyText : "CERT");
+        return r;
     };
 }
 
@@ -221,19 +223,14 @@ test("Phase 10: 鍵を作り、SF_PRIVATE_KEY を base64 で登録する。新�
     });
     s.t.files.set(ENV, `${stateText}BRANCH_COUNT="2"\n`);
     s.t.files.set(PROGRESS, "SF_INIT_DONE_PHASE=9\nSF_INIT_DONE_TIER_PROD=1\n");
-    // openssl が作るファイルの代わり
     const dir = "/home/u/.sf-jwt/force-shop";
-    s.t.files.set(
-        `${dir}/server.key.tmp`,
-        "-----BEGIN RSA PRIVATE KEY-----\r\nAAA\r\n-----END RSA PRIVATE KEY-----\r\n",
-    );
-    keepKeyTmp(s);
-    await assert.rejects(phaseSfAuth(s.ctx), /外部クライアントアプリ/); // 偽物の openssl は証明書を書かないため、アプリの作成で止まる（STG まで進んだことを確かめる）
+    fakeOpenssl(s, "-----BEGIN RSA PRIVATE KEY-----\r\nAAA\r\n-----END RSA PRIVATE KEY-----\r\n");
+    await assert.rejects(phaseSfAuth(s.ctx), /コンシューマー鍵/); // STG まで進み、組織の設定で止まる
     const openssl = s.t.calls.filter((c) => c.command === "openssl").map((c) => c.args.join(" "));
     assert.ok(openssl.includes(`genrsa -out ${dir}/server.key.tmp 2048`));
     assert.ok(
         openssl.includes(
-            `req -new -x509 -days 3650 -key ${dir}/server.key -out ${dir}/server.crt -subj /CN=sf-jwt-force-shop`,
+            `req -new -x509 -days 3650 -key ${dir}/server.key.new -out ${dir}/server.crt.new -subj /CN=sf-jwt-force-shop`,
         ),
     );
     const key = s.t.calls.find((c) => c.args.join(" ") === "secret set SF_PRIVATE_KEY -R acme/force-shop");
@@ -255,9 +252,11 @@ test("Phase 10: 既存の鍵を作り直すと、前回終えた段階も設定�
     s.t.files.set(PROGRESS, "SF_INIT_DONE_TIER_PROD=1\n");
     s.t.files.set(`${dir}/server.key`, "OLD");
     s.t.files.set(`${dir}/server.crt`, "OLD");
-    s.t.files.set(`${dir}/server.key.tmp`, "NEWKEY");
-    keepKeyTmp(s);
-    await assert.rejects(phaseSfAuth(s.ctx), /外部クライアントアプリ/);
+    fakeOpenssl(s);
+    await assert.rejects(phaseSfAuth(s.ctx), /コンシューマー鍵/);
+    assert.equal(s.t.files.get(`${dir}/server.key`), "NEWKEY");
+    assert.equal(s.t.files.get(`${dir}/server.crt`), "CERT");
+    assert.equal(s.t.files.get(`${dir}/server.key.new`), undefined);
     assert.match(s.t.err.join("\n"), /設定しなおします/);
     assert.match(s.t.err.join("\n"), /メイン組織（SF_\*_PROD）の設定/);
     s = makeCtx({ extra: sfWorld("subject=") }, [], async () => "yes", { SF_INIT_LOGIN_URL_PROD: "login" });
@@ -266,4 +265,25 @@ test("Phase 10: 既存の鍵を作り直すと、前回終えた段階も設定�
     s.t.files.set(`${dir}/server.crt`, "C");
     await assert.rejects(phaseSfAuth(s.ctx), /再発行した証明書の発行先/);
     assert.ok(s.t.calls.some((c) => c.command === "openssl" && c.args.includes(`${dir}/server.crt.tmp`)));
+});
+
+test("鍵の作り直しに失敗しても、古い鍵と証明書は残り、作りかけは消える", async () => {
+    const dir = "/home/u/.sf-jwt/force-shop";
+    const base = sfWorld();
+    const s = makeCtx(
+        {
+            extra: (c) => (c.command === "openssl" && c.args[0] === "req" ? result({ code: 1 }) : base(c)),
+        },
+        [],
+        async (_n, q) => (q.includes("再利用") ? "no" : "yes"),
+        { SF_INIT_LOGIN_URL_PROD: "login" },
+    );
+    s.t.files.set(ENV, stateText);
+    s.t.files.set(`${dir}/server.key`, "OLD");
+    s.t.files.set(`${dir}/server.crt`, "OLDCRT");
+    fakeOpenssl(s);
+    await assert.rejects(phaseSfAuth(s.ctx), /証明書の生成に失敗/);
+    assert.equal(s.t.files.get(`${dir}/server.key`), "OLD");
+    assert.equal(s.t.files.get(`${dir}/server.crt`), "OLDCRT");
+    assert.equal(s.t.files.get(`${dir}/server.key.new`), undefined);
 });

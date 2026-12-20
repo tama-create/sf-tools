@@ -10,7 +10,7 @@
  *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
  *      必須のチェックは、ジョブ名だけ）。無料プランの非公開リポジトリは 1 行の知らせで飛ばし、ほかの失敗は WARNING で続けるが、
  *      同名の Ruleset を消したあとの作成に失敗したら、止める
- *  10. Salesforce の接続: ~/.sf-jwt/<REPO_NAME>/server.key・server.crt（あれば再利用を聞く。発行先が空なら証明書だけ作り直す）→
+ *  10. Salesforce の接続: ~/.sf-jwt/<REPO_NAME>/server.key・server.crt（あれば再利用を聞く。発行先が空なら証明書だけ作り直す。作り直すときは、新しい組ができてから置き換える）→
  *      SF_PRIVATE_KEY（base64 の 1 行。標準入力）→ 段階ごとに registerJwtSecretEca（eca.ts）。前回完了した段階は飛ばす（進捗の記録と、
  *      Secret SF_CONSUMER_KEY_<接尾辞> があるとき。鍵を作り直したときは飛ばさない）
  *
@@ -519,12 +519,16 @@ export async function ensureCertSubject(box: Toolbox, dir: string, repoName: str
     box.output.err("[SUCCESS] 証明書を作り直しました（秘密鍵は、そのままです）。");
 }
 
-/** JWT 用の秘密鍵（RSA 2048・PKCS#1）と証明書（自己署名・3650 日・CN=sf-jwt-<REPO_NAME>）を作る。両方あれば、発行先だけを直す */
+/**
+ * JWT 用の秘密鍵（RSA 2048・PKCS#1）と証明書（自己署名・3650 日・CN=sf-jwt-<REPO_NAME>）を作る。両方あれば、発行先だけを直す。
+ * replace が true なら、両方あっても作り直す。新しい組は別の名前で作り、できてから置き換える（途中で失敗しても、古い組は残る）
+ */
 export async function generateJwtCert(
     box: Toolbox,
     restrict: (p: string) => void,
     dir: string,
     repoName: string,
+    replace = false,
 ): Promise<void> {
     const err = (l: string) => box.output.err(l);
     try {
@@ -535,7 +539,7 @@ export async function generateJwtCert(
     restrict(dir);
     const key = `${dir}/server.key`;
     const crt = `${dir}/server.crt`;
-    if (box.files.exists(key) && box.files.exists(crt)) {
+    if (!replace && box.files.exists(key) && box.files.exists(crt)) {
         err(`[INFO] 既存の証明書を使用します（スキップ）: ${dir}/`);
         err(`[INFO]   秘密鍵: ${key}`);
         err(`[INFO]   証明書: ${crt}`);
@@ -544,24 +548,45 @@ export async function generateJwtCert(
     }
     err(`[INFO] JWT 用証明書を生成中: ${dir}/`);
     const tmp = `${key}.tmp`;
-    // openssl は、リンクの先にも書く。先に消して、新しいファイルを作らせる（どれも、これから作り直すもの）
-    for (const f of [tmp, key, crt]) box.files.removeFile(f);
-    const g = await exec(box, "openssl", ["genrsa", "-out", tmp, "2048"], { env: OPENSSL_ENV });
-    if (g === null || g.code !== 0)
-        throw new CreateStop(1, "秘密鍵の生成に失敗しました。openssl がインストールされているか確認してください。");
-    // OpenSSL 3.x の genrsa は PKCS#8 を出すため、-traditional で PKCS#1 にする（Salesforce の JWT は PKCS#1 を求める）。1.x は元から PKCS#1
-    const t = await exec(box, "openssl", ["rsa", "-traditional", "-in", tmp, "-out", key], { env: OPENSSL_ENV });
+    const newKey = `${key}.new`;
+    const newCrt = `${crt}.new`;
+    const scratch = [tmp, newKey, newCrt];
+    // openssl は、リンクの先にも書く。先に消して、新しいファイルを作らせる
+    for (const f of scratch) box.files.removeFile(f);
     try {
-        if (t === null || t.code !== 0) box.files.writeText(key, box.files.readText(tmp));
-        box.files.removeFile(tmp);
-    } catch {
-        throw new CreateStop(1, `秘密鍵の保存に失敗しました: ${key}`);
+        const g = await exec(box, "openssl", ["genrsa", "-out", tmp, "2048"], { env: OPENSSL_ENV });
+        if (g === null || g.code !== 0)
+            throw new CreateStop(1, "秘密鍵の生成に失敗しました。openssl がインストールされているか確認してください。");
+        // OpenSSL 3.x の genrsa は PKCS#8 を出すため、-traditional で PKCS#1 にする（Salesforce の JWT は PKCS#1 を求める）。1.x は元から PKCS#1
+        const t = await exec(box, "openssl", ["rsa", "-traditional", "-in", tmp, "-out", newKey], { env: OPENSSL_ENV });
+        if (t === null || t.code !== 0) {
+            try {
+                box.files.writeText(newKey, box.files.readText(tmp));
+            } catch {
+                throw new CreateStop(1, `秘密鍵の保存に失敗しました: ${newKey}`);
+            }
+        }
+        const c = await issueCert(box, newKey, newCrt, repoName);
+        if (c === null || c.code !== 0) throw new CreateStop(1, "証明書の生成に失敗しました。");
+        // openssl は、発行先が空でも成功を返す（Salesforce が拒否するため、ここで確かめる）
+        if ((await certSubject(box, newCrt)) !== "ok")
+            throw new CreateStop(1, `生成した証明書の発行先（subject）が空、または読み取れません: ${newCrt}`);
+        // 新しい組ができたので、置き換える。書く前に消す（リンクの先に書かない）
+        try {
+            for (const [from, to] of [
+                [newKey, key],
+                [newCrt, crt],
+            ] as const) {
+                const text = box.files.readText(from);
+                box.files.removeFile(to);
+                box.files.writeText(to, text);
+            }
+        } catch {
+            throw new CreateStop(1, `鍵と証明書の保存に失敗しました: ${dir}`);
+        }
+    } finally {
+        for (const f of scratch) box.files.removeFile(f);
     }
-    const c = await issueCert(box, key, crt, repoName);
-    if (c === null || c.code !== 0) throw new CreateStop(1, "証明書の生成に失敗しました。");
-    // openssl は、発行先が空でも成功を返す（Salesforce が拒否するため、ここで確かめる）
-    if ((await certSubject(box, crt)) !== "ok")
-        throw new CreateStop(1, `生成した証明書の発行先（subject）が空、または読み取れません: ${crt}`);
     restrict(key);
     err("[SUCCESS] 証明書を生成しました。");
     err(`[INFO]   秘密鍵: ${key}`);
@@ -600,10 +625,8 @@ export async function phaseSfAuth(ctx: CreateCtx): Promise<void> {
             err("[INFO]   既存の証明書を使用します。");
             await ensureCertSubject(box, dir, repoName);
         } else {
-            box.files.removeFile(`${dir}/server.key`);
-            box.files.removeFile(`${dir}/server.crt`);
             dropTierRecords(ctx);
-            await generateJwtCert(box, ctx.deps.restrict, dir, repoName);
+            await generateJwtCert(box, ctx.deps.restrict, dir, repoName, true);
             // 秘密鍵が新しくなる。前回完了した段階を飛ばすと、その組織のアプリに古い証明書が残るため、全部設定し直す
             if (tierResume) {
                 tierResume = false;

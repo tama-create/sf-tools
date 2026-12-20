@@ -297,8 +297,9 @@ export async function refreshPat(
     );
     ctx.log(
         "INFO",
-        "  作成ページ: https://github.com/settings/tokens/new?description=sf-tools-e2e&scopes=repo,workflow&default_expires_at=none",
+        "  作成ページ: https://github.com/settings/tokens/new?description=sf-tools-e2e&scopes=repo,workflow",
     );
+    ctx.log("INFO", "  有効期限（Expiration）は、90 days を選んでください（期限なしにしない）。");
     const token = await ctx.readSecret("  新しい Classic PAT（* で表示されます・q で中断）：");
     const gh = async (args: string[]): Promise<string | null> => {
         const r = await ctx.run("gh", args, { timeoutMs: 60_000, env: { GH_TOKEN: token } }).catch(() => null);

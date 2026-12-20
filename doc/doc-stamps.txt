@@ -39,7 +39,7 @@ site/guide/daily.html | src/commands/dryrun.ts | f6352daff2b3 | fb616e2
 site/guide/daily.html | src/commands/deploy.ts | b3d59cc3c9b5 | fb616e2
 site/guide/daily.html | src/commands/push.ts | 4d32ccc25438 | fb616e2
 site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | fb616e2
-site/admin/setup.html | src/commands/project.ts | 2aec70124945 | 19f1e21
+site/admin/setup.html | src/commands/project.ts | 2aec70124945 | f99ba8e
 site/admin/secrets.html | src/core/project/update-secret.ts | 442506f8268b | 8cc0ce5
 site/admin/workflows.html | src/core/project/update-workflows.ts | a35d71da7c4e | caba457
 site/admin/verify.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | fbb6f91
@@ -94,10 +94,10 @@ site/reference/commands-auto.html | src/core/project/doctor.ts | 564efaf1fc01 | 
 site/reference/commands-auto.html | src/core/daily/hook.ts | 64827c97e1b9 | 6fd6c52
 site/reference/commands-auto.html | src/core/shared/update-cli.ts | 624c5c7e0d0d | 6fd6c52
 site/reference/commands-auto.html | src/core/daily/metasync.ts | ae95b52eb5c7 | 6fd6c52
-site/admin/setup.html | src/core/project/project-create.ts | e2f396ab9032 | 19f1e21
-site/admin/setup.html | src/core/project/create-setup.ts | 2730a9de887c | 19f1e21
-site/admin/setup.html | src/core/project/create-connect.ts | a4160bc4c21d | 19f1e21
-site/admin/setup.html | src/core/project/eca.ts | cc8c0cc349fa | 19f1e21
+site/admin/setup.html | src/core/project/project-create.ts | e2f396ab9032 | f99ba8e
+site/admin/setup.html | src/core/project/create-setup.ts | 2730a9de887c | f99ba8e
+site/admin/setup.html | src/core/project/create-connect.ts | 20e1c4c35cdd | f99ba8e
+site/admin/setup.html | src/core/project/eca.ts | cc8c0cc349fa | f99ba8e
 site/admin/maintenance.html | src/core/project/project-status.ts | acacf7c2a01f | caba457
 site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab8785 | caba457
 site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | caba457

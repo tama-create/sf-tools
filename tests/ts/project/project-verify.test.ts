@@ -240,6 +240,7 @@ test("止める: 環境の NG・マージの失敗（残った段階の案内）
     s = setup({ branches: ["main"], vars: VARS, files: new Set(), mergeFails: true });
     assert.equal(await runProjectVerify(["--no-metasync"], s.box, s.deps, s.ask), 1);
     assert.match(s.err.join("\n"), /\[NG\] リリース（main）: PR をマージした/);
+    assert.match(s.err.join("\n"), /レビュー承認を必須にしていると/);
     assert.match(s.err.join("\n"), /検証を、途中で止めました/);
 
     s = setup({ branches: ["main"], vars: VARS, files: new Set() }, ["no"]);

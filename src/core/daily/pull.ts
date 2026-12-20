@@ -3,7 +3,7 @@
  * 組織は読み取りだけ（一覧と取得）。コミット・push はしない。判定は pull-select.ts
  *
  * 【流れ】
- *   1. force-* の、段階でないブランチであることを確かめる
+ *   1. force-* の、段階でないブランチで、本番の組織でないことを確かめる（本番・種類を確認できない組織からは、取り込まない）
  *   2. 期間の始まり = `--since`、なければ、sft job がブランチを作ったときの記録（git config の branch.\<名前>.sftStarted と sftStartCommit）。どちらもなければ、人は直近 3 日分で進み、AI 操作は止まる。`--type` は、その種類を日時で絞らず調べる
  *   3. git fetch origin（失敗したら止まる）→ lib/metasync.js list で、組織の一覧と接続中のユーザーの ID を取る
  *   4. 候補と、表示だけのものを表示して、確認する（Enter = * の付いた選択中のものを取り込む・番号 = その番号だけを取り込む（複数は
@@ -25,7 +25,7 @@ import { branchList, contentLines } from "../shared/branches.ts";
 import { EVENTS_ENV } from "../shared/events.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import { maskSecrets } from "../shared/mask.ts";
-import { getTargetOrg } from "../shared/org.ts";
+import { getTargetOrg, orgLocalReleaseCheck } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { checkTargets } from "./check-targets.ts";
 import { type CapabilityRow, parseMetadataDirs } from "./metadata-types.ts";
@@ -506,6 +506,13 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
         throw new Stop(EXIT.failure, `ジョブのブランチで実行してください（今のブランチ: ${branch || "不明"}）。`);
     const org = await getTargetOrg(box, o.org);
     if (org === null) throw new Stop(EXIT.failure, "接続先の組織エイリアスを特定できません。");
+    const kind = await orgLocalReleaseCheck(box, org);
+    if (kind === 1)
+        throw new Stop(
+            EXIT.failure,
+            `${org} は本番組織のため、取り込みません（本番の変更は、GitHub 側の定期の処理が main に取り込みます）。`,
+        );
+    if (kind === 2) throw new Stop(EXIT.failure, `${org} の組織の種類を確認できないため、取り込みません。`);
     log("INFO", `接続先組織: ${org}・ブランチ: ${branch}`);
     log("INFO", "origin の最新を取り込んでいます（git fetch）...");
     if ((await git(c, ["fetch", "origin"])).code !== 0)

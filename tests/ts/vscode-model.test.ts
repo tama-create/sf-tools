@@ -33,7 +33,7 @@ import {
     validateOrgForm,
     visibleItems,
 } from "../../vscode/src/menu-model.ts";
-import { fakeToolbox, result } from "./fake-toolbox.ts";
+import { fakeToolbox, orgInfo, result } from "./fake-toolbox.ts";
 
 const item = (name: string, order: number, group: number) => ({
     name,
@@ -405,7 +405,7 @@ test("実行前の確認は、読み込んだ項目で決める。読み込ん�
 test("SwitchOrg の入力画面: 本物の loginOrg の質問の文に、フォームの内容で答えられる（文言を変えたら、ここが落ちる）", async () => {
     const answer = formAnswers({ alias: "dev", login: "3", url: "https://a.my.salesforce.com" });
     const asked: string[] = [];
-    const t = fakeToolbox(() => result(), [], {});
+    const t = fakeToolbox((c) => (c.args[0] === "data" ? orgInfo("developer") : result()), [], {});
     const alias = await loginOrg(t.box, {
         prompts: {
             text: async (q) => {

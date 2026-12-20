@@ -64,7 +64,7 @@
 <ol>
   <li>プロジェクトが固定した版の <code>sft</code> に引き継ぎます。固定した版が入っていなければ、聞かずに <code>npm ci --prefix sf-tools --ignore-scripts</code> で入れます（AI と Actions では止まります）。固定の書き方が壊れているときは、動かさずに止まります。</li>
   <li>新しい版（sf-tools・Salesforce CLI）があれば、1 行で知らせます（自動では更新しません。<code>SFT_NO_UPDATE_CHECK=1</code> で省略）。</li>
-  <li>組織に接続済みならログインを省きます。未接続・認証が切れているときは、エイリアスとログイン先を聞いて、ブラウザでログインします（環境変数 <code>SF_INIT_LOGIN_URL_START</code> でログイン先を指定できます）。</li>
+  <li>組織に接続済みならログインを省きます。未接続・認証が切れているときは、エイリアスとログイン先を聞いて、ブラウザでログインします（環境変数 <code>SF_INIT_LOGIN_URL_START</code> でログイン先を指定できます）。つなげるのは、<strong>自分用の組織だけ</strong>です。ログインしたあとで組織の種類を確かめ、本番の組織・種類を確認できない組織なら、接続を取り消して止まります（このログインで増えた認証も消します。前からあった認証は消しません）。すでに本番につながっていたときは、ログインし直しになります。</li>
   <li>接続の設定を書き、VS Code を開きます。AI 向けの案内の行がプロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> になければ警告します（書き換えません）。</li>
   <li><code>sft doctor</code>（手元の準備）を動かします。時間のかかる分（<code>sf</code>・Java の確認と部品の準備）は、ランチャーの裏で動きます。</li>
   <li>デバッグログを取るなら、裏で取り始めます（<a href="#sf-log"><code>sft log</code></a>）。</li>
@@ -154,7 +154,7 @@
 <pre><code>sft pull [--since 日時] [--type 種類] [--dry-run] [--org エイリアス]</code></pre>
 <p>接続中の組織で<strong>自分が作った・直した部品</strong>を、ジョブのブランチに取り込み、<code>deploy-target.txt</code> の <code>[files]</code> に足します。組織は読み取りだけです。コミット・push はしません。</p>
 <ol>
-  <li>段階のブランチ（<code>main</code>・<code>staging</code>・<code>develop</code>）では止まります。最初に <code>git fetch origin</code> をします。</li>
+  <li>段階のブランチ（<code>main</code>・<code>staging</code>・<code>develop</code>）では止まります。接続先が本番の組織・種類を確認できない組織のときも、止まります。最初に <code>git fetch origin</code> をします。</li>
   <li>対象の期間は、<code>sft job</code> でジョブを始めた日時からです。記録がないブランチ（別の PC で作った・前からある）では、日付は聞かず、直近 3 日分で探します（それより前は <code>--since 2026-12-01</code> のように指定します。AI 操作は、<code>--since</code> が必須です）。</li>
   <li><code>sf-tools/config/metadata.txt</code> の種類（と、項目・入力規則などの子の種類）を一覧し、接続中のユーザーが保存した部品を候補にします。調べない種類は、<code>sf-tools/config/pull-exclude.txt</code>（任意。1 行に 1 種類）に書きます。</li>
   <li>取得して、<code>origin/main</code> や開始時と同じ内容のものは外します。開始後に手元で変えたファイルは、上書きせず「衝突」にします。</li>
@@ -197,7 +197,7 @@ sft pr --create --title 題名 --body-file 本文のファイル</code></pre>
 <p>主なオプションは、<code>--pr 番号</code>（確かめる PR）・<code>--only sequence|stack</code>（確かめる決まりを絞る）・<code>--json</code>（結果を JSON で出す）・<code>--plan</code>（手元のブランチの、次に出してよい段階を計算する）です。<code>--tooling</code> は、PR の対象が空でも、版・ワークフローだけを変える PR として、前の段階の印を求めます（マージ後に印だけを付けるとき用です）。<code>--quick</code> は <code>--plan</code> と一緒にだけ使えます。同じブランチの前のリリースの部品の確認（R2）と、直近 60 秒以内の取得を省きます。</p>
 
 <h2 id="sf-switch-org"><code>sft switch-org</code></h2>
-<p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗して、新しい接続設定が書かれていなければ、元の設定に戻します。</p>
+<p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗して、新しい接続設定が書かれていなければ、元の設定に戻します。本番の組織には、つなげません（ログインしても取り消して、元の設定に戻します）。</p>
 
 <h2 id="sf-log"><code>sft log</code></h2>
 <pre><code>sft log pull      [-o ALIAS] [--max N] [--since 分]

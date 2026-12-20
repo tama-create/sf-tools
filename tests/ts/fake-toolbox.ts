@@ -9,6 +9,13 @@ export function result(partial: Partial<RunResult> = {}): RunResult {
     return { code: 0, timedOut: false, aborted: false, output: stdout + stderr, ...partial, stdout, stderr };
 }
 
+/** sf data query（組織の種類）の応答 */
+export function orgInfo(kind: "developer" | "production"): RunResult {
+    const OrganizationType = kind === "developer" ? "Developer Edition" : "Enterprise Edition";
+    const records = [{ Id: "00D1", Name: "x", IsSandbox: false, OrganizationType, TrialExpirationDate: null }];
+    return result({ stdout: JSON.stringify({ status: 0, result: { records } }) });
+}
+
 /** keys: 順に返す入力。なくなったら null（入力の終わり） */
 export function fakeToolbox(
     respond: (call: Call) => RunResult = () => result(),

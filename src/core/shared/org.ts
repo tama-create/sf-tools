@@ -65,6 +65,11 @@ export async function readOrgInfo(box: Toolbox, alias: string): Promise<OrgInfo 
     return parseOrgInfo(r.stdout);
 }
 
+/** 組織の URL（My Domain）だけで、本番でないと分かるか（Salesforce が種類ごとに分けたドメイン。会社が選べる部分では判定しない） */
+export function isNonProductionUrl(url: string): boolean {
+    return /^https:\/\/[A-Za-z0-9-]+\.(sandbox|develop|scratch|trailblaze)\.my\.salesforce\.com(\/|$)/i.test(url);
+}
+
 /** ローカルからのリリースの保護: 0 = してよい（sandbox・developer・trial）/ 1 = 本番 / 2 = 種類を確認できない */
 export async function orgLocalReleaseCheck(box: Toolbox, alias: string): Promise<0 | 1 | 2> {
     const kind = orgKind(await readOrgInfo(box, alias));

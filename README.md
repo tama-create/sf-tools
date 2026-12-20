@@ -110,10 +110,10 @@ AI でコードを作る開発でも、手元で作って、Git で管理し、G
 
 ## 4. はじめかた
 
-`sft` を入れます（今は正式な版の前のため、試しの版 `next` を指定します）。
+`sft` を入れます。
 
 ```bash
-npm install -g @tama-create/sf-tools@next
+npm install -g @tama-create/sf-tools
 ```
 
 - **① 管理者が先です。** 次を実行して、プロジェクト（`force-XXXX`）を作ります。

@@ -16,7 +16,7 @@
  *   7. Phase を順に動かす（「続きをやる」は Phase 1 を足す）。Phase 2 以降の成功ごとに、進捗（SF_INIT_DONE_PHASE・SF_INIT_DONE_AT・
  *      SF_INIT_SFT_VERSION）を上書きする（--only のときは書かない）。失敗したら、やり直し方を出して止める
  *   8. 後処理（終わりが Phase 10 のとき）: Token の値の行を消す → 最初のメタデータの同期（wf-metasync を起動して待ち、クローンに pull）→
- *      動作の確認を聞く（通しの実行・端末のときだけ）→ admin ブランチにして push → 完了の印を付けて状態ファイルを消す → 完了画面
+ *      動作の確認を聞く（通しの実行・端末のときだけ）→ admin ブランチにして push → 完了の印を付けて状態ファイルを消す → 完了画面（最後に、PR のレビュー承認の設定のおすすめを出し、手順書を開くか聞く）
  *      （--only 10 は、Token の行の削除と admin ブランチの push はするが、同期・完了の印・状態ファイルの削除はしない）
  * 【版の固定】 sft 自身の更新はしない。進捗に sft の版を書き、版が違う
  *   進捗からは再開しない（doc/design/architecture.md 2.4.2）。Ctrl+C は無効にしない
@@ -66,6 +66,8 @@ export type ProjectCreateDeps = CreateDeps & {
     /** ワークフローの雛形（status の確かめに使う） */
     workflowTemplateDir: string;
 };
+
+const REVIEW_GUIDE_URL = "https://tama-create.github.io/sf-tools/admin/setup.html#review-required";
 
 const OWNER_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 
@@ -903,7 +905,25 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         `    ${syncLine}`,
         "",
     ]);
+    await recommendReview(admin, deps);
     return 0;
+}
+
+/**
+ * GitHub のおすすめの設定（PR のレビュー承認）を、目立つ形で案内し、手順書を開くかを聞く。
+ * 会社ごとにやり方が違うので、自動では設定しない。端末でないとき（Actions・AI 操作を含む）は、聞かずに場所だけを出す
+ */
+export async function recommendReview(box: Toolbox, deps: CreateDeps): Promise<void> {
+    banner(box, "★ おすすめの GitHub の設定: PR のレビュー承認を必須にする");
+    out(box, [
+        "  決めた人が承認するまで、本番（main）へマージできないようにできます。",
+        "  会社のやり方に合わせて、GitHub の画面で設定してください。手順書:",
+        `    ${REVIEW_GUIDE_URL}`,
+        "",
+    ]);
+    if (!deps.interactive || box.env("GITHUB_ACTIONS") === "true" || box.env("SF_TOOLS_AI") === "1") return;
+    const v = await deps.prompts.line("  ▶ 手順書をブラウザで開きますか？ [Enter = 開く / s = あとで]: ");
+    if (v === "" || /^[yY]$/.test(v ?? "")) await deps.openBrowser(REVIEW_GUIDE_URL).catch(() => undefined);
 }
 
 /** sft project create の本体。Phase 1〜10 を順に進める。終了コードを返す */

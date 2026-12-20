@@ -245,6 +245,37 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li>無料プランの非公開リポジトリでは、ブランチ保護を設定できません。その場合は「ブランチの保護（Ruleset）は、無料プランの非公開リポジトリでは使えないため、設定しません（想定どおりです）」と 1 行出て、先へ進みます（ほかの理由で作れないときは、警告が出て、先へ進みます）。ただし、同じ名前のルールを消したあとの作り直しに失敗したときは、そこで止まります。ブランチ保護がないと、チェックに失敗した PR も、マージできてしまいます。<a href="maintenance.html#status"><code>sft project status</code></a> で、設定されているかを確かめられます。ブランチ保護を使いたいときは、<a href="#team-plan">GitHub Team にします</a>。</li>
 </ul>
 
+<h3 id="review-required">PR のレビュー承認を必須にする（おすすめ）</h3>
+<p>自動で設定する保護は、チェックが通ることまでです。さらに、決めた人が承認するまで <code>main</code>（本番）へマージできないようにすると、本番に反映する前に、必ず人の目が入ります。会社ごとにやり方が違うので、自動では設定しません。GitHub の画面で設定してください（プロジェクトを作ったあと、いつでも設定・変更できます）。<code>sft project create</code> の最後にも、この節を案内して、ブラウザで開くかを聞きます。</p>
+<p><strong>必要なもの:</strong></p>
+<ul>
+  <li>非公開リポジトリでは、<a href="#team-plan">GitHub Team</a> が必要です。</li>
+  <li>レビュアーは <strong>2 人以上</strong>にします。PR を作った本人は、その PR を承認できないためです。レビュアーには、リポジトリの書き込みの権限（Write）以上が要ります。</li>
+</ul>
+<p><strong>手順:</strong></p>
+<ol>
+  <li><strong>レビュアーを決める:</strong> GitHub の <code>main</code> ブランチで <strong>Add file → Create new file</strong> を開き、<code>.github/CODEOWNERS</code> という名前で、次の 1 行を書いて、<code>main</code> に直接コミットします（リポジトリの管理者が行います）。
+    <pre><code>* @レビュアー1のユーザー名 @レビュアー2のユーザー名</code></pre></li>
+  <li><strong>ルールを足す:</strong> <strong>Settings → Rules → Rulesets → New ruleset → New branch ruleset</strong> を開き、次のように設定して、作成します。
+    <ul>
+      <li><strong>Ruleset Name:</strong> <code>review-main</code></li>
+      <li><strong>Enforcement status:</strong> Active</li>
+      <li><strong>Bypass list:</strong> <code>Repository admin</code> を必ず足します（足さないと、メタデータの自動の同期が <code>main</code> に送れなくなります）</li>
+      <li><strong>Target branches:</strong> <code>main</code></li>
+      <li><strong>Require a pull request before merging</strong> にチェックを入れ、<strong>Required approvals</strong> を <code>1</code> にして、<strong>Require review from Code Owners</strong> にもチェックを入れます</li>
+    </ul></li>
+</ol>
+<p>これで、レビュアーのうち <strong>誰か 1 人が承認する</strong>と、PR をマージできるようになります。</p>
+<div class="box warn">
+  <div class="title">知っておくこと</div>
+  <ul>
+    <li><code>protect-main</code> は書き換えずに、<strong>別のルール</strong>を作ってください。<code>protect-main</code> は、<code>sft project create</code> のやり直しなどで作り直されることがあり、手で足した設定は消えます。</li>
+    <li>リポジトリの管理者は、承認がなくてもマージできます。</li>
+    <li><code>sft project upgrade</code> は、<code>main</code> の PR をマージできずに止まります。承認をもらって GitHub の画面でマージしてから、同じコマンドをもう一度実行してください。</li>
+    <li><a href="verify.html"><code>sft project verify</code></a> は PR を自動でマージするため、動かすあいだは <code>review-main</code> の Enforcement status を <strong>Disabled</strong> にして、終わったら <strong>Active</strong> に戻してください。</li>
+  </ul>
+</div>
+
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
 <p>JWT 認証は、パスワードの入力なしで、秘密鍵を使って Salesforce にログインする方法です。GitHub 上のワークフローが、自動でログインするために使います。</p>
 <p>使うのは、<strong>外部クライアントアプリ</strong>（Salesforce の側に作る、「このツールからのログインを許可する」という登録。Salesforce の推奨）です。アプリの作成は、<code>sft project create</code> が自動で行います（アプリの種類は、聞かれません）。</p>

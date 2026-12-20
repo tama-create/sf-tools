@@ -208,7 +208,7 @@ ol.steps > li > :last-child { margin-bottom: 0; }
 /* ---- トップページのカード ---- */
 .hero { padding: 1rem 0 2rem; }
 .hero h1 { font-size: 2.4rem; margin-bottom: .6rem; }
-.hero h1 img { width: 4rem; height: 4rem; margin-right: .8rem; vertical-align: middle; }
+.hero h1 img { width: 3.2rem; height: 3.2rem; margin-right: .7rem; vertical-align: middle; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 1rem 0 2rem; }
 .card {
   display: block; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: .7rem;

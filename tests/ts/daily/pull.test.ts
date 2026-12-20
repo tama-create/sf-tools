@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type PullDeps, parseSince, runPull } from "../../../src/core/daily/pull.ts";
 import type { Answer } from "../../../src/core/shared/ai-answers.ts";
-import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
+import { type Call, fakeToolbox, orgInfo, result } from "../fake-toolbox.ts";
 
 const ME = "005000000000001AAA";
 const DIR = "force-app/main/default";
@@ -28,6 +28,8 @@ type World = {
     keys?: string[];
     env?: Record<string, string>;
     answer?: Answer | "need";
+    /** 組織の種類（既定は Developer Edition） */
+    kind?: "developer" | "production" | "unknown";
 };
 
 function world(w: World) {
@@ -85,6 +87,8 @@ function world(w: World) {
                 );
                 return result({ code: 10, stdout: "[WARNING] 秘密の疑い" });
             }
+            if (c.command === "sf" && a[0] === "data")
+                return w.kind === "unknown" ? result({ code: 1 }) : orgInfo(w.kind ?? "developer");
             if (c.command === "sf") {
                 if (w.retrieveFails) return result({ code: 1, stdout: '{"status":1,"message":"x"}' });
                 const files = org.flatMap((o) =>
@@ -129,6 +133,19 @@ test("新しい部品を取り込み、deploy-target.txt に追記して、一�
     assert.equal(t.files.get(TARGET), `[files]\n${CLS}\n\n[members]\n`);
     assert.match(t.files.get("sf-tools/logs/pull-state.json") ?? "", /ApexClass:A/);
     assert.deepEqual(t.removed, ["W"]);
+});
+
+test("本番の組織・種類を確認できない組織からは、取り込まない（一覧も取らない）", async () => {
+    for (const [kind, want] of [
+        ["production", /本番組織のため、取り込みません/],
+        ["unknown", /種類を確認できないため、取り込みません/],
+    ] as const) {
+        const t = world({ kind });
+        assert.equal(await t.run(), 1);
+        assert.match(t.text(), want);
+        assert.ok(!t.calls.some((c) => c.command === "node"));
+        assert.equal(t.files.get(CLS), undefined);
+    }
 });
 
 test("開始後に手元で変えたファイルは、上書きも追記もせず、6 で終わる", async () => {
@@ -184,7 +201,7 @@ test("--dry-run と q は、手元を変えない", async () => {
     assert.equal(await dry.run(["--dry-run"]), 0);
     assert.equal(dry.files.get(CLS), undefined);
     assert.equal(
-        dry.calls.some((c) => c.command === "sf"),
+        dry.calls.some((c) => c.command === "sf" && c.args[0] !== "data"),
         false,
     );
     const quit = world({ keys: ["q"] });

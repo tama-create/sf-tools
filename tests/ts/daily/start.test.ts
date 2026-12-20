@@ -3,10 +3,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connectedAlias, isAuthExpired, loginOrg, runStart, type StartDeps } from "../../../src/core/daily/start.ts";
 import { chooseLoginUrl, TEST_URL } from "../../../src/core/project/login-url.ts";
-import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
+import { type Call, fakeToolbox, orgInfo, result } from "../fake-toolbox.ts";
 
-const display = (alias: string, id: string, status = "Connected") =>
-    JSON.stringify({ status: 0, result: { alias, id, connectedStatus: status } });
+const display = (
+    alias: string,
+    id: string,
+    status = "Connected",
+    instanceUrl = "https://x.develop.my.salesforce.com",
+) => JSON.stringify({ status: 0, result: { alias, id, connectedStatus: status, instanceUrl } });
+
+/** 組織の種類の問い合わせには Developer Edition、ほかは空の成功 */
+const dev = (c: Call) => (c.args[0] === "data" ? orgInfo("developer") : result());
 
 function prompts(lines: (string | null)[]) {
     const asked: string[] = [];
@@ -67,19 +74,10 @@ test("接続済みなら、ログインを省き、設定を書いて、doctor �
 });
 
 test("設定がない → エイリアスとログイン先を聞いてログインする。AI の案内がなければ WARNING", async () => {
-    const s = setup(() => result(), ["dev2", ""]);
+    const s = setup(dev, ["dev2", ""]);
     assert.equal(await runStart(s.box, s.deps), 0);
     const login = s.calls.find((c) => c.args[1] === "login");
-    assert.deepEqual(login?.args, [
-        "org",
-        "login",
-        "web",
-        "--set-default",
-        "--alias",
-        "dev2",
-        "--instance-url",
-        TEST_URL,
-    ]);
+    assert.deepEqual(login?.args, ["org", "login", "web", "--alias", "dev2", "--instance-url", TEST_URL]);
     assert.ok(s.calls.some((c) => c.args.join(" ") === "alias unset vscodeOrg --json"));
     assert.ok(!s.calls.some((c) => c.args[1] === "logout"), "ログインの前に logout しない（元の認証を消さない）");
     assert.equal(s.files.get(".sf/config.json"), '{"target-org":"dev2"}\n');
@@ -140,9 +138,96 @@ test("ログイン先: 1・2・Enter・3（形が違えば聞き直す）・q・
 });
 
 test("loginOrg はエイリアスの入力からやり直す（sft switch-org が使う）", async () => {
-    const t = fakeToolbox();
+    const t = fakeToolbox(dev);
     assert.equal(await loginOrg(t.box, { prompts: prompts(["new", "1"]).p }), "new");
     assert.equal(t.files.get(".sf/config.json"), '{"target-org":"new"}\n');
+});
+
+/** 本番にログインしたときの sf（ログインの前と後で、エイリアスの一覧が変わる） */
+function prodLogin(o: {
+    oldAlias?: string;
+    users?: string[] | null;
+    kind?: "production" | "unknown";
+    logout?: number;
+}) {
+    let loggedIn = false;
+    const t = fakeToolbox((c) => {
+        const a = c.args.join(" ");
+        if (a.startsWith("org login web")) loggedIn = true;
+        if (a.startsWith("data ")) return o.kind === "unknown" ? result({ code: 1 }) : orgInfo("production");
+        if (a.startsWith("org logout")) return result({ code: o.logout ?? 0 });
+        if (a === "org list auth --json")
+            return o.users === null
+                ? result({ code: 1 })
+                : result({ stdout: JSON.stringify({ result: (o.users ?? []).map((username) => ({ username })) }) });
+        if (a === "alias list --json") {
+            const value = loggedIn ? "me@prod" : o.oldAlias;
+            return result({ stdout: JSON.stringify({ result: value ? [{ alias: "x", value }] : [] }) });
+        }
+        return result();
+    });
+    const sf = () => t.calls.map((c) => c.args.join(" "));
+    return { ...t, sf, go: () => loginOrg(t.box, { prompts: prompts(["x", "1"]).p }) };
+}
+
+test("本番にログインしたら断る: 設定を書かず、増えた認証を消し、エイリアスを元に戻す", async () => {
+    const t = prodLogin({ users: ["me@dev"] });
+    assert.equal(await t.go(), null);
+    assert.equal(t.files.has(".sf/config.json"), false);
+    assert.ok(t.sf().includes("org logout --target-org me@prod --no-prompt"));
+    assert.ok(t.sf().includes("alias unset x"));
+    assert.match(t.err.join("\n"), /本番の組織には、手元からは、つなげません/);
+    assert.doesNotMatch(t.err.join("\n"), /残っているかもしれません|接続完了/);
+    // エイリアスが別の組織を指していたら、戻す
+    const old = prodLogin({ oldAlias: "me@dev", users: ["me@dev"] });
+    assert.equal(await old.go(), null);
+    assert.equal(old.sf().at(-1), "alias set x=me@dev");
+});
+
+test("本番の認証が前からあれば消さない。前の状態を読めない・消せないときは、残ったことを知らせる", async () => {
+    const had = prodLogin({ users: ["me@prod"] });
+    assert.equal(await had.go(), null);
+    assert.ok(!had.sf().some((c) => c.startsWith("org logout")));
+    assert.doesNotMatch(had.err.join("\n"), /残っているかもしれません/);
+    const unread = prodLogin({ users: null });
+    assert.equal(await unread.go(), null);
+    assert.ok(!unread.sf().some((c) => c.startsWith("org logout")));
+    assert.match(unread.err.join("\n"), /残っているかもしれません/);
+    const fails = prodLogin({ logout: 1 });
+    assert.equal(await fails.go(), null);
+    assert.match(fails.err.join("\n"), /残っているかもしれません/);
+});
+
+test("種類を確認できない組織にも、つながない", async () => {
+    const t = prodLogin({ kind: "unknown" });
+    assert.equal(await t.go(), null);
+    assert.equal(t.files.has(".sf/config.json"), false);
+    assert.match(t.err.join("\n"), /種類を確認できないため、つなぎません/);
+});
+
+test("すでに本番につながっていたら、ログインし直す。種類を読めないだけなら進む。URL で分かれば問い合わせない", async () => {
+    const at = (url: string, kind: () => ReturnType<typeof result>) => {
+        const s = setup(
+            (c) =>
+                c.args[1] === "display"
+                    ? result({ stdout: display("p", "00D1", "Connected", url) })
+                    : c.args[0] === "data"
+                      ? kind()
+                      : result(),
+            ["q"],
+        );
+        s.files.set(".sf/config.json", '{"target-org":"p"}');
+        return s;
+    };
+    const prod = at("https://acme.my.salesforce.com", () => orgInfo("production"));
+    assert.equal(await runStart(prod.box, prod.deps), 1);
+    assert.deepEqual(prod.order, []);
+    assert.match(prod.err.join("\n"), /組織 \(p\) は、本番の組織です/);
+    const offline = at("https://acme.my.salesforce.com", () => result({ code: 1 }));
+    assert.equal(await runStart(offline.box, offline.deps), 0);
+    const sandbox = at("https://acme--uat.sandbox.my.salesforce.com", () => orgInfo("production"));
+    assert.equal(await runStart(sandbox.box, sandbox.deps), 0);
+    assert.ok(!sandbox.calls.some((c) => c.args[0] === "data"));
 });
 
 test("デバッグログ: ランチャーの前に取り始め、閉じたら後始末する（ランチャーが例外でも）", async () => {

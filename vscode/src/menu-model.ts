@@ -347,7 +347,7 @@ export function pendingText(p: PendingRequest): string {
 /** SwitchOrg の入力画面（フォーム）で人が入れたもの */
 export type OrgForm = {
     alias: string;
-    /** ログイン元: "1" = 本番（login.salesforce.com）、"2" = Sandbox（test.salesforce.com）、"3" = 組織の URL を入力 */
+    /** ログイン元: "1" = Developer Edition など（login.salesforce.com）、"2" = Sandbox（test.salesforce.com）、"3" = 組織の URL を入力 */
     login: "1" | "2" | "3";
     url: string;
 };
@@ -430,8 +430,8 @@ button.sec{color:var(--vscode-button-secondaryForeground);background:var(--vscod
 <fieldset><legend>どこからログインしますか？</legend>
 <label class="opt"><input type="radio" name="login" value="2" checked> Sandbox（test.salesforce.com） <b>← 安全なおすすめ</b>
 <div class="hint">本番には影響しません。</div></label>
-<label class="opt"><input type="radio" name="login" value="1"> 本番（login.salesforce.com）
-<div class="hint">本番・Developer Edition・Trial など。</div></label>
+<label class="opt"><input type="radio" name="login" value="1"> Developer Edition・Trial など（login.salesforce.com）
+<div class="hint">本番の組織には、つなげません（ログインしても、取り消します）。</div></label>
 <label class="opt"><input type="radio" name="login" value="3"> 組織の URL を入力する（My Domain）
 <div class="hint">例: https://会社名.my.salesforce.com</div></label>
 <input type="text" id="url" placeholder="https://会社名.my.salesforce.com" disabled></fieldset>

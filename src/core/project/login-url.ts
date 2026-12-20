@@ -30,7 +30,7 @@ export type LoginUrlResult = { url: string } | { quit: true } | { error: string 
 export async function chooseLoginUrl(
     box: Toolbox,
     prompts: LoginUrlPrompts,
-    target: { label: string; tier: string; envName: string },
+    target: { label: string; tier: string; envName: string; hint?: string },
 ): Promise<LoginUrlResult> {
     const err = (l: string) => box.output.err(l);
     const preset = box.env(target.envName) ?? "";
@@ -42,9 +42,10 @@ export async function chooseLoginUrl(
         return { url };
     }
     const hint =
-        target.tier === "main"
+        target.hint ??
+        (target.tier === "main"
             ? "本番・Developer Edition・Trial など"
-            : "Developer Edition・Trial など（※ Salesforce の本番は、main のみ）";
+            : "Developer Edition・Trial など（※ Salesforce の本番は、main のみ）");
     // 選択肢は、質問の文の中に入れる（VS Code の画面では、この文から選択のダイアログを作る: vscode/src/menu-model.ts の numberedOptions）
     const question = [
         "",

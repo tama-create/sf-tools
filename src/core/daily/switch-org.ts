@@ -2,7 +2,7 @@
  * sft switch-org: 接続する組織を切り替える。
  * 手元の接続設定（.sf/config.json・.sfdx/sfdx-config.json）を退避してから消し、ログインからやり直させる（deps.relogin）。
  * やり直しが失敗し、新しい設定が書かれていなければ、退避した元の設定を戻す（設定がないまま終わらないため。新しい設定が書かれていれば戻さない）。
- * ログインのやり直しの本体は、sft の起動の準備と同じ loginOrg（src/core/daily/start.ts。エイリアスの入力から）
+ * 本番の組織には、つながない（loginOrg が断る。その場合も、元の設定を戻す）。ログインのやり直しの本体は、sft の起動の準備と同じ loginOrg（src/core/daily/start.ts。エイリアスの入力から）
  *
  * @packageDocumentation
  */

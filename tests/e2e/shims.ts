@@ -124,12 +124,18 @@ export async function sfShim(
 // gh
 // ------------------------------------------------------------------------------
 
-/** sft が、共有の組織の組織 ID を読む問い合わせか（gh variable list --json name,value。ほかの問い合わせは、name だけなど、別の形） */
+/**
+ * sft が、共有の組織の組織 ID を読む問い合わせか。形が 1 つに決まったものだけ（src/core/shared/org.ts の readSharedOrgIds）:
+ * gh variable list -R <リポジトリ> --json name,value。--jq 付きなど、ほかの形は、別の用途（sft project add-tier が、残っている接続情報を調べる）なので、含めない
+ */
 export function isSharedIdsQuery(args: readonly string[]): boolean {
     return (
+        args.length === 6 &&
         args[0] === "variable" &&
         args[1] === "list" &&
-        args.some((a, i) => a === "--json" && args[i + 1] === "name,value")
+        args[2] === "-R" &&
+        args[4] === "--json" &&
+        args[5] === "name,value"
     );
 }
 

@@ -7,6 +7,9 @@
 //             末尾が STG → staging / DEV → develop / それ以外 → main。一時的な失敗に備え、待って、やり直す（E2E_SHIM_LOGIN_TRIES（既定 3）・E2E_SHIM_LOGIN_WAIT 秒（既定 5））
 //   code    : VS Code を開かない。--list-extensions には、Salesforce 拡張が入っている応答を返す（この PC の VS Code の状態に、結果が左右されないように）。
 //             --wait とファイルが渡されたとき（sft push のコミットメッセージ入力）は、E2E_COMMIT_MSG（既定 e2e）を書き込んで終わる
+//   gh      : 「gh variable list --json name,value」（sft が、共有の組織の組織 ID を読む問い合わせ）だけを、空の一覧（[]）で答える
+//             （E2E_GH_NO_SHARED_IDS=1 のとき。e2e は、main の組織を「自分用の組織」として使うため、共有の組織として断られないように）。
+//             それ以外は、本物の gh に、そのまま渡す（標準入力もそのまま）。sft を動かすときだけ PATH の先頭に置く（e2e 自身の gh には、効かない）
 //   git     : （--interrupt のときだけ）main への git push を、1 回だけ失敗させる（E2E_GIT_FAIL_MARK の印のファイルがなければ、まだ失敗させていない）。
 //             それ以外は、本物の git（E2E_REAL_GIT）に、そのまま渡す
 //   browser : ブラウザを開く名前（open・xdg-open・wslview）の代わりに、何もしない
@@ -14,6 +17,8 @@
 // 環境変数（実行する側が設定する）:
 //   E2E_SHIM_DIR           この差し替えを置いたフォルダ（本物の sf を探すときに PATH から除く）
 //   E2E_SFDX_URL_FILE      main の組織の認証 URL を書いたファイル（値は環境変数に載せない）。_STG・_DEV は、staging・develop の組織
+
+import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -116,6 +121,45 @@ export async function sfShim(
 }
 
 // ------------------------------------------------------------------------------
+// gh
+// ------------------------------------------------------------------------------
+
+/** sft が、共有の組織の組織 ID を読む問い合わせか（gh variable list --json name,value。ほかの問い合わせは、name だけなど、別の形） */
+export function isSharedIdsQuery(args: readonly string[]): boolean {
+    return (
+        args[0] === "variable" &&
+        args[1] === "list" &&
+        args.some((a, i) => a === "--json" && args[i + 1] === "name,value")
+    );
+}
+
+/** 差し替えの gh。pass は、差し替えを除いた PATH で、本物の gh に渡す（標準入力・出力は、そのまま）。戻り値は、終了コード */
+export async function ghShim(
+    args: readonly string[],
+    env: ShimEnv,
+    deps: Pick<ShimDeps, "out"> & { pass: (args: readonly string[], cleanPath: string) => Promise<number> },
+    same: (a: string, b: string) => boolean = samePlace,
+): Promise<number> {
+    if (env.E2E_GH_NO_SHARED_IDS === "1" && isSharedIdsQuery(args)) {
+        deps.out("[]\n");
+        return 0;
+    }
+    return deps.pass(args, pathWithout(env.PATH ?? env.Path ?? "", env.E2E_SHIM_DIR ?? "", same));
+}
+
+/** 本物の gh を、標準入力・出力をそのまま渡して動かす */
+function passGh(args: readonly string[], cleanPath: string): Promise<number> {
+    return new Promise((resolveCode) => {
+        const child = spawn("gh", [...args], {
+            stdio: "inherit",
+            env: { ...process.env, PATH: cleanPath, Path: cleanPath },
+        });
+        child.on("error", () => resolveCode(127));
+        child.on("close", (code) => resolveCode(code ?? 1));
+    });
+}
+
+// ------------------------------------------------------------------------------
 // code
 // ------------------------------------------------------------------------------
 
@@ -166,7 +210,7 @@ export async function gitShim(args: readonly string[], env: ShimEnv, deps: ShimD
 // 置き場の用意
 // ------------------------------------------------------------------------------
 
-export type ShimName = "sf" | "code" | "git" | "browser";
+export type ShimName = "sf" | "code" | "git" | "gh" | "browser";
 const BROWSER_NAMES = ["open", "xdg-open", "wslview"] as const;
 
 /** 差し替えの入口（各名前の .js）。実体は、このファイル（shims.ts）の shimMain */
@@ -184,7 +228,7 @@ export const windowsLauncher = (name: string): string =>
     `@ECHO off\r\nSET "dp0=%~dp0"\r\nSET "_prog=node"\r\n"%_prog%"  "%dp0%\\${name}.js" %*\r\n`;
 
 /**
- * 差し替えを、フォルダ dir に置く。sf・code は、どの OS にも。git は、interrupt のときだけ（実行する側が、別のフォルダに置く）。
+ * 差し替えを、フォルダ dir に置く。sf・code・gh は、どの OS にも。git は、interrupt のときだけ（実行する側が、別のフォルダに置く）。
  * ブラウザの名前（open・xdg-open・wslview）は、Windows 以外に（Windows は、sft が rundll32 を直接動かす）
  */
 export function installShims(dir: string, platform: NodeJS.Platform, names: readonly ShimName[]): void {
@@ -220,6 +264,8 @@ export async function shimMain(name: ShimName, args: readonly string[]): Promise
     switch (name) {
         case "sf":
             return sfShim(args, process.env, deps);
+        case "gh":
+            return ghShim(args, process.env, { out: deps.out, pass: passGh });
         case "code":
             return codeShim(args, process.env, deps);
         case "git":

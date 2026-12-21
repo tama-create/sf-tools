@@ -196,6 +196,7 @@ test("シナリオの順番: 読み取り → 管理 → 書き込みの大き�
             "update-secret",
             "sync-wf",
             "restart-org",
+            "shared-org",
             "metasync-diff",
             "one-way",
             "validate-fail",

@@ -8,9 +8,11 @@ import type { RunOptions } from "../../src/core/shared/toolbox.ts";
 import {
     codeShim,
     entryScript,
+    ghShim,
     gitShim,
     installShims,
     isMainPush,
+    isSharedIdsQuery,
     loginWebAlias,
     pathWithout,
     posixLauncher,
@@ -183,4 +185,39 @@ test("置き場の用意: 名前ごとに、入口と起動ファイルを置く
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
+});
+
+test("gh の差し替え: 共有の組織の ID の問い合わせ（--json name,value）だけを、空の一覧で答える。ほかは、本物の gh へ渡す", async () => {
+    const q = ["variable", "list", "-R", "o/r", "--json", "name,value"];
+    assert.equal(isSharedIdsQuery(q), true);
+    assert.equal(isSharedIdsQuery(["variable", "list", "-R", "o/r", "--json", "name", "--jq", ".[].name"]), false);
+    assert.equal(isSharedIdsQuery(["secret", "list"]), false);
+    const passed: { args: readonly string[]; path: string }[] = [];
+    const mk = () => {
+        const out: string[] = [];
+        return {
+            out,
+            d: {
+                out: (t: string) => out.push(t),
+                pass: async (args: readonly string[], path: string) => {
+                    passed.push({ args, path });
+                    return 7;
+                },
+            },
+        };
+    };
+    const on = { E2E_GH_NO_SHARED_IDS: "1", E2E_SHIM_DIR: "/shim", PATH: `/shim${delimiter}/real` };
+    const a = mk();
+    assert.equal(await ghShim(q, on, a.d, same), 0);
+    assert.deepEqual(a.out, ["[]\n"]);
+    assert.equal(passed.length, 0, "本物の gh は動かさない");
+    // 印が 1 でなければ（シナリオ shared-org）、問い合わせも、本物の gh へ渡す（差し替えの PATH を除いて）
+    const b = mk();
+    assert.equal(await ghShim(q, { ...on, E2E_GH_NO_SHARED_IDS: "" }, b.d, same), 7);
+    assert.deepEqual(passed[0], { args: q, path: "/real" });
+    assert.equal(b.out.length, 0);
+    // ほかの gh は、印があっても、本物へ
+    const c = mk();
+    assert.equal(await ghShim(["pr", "list"], on, c.d, same), 7);
+    assert.deepEqual(passed[1], { args: ["pr", "list"], path: "/real" });
 });

@@ -186,7 +186,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         if (!opts.yes && !(await rc.askYn("続行しますか？"))) throw new Error("中断しました。");
 
         // 一時領域の準備: 差し替えコマンド・認証 URL のファイル・sf のエイリアスの保存
-        installShims(shimDir, process.platform, ["sf", "code", "browser"]);
+        installShims(shimDir, process.platform, ["sf", "code", "gh", "browser"]);
         for (const t of ["main", "staging", "develop"]) {
             const url = tierUrl(env, t) ?? "";
             if (url !== "") rc.writeFile(urlFile(t === "main" ? "" : t === "staging" ? "-stg" : "-dev"), url);

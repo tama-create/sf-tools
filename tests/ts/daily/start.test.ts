@@ -205,7 +205,7 @@ test("種類を確認できない組織にも、つながない", async () => {
     assert.match(t.err.join("\n"), /種類を確認できないため、つなぎません/);
 });
 
-test("すでに本番につながっていたら、ログインし直す。種類を読めないだけなら進む。URL で分かれば問い合わせない", async () => {
+test("すでに本番につながっていたら、ログインし直す。種類を読めないだけなら進む。URL で本番でないと分かれば、本番の判定はしない", async () => {
     const at = (url: string, kind: () => ReturnType<typeof result>) => {
         const s = setup(
             (c) =>
@@ -227,7 +227,43 @@ test("すでに本番につながっていたら、ログインし直す。種�
     assert.equal(await runStart(offline.box, offline.deps), 0);
     const sandbox = at("https://acme--uat.sandbox.my.salesforce.com", () => orgInfo("production"));
     assert.equal(await runStart(sandbox.box, sandbox.deps), 0);
-    assert.ok(!sandbox.calls.some((c) => c.args[0] === "data"));
+});
+
+test("すでに共有環境（組織 ID が GitHub の SF_ORG_ID_* と同じ）につながっていたら、名前に関係なく、ログインし直す", async () => {
+    const stgId = "00D5g000000AbCdEAK";
+    const s = setup(
+        (c) => {
+            if (c.command === "git") return result({ stdout: "https://github.com/o/force-a.git\n" });
+            if (c.command === "gh")
+                return result({ stdout: JSON.stringify([{ name: "SF_ORG_ID_STG", value: stgId }]) });
+            if (c.args[1] === "display")
+                return result({
+                    stdout: display("my-own-name", "00D1", "Connected", "https://acme--uat.sandbox.my.salesforce.com"),
+                });
+            if (c.args[0] === "data")
+                return result({
+                    stdout: JSON.stringify({
+                        status: 0,
+                        result: {
+                            records: [
+                                {
+                                    Id: stgId,
+                                    Name: "x",
+                                    IsSandbox: true,
+                                    OrganizationType: "Enterprise Edition",
+                                    TrialExpirationDate: null,
+                                },
+                            ],
+                        },
+                    }),
+                });
+            return result();
+        },
+        ["q"],
+    );
+    s.files.set(".sf/config.json", '{"target-org":"my-own-name"}');
+    assert.equal(await runStart(s.box, s.deps), 1);
+    assert.match(s.err.join("\n"), /共有環境（本番・staging・develop）の組織です/);
 });
 
 test("デバッグログ: ランチャーの前に取り始め、閉じたら後始末する（ランチャーが例外でも）", async () => {

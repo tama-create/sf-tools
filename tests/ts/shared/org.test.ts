@@ -94,3 +94,86 @@ test("接続先: 引数 > SF_TARGET_ORG > sf org display。一時的な失敗は
     assert.equal(await getTargetOrg(noAlias.box, ""), null);
     assert.equal(noAlias.calls.length, 1);
 });
+
+// --- 共有の組織（組織 ID で見分ける） ---
+const STG_ID = "00D5g000000AbCdEAK";
+const sandboxRec = (id: string) => rec({ Id: id, IsSandbox: true });
+const sharedBox = (opts: {
+    varsStdout?: string;
+    varsCode?: number;
+    origin?: string;
+    ownId: string;
+    env?: Record<string, string>;
+}) => {
+    const fake = fakeToolbox(
+        (c) => {
+            if (c.command === "git")
+                return opts.origin === undefined ? result({ code: 1 }) : result({ stdout: opts.origin });
+            if (c.command === "gh") return result({ stdout: opts.varsStdout ?? "", code: opts.varsCode ?? 0 });
+            return result({ stdout: sandboxRec(opts.ownId) });
+        },
+        [],
+        opts.env ?? {},
+    );
+    return fake;
+};
+const vars = (...rows: [string, string][]) => JSON.stringify(rows.map(([name, value]) => ({ name, value })));
+const ORIGIN = "https://github.com/o/force-a.git\n";
+
+test("共有の組織: エイリアスの名前に関係なく、組織 ID が段階と同じなら 3（拒否）", async () => {
+    const f = sharedBox({
+        origin: ORIGIN,
+        ownId: STG_ID,
+        varsStdout: vars(["SF_ORG_ID_STG", STG_ID], ["SF_ORG_ID_PROD", "00D5g000000ZzZzEAK"], ["SF_USERNAME_STG", "x"]),
+    });
+    assert.equal(await orgLocalReleaseCheck(f.box, "my-own-name"), 3);
+});
+
+test("共有の組織: 15 文字の ID と 18 文字の ID は、同じ組織として扱う", async () => {
+    const f = sharedBox({ origin: ORIGIN, ownId: STG_ID.slice(0, 15), varsStdout: vars(["SF_ORG_ID_DEV", STG_ID]) });
+    assert.equal(await orgLocalReleaseCheck(f.box, "x"), 3);
+});
+
+test("共有の組織: 自分用の組織（ID が段階と違う）は 0。SF_ORG_ID_ 以外の Variable は見ない", async () => {
+    const f = sharedBox({
+        origin: ORIGIN,
+        ownId: "00D5g000000OwnOwEAK",
+        varsStdout: vars(["SF_ORG_ID_STG", STG_ID], ["SOMETHING_ELSE", "00D5g000000OwnOwEAK"]),
+    });
+    assert.equal(await orgLocalReleaseCheck(f.box, "x"), 0);
+});
+
+test("共有の組織: GitHub から読めないときは、警告を 1 回だけ出して、名前と種類だけの判定に戻る（止めない）", async () => {
+    const f = sharedBox({ origin: ORIGIN, ownId: STG_ID, varsCode: 1 });
+    assert.equal(await orgLocalReleaseCheck(f.box, "x"), 0);
+    assert.equal(await orgLocalReleaseCheck(f.box, "x"), 0);
+    assert.equal(f.err.filter((l) => l.includes("GitHub の設定から確認できませんでした")).length, 1);
+    assert.equal(f.calls.filter((c) => c.command === "gh").length, 1, "gh は 1 回だけ（覚えておく）");
+});
+
+test("共有の組織: GitHub のプロジェクトでない（origin がない）ときは、確かめず、警告も出さない", async () => {
+    const f = sharedBox({ ownId: STG_ID });
+    assert.equal(await orgLocalReleaseCheck(f.box, "x"), 0);
+    assert.equal(f.calls.filter((c) => c.command === "gh").length, 0);
+    assert.equal(f.err.length, 0);
+});
+
+test("共有の組織: 本物の Actions の上では、確かめない（段階の組織を、Actions が使うため）", async () => {
+    const env = {
+        GITHUB_ACTIONS: "true",
+        GITHUB_RUN_ID: "123",
+        GITHUB_REPOSITORY: "o/force-a",
+        GITHUB_WORKFLOW: "wf",
+        RUNNER_OS: "Linux",
+    };
+    const f = sharedBox({ origin: ORIGIN, ownId: STG_ID, varsStdout: vars(["SF_ORG_ID_STG", STG_ID]), env });
+    assert.equal(await orgLocalReleaseCheck(f.box, "x"), 0);
+    assert.equal(f.calls.filter((c) => c.command === "gh").length, 0);
+});
+
+test("共有の組織: 本番（1）と確認できない（2）は、これまでどおり。ID の確認より先に決まる", async () => {
+    const prod = fakeToolbox((c) => (c.command === "sf" ? result({ stdout: rec({ Id: STG_ID }) }) : result()));
+    assert.equal(await orgLocalReleaseCheck(prod.box, "x"), 1);
+    const unknown = fakeToolbox(() => result({ code: 1 }));
+    assert.equal(await orgLocalReleaseCheck(unknown.box, "x"), 2);
+});

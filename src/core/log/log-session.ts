@@ -187,6 +187,7 @@ async function autoStart(
     try {
         const kind = await orgLocalReleaseCheck(box, org);
         if (kind === 1) throw new Stop(10, `${org} は本番組織のため`);
+        if (kind === 3) throw new Stop(10, `${org} は共有環境（本番・staging・develop）の組織のため`);
         if (kind === 2) throw new Stop(1, `${org} の組織の種類を確認できないため`);
         const user = await readOrgUser(box, org);
         if (typeof user === "string") throw new Stop(1, `ユーザーの情報を取得できません（${user}）`);

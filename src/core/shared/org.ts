@@ -2,9 +2,12 @@
  * 組織の特定と種類の確認。
  * sf は、渡された道具の箱だけで呼ぶ（7.2）。共有環境・本番へのローカルからのリリースを止める番人なので、
  * 「確かめられないときは、止める側に倒す」（種類を確認できない組織は、本番と同じく、ローカルからは実行させない）
+ * 共有の組織（本番・staging・develop）かどうかは、エイリアスの名前ではなく、組織 ID で見分ける（sft project が GitHub の Variable
+ * SF_ORG_ID_PROD・SF_ORG_ID_STG・SF_ORG_ID_DEV に保存した ID と比べる）。守るのは、sf-tools を使う場合だけ（ほかの道具は範囲外）
  *
  * @packageDocumentation
  */
+import { originRepo } from "./origin.ts";
 import type { Toolbox } from "./toolbox.ts";
 
 /** 組織の情報（ID・名前・Sandbox か・エディション・試用期限） */
@@ -70,11 +73,67 @@ export function isNonProductionUrl(url: string): boolean {
     return /^https:\/\/[A-Za-z0-9-]+\.(sandbox|develop|scratch|trailblaze)\.my\.salesforce\.com(\/|$)/i.test(url);
 }
 
-/** ローカルからのリリースの保護: 0 = してよい（sandbox・developer・trial）/ 1 = 本番 / 2 = 種類を確認できない */
-export async function orgLocalReleaseCheck(box: Toolbox, alias: string): Promise<0 | 1 | 2> {
-    const kind = orgKind(await readOrgInfo(box, alias));
+/** 共有の組織（本番・staging・develop）の組織 ID を保存してある、GitHub の Variable の名前（sft project が登録する） */
+const SHARED_ORG_ID_VARIABLES: readonly string[] = ["SF_ORG_ID_PROD", "SF_ORG_ID_STG", "SF_ORG_ID_DEV"];
+
+/** 共有の組織の ID の読み取り結果（1 回の起動につき 1 回だけ読む。失敗の警告も 1 回だけ） */
+const sharedIdCache = new WeakMap<Toolbox, Promise<string[] | null>>();
+
+async function readSharedOrgIds(box: Toolbox): Promise<string[] | null> {
+    const o = await originRepo(box);
+    if (o.kind !== "ok") return null; // GitHub のプロジェクトでなければ、照らし合わせる相手がない（警告もしない）
+    const r = await box
+        .run("gh", ["variable", "list", "-R", `${o.owner}/${o.repo}`, "--json", "name,value"])
+        .catch(() => null);
+    let rows: unknown = null;
+    if (r !== null && r.code === 0) {
+        try {
+            rows = JSON.parse(r.stdout);
+        } catch {
+            rows = null;
+        }
+    }
+    if (!Array.isArray(rows)) {
+        box.output.err(
+            "[WARNING] 共有の組織（本番・staging・develop）かどうかを、GitHub の設定から確認できませんでした（gh のログインや通信を確かめてください）。組織の名前と種類だけで判定します。",
+        );
+        return null;
+    }
+    return (rows as { name?: unknown; value?: unknown }[])
+        .filter((v) => typeof v.name === "string" && SHARED_ORG_ID_VARIABLES.includes(v.name))
+        .map((v) => text(v.value).trim())
+        .filter((v) => v !== "");
+}
+
+/** 共有の組織（本番・staging・develop）の組織 ID の一覧。確認できなければ null（GitHub のプロジェクトでない場合も null） */
+export function sharedOrgIds(box: Toolbox): Promise<string[] | null> {
+    let p = sharedIdCache.get(box);
+    if (p === undefined) {
+        p = readSharedOrgIds(box);
+        sharedIdCache.set(box, p);
+    }
+    return p;
+}
+
+/** 組織 ID が同じか。Salesforce の ID は、先頭の 15 文字（大文字と小文字を区別する）が同じなら同じ組織 */
+function sameOrgId(a: string, b: string): boolean {
+    return a.length >= 15 && b.length >= 15 && a.slice(0, 15) === b.slice(0, 15);
+}
+
+/**
+ * ローカルからのリリースの保護: 0 = してよい（自分用の sandbox・developer・trial）/ 1 = 本番 / 2 = 種類を確認できない /
+ * 3 = 共有の組織（組織 ID が、GitHub の SF_ORG_ID_*（本番・staging・develop）と同じ。エイリアスの名前は見ない）。
+ * GitHub から ID を読めないときは、名前と種類だけの判定に戻す（警告を 1 回出す。止めると、通信のない場所で開発できなくなるため）
+ */
+export async function orgLocalReleaseCheck(box: Toolbox, alias: string): Promise<0 | 1 | 2 | 3> {
+    const info = await readOrgInfo(box, alias);
+    const kind = orgKind(info);
     if (kind === "production") return 1;
-    if (kind === "unknown") return 2;
+    if (kind === "unknown" || info === null) return 2;
+    if (!isRealGithubActions(box)) {
+        const ids = await sharedOrgIds(box);
+        if (ids?.some((id) => sameOrgId(id, info.id))) return 3;
+    }
     return 0;
 }
 

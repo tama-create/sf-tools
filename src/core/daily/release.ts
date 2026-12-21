@@ -124,6 +124,8 @@ export async function runRelease(
         if (isReservedOrgAlias(org)) return die(`${org} は共有環境（予約名）のため、ローカルから実行できません。`);
         const kind = await orgLocalReleaseCheck(box, org);
         if (kind === 1) return die(`${org} は本番組織のため、ローカルから実行できません。`);
+        if (kind === 3)
+            return die(`${org} は共有環境（本番・staging・develop）の組織のため、ローカルから実行できません。`);
         if (kind === 2) return die(`${org} の組織の種類を確認できないため、ローカルから実行できません。`);
     }
 

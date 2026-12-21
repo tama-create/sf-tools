@@ -403,7 +403,8 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 - 拡張機能があるときは、拡張機能が、この MCP のサーバーを VS Code に登録する（VS Code の `registerMcpServerDefinitionProvider`）。ないときは、エージェントの設定に、利用者が書く。
 - **組織を変える操作の「はい」**: 今は、AI の振る舞いの決まりで守っている（`doc/design/ai-operation-design.md`。コマンドは、答えが人のものかを確かめられない）。拡張機能があるときは、AI からの組織を変える操作の確認を、拡張機能の画面で人に出し、AI は答えられないようにする。**仕組みで守れるのは、MCP の経路だけ**。端末を使える AI は、コマンドに答えを渡せるし、sf CLI を直接使えるので、そこは決まりで守る。
 - **AI に渡すデータ**: デバッグログや組織のデータには、個人の情報が入りうる。AI に渡してよいかは、会社の規則による。管理者が、sf-tools の設定で「AI に渡さない」を選べるようにする（**未実装**。今は、選べない）。渡すときに何を伏せるかは、これから決める。
-- **Salesforce DX MCP Server（`@salesforce/mcp`）との関係**: Agentforce Vibes（Salesforce の VS Code 向けのエージェント）には、DX MCP Server が初めから入っている。DX MCP Server は、メタデータの同期など、組織を直接変えられるので、**sf-tools の守り（一方通行・共有の組織の拒否）を通らずに、組織を変えられてしまう。** DX MCP Server が触れられる組織（許可の一覧）を、開発者の自分の組織だけにするよう、文書サイトで案内する。sf-tools の MCP は、sf-tools にしかない流れ（ターゲットファイル・check → dryrun → deploy・ログの取得・PR）を出し、一般的な作業は DX MCP Server に任せる。
+- **守りの範囲**: sf-tools が責任を持つのは、**sf-tools を使う場合だけ**（2026-12-21 決定）。素の sf CLI・Salesforce の拡張機能・DX MCP Server（`@salesforce/mcp`。Agentforce Vibes には初めから入っている）など、sf-tools を通らない道具からの操作は範囲外で、止めたい人は、Salesforce の権限などで、各自で閉じる。文書サイトでも、その案内はしない（範囲外の道具の穴に一部だけ触れると、かえって混乱するため）。sf-tools の MCP は、sf-tools にしかない流れ（ターゲットファイル・check → dryrun → deploy・ログの取得・PR）を出す。
+- **共有の組織の見分け方**: 共有の組織（本番・staging・develop）は、エイリアスの名前ではなく、**組織 ID** で見分ける（`src/core/shared/org.ts` の `orgLocalReleaseCheck`。GitHub の Variable `SF_ORG_ID_PROD`・`_STG`・`_DEV` と比べる）。GitHub から読めないときは、警告を 1 回出して、名前と種類だけの判定に戻る。`sft metasync` と管理者のセットアップは、対象外。
 
 ## 7. 外との出入り（`src/io/`）
 
@@ -492,7 +493,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 端末でないときに、秘密の入力が画面に出る | 受け付けない（5.5） |
 | フックで `node` が見つからず、コミットが止まる | 探す順番（5.7）。止まったときの文面で、事実を示す |
 | PowerShell の実行ポリシーで `sft.ps1` が止まる | 文書サイトの案内（4.2） |
-| AI が、DX MCP Server を使って、sf-tools の守りを通らずに組織を変える | DX MCP Server の許可の一覧を、自分の組織だけにする案内（6.6）。共有の組織・本番は、GitHub の側（一方通行・Ruleset）でも守っている |
+| AI が、sf-tools を通らない道具（DX MCP Server・sf CLI など）で組織を変える | 範囲外（sf-tools の守りは、sf-tools を使う場合だけ。6.6）。共有の組織・本番は、GitHub の側（一方通行・Ruleset）でも守っている |
 | エージェント側の「毎回許可」で、確認が素通りになる | 組織を変える操作の確認は、拡張機能の画面で人に出す（6.6） |
 | AI に、個人の情報を含むログが渡る | 管理者の設定で止める案（**未実装**）。今は、会社の規則に従って、利用者が判断する。伏せる範囲は、これから決める（6.6） |
 | 拡張機能と `sft` の版が合わない | 拡張機能は中身を持たず、固定の版の `sft` を呼ぶ。やり取りの形に版を付ける（6.5） |

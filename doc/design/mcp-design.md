@@ -63,7 +63,7 @@ AI エージェント（Claude Code・Copilot など、MCP を話せるもの）
 2. `src/io/mcp-server.ts`: 子の起動・時間の上限・同時 1 つ・取り消し。
 3. `src/commands/mcp.ts`: `sft mcp`（`users: ["ai", "human"]`。メニューには出さない）。
 4. テスト: 初期化の往復・道具の一覧・引数の検査（拒否の例）・終了コード 20 の「確認待ち」・伏せ字・上限・取り消し・不正な JSON。本物の起動（標準入出力）の往復。
-5. 文書: 文書サイトに、エージェントの設定の例（Claude Code・VS Code）と、DX MCP Server との併用の注意（`architecture.md` 6.6）。
+5. 文書: 文書サイトに、エージェントの設定の例（Claude Code・VS Code）。
 
 ## 8. 設計の判断
 

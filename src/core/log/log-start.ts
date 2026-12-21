@@ -323,6 +323,7 @@ async function prepareOrg(box: Toolbox, orgArg: string): Promise<{ org: string; 
     if (isReservedOrgAlias(org)) throw new Stop(1, `${org} は共有環境（予約名）のため、ログを取りません。`);
     const kind = await orgLocalReleaseCheck(box, org);
     if (kind === 1) throw new Stop(1, `${org} は本番組織のため、ログを取りません。`);
+    if (kind === 3) throw new Stop(1, `${org} は共有環境（本番・staging・develop）の組織のため、ログを取りません。`);
     if (kind === 2) throw new Stop(1, `${org} の組織の種類を確認できないため、ログを取りません。`);
     const user = await readOrgUser(box, org);
     if (typeof user === "string") throw new Stop(1, `ユーザーの情報を取得できません（${user}）。`);

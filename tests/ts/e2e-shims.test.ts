@@ -192,6 +192,20 @@ test("gh の差し替え: 共有の組織の ID の問い合わせ（--json name
     assert.equal(isSharedIdsQuery(q), true);
     assert.equal(isSharedIdsQuery(["variable", "list", "-R", "o/r", "--json", "name", "--jq", ".[].name"]), false);
     assert.equal(isSharedIdsQuery(["secret", "list"]), false);
+    // add-tier の、残っている接続情報の問い合わせ（--jq 付き）は、別の用途。差し替えない
+    assert.equal(
+        isSharedIdsQuery([
+            "variable",
+            "list",
+            "-R",
+            "o/r",
+            "--json",
+            "name,value",
+            "--jq",
+            '.[] | "\\(.name)=\\(.value)"',
+        ]),
+        false,
+    );
     const passed: { args: readonly string[]; path: string }[] = [];
     const mk = () => {
         const out: string[] = [];

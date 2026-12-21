@@ -50,6 +50,7 @@ export const SCENARIOS: readonly Scenario[] = [
     ORG_SCENARIOS[0] as Scenario,
     ...ADMIN_SCENARIOS,
     ORG_SCENARIOS[1] as Scenario,
+    ORG_SCENARIOS[3] as Scenario,
     ORG_SCENARIOS[2] as Scenario,
     ...ONEWAY_SCENARIOS,
     GITHUB_SCENARIOS[2] as Scenario,

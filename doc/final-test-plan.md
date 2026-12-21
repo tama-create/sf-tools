@@ -45,7 +45,7 @@ e2e は、テスト用の組織の Actions の無料枠（月 2,000 分）を使
 
 `e2e.yml` が、テスト用の組織で、実際の GitHub と Salesforce に作って削除する。
 
-- Windows: `tests/e2e/run.ts`（`sft project create`・作成結果の確認・Token の漏れの確認・Hello World のリリースと削除・段階の追加）と、シナリオ 12 本（`log-secrets` `manual-delete` `update-secret` `sync-wf` `cross-os` `validate-fail` `metasync-diff` `restart-org` `one-way` `pull` `upgrade` `tier-switch`）。
+- Windows: `tests/e2e/run.ts`（`sft project create`・作成結果の確認・Token の漏れの確認・Hello World のリリースと削除・段階の追加）と、シナリオ 13 本（`log-secrets` `manual-delete` `update-secret` `sync-wf` `cross-os` `validate-fail` `metasync-diff` `restart-org` `shared-org` `one-way` `pull` `upgrade` `tier-switch`）。
 - macOS: シナリオ `cross-os` と、クライアント側だけの通し（Actions と段階の追加は含まない）。
 - **含まないもの**: 中断と再開（`run.ts --interrupt`・`--resume`。指定したときだけ）。
 - 実行の前に、無料枠が尽きていないことを確かめる。

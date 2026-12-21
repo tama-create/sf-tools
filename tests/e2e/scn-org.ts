@@ -1,4 +1,4 @@
-// tests/e2e/scn-org.ts - e2e のシナリオ（sf の差し替えと、手元のクローンを使うもの）: cross-os・restart-org
+// tests/e2e/scn-org.ts - e2e のシナリオ（sf の差し替えと、手元のクローンを使うもの）: cross-os・restart-org・shared-org
 // 書き込むものは、書き込む前に、元に戻す処理を登録する（scenario-core.ts の Restorer）。
 import { statSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { HOOK_ENTRY } from "../../src/core/project/hook-install.ts";
 import { HELLO_SET, VERIFY_APEX_HELLO, VERIFY_APEX_HELLO_TEST } from "../../src/core/project/verify-gh.ts";
 import { nativePath, tierAvailable, tierUrl } from "./guards.ts";
 import { apexCount, deleteApex, deployHello } from "./remote.ts";
-import { execSft, insideTestWork, runOk } from "./run-core.ts";
+import { execSft, insideTestWork, runOk, runRefused } from "./run-core.ts";
 import { gitOut } from "./run-project.ts";
 import type { Scenario, ScnEnv } from "./scenario-core.ts";
 import { aliasRestore, aliasSnapshot, sfAdminLogin } from "./session.ts";
@@ -107,7 +107,7 @@ export async function crossOs(s: ScnEnv): Promise<string | null> {
 // ------------------------------------------------------------------------------
 export async function prepareShims(s: ScnEnv): Promise<string | null> {
     const { rc, restore } = s;
-    installShims(rc.shimDir, process.platform, ["sf", "code", "browser"]);
+    installShims(rc.shimDir, process.platform, ["sf", "code", "gh", "browser"]);
     for (const [tier, key] of [
         ["main", "E2E_SFDX_URL_FILE"],
         ["staging", "E2E_SFDX_URL_FILE_STG"],
@@ -137,6 +137,20 @@ async function orgUser(s: ScnEnv, clone: string, alias: string): Promise<string 
     }
 }
 
+/** 接続済みのジョブのクローン（名前の並び順が、時刻順。最新が、最後）。なければ空 */
+function latestJobClone(s: ScnEnv): string {
+    const { rc, info } = s;
+    const jobs = rc.fs
+        .listDir(nativePath(info.work))
+        .filter((n) => /^e2e-hello-[0-9]{6}$/.test(n))
+        .sort();
+    let clone = "";
+    for (const n of jobs)
+        if (rc.fs.kind(nativePath(`${info.work}/${n}/${info.repoName}/.sf/config.json`)) === "file")
+            clone = `${info.work}/${n}/${info.repoName}`;
+    return clone;
+}
+
 /** 接続先（.sf/config.json の target-org） */
 function targetOrg(s: ScnEnv, clone: string): string {
     try {
@@ -161,15 +175,7 @@ export async function restartOrg(s: ScnEnv): Promise<string | null> {
     const { rc, chk, info, restore, repo } = s;
     if (!tierAvailable(rc.env, "staging"))
         return "鍵一式に、staging の組織がありません（bootstrap.ts --add-orgs で追加してください）";
-    // 接続済みのジョブのクローン（名前の並び順が、時刻順。最新が、最後）
-    const jobs = rc.fs
-        .listDir(nativePath(info.work))
-        .filter((n) => /^e2e-hello-[0-9]{6}$/.test(n))
-        .sort();
-    let clone = "";
-    for (const n of jobs)
-        if (rc.fs.kind(nativePath(`${info.work}/${n}/${info.repoName}/.sf/config.json`)) === "file")
-            clone = `${info.work}/${n}/${info.repoName}`;
+    const clone = latestJobClone(s);
     if (clone === "")
         return `接続済みのジョブのクローン（${info.work}/e2e-hello-時刻/${info.repoName}/.sf/config.json）がありません（run.ts のリリースの確認が残すものです）`;
     const stgUser = ((await repo.gh.gh(["variable", "get", "SF_USERNAME_STG", "-R", repo.repo])) ?? "").replace(
@@ -236,6 +242,55 @@ export async function restartOrg(s: ScnEnv): Promise<string | null> {
     await chk.chk(`接続先を、元の組織（${alias0}）に戻した`, () => back.now());
     await chk.chk(`接続先（target-org）が、元の ${alias0} に戻った`, () => targetOrg(s, clone) === alias0);
     await chk.chk("元の組織のユーザーに、戻った", async () => (await orgUser(s, clone, alias0)) === user0);
+    return null;
+}
+
+// ------------------------------------------------------------------------------
+// shared-org: 共有の組織（組織 ID が、段階の組織と同じ）には、別の名前でログインしていても、手元から反映できない
+//   e2e は、main の組織を「自分用の組織」として使うため、sft には、共有の組織の確認を外す差し替えの gh を使わせている（E2E_GH_NO_SHARED_IDS=1）。
+//   ここでは、その差し替えを外して（本物の gh が、GitHub の Variable SF_ORG_ID_* を読む）、拒否されることを確かめる
+//   確認: main の組織に、段階の名前でない別名でログイン → 差し替えなしの sft dryrun が、共有環境の組織として断る
+//         → 差し替えありなら、同じ組織に dryrun できる（比べるため）
+//   書き込み: sf のエイリアス（終了時に、保存した一覧へ戻す）。組織・GitHub へは、書き込まない（dryrun は検証だけ）
+// ------------------------------------------------------------------------------
+const ALIAS_SHARED = "sf-tools-e2e-shared-mine";
+
+export async function sharedOrg(s: ScnEnv): Promise<string | null> {
+    const { rc, chk } = s;
+    const clone = latestJobClone(s);
+    if (clone === "")
+        return "接続済みのジョブのクローン（e2e-hello-時刻/.../.sf/config.json）がありません（run.ts のリリースの確認が残すものです）";
+    const prep = await prepareShims(s);
+    if (prep !== null) return prep;
+    const login = await rc
+        .run(
+            "sf",
+            [
+                "org",
+                "login",
+                "sfdx-url",
+                "--sfdx-url-file",
+                rc.extraEnv?.E2E_SFDX_URL_FILE ?? "",
+                "--alias",
+                ALIAS_SHARED,
+            ],
+            { timeoutMs: 120_000 },
+        )
+        .catch(() => null);
+    if (login === null || login.code !== 0) return `main の組織に、別名（${ALIAS_SHARED}）でログインできません`;
+    const target = { SF_TARGET_ORG: ALIAS_SHARED };
+    await chk.chk("別名でも、組織 ID が段階と同じなら、sft dryrun が断られた", () =>
+        runRefused(rc, "sft-dryrun-shared", clone, ["dryrun", "--no-open"], {
+            tee: false,
+            env: { ...target, E2E_GH_NO_SHARED_IDS: "" },
+        }),
+    );
+    await chk.chk("断られた理由が、共有環境の組織だった", () =>
+        (rc.readFile(`${rc.tmp}/sft-dryrun-shared.out`) ?? "").includes("共有環境（本番・staging・develop）の組織"),
+    );
+    await chk.chk("（比べる）共有の組織の確認を外すと、同じ組織に dryrun できる", () =>
+        runOk(rc, "sft-dryrun-shared-off", clone, ["dryrun", "--no-open"], { tee: false, env: target }),
+    );
     return null;
 }
 
@@ -375,5 +430,11 @@ export const ORG_SCENARIOS: Scenario[] = [
         desc: "wf-metasync: 組織だけにある差分（直接デプロイした Hello World）が、main に反映される",
         writes: "組織の Hello World の Apex・main の Hello World のファイル（wf-metasync の反映コミットを含む。終了時に、実行前の状態へ戻す）",
         run: metasyncDiff,
+    },
+    {
+        name: "shared-org",
+        desc: "共有の組織（組織 ID が段階と同じ）には、別の名前でログインしていても、手元の sft dryrun が断られる",
+        writes: "sf のエイリアス（終了時に、元へ戻す）。組織・GitHub へは、書き込まない",
+        run: sharedOrg,
     },
 ];

@@ -104,6 +104,7 @@ node tests/e2e/scenario.ts --list
 | `cross-os` | clone した記録の改行・フック・ワークフローが OS をまたいでも正しい |
 | `update-secret` / `sync-wf` | `sft project update-secret` / `update-workflows` |
 | `restart-org` | `sft switch-org` で接続先を切り替えて戻す |
+| `shared-org` | 共有の組織（組織 ID が段階と同じ）には、別の名前でログインしていても、手元の `sft dryrun` が断られる |
 | `metasync-diff` | 組織だけの変更が `wf-metasync` で `main` に入る |
 | `one-way` | 一方通行の決まり（2 段階以上） |
 | `validate-fail` | 壊れた Apex で検証が失敗し、直すと成功する |

@@ -74,6 +74,7 @@ export function makeRunCtx(box: Toolbox, env: Record<string, string | undefined>
         },
         extraEnv: {
             E2E_SHIM_DIR: shimDir,
+            E2E_GH_NO_SHARED_IDS: "1", // sft の共有の組織の確認を、e2e では外す（main の組織を、自分用として使うため。確かめるのは、シナリオ shared-org）
             E2E_SFDX_URL_FILE: urlFile(""),
             E2E_SFDX_URL_FILE_STG: urlFile("-stg"),
             E2E_SFDX_URL_FILE_DEV: urlFile("-dev"),

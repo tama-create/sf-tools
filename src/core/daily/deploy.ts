@@ -59,6 +59,8 @@ export async function runDeploy(args: readonly string[], box: Toolbox, deps: Rel
             return die(`${org} は共有環境（予約名）のため、ローカルから強制リリースできません。`);
         const kind = await orgLocalReleaseCheck(box, org);
         if (kind === 1) return die(`${org} は本番組織のため、ローカルから強制リリースできません。`);
+        if (kind === 3)
+            return die(`${org} は共有環境（本番・staging・develop）の組織のため、ローカルから強制リリースできません。`);
         if (kind === 2) return die(`${org} の組織の種類を確認できないため、ローカルから強制リリースできません。`);
     }
 

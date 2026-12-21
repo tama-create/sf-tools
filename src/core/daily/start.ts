@@ -2,14 +2,15 @@
  * sft（引数なし・force-* の中）の起動の準備（doc/design/architecture.md 2.1: 「組織に接続し、手元の準備をして、ランチャーを開く」）。つなぐのは自分用の組織だけ（本番は断る）。
  *   1. 接続の確認: .sf/config.json があれば、sf org display --json。エイリアスが取れ、組織 ID が
  *      00D で始まれば接続済み（ログインを省く）。connectedStatus が認証の期限切れ・取り消しなら、WARNING でログインし直す。
- *      本番の組織につながっていたら、接続済みとせず、ログインし直す（組織の URL で本番でないと分かれば、種類の問い合わせは省く。
+ *      本番の組織、または共有環境（本番・staging・develop。組織 ID が GitHub の SF_ORG_ID_* と同じ組織）につながっていたら、
+ *      接続済みとせず、ログインし直す（本番かどうかは、組織の URL で本番でないと分かっても、共有環境の確認のために組織へ問い合わせる）。
  *      種類を確認できないときは、通信できない場所でも起動できるように進む。反映・検証・ログ・取り込みは、それぞれが止める）。
  *      sf の終了コードは見ず、出力の JSON の中身で判定する。sf を起動できない・JSON でないときは、未接続として扱う。通信の失敗など、ほかの connectedStatus は接続済みとして進む
  *   2. 未接続（またはやり直し）のログイン（loginOrg）: エイリアスの入力（空は聞き直し・q と入力の終わりで中断）→
  *      sf alias unset vscodeOrg（失敗は無視）→ ログイン先の選択（login-url.ts。環境変数 SF_INIT_LOGIN_URL_START で指定できる）→
  *      sf org login web（ブラウザ。失敗したら中断し、設定ファイルは書かない）。ログインの前に sf org logout は、呼ばない
  *      （同じユーザーの別名の認証が、すべて消え、ログインを中断・失敗したときに、元の接続が使えなくなるため）。
- *      ログインしたら、組織の種類を確かめる。本番・種類を確認できない組織は、つながない: 接続設定を書かずに中断し、エイリアスを元に戻し、
+ *      ログインしたら、組織の種類を確かめる。本番・共有環境の組織・種類を確認できない組織は、つながない: 接続設定を書かずに中断し、エイリアスを元に戻し、
  *      このログインで増えた認証を消す（前からあった認証は消さない）。--set-default は付けない（確かめる前に、接続先が変わるため）
  *   3. .sf/config.json（{"target-org": エイリアス}）と .sfdx/sfdx-config.json（{"defaultusername": エイリアス}）を書く（ほかのキーは残して差し替える。壊れた JSON は作り直す）。
  *      VS Code（code .）を起動する（なければ WARNING）。AI 向けの案内（CLAUDE.md の「\@<手順書>」・AGENTS.md の
@@ -68,9 +69,16 @@ export async function connectedAlias(box: Toolbox): Promise<string | null> {
         return null;
     }
     const url = typeof data.result?.instanceUrl === "string" ? data.result.instanceUrl : "";
-    if (!isNonProductionUrl(url) && (await orgLocalReleaseCheck(box, alias)) === 1) {
+    const kind = await orgLocalReleaseCheck(box, alias);
+    if (kind === 1 && !isNonProductionUrl(url)) {
         box.output.err(
             `[WARNING] 組織 (${alias}) は、本番の組織です。手元からは、つなげません。自分用の組織（Sandbox・Developer Edition など）にログインし直してください（q で中断）。`,
+        );
+        return null;
+    }
+    if (kind === 3) {
+        box.output.err(
+            `[WARNING] 組織 (${alias}) は、共有環境（本番・staging・develop）の組織です。手元からは、つなげません。自分用の組織（Sandbox・Developer Edition など）にログインし直してください（q で中断）。`,
         );
         return null;
     }
@@ -160,7 +168,9 @@ export async function loginOrg(box: Toolbox, deps: Pick<StartDeps, "prompts">): 
         err(
             kind === 1
                 ? "[ERROR] 本番の組織には、手元からは、つなげません。本番への反映は、GitHub で PR をマージすると、自動で行われます。"
-                : "[ERROR] 組織の種類を確認できないため、つなぎません（本番の組織に、まちがえてつながないためです）。",
+                : kind === 3
+                  ? "[ERROR] 共有環境（本番・staging・develop）の組織には、手元からは、つなげません。反映は、GitHub で PR をマージすると、自動で行われます。"
+                  : "[ERROR] 組織の種類を確認できないため、つなぎません（本番の組織に、まちがえてつながないためです）。",
         );
         await undoLogin(box, alias, before);
         err("[INFO] 自分用の組織（Sandbox・Developer Edition など）で、やり直してください。");

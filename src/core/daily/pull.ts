@@ -523,6 +523,11 @@ async function pull(c: Ctx, o: Options, work: string): Promise<number> {
             EXIT.failure,
             `${org} は本番組織のため、取り込みません（本番の変更は、GitHub 側の定期の処理が main に取り込みます）。`,
         );
+    if (kind === 3)
+        throw new Stop(
+            EXIT.failure,
+            `${org} は共有環境（本番・staging・develop）の組織のため、取り込みません（共有環境の変更は、GitHub 側の定期の処理が main に取り込みます）。`,
+        );
     if (kind === 2) throw new Stop(EXIT.failure, `${org} の組織の種類を確認できないため、取り込みません。`);
     log("INFO", `接続先組織: ${org}・ブランチ: ${branch}`);
     log("INFO", "origin の最新を取り込んでいます（git fetch）...");

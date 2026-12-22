@@ -294,7 +294,7 @@ test("ランチャー: 判定が終わって内容が同じでも、画面に残
     });
     assert.equal(code, 0);
     const frames = t.err.join("\n").split(">> LAUNCHER <<").slice(1);
-    assert.match(frames[frames.length - 1] ?? "", /▸ develop +次の PR 先/);
+    assert.match(frames[frames.length - 1] ?? "", /Branch: ▸ develop \(次のPR/);
     assert.doesNotMatch(frames[frames.length - 1] ?? "", /更新中/); // 最後に画面に残る内容に、更新中がない
     assert.ok(frames.some((f) => /更新中/.test(f)));
 });

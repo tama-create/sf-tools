@@ -467,26 +467,30 @@ test("項目 Start: 最後（SwitchOrg の後ろ）に入る。VS Code のター
     ]);
 });
 
-test("見出し: リリースの段階は、1 段階 1 行で縦に出し、注記は下の行にする", () => {
+test("見出し: リリースの段階は、端末には横 1 行で出し、縦の並びは VS Code 向けに返す", () => {
     const base = { git: parseGitStatus(GIT), org: "dev", apexlog: null, envBranches: ["main", "staging", "develop"] };
     const status = (next: string, pr: string) =>
         `HEAD=${HEAD}\nNEXT=${next}\nPR=${pr}\nSKIPPED=false\nTIERS=develop staging main\n`;
     const pad = " ".repeat(19);
     const r = statusLines({ ...base, nextStatus: status("staging", "59"), checking: false }, plain);
-    assert.deepEqual(r.lines.slice(1), [
-        `${pad}✓ develop  リリース済み`,
-        `${pad}▸ staging  PR #59 発行中`,
-        `${pad}× main     まだ`,
+    assert.deepEqual(r.lines.slice(1), [`${pad}Branch: ✓ develop ⇒ ▸ staging (PR #59 発行中) ⇒ × main`]);
+    assert.deepEqual(r.stages, [
+        { name: "develop", state: "done", note: "リリース済み" },
+        { name: "staging", state: "next", note: "PR #59 発行中" },
+        { name: "main", state: "wait", note: "まだ" },
     ]);
-    assert.deepEqual(
-        r.stages.map((s) => s.state),
-        ["done", "next", "wait"],
-    );
     assert.equal(r.stageNote, "");
     const updating = statusLines({ ...base, nextStatus: status("staging", ""), checking: true }, plain);
-    assert.equal(updating.lines[2], `${pad}▸ staging  次の PR 先`);
-    assert.equal(updating.lines[4], `${pad}（更新中…）`);
+    assert.deepEqual(updating.lines.slice(1), [`${pad}Branch: ✓ develop ⇒ ▸ staging (次のPR) ⇒ × main  （更新中…）`]);
+    assert.equal(updating.stages[1]?.note, "次の PR 先");
+    assert.equal(updating.stageNote, "（更新中…）");
     const asking = statusLines({ ...base, nextStatus: null, checking: true }, plain);
-    assert.equal(asking.lines[1], `${pad}リリースの段階: （確かめています…）`);
+    assert.deepEqual(asking.lines.slice(1), [`${pad}Branch: （確かめています…）`]);
     assert.deepEqual(asking.stages, []);
+    // 出す対象がない・push していないときも、1 行のまま（注記は行の終わり）
+    const unsent = statusLines(
+        { ...base, nextStatus: null, checking: false, targetsEmpty: false, uncommitted: true },
+        plain,
+    );
+    assert.deepEqual(unsent.lines.slice(1), [`${pad}Branch: ▸ develop ⇒ × staging ⇒ × main  （Push すると出せます）`]);
 });

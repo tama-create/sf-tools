@@ -39,7 +39,7 @@ export type Status = {
     branchLine: string;
     /** 次の PR 先の判定（sft pr --status）を動かす必要があるか（使える結果がない・前回の結果を出している） */
     wantCheck: boolean;
-    /** リリースの段階（ランチャーの縦の並びと同じ）。並びを出せないときは空で、branchLine に理由がある */
+    /** リリースの段階（1 段階 1 行の縦の並び。VS Code の画面だけが使う。端末のランチャーは branchLine の 1 行）。並びを出せないときは空で、branchLine に理由がある */
     stages: Stage[];
     /** 段階の並びの注記（例: （更新中…））。なければ空 */
     stageNote: string;

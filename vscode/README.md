@@ -36,7 +36,7 @@
 | Dryrun | いま接続している組織に、反映できるかを検証する |
 | Deploy | いま接続している組織（自分用）に反映する |
 | Push & PR | 変更を保存して送り、PR を出す |
-| SwitchOrg | 接続する自分用の組織（Sandbox・Developer Edition など）を切り替える。本番や、チームで共有している組織（staging・develop）にはつなげません |
+| SwitchOrg | 接続する自分用の組織（Sandbox・Developer Edition など）を切り替える。本番や、チームで共有している組織（staging・develop）にはつなげません（共有の組織かどうかを GitHub で確かめられないときは、警告が出ます） |
 
 - 「状況」の欄で、いまのブランチ・接続中の組織・変更の数・リリースがどの段階まで進んだかが分かります
 - 確認や入力はダイアログで聞きます。Dryrun と Deploy は、実行の前に確認します

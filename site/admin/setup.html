@@ -59,6 +59,7 @@
 
 <h3 id="team-plan">ブランチ保護を使うなら、GitHub Team にする（任意）</h3>
 <p>非公開リポジトリのブランチ保護（<a href="#in-rules">最初のコミットと、保護のルール</a>）は、GitHub の組織が<strong>無料プラン（Free）だと使えません</strong>。使うときは、<code>sft project create</code> を実行する前に、組織を <strong>GitHub Team</strong> にします（組織のオーナーが行います）。料金は 1 人あたり月 4 ドル（税別）で、Actions の無料の枠も、月 2,000 分から 3,000 分に増えます（どちらも 2026 年 12 月の時点）。</p>
+<p>リポジトリのオーナーが<strong>個人のアカウント</strong>のときは、GitHub Team は選べません。代わりに、個人向けの有料プラン <strong>GitHub Pro</strong> にすると、非公開リポジトリでも使えます（<a href="https://docs.github.com/ja/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets">GitHub の説明</a>）。GitHub Pro での動作は、sf-tools ではまだ確かめていません。次の手順は、組織の場合です。</p>
 <ol class="steps">
   <li><p>ブラウザで、組織の <strong>Settings → Billing and licensing → Licensing</strong> を開き、<strong>Upgrade to Team</strong> を押します（見つからないときは、<code>https://github.com/organizations/組織名/billing/plans</code> で、Team を選びます）。</p></li>
   <li><p>支払いの周期と、人数を確かめます。年払いでも割引はないので、まず様子を見るなら <strong>Pay monthly</strong>（月払い）にします。年払いが選ばれていることがあります。</p>
@@ -249,7 +250,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p>自動で設定する保護は、チェックが通ることまでです。さらに、決めた人が承認するまで <code>main</code>（本番）へマージできないようにすると、本番に反映する前に、必ず人の目が入ります。会社ごとにやり方が違うので、自動では設定しません。GitHub の画面で設定してください（プロジェクトを作ったあと、いつでも設定・変更できます）。<code>sft project create</code> の最後にも、この節を案内して、ブラウザで開くかを聞きます。</p>
 <p><strong>必要なもの:</strong></p>
 <ul>
-  <li>非公開リポジトリでは、<a href="#team-plan">GitHub Team</a> が必要です。</li>
+  <li>非公開リポジトリでは、<a href="#team-plan">GitHub Team</a>（個人のアカウントなら GitHub Pro）が必要です。</li>
   <li>レビュアーは <strong>2 人以上</strong>にします。PR を作った本人は、その PR を承認できないためです。レビュアーには、リポジトリの書き込みの権限（Write）以上が要ります。</li>
 </ul>
 <p><strong>手順:</strong></p>

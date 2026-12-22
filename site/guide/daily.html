@@ -27,7 +27,7 @@
     <li><strong>共有の環境の組織（本番・staging・develop）:</strong> どの名前で接続していても止まります。sf-tools が、組織の ID を、管理者のセットアップで GitHub に登録された ID と比べて見分けます。エイリアス（組織に付けた短い呼び名）が <code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code> の組織も、同じように止まります。この 4 つは共有の環境のための予約名です。</li>
     <li><strong>本番の組織:</strong> GitHub に登録されていなくても、組織の種類を読み取って止めます。<strong>種類を確かめられなかった組織も、念のため止まります。</strong></li>
   </ul>
-  <p>GitHub から ID を読めないとき（通信できない・<code>gh</code> にログインしていないなど）は、警告を出して、名前と種類だけで判定します。このあいだは、別の名前で接続した staging・develop の組織を見分けられません。警告が出たら、<code>gh auth status</code> でログインを確かめてください。</p>
+  <p>GitHub から ID を読めないとき（通信できない・<code>gh</code> にログインしていないなど）は、警告を出して、名前と種類だけで判定します。このあいだは、別の名前で接続した staging・develop の組織を見分けられません。警告が出たら、先へ進まず、<code>gh auth status</code> でログインを確かめてください。</p>
 </div>
 <figure class="diagram">
   <div class="flow">
@@ -51,7 +51,7 @@
   <li>共有の環境の組織と本番の組織には、AI に頼んでも、手元からは反映できません（ランチャーと同じです）。作業の開始（<code>sft</code>。VS Code とランチャーを開く）と組織の切り替えは、人が行います。「新しい作業を始めて」と頼むと、AI は <code>sft job</code> でブランチとクローンまでを作り、そのあとの <code>sft</code> は人に頼みます。</li>
 </ul>
 <h3 id="mcp">AI の道具として登録する（MCP）</h3>
-<p>MCP（AI が外の道具を呼ぶための共通の決まり）を話せる AI なら、<code>sft</code> を <strong>AI の道具</strong>として登録できます。言葉で頼むときと同じ決まりで動き、AI に許す操作は次の 7 つだけです。</p>
+<p>MCP（AI が外の道具を呼ぶための共通の決まり）を話せる AI なら、<code>sft</code> を <strong>AI の道具</strong>として登録できます。言葉で頼むときとは、確認の扱いが違います。<strong>書き込む操作は、チャットで AI に「はい」と伝えても進みません。</strong>人が、画面か端末で答えます。AI に許す操作は次の 7 つだけです。</p>
 <table>
   <tr><th>道具</th><th>動かすもの</th><th>区分</th></tr>
   <tr><td><code>sft_status</code>・<code>sft_check</code>・<code>sft_dryrun</code>・<code>sft_pr_status</code>・<code>sft_log_pull</code></td><td>状況の確認・チェック・dry-run・PR 先の判定・デバッグログの取得</td><td>確かめるだけ。頼むとすぐ動きます</td></tr>

@@ -76,7 +76,7 @@
     <tr><td><strong>Phase</strong>（フェーズ）</td><td><code>sft project create</code> の内部の処理の単位です（1〜10）。画面に出る「ステップ n / 9」とは、番号がずれています。<code>--resume</code> / <code>--only</code> を使うときだけ、意識します（<a href="../admin/setup.html#phase-map">ステップとの対応</a>）</td></tr>
     <tr><td><strong>環境</strong></td><td>段階と同じ意味で使います（本番環境・検証環境・開発環境）</td></tr>
     <tr><td><strong>エイリアス</strong></td><td>接続する組織に付ける、短い呼び名です（例: <code>myorg</code>）。Salesforce CLI（<code>sf</code>）でログインするときに付け、コマンドはこの名前で組織を選びます</td></tr>
-    <tr><td><strong>共有の環境</strong>（共有環境）</td><td>チームで共有する段階（<code>main</code> / <code>staging</code> / <code>develop</code>）の組織のことです。変更は、PR をマージしたときに、GitHub 上のワークフローが反映します。手元のパソコンからは、dry-run も反映もできません。どの名前で接続していても、組織の ID で見分けて止めます</td></tr>
+    <tr><td><strong>共有の環境</strong>（共有環境）</td><td>チームで共有する段階（<code>main</code> / <code>staging</code> / <code>develop</code>）の組織のことです。変更は、PR をマージしたときに、GitHub 上のワークフローが反映します。手元のパソコンからは、dry-run も反映もできません。どの名前で接続していても、組織の ID で見分けて止めます。GitHub から ID を読めないときは警告が出ます。そのときは先へ進まず、GitHub へのログインを確かめてください（<a href="daily.html#own-org-only">日々の作業</a>）</td></tr>
     <tr><td><strong>予約名</strong></td><td>共有の環境の組織のために取ってある、エイリアスの名前です（<code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code>）。この名前の組織には、手元から dry-run も反映もできません。自分用の組織にこの名前を付けないでください</td></tr>
     <tr><td><strong>自分用の組織</strong></td><td>開発者が、1 人で試すために使う組織です（個人の Sandbox・Developer Edition など）。手元から dry-run や反映ができるのは、この組織だけです。共有の環境の組織と本番の組織は、名前に関係なく、手元からは使えません（種類を確かめられない組織も念のため止まります。<a href="daily.html#own-org-only">日々の作業</a>）</td></tr>
   </tbody>

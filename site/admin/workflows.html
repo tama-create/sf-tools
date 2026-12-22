@@ -74,7 +74,7 @@
 </table>
 <ul>
   <li>必須チェックは、<strong>ジョブの名前だけ</strong>で照合されます。ワークフローの名前を付けた形（「<code>validate / デプロイ検証</code>」など）は、<strong>永久に満たされず</strong>、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください（<a href="maintenance.html#status"><code>sft project status</code></a> が、食い違いを見つけます）。</li>
-  <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、中の手順を飛ばして成功で終わります（ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、<code>順序チェック</code> を行います）。成功になるので、マージは止まりません。</li>
+  <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、中の手順を飛ばして成功で終わります（ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PR と、環境ブランチからの PR は、<code>順序チェック</code> を行います。環境ブランチからの PR は失敗します）。飛ばしたときは成功になるので、マージは止まりません。</li>
   <li><code>develop</code> などへの PR には、ブランチ保護がないため、検証が失敗しても、マージは止まりません（結果の表示だけです）。</li>
   <li>ブランチ保護が作れなかったプロジェクト（無料プランの非公開リポジトリなど）では、どのチェックが失敗しても、マージは止まりません。また、リポジトリの Admin（管理者の権限を持つ人）は、ブランチ保護を迂回できます。<strong>その場合でも、一方通行の決まりを破った PR は、マージのあとの <code>wf-release</code> が、組織へ出しません</strong>（<a href="#one-way">最後の守り</a>）。</li>
 </ul>
@@ -113,7 +113,7 @@
 <h3 id="wf-release">wf-release（デプロイ）</h3>
 <p>PR を <code>main</code> / <code>staging</code> / <code>develop</code> にマージすると、マージ先に対応する組織へ、<code>sft release --release</code> でリリースし（組織に反映し）、結果を Slack に通知します。</p>
 <ul>
-  <li>ジョブは <code>リリース実行</code> の 1 つです。はじめの手順で、ターゲットファイルに中身があるかを調べます。中身がなければ、リリースせず、Slack にも通知しません。マージせずに閉じた PR では、ジョブ自体が動きません。中身がなくても、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRでは、組織へは何も出さずに、リリースの印だけを付けます（次の段階へ進めるためです）。</li>
+  <li>ジョブは <code>リリース実行</code> の 1 つです。はじめの手順で、ターゲットファイルに中身があるかを調べます。中身がなければ、リリースせず、Slack にも通知しません。マージせずに閉じた PR では、ジョブ自体が動きません。中身がなくても、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PR では、組織へは何も出さずに、リリースの印だけを付けます（次の段階へ進めるためです）。</li>
   <li><strong>最後の守り:</strong> リリースの前に、一方通行の決まり（R0〜R3 のすべて）を、もう一度確かめます。破っていれば、<strong>組織へ出さずに</strong>失敗し、Slack に「リリースを止めました」と通知します。ブランチ保護が効かない組織で、止められた PR をマージしても、組織は変わりません。</li>
   <li><strong>リリースの印:</strong> リリースが成功したら、PR の先端のコミットに、コミットの状態（commit status）<code>sf-tools/released-&lt;段階&gt;</code> を付けます。次の段階への PR の順序の確認は、この印を見ます。印を付けられなかったときは、失敗として表示します（次の段階へ進めない側に倒します）。</li>
   <li>ログインするのは、マージ先の組織だけです（<code>main</code> → <code>main</code> の組織、<code>staging</code> → <code>staging</code> の組織、<code>develop</code> → <code>develop</code> の組織）。</li>
@@ -135,7 +135,7 @@
   </tbody>
 </table>
 <ul>
-  <li>ターゲットファイルが空の PR は、どの決まりも確かめず、リリースもせず、印も付けません（組織に何も出ないためです）。ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、順序を確かめ、マージのあとに印を付けます（版やワークフローも、<code>develop</code> から順に上げます）。</li>
+  <li>ターゲットファイルが空の PR は、どの決まりも確かめず、リリースもせず、印も付けません（組織に何も出ないためです）。ただし、次の 2 つは確かめます。環境ブランチからの PR は、空でも止めます（R3）。版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PR は、順序を確かめ、マージのあとに印を付けます（版やワークフローも、<code>develop</code> から順に上げます）。</li>
   <li>リリースの印（<code>sf-tools/released-&lt;段階&gt;</code>）は、<code>wf-release</code> が付けたもの（<code>github-actions[bot]</code>・このリポジトリの <code>wf-release.yml</code> の成功した実行・同じコミット）だけを信じます。人が付けた印・ほかのワークフローの印は、無視します。</li>
   <li><code>develop</code> に出したあとで変更して push すると、先端のコミットが変わるので、<code>develop</code> から出し直しになります（<code>sft pr</code> が、次の出し先を <code>develop</code> と案内します）。</li>
 </ul>

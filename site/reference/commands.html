@@ -94,6 +94,7 @@
     <li>エイリアスが予約名（<code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code>）の組織</li>
     <li>本番の組織と、種類を確認できない組織</li>
   </ul>
+  <p>GitHub から組織 ID を読めないとき（通信できない・<code>gh</code> にログインしていないなど）は、警告を出して、名前と種類だけで判定します。別の名前で接続した staging・develop の組織を見分けられないので、先へ進まず、<code>gh auth status</code> でログインを確かめてください。</p>
   <p>共有環境へのリリースは、GitHub にコミットして、レビューを通し、GitHub Actions で行います。<code>sft admin test-types</code> も、同じ組織を拒否します。詳しくは、<a href="commands-dev.html#sf-release"><code>sft release</code></a> にあります。</p>
 </div>
 

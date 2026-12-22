@@ -18,7 +18,7 @@
 
 <div class="box">
   <div class="title">ひとことで言うと</div>
-  <p>変更は、開発用 → 検証用 → 本番の順に、1 段ずつ進みます。各段で、自動のチェックが入るので、確かめないまま、本番に出ることを防げます。本番の組織で直接加えられた変更は、定期的に（平日の 1 日 4 回）Git の <code>main</code> に取り込まれます。</p>
+  <p>変更は、開発用 → 検証用 → 本番の順に、1 段ずつ進みます。各段で、自動のチェックが入るので、確かめないまま、本番に出ることを防げます。本番の組織で直接加えられた変更は、定期的に Git の <code>main</code> に取り込まれます（平日に 1 日 4 回が目安です。<a href="../admin/workflows.html#metasync-time">遅れることがあります</a>）。</p>
   <p>（CI/CD は、変更の確認と反映を自動で行う仕組みのことです。）</p>
 </div>
 
@@ -29,7 +29,7 @@
 <h2 id="pillars">設計の 3 つの柱</h2>
 <p>Salesforce のメタデータは、変更した部分だけを、差分として扱えます。この特性を活かして、Git（変更の履歴）と各組織（本番・ステージング・開発）の内容を、いつもそろえます。</p>
 <ol class="steps">
-  <li><p><strong>本番が正（原本）</strong> — 本番の組織を、いつも「原本」として扱います。本番で起きた変更は、平日の 1 日 4 回、自動で見つけて Git の <code>main</code> に取り込みます。開発のブランチは、push のときに <code>main</code> を取り込みます（取り込むのは、<code>sf-tools/config/metadata.txt</code> に書いた種類だけです）。</p></li>
+  <li><p><strong>本番が正（原本）</strong> — 本番の組織を、いつも「原本」として扱います。本番で起きた変更は、平日に 1 日 4 回を目安に、自動で見つけて Git の <code>main</code> に取り込みます。開発のブランチは、push のときに <code>main</code> を取り込みます（取り込むのは、<code>sf-tools/config/metadata.txt</code> に書いた種類だけです）。</p></li>
   <li><p><strong>作業用のブランチから、各環境へ、1 本ずつ届ける</strong>（スター型のプロモート） — 作業用のブランチから、各環境へ向けて、<strong>それぞれ別に PR</strong>（取り込みの依頼）を出します。環境のブランチどうしを、直接つなぐことは、禁止です。</p></li>
   <li><p><strong>自己完結型のワークフロー</strong> — 自動で動く処理（ワークフロー）の定義（いつ・何を動かすか）を、各プロジェクト（<code>force-*</code>）の中に含めます。雛形は sf-tools が持っていて、プロジェクトを作るときに、コピーします。処理の中身（<code>sft</code>）は、プロジェクトに固定した版を、ワークフローが npm から入れて使います（<a href="#workflows">ワークフローの全体像</a>）。</p></li>
 </ol>
@@ -39,7 +39,7 @@
   <div class="flow">
     <div class="node admin"><span class="who">Salesforce</span><strong>本番の組織で変更</strong><small>設定の変更など</small></div>
     <div class="arrow">→</div>
-    <div class="node auto"><span class="who">🤖 wf-metasync（平日 1 日 4 回）</span><strong>main に同期</strong><small>差分を、コミットして送る</small></div>
+    <div class="node auto"><span class="who">🤖 wf-metasync（平日 1 日 4 回が目安）</span><strong>main に同期</strong><small>差分を、コミットして送る</small></div>
     <div class="arrow">→</div>
     <div class="node dev"><span class="who">💻 開発者の push</span><strong>作業ブランチへ</strong><small>main を取り込んでから送る</small></div>
   </div>
@@ -134,7 +134,7 @@
     <li>エイリアスが予約名（<code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code>）</li>
     <li>組織の種類が本番、または種類を確かめられない</li>
   </ul>
-  <p>GitHub から ID を読めないときは、警告を出して、名前と種類だけで判定します。通信できない場所でも開発を続けられるようにするためです。</p>
+  <p>GitHub から ID を読めないときは、警告を出して、名前と種類だけで判定します。通信できない場所でも開発を続けられるようにするためです。このあいだは、別の名前で接続した staging・develop の組織を見分けられません。警告が出たら、先へ進まず、<code>gh auth status</code> でログインを確かめてください。</p>
 </div>
 
 <h2 id="workflows">ワークフローの全体像</h2>
@@ -156,7 +156,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
     <tr><td><strong>wf-metasync</strong></td><td>本番の組織のメタデータを、<code>main</code> へ、定期的に同期する</td><td>—</td></tr>
   </tbody>
 </table>
-<p>ターゲットファイルに、反映も削除も 1 つも書いていない PR は、検証・順序の確認・リリースの本体を飛ばします（必須チェックとしては、成功として扱います。ただし、環境ブランチからの PR の順序の確認は、飛ばしません）。版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRは、対象が空でも順序を確かめ、マージのあとに、組織へは出さずにリリースの印だけを付けます。</p>
+<p>ターゲットファイルに、反映も削除も 1 つも書いていない PR は、検証・順序の確認・リリースの本体を飛ばします（必須チェックとしては、成功として扱います。ただし、環境ブランチからの PR の順序の確認は、飛ばしません）。版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PR は、対象が空でも順序を確かめ、マージのあとに、組織へは出さずにリリースの印だけを付けます。</p>
 <p>いつ動くか、どんな順に何をするかは、ワークフローのページにあります（<a href="../admin/workflows.html#list">一覧</a>・<a href="../admin/workflows.html#wf-validate">wf-validate</a>・<a href="../admin/workflows.html#wf-sequence">wf-sequence</a>・<a href="../admin/workflows.html#wf-release">wf-release</a>・<a href="../admin/workflows.html#wf-metasync">wf-metasync</a>）。</p>
 
 <h3 id="slack">Slack の通知</h3>
@@ -181,7 +181,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
     <tr><td>ターゲットファイル（<code>deploy-target.txt</code> と <code>remove-target.txt</code>）が両方とも空なら、正常に終わる</td><td>CI で、リリースの定義だけ、先に準備する運用を許すため</td></tr>
     <tr><td>自己完結のワークフローと、雛形の一元管理</td><td>ワークフローの定義が、sf-tools の定義を呼び出さずに、各プロジェクトの中だけで動くようにするため。処理の中身は固定した版の <code>sft</code> で、管理者が版を上げたときに変わる。ワークフローの定義の変更は、<code>sft project update-workflows</code> で、管理者が反映する</td></tr>
     <tr><td>ツールは自動で更新しない</td><td>作業の途中や CI で、動きが急に変わらないようにするため。版はプロジェクトに固定し、新しい版は知らせるだけにする</td></tr>
-    <tr><td>本番の変更を、定期的に（平日の 1 日 4 回）<code>main</code> へ取り込む</td><td>古いコードをもとにした開発による、デグレを避けやすくするため（開発のブランチは、<code>sft push</code> で <code>main</code> を取り込むので、重なった変更は、その時点で見つかる）</td></tr>
+    <tr><td>本番の変更を、定期的に（平日に 1 日 4 回を目安に）<code>main</code> へ取り込む</td><td>古いコードをもとにした開発による、デグレを避けやすくするため（開発のブランチは、<code>sft push</code> で <code>main</code> を取り込むので、重なった変更は、その時点で見つかる）</td></tr>
     <tr><td>ブランチ保護の必須チェックは、ジョブ名だけで登録する</td><td>GitHub の必須チェックの名前は、ワークフロー名を含まない、ジョブ名だけのため（ワークフロー名つきで登録すると、条件が満たされず、PR をマージできない）。実際の GitHub で確かめた</td></tr>
     <tr><td><code>branches.txt</code> で、ブランチ構成を変えられるようにした</td><td>プロジェクトの規模に応じて、1〜3 階層を選べるようにするため</td></tr>
     <tr><td><code>sft pr</code> で、次の PR 先を自動で判定する</td><td>マージ順序の間違いを防ぐ（ワークフローと同じ決まりで計算する）。そのまま PR を作れる</td></tr>

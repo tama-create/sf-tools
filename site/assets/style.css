@@ -225,7 +225,7 @@ a.card:hover { border-color: var(--accent); background: var(--accent-soft); }
  *   .flow > .node + .arrow … 流れ図。.node の色: admin（管理者）/ dev（開発者）/ auto（自動）/ ok / warn
  *   .fan > .node + .branches > .b > (.arrow + .node) … 1 つの元から、複数の行き先へ向かう図
  *   .phases > .phase … 区分けした手順（.p1 / .p2 / .p3 で色分け）。li.you は、人の操作がある手順
- *   .gate … 「ここが終わるまで、次へ進めない」の帯
+ *   .gate … 「ここまで済んだら、次へ進める」の帯
  *   .nest … 入れ子の箱（フォルダの構成）  .term … ターミナルの画面の見本 */
 figure.diagram { margin: 0 0 1.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--bg-soft); }
 figure.diagram figcaption { margin-top: .8rem; font-size: .85rem; color: var(--fg-soft); text-align: center; line-height: 1.6; }
@@ -262,7 +262,7 @@ figure.diagram figcaption { margin-top: .8rem; font-size: .85rem; color: var(--f
 .phase li.you::after { content: " 👆"; }
 .gate {
   margin: .2rem 0 .8rem; padding: .55rem .9rem; text-align: center; font-weight: 700; font-size: .92rem;
-  border: 2px solid var(--danger-line); background: var(--danger); border-radius: .6rem;
+  border: 2px solid var(--ok-line); background: var(--ok); border-radius: .6rem;
 }
 .nest { border: 2px dashed var(--line); border-radius: .7rem; padding: .6rem .8rem .2rem; margin: 0 0 .8rem; background: var(--bg); }
 .nest > .label { font-weight: 700; font-size: .9rem; margin: 0 0 .5rem; }

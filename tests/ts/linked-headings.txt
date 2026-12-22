@@ -1,0 +1,40 @@
+# 外の記事からリンクされているページと見出し（ページ#見出しの ID | 見出しの文字。- は、あるかどうかだけを見る）
+# 消す・ID や名前を変えるときは、リンクしている記事も直す。この一覧は道具で作り直す（手で直さない）
+admin/maintenance.html#add-tier | 段階を足す（add-tier）
+admin/maintenance.html#remove-tier | 段階を外す（remove-tier）
+admin/maintenance.html#status | セットアップを診断する（status）
+admin/maintenance.html#upgrade | sf-tools の版を上げる（upgrade）
+admin/secrets.html#list | 使い分け
+admin/setup.html#flow | 画面の流れ（全 9 ステップ）
+admin/setup.html#in-rules | 最初のコミットと、保護のルール（自動）
+admin/setup.html#in-sf | Salesforce の接続（JWT 認証）
+admin/setup.html#invite | 開発者を迎える（セットアップが終わったら）
+admin/setup.html#prepare | 始める前に、用意するもの
+admin/setup.html#review-required | PR のレビュー承認を必須にする（おすすめ）
+admin/setup.html#team-plan | ブランチ保護を使うなら、GitHub Team にする（任意）
+admin/troubleshooting.html#report | 直らないとき・不具合を連絡するとき（ログの渡し方）
+admin/verify.html | ✅ 動作の確認（sft project verify）
+admin/workflows.html#list | 自動で作られるワークフロー
+admin/workflows.html#metasync-time | 取り込みの時刻をきちんと守りたいとき
+admin/workflows.html#one-way | 一方通行の決まり（develop → staging → main）
+admin/workflows.html#required-checks | マージの前の必須チェック
+admin/workflows.html#wf-release | wf-release（デプロイ）
+assets/setup/start-screen.png | -
+assets/setup/verify-ok.png | -
+design/cicd.html | 🧭 CI/CD の仕組み（設計の考え方）
+design/cicd.html#local | 手元での検証と、共有の環境の保護
+design/cicd.html#release | リリースの流れ（スター型のプロモート）
+guide/basics.html#job | 新しい作業を始める（sft job）
+guide/daily.html#ai | AI に言葉で頼む（Claude Code・Codex）
+guide/daily.html#dryrun | 反映できるか確かめる（dry-run）
+guide/daily.html#hooks | 自動で動くチェック（git フック）
+guide/daily.html#launcher | ランチャーで進める（おすすめ）
+guide/daily.html#mcp | AI の道具として登録する（MCP）
+guide/daily.html#pull | 組織で作ったものを取り込む
+guide/daily.html#push | 変更を送る（sft push）
+guide/glossary.html | 📖 用語集
+guide/install.html | 🧰 前提条件とインストール
+guide/install.html#install | sft を入れる
+index.html | sf-tools（sft）
+reference/commands-dev.html#sf-log | sft log
+reference/target-files.html | 📝 ターゲットファイルの書き方

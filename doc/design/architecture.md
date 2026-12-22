@@ -333,7 +333,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 - 赤い枠の警告と、確認（N と q で中断）を、必ず組で出す。
 - `sft ci` でも省略しないコマンド: `project create`・`add-tier`・`remove-tier`・`reconnect`・`update-workflows`・`upgrade`。`admin test-types` と `project verify` は、GitHub Actions の上では動かさない。
-- `admin test-types` の安全ガード（予約名・本番を拒む・`SfToolsE2eMin` を含むものだけを作って消す）を、緩めない。
+- `admin test-types` の安全ガード（予約名・本番・共有の組織（組織 ID）を拒む・`SfToolsE2eMin` を含むものだけを作って消す）を、緩めない。
 
 ### 5.7 フック
 

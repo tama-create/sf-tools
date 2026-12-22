@@ -42,7 +42,7 @@ site/guide/daily.html | src/commands/pr.ts | 9468767f8969 | fb616e2
 site/admin/setup.html | src/commands/project.ts | 2aec70124945 | f99ba8e
 site/admin/secrets.html | src/core/project/update-secret.ts | 442506f8268b | 8cc0ce5
 site/admin/workflows.html | src/core/project/update-workflows.ts | a35d71da7c4e | caba457
-site/admin/verify.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | fbb6f91
+site/admin/verify.html | src/core/daily/test-types.ts | 0f5ff6bf6232 | b2112db
 site/admin/verify.html | lib/typecheck.js | 85fe5b660937 | fbb6f91
 site/guide/install.html | src/commands/update-cli.ts | e5e1389c7d5c | ef26602
 site/guide/install.html | src/commands/doctor.ts | 4213423328fe | ef26602
@@ -57,7 +57,7 @@ site/reference/commands.html | src/commands/job.ts | 48e0947d1f29 | 1082662
 site/reference/commands.html | src/commands/project.ts | 2aec70124945 | 1082662
 site/reference/commands.html | src/core/project/update-secret.ts | 442506f8268b | 1082662
 site/reference/commands.html | src/core/project/update-workflows.ts | a35d71da7c4e | 1082662
-site/reference/commands.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | 1082662
+site/reference/commands.html | src/core/daily/test-types.ts | 0f5ff6bf6232 | b2112db
 site/reference/commands.html | src/commands/metasync.ts | d347219208bb | 1082662
 site/index.html | src/commands/job.ts | 48e0947d1f29 | 1082662
 site/index.html | src/commands/launcher.ts | b3ba2f4a22ae | 1082662
@@ -73,7 +73,7 @@ site/design/cicd.html | src/core/project/update-workflows.ts | a35d71da7c4e | ca
 site/design/cicd.html | src/commands/update-cli.ts | e5e1389c7d5c | caba457
 site/reference/structure.html | src/commands/project.ts | 2aec70124945 | 1082662
 site/reference/structure.html | src/commands/job.ts | 48e0947d1f29 | 1082662
-site/reference/structure.html | src/core/daily/test-types.ts | 1f35b9a6ee98 | 1082662
+site/reference/structure.html | src/core/daily/test-types.ts | 0f5ff6bf6232 | b2112db
 site/reference/structure.html | src/commands/check.ts | bca707f10e68 | 1082662
 site/reference/structure.html | src/commands/hook.ts | 431d3b3a75e2 | 1082662
 site/reference/structure.html | src/commands/doctor.ts | 4213423328fe | 1082662

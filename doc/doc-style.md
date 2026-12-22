@@ -173,6 +173,7 @@ TypeScript の標準の書式（**TSDoc**。Javadoc に相当する）に従う�
 |---|---|
 | コメントの書式（冒頭コメントがある・`@` の退避・export の説明が増えない） | `tests/ts/tsdoc.test.ts` |
 | 文書サイトの形式・リンク・NAV・`sft <名前>` の実在 | `tests/ts/site.test.ts`（見出しの番号は `site/assets/site.js` が自動で付けるため、手で書かない） |
+| 外の記事（ブログなど）からリンクされているページ・見出しが、消えたり、名前が変わったりしていないか | `tests/ts/site.test.ts`（一覧は `tests/ts/linked-headings.txt`。失敗したら、記事のリンクと文章も直してから、一覧を作り直す。見出しがそのままで本文だけが変わったずれは見つけられないので、記事と読み比べる） |
 | 元の冒頭コメントが変わったのに、対応する文書が見直されていないか | `node tools/docs-stamp.ts --check`（`tests/ts/docs-stamp.test.ts` が、実際の文書の印も確かめる）。`doc/doc-stamps.txt` に、「文書 ↔ 基になるコード」と、見直した時点の冒頭コメントのチェックサムを記録し、変わると失敗する（検出だけ。文書は自動で書き換えない）。`src/commands/` のコマンドが、どの文書の基にもなっていなくても失敗する |
 | API リファレンスが作れるか | `npm run docs:api`（TypeDoc。`typedoc/out/` に出る。git には入れない。TypeDoc は TypeScript 7 に未対応のため、`typedoc/` に、TypeScript 6 とあわせて分けてある） |
 | Markdown の見出しの番号 | **自動の確認はない**（人が読んで確かめる） |

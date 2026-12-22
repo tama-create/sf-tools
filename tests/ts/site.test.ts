@@ -3,8 +3,9 @@
 //   2. ページの間のリンクと #（見出しの ID）が、実在する
 //   3. 古い呼び方（sf-xxx.sh・~/sf-tools）が残っていない（README.md も同じ）
 //   4. 「sft <名前>」と書いたサブコマンドが、実在する
+//   5. 外の記事からリンクされているページ・見出しが、消えたり、名前が変わったりしていない（linked-headings.txt）
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { commands } from "../../src/commands/index.ts";
@@ -26,7 +27,7 @@ test("目次（NAV）と、ページが一致する", () => {
 
 test("ページの間のリンクと # が、実在する", () => {
     const ids = new Map(
-        pages.map((p) => [p, new Set([...read(`site/${p}`).matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]))]),
+        pages.map((p) => [p, new Set([...read(`site/${p}`).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))]),
     );
     const broken: string[] = [];
     for (const page of pages) {
@@ -41,6 +42,37 @@ test("ページの間のリンクと # が、実在する", () => {
         }
     }
     assert.deepEqual(broken, []);
+});
+
+test("外の記事からリンクされているページ・見出しが、そのまま残っている", () => {
+    const wrong: string[] = [];
+    for (const line of read("tests/ts/linked-headings.txt").split("\n")) {
+        if (line === "" || line.startsWith("#")) continue;
+        const [target = "", expected = ""] = line.split(" | ");
+        const [page = "", id] = target.split("#");
+        if (!existsSync(`${root}site/${page}`)) {
+            wrong.push(`${target}: ページがない`);
+            continue;
+        }
+        if (!page.endsWith(".html")) continue;
+        const html = read(`site/${page}`);
+        const tag = id
+            ? new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*\\sid="${id}"[^>]*>`).exec(html)
+            : /<(h1)\b[^>]*>/.exec(html);
+        if (tag === null) {
+            wrong.push(`${target}: 見出しがない（一覧では「${expected}」）`);
+            continue;
+        }
+        if (expected === "-") continue;
+        const start = tag.index + tag[0].length;
+        const now = html
+            .slice(start, html.indexOf(`</${tag[1]}>`, start))
+            .replace(/<[^>]+>/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+        if (now !== expected) wrong.push(`${target}: 見出しが変わった（「${expected}」→「${now}」）`);
+    }
+    assert.deepEqual(wrong, [], "外の記事からリンクされている。記事のリンクと文章も直してから、一覧を作り直す");
 });
 
 test("古い呼び方が、残っていない", () => {

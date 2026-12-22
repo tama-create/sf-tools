@@ -20,7 +20,8 @@
 <table>
   <thead><tr><th>コマンド</th><th>ログの場所</th></tr></thead>
   <tbody>
-    <tr><td><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code></td><td><code>force-XXXX/sf-tools/logs/&lt;名前&gt;.log</code>（追記。大きくなると新しい側の約半分を残します）</td></tr>
+    <tr><td><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code>・<code>pull</code></td><td><code>force-XXXX/sf-tools/logs/&lt;名前&gt;.log</code>（追記。大きくなると新しい側の約半分を残します）</td></tr>
+    <tr><td><code>sft pull</code> が、コミットしていない直しを上書きする前に取る<strong>控え</strong></td><td><code>force-XXXX/sf-tools/logs/pull-backup/&lt;日時&gt;/</code></td></tr>
     <tr><td><code>sft project</code>（<code>create</code>・<code>status</code> 以外）</td><td><code>force-XXXX/sf-tools/logs/project-&lt;名前&gt;.log</code>（実行のたびに作り直します）</td></tr>
     <tr><td><code>sft project create</code></td><td><code>作業フォルダ/admin/logs/project-create.log</code></td></tr>
     <tr><td><code>sft log</code>・ランチャーの裏のデバッグログの取得の、動作の記録</td><td><code>force-XXXX/sf-tools/logs/sf-log.log</code></td></tr>

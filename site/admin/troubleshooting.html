@@ -233,11 +233,14 @@
   <thead><tr><th>表示</th><th>理由</th></tr></thead>
   <tbody>
     <tr><td>「… は共有環境（予約名）のため、ローカルから実行できません」</td><td>接続先のエイリアス（組織の呼び名）が、<code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code> です。これは、チームで共有する段階の組織の名前です</td></tr>
+    <tr><td>「… は共有環境（本番・staging・develop）の組織のため、ローカルから実行できません」</td><td>接続先が、チームで共有する段階の組織そのものです（組織の ID が、GitHub に登録された ID と同じ）。別の名前で接続していても止めます</td></tr>
     <tr><td>「… は本番組織のため、ローカルから実行できません」</td><td>組織の種類を調べたら、本番でした（名前を変えて接続した本番も、止めます）</td></tr>
     <tr><td>「… の組織の種類を確認できないため、ローカルから実行できません」</td><td>組織の情報を読み取れず、本番でないことを確かめられません（ログインが切れている・組織につながらない など）</td></tr>
   </tbody>
 </table>
-<p>（<code>sft deploy</code> では、「実行できません」が「強制リリースできません」になります。）共有の段階の組織へは、変更を GitHub に送り、PR を作って、レビューを通し、マージします。そうすると、ワークフローが反映します。自分用の組織に切り替えるには、<code>sft switch-org</code>（ランチャーでは、6 SwitchOrg）を使います。</p>
+<p>（<code>sft deploy</code> では、「実行できません」が「強制リリースできません」になります。）<code>sft</code> の起動・<code>sft switch-org</code> も、これらの組織への接続を断ります。<code>sft pull</code>・<code>sft log</code> も動きません。</p>
+<p>「[WARNING] 共有の組織（本番・staging・develop）かどうかを、GitHub の設定から確認できませんでした」と出たときは、組織の名前と種類だけで判定して、先へ進んでいます。<code>gh auth status</code> で、GitHub へのログインと通信を確かめてください。</p>
+<p>共有の段階の組織へは、変更を GitHub に送り、PR を作って、レビューを通し、マージします。そうすると、ワークフローが反映します。自分用の組織に切り替えるには、<code>sft switch-org</code>（ランチャーでは、6 SwitchOrg）を使います。</p>
 <p><code>sft deploy</code> は、このほか、保護ブランチ（<code>main</code> など）の上や、ブランチの上にいないときも、断ります。作業用のブランチで実行してください。</p>
 
 <h3 id="dev-sf"><code>sf</code> は成功しているのに、失敗と表示される</h3>

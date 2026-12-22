@@ -100,14 +100,14 @@
   <li>取り込むのは <code>main</code> だけです。<code>staging</code>・<code>develop</code> へは伝えません（<a href="../admin/workflows.html#no-propagate">下りの伝播はしない</a>）。</li>
   <li>同期の対象外のフォルダ、<code>.forceignore</code> に当たるファイルは触りません。</li>
 </ul>
-<h3>切り替えの変数</h3>
+<h3 id="metasync-vars">切り替えの変数</h3>
 <p>GitHub の Variable で設定します（<code>off</code> / <code>shadow</code> / <code>on</code>）。</p>
 <table>
   <thead><tr><th>変数</th><th>内容</th><th>既定</th></tr></thead>
   <tbody>
     <tr><td><code>SF_METASYNC_DETECT</code></td><td>組織の変更を調べ、変更がなければ取得を省く（<code>shadow</code> は調べるだけ）</td><td><code>off</code></td></tr>
-    <tr><td><code>SF_METASYNC_FINGERPRINT</code></td><td>組織の一覧の指紋を前回と比べて、取得を省く（<code>shadow</code> は作るだけ）</td><td><code>off</code></td></tr>
-    <tr><td><code>SF_METASYNC_SECRET_SCAN</code></td><td>秘密の疑いの検査（<code>on</code> は止めて Slack に通知。<code>shadow</code> は警告だけ。誤検知は <code>sf-tools/config/metasync-secret-allow.txt</code> で外す）</td><td><code>on</code></td></tr>
+    <tr><td><code>SF_METASYNC_FINGERPRINT</code></td><td>組織の一覧の指紋を前回と比べて、取得を省く（<code>shadow</code> は作るだけで、実際の変更との食い違いをログに記録する）</td><td><code>off</code></td></tr>
+    <tr><td><code>SF_METASYNC_SECRET_SCAN</code></td><td>秘密の疑いの検査（<code>on</code> は、疑いがあればコミットせずに止めて Slack に通知。<code>shadow</code> は、止めずに同期し、ログと Slack で警告するだけ。誤検知は <code>sf-tools/config/metasync-secret-allow.txt</code> で外す）。1.4.2 以前の雛形から作ったワークフローは、未設定のとき <code>shadow</code> で動く（<code>sft project update-workflows</code> で新しい雛形にすると <code>on</code> になる）</td><td><code>on</code></td></tr>
     <tr><td><code>SF_METASYNC_EXTRA</code></td><td>レポート・ダッシュボード・メールテンプレート・標準オブジェクト上の項目などを追加で取る（<code>off</code> / <code>on</code>）</td><td><code>off</code></td></tr>
   </tbody>
 </table>
@@ -147,7 +147,7 @@
   </tbody>
 </table>
 <div class="box warn">
-  <div class="title">書き込みの操作の「はい」は、AI からは渡せません</div>
+  <div class="title">MCP では、書き込みの操作の「はい」を、AI からは渡せません</div>
   <p><code>sft_deploy</code> と <code>sft_push</code> は、確認の質問で止まり、AI には「人の確認が要ります」と返ります。人が、VS Code の拡張機能の「画面で実行」か、端末で、実行して答えます。拡張機能があると、確認待ちになったときに VS Code に通知が出て、ボタンで「画面で実行」を始められます（押すのは人です。自動では動きません）。共有の環境の組織・本番へのリリースは、今までどおり、コマンド側が拒否します。</p>
 </div>
 <p>GitHub Actions 上では動きません。<code>force-*</code> の外で呼ぶと、道具は「force-* の中で動かしてください」を返します。</p>

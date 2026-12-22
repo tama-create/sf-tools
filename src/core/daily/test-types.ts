@@ -3,7 +3,8 @@
  * 種類ごとの最小のサンプル・作成・削除の本体は、これまでどおり Node の lib/typecheck.js を node で動かす（名前に SfToolsE2eMin を
  * 含むものだけを作って消す判定も、そちらにある）。ここでは、その前の安全の確認と、--coverage の突き合わせをする。
  * 安全の確認（緩めないこと: CLAUDE.md 2.4。下の警告と確認の質問のあと、組織に何かする前に行う）: GitHub Actions の上・--org がない・予約名（prod・staging・develop・main）・
- *   sf の終了コードが 0 でない・組織の情報を読めない・本番・種類を判定できない → 何もせずに止める
+ *   sf の終了コードが 0 でない・組織の情報を読めない・本番・種類を判定できない・共有の組織（組織 ID が、GitHub の SF_ORG_ID_* と同じ。
+ *   エイリアスの名前は見ない。GitHub から読めなければ、警告を出して、名前と種類だけで判定する） → 何もせずに止める
  * 警告と確認は、--list・--coverage（読み取りのみ）でも出す。組織を使うときは、安全の確認を通ったあと、接続先の名前と種類を示して、もう一度確認する
  * （-y で確認だけを省ける）
  *
@@ -12,7 +13,7 @@
 import type { Ask } from "../shared/ai-answers.ts";
 import { isReservedOrgAlias } from "../shared/branches.ts";
 import { createLineWriter } from "../shared/lines.ts";
-import { orgKind, readOrgInfo } from "../shared/org.ts";
+import { isSharedOrg, orgKind, readOrgInfo } from "../shared/org.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** test-types が使う部品（lib/typecheck.js の場所など） */
@@ -201,6 +202,11 @@ async function testTypes(args: readonly string[], box: Toolbox, deps: TestTypesD
             `${org} は、本番の組織です。実行できません（Developer Edition・Sandbox・Scratch・Trial のみ）。`,
         );
     if (kind === "unknown") throw new Stop(1, `${org} の種類を判定できません。実行しません（推測しません）。`);
+    if (await isSharedOrg(box, info))
+        throw new Stop(
+            1,
+            `${org} は、共有環境（本番・staging・develop）の組織のため、実行できません（共有環境は、GitHub Actions 経由だけです）。`,
+        );
     err(`[INFO]   接続先: ${org} / ${info.name || "（名前なし）"} / ${KIND_LABEL[kind]}`);
     // 冒頭の確認は、接続先が分かる前のもの。組織に何かする前に、接続先を示して、もう一度聞く
     if (!assumeYes) {

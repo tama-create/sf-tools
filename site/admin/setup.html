@@ -17,8 +17,8 @@
 <p class="lead">新しい Salesforce プロジェクトを、一から立ち上げます。<code>sft project create</code> が、画面の案内に沿って、必要な準備をまとめて行います。GitHub のリポジトリの作成、Salesforce 組織への接続、ブランチの構成、認証情報の登録、ブランチ保護の設定です。あなたが行うのは、画面に出る質問に答えることと、ブラウザでの数回の操作だけです。</p>
 
 <div class="box warn">
-  <div class="title">この作業が、全員の出発点です。開発者は、これが終わるまで、何もできません</div>
-  <p>sf-tools は、<strong>この手順で作る、決まった形のリポジトリ（<code>force-XXXX</code>）</strong>の上でしか動きません。開発者は、リポジトリができて、あなたから連絡を受けるまで、始められません。<strong>管理者の作業と、開発者の作業は、同時には進められません。</strong>終わったら、開発者に、<strong>リポジトリの名前（<code>force-XXXX</code>）と、「使い始めてよい」</strong>ことを知らせてください。</p>
+  <div class="title">この作業が、全員の出発点です</div>
+  <p>sf-tools は、<strong>この手順で作るリポジトリ（<code>force-XXXX</code>）</strong>の上で動きます。開発者が作業を始めるのは、これが終わって、あなたから連絡を受けてからです。終わったら、開発者に、<strong>リポジトリの名前（<code>force-XXXX</code>）と、「使い始めてよい」</strong>ことを知らせてください。</p>
 </div>
 <figure class="diagram">
   <div class="flow">
@@ -28,7 +28,7 @@
     <div class="arrow">→</div>
     <div class="node dev"><span class="who">💻 開発者</span><strong>使い始める</strong><small>sft job で始めて、ランチャーで進める</small></div>
   </div>
-  <figcaption>左から右へ、順番に進みます。左が終わるまで、右には進めません。</figcaption>
+  <figcaption>左から右へ、順番に進みます。</figcaption>
 </figure>
 
 <div class="box admin">
@@ -305,7 +305,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
     <tr><td><strong>Secret</strong>（隠す）</td><td><code>SF_PRIVATE_KEY</code></td><td>秘密鍵（すべての段階で共通。毎回、上書きします）</td></tr>
     <tr><td><strong>Secret</strong>（隠す）</td><td><code>SF_CONSUMER_KEY_PROD</code> / <code>_STG</code> / <code>_DEV</code></td><td>段階ごとの、アプリのコンシューマー鍵</td></tr>
     <tr><td><strong>Variable</strong>（見えてよい）</td><td><code>SF_USERNAME_*</code> / <code>SF_INSTANCE_URL_*</code></td><td>段階ごとの、接続ユーザー名と、組織の URL</td></tr>
-    <tr><td><strong>Variable</strong>（見えてよい）</td><td><code>SF_ORG_ID_*</code> / <code>SF_ORG_NAME_*</code> / <code>SF_ORG_KIND_*</code> / <code>SF_ORG_CHECKED_*</code></td><td>組織の ID・名前・種類・確認した日時（<a href="maintenance.html#status"><code>sft project status</code></a> の表示用。組織の情報を読み取れたときだけ）</td></tr>
+    <tr><td><strong>Variable</strong>（見えてよい）</td><td><code>SF_ORG_ID_*</code> / <code>SF_ORG_NAME_*</code> / <code>SF_ORG_KIND_*</code> / <code>SF_ORG_CHECKED_*</code></td><td>組織の ID・名前・種類・確認した日時（組織の情報を読み取れたときだけ登録します。ID は、開発者のパソコンから共有の組織への操作を止めるときの見分けにも使うので、消さないでください。ほかは <a href="maintenance.html#status"><code>sft project status</code></a> の表示用です）</td></tr>
   </tbody>
 </table>
 <p>名前の末尾の <code>PROD</code> / <code>STG</code> / <code>DEV</code> は、段階の <code>main</code> / <code>staging</code> / <code>develop</code> を表します。くわしくは、<a href="secrets.html">認証情報</a>にあります。段階と組織の種類の関係は、<a href="maintenance.html#org">構成の変更と診断</a>でも説明しています。</p>
@@ -315,7 +315,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <ul>
   <li><strong>セットアップが終わると、Salesforce のメタデータが、すべて入った状態になります。</strong>GitHub の <code>main</code> にも、手元のクローンにも入ります（最初のコミットの <code>force-app</code> は、空のひな型です）。</li>
   <li>待つのは、最長 20 分です。時間切れのときは、実行を取り消します（あとの同期と重ならないようにするためです）。</li>
-  <li>同期に失敗しても（時間切れを含みます）、セットアップ自体は、成功のままです。完了の画面に、すぐ同期するためのコマンド（<code>gh workflow run wf-metasync.yml -R オーナー/force-XXXX</code>。終わったら、管理者用フォルダで <code>git pull origin main</code>）が出ます。何もしなくても、定期の同期（平日の 9・12・15・18 時）で入ります。</li>
+  <li>同期に失敗しても（時間切れを含みます）、セットアップ自体は、成功のままです。完了の画面に、すぐ同期するためのコマンド（<code>gh workflow run wf-metasync.yml -R オーナー/force-XXXX</code>。終わったら、管理者用フォルダで <code>git pull origin main</code>）が出ます。何もしなくても、定期の同期（平日の 9・12・15・18 時ごろ）で入ります。</li>
 </ul>
 
 <h2 id="resume">途中で止まったとき（続きから）</h2>

@@ -14,7 +14,7 @@
 <main id="doc" class="doc">
 
 <h1>🔧 構成の変更と診断</h1>
-<p class="lead">セットアップが済んだあとの、管理者のメンテナンスです。段階（ブランチの階層）を足す、接続先の組織を付け替える、いまの状態を診断する、の 3 つを説明します。どれも、<code>force-*</code> フォルダの中（管理者用の <code>admin/force-XXXX</code>）で実行します。</p>
+<p class="lead">セットアップが済んだあとの、管理者のメンテナンスです。段階（ブランチの階層）を足す・外す、接続先の組織を付け替える、sf-tools の版を上げる、いまの状態を診断する、の順に説明します。どれも、<code>force-*</code> フォルダの中（管理者用の <code>admin/force-XXXX</code>）で実行します。</p>
 
 <div class="box">
   <div class="title">まず困ったら、診断から</div>
@@ -259,7 +259,7 @@ sft --version --history    # いつ・どの段階を・どの版に・だれが
   <tbody>
     <tr><td>リポジトリ</td><td>GitHub にリポジトリがあるか。段階のブランチがあるか（なければ、直し方は <code>add-tier</code>）。ワークフロー 4 本（<code>wf-metasync</code>・<code>wf-release</code>・<code>wf-sequence</code>・<code>wf-validate</code>）があるか（なければ、<a href="workflows.html#sync"><code>sft project update-workflows</code></a>）。廃止した <code>wf-propagate.yml</code> が残っていれば「！」（<code>sft project update-workflows --remove wf-propagate.yml</code> で消します。不足には数えません）</td></tr>
     <tr><td>Secrets</td><td><code>PAT_TOKEN</code>・<code>SLACK_BOT_TOKEN</code>・<code>SF_PRIVATE_KEY</code>・段階ごとの <code>SF_CONSUMER_KEY_*</code> があるか（名前だけを調べます。値は、だれにも読めません）</td></tr>
-    <tr><td>Variables</td><td><code>SLACK_CHANNEL_ID</code>・段階ごとの <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code> があるか。組織の種類の記録（<code>SF_ORG_ID_*</code>）がないときは「！」（<code>reconnect</code> で記録できます）</td></tr>
+    <tr><td>Variables</td><td><code>SLACK_CHANNEL_ID</code>・段階ごとの <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code> があるか。組織の記録（<code>SF_ORG_ID_*</code>）がないときは「！」（共有の組織かどうかを、ID で見分けられません。<code>reconnect</code> で記録できます）</td></tr>
     <tr><td>ブランチ保護</td><td>Ruleset（<code>protect-main</code>・<code>protect-staging</code>）の<strong>必須チェックの名前</strong>が、ワークフローのジョブの名前（<code>デプロイ検証</code>・<code>順序チェック</code>）と、過不足なく合っているか（<a href="troubleshooting.html#required-checks">合っていないと、PR をマージできません</a>）。Ruleset が無い（無料プランの非公開リポジトリなど）・読めないときは、「？」と表示するだけで、不足には数えません</td></tr>
     <tr><td>直近の実行（参考）</td><td><code>wf-metasync</code>・<code>wf-release</code>・<code>wf-validate</code> の、直近の 1 回の結果。成功は ✓、成功以外で終わったものは「！」、まだ実行されていない・実行中のものは「？」です（時刻は UTC）</td></tr>
   </tbody>

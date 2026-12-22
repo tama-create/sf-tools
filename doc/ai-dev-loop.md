@@ -31,7 +31,7 @@
 | C 人が動かす | `sft`（引数なし）・`sft switch-org`（作業の開始・組織の切り替え。VS Code・ブラウザでのログインがある） | 人に頼む（ランチャーの SwitchOrg など） |
 | D 動かさない | `sft log start`（人が明示して頼んだときだけは、答え `log.start` を付けて実行できる） / `stop` / `auto`（組織や設定に書き込む）・管理者向け（`sft project`・`sft admin`・`sft update-cli`）・自動で動くもの（`sft doctor`・`sft hook`・`sft release`・`sft metasync`・`sft ci`） | 動かさない（人に頼む） |
 
-- 共有の環境の組織（エイリアス `develop`・`staging`・`main`・`prod`）と本番には、手元から反映できない（コマンドが拒否する。AI 操作の印があっても変わらない）。頼まれても動かさず、理由（GitHub の PR とワークフローで反映する）を伝える
+- 共有の環境の組織（エイリアス `develop`・`staging`・`main`・`prod`。別の名前で接続していても、組織 ID で見分ける）と本番には、手元から反映できない（コマンドが拒否する。AI 操作の印があっても変わらない）。頼まれても動かさず、理由（GitHub の PR とワークフローで反映する）を伝える
 
 ### 2.2 書き込む操作の進め方（B）
 

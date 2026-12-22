@@ -42,7 +42,7 @@
   </div>
   <p class="lane-label">これとは別に、決まった時刻に</p>
   <div class="flow">
-    <div class="node auto"><span class="who">🤖 wf-metasync</span><strong>main の組織の変更を、main ブランチへ</strong><small>平日 9・12・15・18 時（日本時間）</small></div>
+    <div class="node auto"><span class="who">🤖 wf-metasync</span><strong>main の組織の変更を、main ブランチへ</strong><small>平日 9・12・15・18 時ごろ（日本時間）</small></div>
   </div>
   <figcaption>点線の箱は、自動で動きます。<code>wf-sequence</code>（マージ順序の確認）は、<code>main</code> / <code>staging</code> への PR のときに、検証と同時に動きます。</figcaption>
 </figure>
@@ -53,7 +53,7 @@
     <tr><td><code>wf-validate.yml</code></td><td>[validate] デプロイ前検証</td><td>PR の作成・更新（ソースブランチへのプッシュ）・再オープン・編集（マージ先の変更を含む）のとき。マージ先のブランチは問いません</td><td>できない</td></tr>
     <tr><td><code>wf-sequence.yml</code></td><td>[sequence] マージ順序チェック</td><td><code>main</code> / <code>staging</code> への PR の作成・更新・再オープン・編集のとき</td><td>できない</td></tr>
     <tr><td><code>wf-release.yml</code></td><td>[release] デプロイ</td><td><code>main</code> / <code>staging</code> / <code>develop</code> への PR をマージしたあと</td><td><strong>できない</strong>（PR を通らずに組織へ出す道をなくすため。失敗したリリースのやり直しは、その実行の「Re-run jobs」）</td></tr>
-    <tr><td><code>wf-metasync.yml</code></td><td>[metasync] メタ同期</td><td>平日（月〜金）の日本時間 9:00 / 12:00 / 15:00 / 18:00（3 時間おき）に自動で。9:00 の回は、毎日 1 回の全件取得（<code>--full</code>）です。GitHub の混雑で、開始が遅れたり、その回が動かなかったりすることがあります（<a href="#metasync-time">時刻をきちんと守りたいとき</a>）。変更の検知を使うときは、Variable <code>SF_METASYNC_DETECT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>）を設定します。一覧の指紋を使うときは、Variable <code>SF_METASYNC_FINGERPRINT</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>off</code>。<code>shadow</code> は検証用で取得を省かない。<code>on</code> は「変更なし」の回の取得を省く）を設定します。秘密情報の検査は、Variable <code>SF_METASYNC_SECRET_SCAN</code>（<code>off</code> / <code>shadow</code> / <code>on</code>。未設定は <code>on</code> = 疑いがあれば、コミットせずに止めて Slack に通知。<code>shadow</code> は<strong>止めずに同期・コミット・push し</strong>、ログと Slack で警告するだけ）で切り替えます。1.4.2 以前の版の雛形から作ったワークフローは、未設定が <code>shadow</code> のままです（<code>sft project update-workflows</code> で新しい雛形にすると <code>on</code> になります）。追加の取得（レポート・ダッシュボード・メールテンプレート・標準オブジェクト上の項目などを、名前を指定してもう 1 回取る）は、Variable <code>SF_METASYNC_EXTRA</code>（<code>off</code> / <code>on</code>。未設定は <code>off</code>）で切り替えます。公開リポジトリでは、常に取得せずに止まります</td><td>できる。ただし、ブランチは <code>main</code> を選ぶ（<code>main</code> 以外では、最初のステップで失敗し、同期しない）</td></tr>
+    <tr><td><code>wf-metasync.yml</code></td><td>[metasync] メタ同期</td><td>平日（月〜金）の日本時間 9 時・12 時・15 時・18 時ごろに自動で。GitHub の混雑で、遅れたり、その回が動かなかったりすることがあります（<a href="#metasync-time">時刻をきちんと守りたいとき</a>）</td><td>できる。ただし、ブランチは <code>main</code> を選ぶ（<code>main</code> 以外では、最初のステップで失敗し、同期しない）</td></tr>
   </tbody>
 </table>
 <ul>
@@ -89,6 +89,7 @@
   <li>検証の前に、一方通行の決まりの「積み重ね」（<a href="#one-way">R2</a>）を確かめます。破っていれば、dry-run をせずに失敗し、抜けた部品を、ログと PR のコメントに出します。</li>
   <li>ジョブは <code>デプロイ検証</code> の 1 つです。はじめの手順で、ターゲットファイル（<code>sf-tools/release/&lt;ソースブランチ名&gt;/</code> の <code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身があるかを調べ、なければ、残りの手順を飛ばします（Actions の料金はジョブごとに 1 分単位なので、ジョブを分けません）。</li>
   <li>検証に使う組織は、マージ先で決まります。<code>main</code> への PR は <code>main</code> の組織、<code>staging</code> への PR は <code>staging</code> の組織、<strong>それ以外（<code>develop</code> や、作業用のブランチへの PR）は <code>develop</code> の組織</strong>です。検証するのは、有効な段階（<code>main</code> の <code>branches.txt</code>）だけです。<code>develop</code> が無効な構成（<code>main</code> のみ・<code>main</code> + <code>staging</code>）では、<code>develop</code> の組織を使う PR の検証はスキップされ、必須チェックも「スキップ」として通ります。</li>
+  <li>接続に使う情報は、段階ごとに分かれています。<code>main</code> は <code>SF_CONSUMER_KEY_PROD</code>・<code>SF_USERNAME_PROD</code>・<code>SF_INSTANCE_URL_PROD</code>、<code>staging</code> は末尾が <code>_STG</code>、<code>develop</code> は <code>_DEV</code> です。秘密鍵（<code>SF_PRIVATE_KEY</code>）は、すべての段階で共通です（<a href="secrets.html">認証情報</a>）。</li>
   <li>PR へのコメントは、毎回、新しく追加します。見出しは「✅ 検証成功」「❌ 検証失敗（終了コード）」、途中の手順で止まった・取り消された・時間切れになったときは「⚠️ 検証が実行されませんでした」です。長いログは、末尾の 3000 文字だけを載せます。</li>
   <li>Slack には通知しません。</li>
 </ul>
@@ -114,7 +115,7 @@
 <ul>
   <li>ジョブは <code>リリース実行</code> の 1 つです。はじめの手順で、ターゲットファイルに中身があるかを調べます。中身がなければ、リリースせず、Slack にも通知しません。マージせずに閉じた PR では、ジョブ自体が動きません。中身がなくても、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PRでは、組織へは何も出さずに、リリースの印だけを付けます（次の段階へ進めるためです）。</li>
   <li><strong>最後の守り:</strong> リリースの前に、一方通行の決まり（R0〜R3 のすべて）を、もう一度確かめます。破っていれば、<strong>組織へ出さずに</strong>失敗し、Slack に「リリースを止めました」と通知します。ブランチ保護が効かない組織で、止められた PR をマージしても、組織は変わりません。</li>
-  <li><strong>リリースの印:</strong> リリースが成功したら、PR の先端のコミットに、コミットの状態（commit status）<code>sf-tools/released-&lt;段階&gt;</code> を付けます。次の段階への PR の順序の確認は、この印を見ます。</li>
+  <li><strong>リリースの印:</strong> リリースが成功したら、PR の先端のコミットに、コミットの状態（commit status）<code>sf-tools/released-&lt;段階&gt;</code> を付けます。次の段階への PR の順序の確認は、この印を見ます。印を付けられなかったときは、失敗として表示します（次の段階へ進めない側に倒します）。</li>
   <li>ログインするのは、マージ先の組織だけです（<code>main</code> → <code>main</code> の組織、<code>staging</code> → <code>staging</code> の組織、<code>develop</code> → <code>develop</code> の組織）。</li>
   <li>Slack には、成功なら「リリース成功」、失敗・取り消しなら「リリース失敗」を、リリース先・ブランチ・PR・日時・ログの URL と一緒に送ります。</li>
   <li>続けてマージしても、同じマージ先へのリリースは、1 つずつ順に動きます（待っている実行は、取り消されません。ただし、待ちが 100 を超えると、GitHub の仕様で、それ以降は取り消されます）。マージ先が違うリリースは、並行して動きます。</li>
@@ -155,6 +156,8 @@
   <li><strong>削除の安全の守り:</strong> 組織で削除されたものは、<code>main</code> からも消えます。ただし、削除が多すぎるとき・フォルダごと消えたとき・取得に問題の報告があったときは、削除だけを<strong>保留</strong>（ファイルを残す）にして、追加・変更だけを反映し、ジョブを<strong>失敗として表示</strong>します（<a href="troubleshooting.html#metasync-hold">対処</a>）。</li>
   <li><strong>除外の設定:</strong> 取得した中身が <code>.gitignore</code> などにかかると、コミットに入らないので、知らせて、ジョブを<strong>失敗として表示</strong>します。</li>
   <li><strong>Slack には、成功・失敗は通知しません</strong>（秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときだけ通知します）。失敗に気づくには、Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」を見ます。</li>
+  <li><strong>動き方の切り替え:</strong> 変更がない回の取得を省く・秘密の疑いを調べる・レポートなどを追加で取る、の 3 つは、GitHub の Variable で切り替えられます（<a href="../reference/commands-auto.html#metasync-vars">切り替えの変数</a>）。ふつうは、そのままで構いません。</li>
+  <li>公開リポジトリでは、常に取得せずに止まります（組織の設定が公開されないようにするためです）。</li>
   <li>定期の実行と手動の実行が重なっても、1 つずつ動きます（待っている実行は、新しい実行に置き換えられます）。手元で実行した <code>sft metasync</code> と重なってプッシュが拒まれたときは、失敗するので、もう一度実行してください。</li>
 </ul>
 

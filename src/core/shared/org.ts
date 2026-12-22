@@ -120,6 +120,12 @@ function sameOrgId(a: string, b: string): boolean {
     return a.length >= 15 && b.length >= 15 && a.slice(0, 15) === b.slice(0, 15);
 }
 
+/** 共有の組織（本番・staging・develop）か。組織 ID が、GitHub の SF_ORG_ID_* と同じかで見分ける。GitHub から読めなければ false（警告を 1 回出す） */
+export async function isSharedOrg(box: Toolbox, info: OrgInfo): Promise<boolean> {
+    const ids = await sharedOrgIds(box);
+    return ids?.some((id) => sameOrgId(id, info.id)) ?? false;
+}
+
 /**
  * ローカルからのリリースの保護: 0 = してよい（自分用の sandbox・developer・trial）/ 1 = 本番 / 2 = 種類を確認できない /
  * 3 = 共有の組織（組織 ID が、GitHub の SF_ORG_ID_*（本番・staging・develop）と同じ。エイリアスの名前は見ない）。
@@ -130,10 +136,7 @@ export async function orgLocalReleaseCheck(box: Toolbox, alias: string): Promise
     const kind = orgKind(info);
     if (kind === "production") return 1;
     if (kind === "unknown" || info === null) return 2;
-    if (!isRealGithubActions(box)) {
-        const ids = await sharedOrgIds(box);
-        if (ids?.some((id) => sameOrgId(id, info.id))) return 3;
-    }
+    if (!isRealGithubActions(box) && (await isSharedOrg(box, info))) return 3;
     return 0;
 }
 

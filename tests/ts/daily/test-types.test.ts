@@ -10,12 +10,24 @@ const orgJson = (sandbox: boolean, type = "Developer Edition") =>
         result: { records: [{ Id: "00D000000000001AAA", Name: "Dev", IsSandbox: sandbox, OrganizationType: type }] },
     });
 
-function setup(org: string | null = orgJson(false), typecheckCode = 0, env: Record<string, string> = {}) {
+/** variables: GitHub の Variable（null = GitHub のプロジェクトではない・"error" = GitHub から読めない） */
+function setup(
+    org: string | null = orgJson(false),
+    typecheckCode = 0,
+    env: Record<string, string> = {},
+    variables: Record<string, string> | "error" | null = null,
+) {
     const t = fakeToolbox(
         (c: Call) => {
             if (c.command === "sf" && c.args[0] === "--version") return result();
             if (c.command === "sf" && c.args[0] === "data")
                 return org === null ? result({ code: 1 }) : result({ stdout: org });
+            if (c.command === "git" && c.args.includes("get-url") && variables !== null)
+                return result({ stdout: "https://github.com/o/force-x.git\n" });
+            if (c.command === "gh" && c.args[0] === "variable" && variables !== null && variables !== "error")
+                return result({
+                    stdout: JSON.stringify(Object.entries(variables).map(([name, value]) => ({ name, value }))),
+                });
             if (c.command === "node") return result({ code: typecheckCode, output: "ApexPage ok ok\n" });
             return result({ code: 1 });
         },
@@ -91,6 +103,22 @@ test("安全の確認: 本番・判定できない・読めない・予約名・
         assert.equal(await runTestTypes(args, s.t.box, s.deps, always("yes")), 1, args.join(" "));
         assert.equal(ranNode(s.t), false, args.join(" "));
     }
+});
+
+test("共有の組織: 別名でつないでいても、組織 ID が段階と同じなら、確認を省いても（-y）何もせずに止める", async () => {
+    const s = setup(orgJson(true), 0, {}, { SF_ORG_ID_STG: "00D000000000001AAA" });
+    assert.equal(await runTestTypes(["--org", "mybox", "-y"], s.t.box, s.deps, always("yes")), 1);
+    assert.equal(ranNode(s.t), false);
+    assert.match(s.t.err.join("\n"), /mybox は、共有環境（本番・staging・develop）の組織/);
+});
+
+test("共有の組織: ID が違えば動く。GitHub から読めなければ、警告を出して、名前と種類だけで判定する", async () => {
+    const own = setup(orgJson(true), 0, {}, { SF_ORG_ID_STG: "00D000000000002AAA" });
+    assert.equal(await runTestTypes(["--org", "mybox"], own.t.box, own.deps, always("yes")), 0);
+    assert.equal(ranNode(own.t), true);
+    const unread = setup(orgJson(true), 0, {}, "error");
+    assert.equal(await runTestTypes(["--org", "mybox"], unread.t.box, unread.deps, always("yes")), 0);
+    assert.match(unread.t.err.join("\n"), /\[WARNING\] 共有の組織/);
 });
 
 test("確認で N なら止める（--list も）。-y なら聞かない。答えがなければ 20", async () => {

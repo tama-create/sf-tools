@@ -1,5 +1,5 @@
 /**
- * sft project update-workflows: force-* の .github/workflows/ を、sf-tools の雛形に合わせる（管理者向け）。
+ * sft project update-workflows: force-* の .github/workflows/ を、SF-TOOLS の雛形に合わせる（管理者向け）。
  * 警告と 1 回目の確認（続行しますか）→ 違いの表示 → 2 回目の確認（上書きしますか）→ 雛形のファイルで上書きする。コミット・プッシュはしない。--check は違いがあるかだけ（警告・確認なし。違えば 1）。
  * --remove <ファイル名> は、雛形から廃止されたワークフローだけを消す（警告の確認と、削除の確認の 2 回）。
  * 警告と確認は、GitHub Actions の上でも省かない（CLAUDE.md 2.4 の例外）。環境ブランチの上では動かさない。
@@ -11,14 +11,13 @@
 import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
+import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 
 /** update-workflows が使う部品（雛形の場所など） */
 export type UpdateWorkflowsDeps = {
     /** 雛形の .github/workflows/ の場所 */
     templateDir: string;
-    /** 今いるフォルダの名前（force-* でなければ止める） */
-    folderName: string;
 };
 
 const DST = ".github/workflows";
@@ -62,7 +61,8 @@ async function updateWorkflows(
     if (check && remove !== "")
         throw new Stop(1, "--check と --remove は、同時に指定できません（--check は、何も変更しないモードです）。");
     const { files, output } = box;
-    if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* ディレクトリの中ではありません。");
+    const origin = await projectHere(box);
+    if (origin.kind !== "ok") throw new Stop(1, origin.reason);
     if (!files.isDir(deps.templateDir)) throw new Stop(1, `雛形のフォルダが見つかりません: ${deps.templateDir}`);
     const head = await box.run("git", ["symbolic-ref", "--short", "HEAD"]).catch(() => null);
     const branch = head !== null && head.code === 0 ? head.stdout.trim() : "";

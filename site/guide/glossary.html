@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>用語集 | sf-tools（sft）ドキュメント</title>
-<meta name="description" content="sf-tools の文書に出てくる言葉の、やさしい説明。">
+<title>用語集 | SF-TOOLS（sft）ドキュメント</title>
+<meta name="description" content="SF-TOOLS の文書に出てくる言葉の、やさしい説明。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-root="../">
@@ -29,7 +29,7 @@
   <thead><tr><th>言葉</th><th>意味</th></tr></thead>
   <tbody>
     <tr><td><strong>プロジェクト管理者</strong>（管理者）</td><td>新しいプロジェクトを作り、接続や設定を整える担当の方です。最初に 1 回の準備をして、そのあとはときどき見直します。Salesforce のシステム管理者と同じ人のこともありますが、GitHub の設定など、別の作業も受け持ちます</td></tr>
-    <tr><td><strong>開発者</strong></td><td>Apex や LWC、項目、画面などを作って、変更を出す方です。日々の作業で、sf-tools のコマンドをいちばん使います</td></tr>
+    <tr><td><strong>開発者</strong></td><td>Apex や LWC、項目、画面などを作って、変更を出す方です。日々の作業で、SF-TOOLS のコマンドをいちばん使います</td></tr>
     <tr><td><strong>レビュアー</strong></td><td>PR（変更を取り込む依頼）の内容を見て、取り込んでよいかを決める方です</td></tr>
   </tbody>
 </table>
@@ -38,8 +38,8 @@
 <table>
   <thead><tr><th>言葉</th><th>意味</th></tr></thead>
   <tbody>
-    <tr><td><strong>プロジェクト</strong>（<code>force-XXXX</code>）</td><td>1 つの Salesforce 開発の単位です。GitHub 上のリポジトリ 1 つに対応します。名前は <code>force-</code> で始まり、<code>XXXX</code> の部分は管理者が決めます（例: <code>force-acme</code>）。<strong>管理者が、sf-tools の雛形で先に作ります。</strong>開発者はそれができてから使い始めます</td></tr>
-    <tr><td><strong>ランチャー</strong>（<code>sft</code> が開くメニュー）</td><td>sf-tools の毎日のコマンド（Check・Dryrun・Deploy・Push &amp; PR など）を、メニューの番号で選んで実行する画面です。番号を 1 文字押すだけで（Enter は不要）実行し、終わるとメニューに戻ります。プロジェクトのフォルダで <code>sft</code> と打つと開きます（<code>sft job</code> の最後にも開きます）。コマンドの名前を覚えなくても使えるので、開発者の方にはランチャーをおすすめします</td></tr>
+    <tr><td><strong>プロジェクト</strong>（<code>force-XXXX</code>）</td><td>1 つの Salesforce 開発の単位です。GitHub 上のリポジトリ 1 つに対応します。名前は <code>force-</code> で始まり、<code>XXXX</code> の部分は管理者が決めます（例: <code>force-acme</code>）。<strong>管理者が、SF-TOOLS の雛形で先に作ります。</strong>開発者はそれができてから使い始めます</td></tr>
+    <tr><td><strong>ランチャー</strong>（<code>sft</code> が開くメニュー）</td><td>SF-TOOLS の毎日のコマンド（Check・Dryrun・Deploy・Push &amp; PR など）を、メニューの番号で選んで実行する画面です。番号を 1 文字押すだけで（Enter は不要）実行し、終わるとメニューに戻ります。プロジェクトのフォルダで <code>sft</code> と打つと開きます（<code>sft job</code> の最後にも開きます）。コマンドの名前を覚えなくても使えるので、開発者の方にはランチャーをおすすめします</td></tr>
     <tr><td><strong>リポジトリ</strong></td><td>ファイルと、その変更の履歴を、しまっておく場所です（GitHub 上にあります）</td></tr>
     <tr><td><strong>クローン</strong>（clone）</td><td>リポジトリを、自分のパソコンにコピーすることです。コピーしたものもクローンと呼びます</td></tr>
     <tr><td><strong>作業フォルダ</strong></td><td>作業用のフォルダをまとめて置く場所です。全員共通で、ホームの <code>sft-work</code> です</td></tr>
@@ -63,7 +63,7 @@
     <tr><td><strong>作業用のブランチ</strong></td><td>開発者が、1 つの作業のために作るブランチです。<code>sft job</code> が、<code>main</code> の最新から、ジョブ名と同じ名前で作ります。変更は、ここで行い、PR で共有の環境のブランチへ取り込みます</td></tr>
     <tr><td><strong>環境ブランチ</strong>（保護ブランチ）</td><td>共有の段階に対応するブランチ（<code>main</code> / <code>staging</code> / <code>develop</code>）のことです。プロジェクトの <code>sf-tools/config/branches.txt</code> に書かれています。この上では、直接、作業しません。<code>sft push</code>・<code>sft pr</code>・<code>sft deploy</code> などは、この上では止まります。フック（pre-push）も、このブランチへの直接のプッシュを止めます。変更は、作業用のブランチから PR を出して、取り込みます。文書によって「環境ブランチ」「保護ブランチ」と呼びますが、同じものです</td></tr>
     <tr><td><strong>ブランチ保護</strong>（Ruleset）</td><td>大切なブランチを守るための、GitHub の設定です（Ruleset は、GitHub でのこの設定の名前です）。<code>sft project create</code> が、<code>main</code> と <code>staging</code> に、<code>protect-main</code>・<code>protect-staging</code> という名前で設定します。ブランチの削除と、強制プッシュ（履歴の書き換え）を禁止し、PR をマージする前に、必須チェックが通ることを求めます。リポジトリの管理者は、このルールを越えられます（自動のワークフローが、管理者の Token で <code>main</code> に送るためです）。無料プランの非公開リポジトリなどでは、設定できないことがあります（<a href="../admin/setup.html#in-rules">セットアップ</a>）</td></tr>
-    <tr><td><strong>必須チェック</strong></td><td>「これが成功しないと、PR をマージできない」と、ブランチ保護に登録したチェックです。sf-tools では、<code>デプロイ検証</code>・<code>順序チェック</code> の 2 つです。名前が、ワークフローのジョブの名前と合っていないと、いつまでも満たされず、PR をマージできなくなります（<a href="../admin/workflows.html#required-checks">ワークフロー</a>）</td></tr>
+    <tr><td><strong>必須チェック</strong></td><td>「これが成功しないと、PR をマージできない」と、ブランチ保護に登録したチェックです。SF-TOOLS では、<code>デプロイ検証</code>・<code>順序チェック</code> の 2 つです。名前が、ワークフローのジョブの名前と合っていないと、いつまでも満たされず、PR をマージできなくなります（<a href="../admin/workflows.html#required-checks">ワークフロー</a>）</td></tr>
   </tbody>
 </table>
 
@@ -87,7 +87,7 @@
   <thead><tr><th>言葉</th><th>意味</th></tr></thead>
   <tbody>
     <tr><td><strong>リリース</strong>（デプロイ）</td><td>変更を、Salesforce の組織に反映することです</td></tr>
-    <tr><td><strong>dry-run</strong>（検証）</td><td>実際には反映せずに、「反映できるか」だけを確かめることです。組織の中身は変わらないので、安心して試せます。sf-tools のリリースは、<strong>まず dry-run</strong> が基本です。手元のパソコンから dry-run できるのは、自分用の組織だけです（ランチャーの 3 Dryrun）。共有の環境と本番の組織への dry-run は、PR を作ったときに、GitHub 上のワークフローが自動で行います</td></tr>
+    <tr><td><strong>dry-run</strong>（検証）</td><td>実際には反映せずに、「反映できるか」だけを確かめることです。組織の中身は変わらないので、安心して試せます。SF-TOOLS のリリースは、<strong>まず dry-run</strong> が基本です。手元のパソコンから dry-run できるのは、自分用の組織だけです（ランチャーの 3 Dryrun）。共有の環境と本番の組織への dry-run は、PR を作ったときに、GitHub 上のワークフローが自動で行います</td></tr>
     <tr><td><strong>メタデータ</strong></td><td>Apex クラス・項目・画面レイアウトなど、Salesforce の設定や部品のことです</td></tr>
     <tr><td><strong>ターゲットファイル</strong></td><td>「何を反映するか」「何を削除するか」を書いておくファイルです（<code>deploy-target.txt</code> と <code>remove-target.txt</code>）。作業用のブランチごとに、プロジェクトの中の <code>sf-tools/release/&lt;ブランチ名&gt;/</code> に置きます。どちらにも何も書いていないときは、「デプロイ対象なし」として、何も反映しません（<a href="daily.html">日々の作業</a>）</td></tr>
     <tr><td><strong>メタデータの同期</strong></td><td>組織の最新の状態を Git に取り込む処理です。手元の変更とは関係なく、組織で直接加えられた変更も Git に残せます</td></tr>
@@ -98,7 +98,7 @@
 <table>
   <thead><tr><th>言葉</th><th>意味</th></tr></thead>
   <tbody>
-    <tr><td><strong>デバッグログ</strong></td><td>Apex やフローが動いたときに、Salesforce が残す記録です。どこで、どんなエラーが起きたかが分かります。sf-tools は、<code>sft log</code> で取得して、読みやすい要約を作ります（<a href="../reference/commands-dev.html#sf-log">sft log</a>）</td></tr>
+    <tr><td><strong>デバッグログ</strong></td><td>Apex やフローが動いたときに、Salesforce が残す記録です。どこで、どんなエラーが起きたかが分かります。SF-TOOLS は、<code>sft log</code> で取得して、読みやすい要約を作ります（<a href="../reference/commands-dev.html#sf-log">sft log</a>）</td></tr>
     <tr><td><strong>MCP</strong></td><td>AI が、外の道具を呼び出すための、共通の決まりです（Model Context Protocol）。対応している AI に <code>sft</code> を登録すると、AI が、許された操作だけを道具として使えます（<a href="daily.html#mcp">登録のしかた</a>）</td></tr>
   </tbody>
 </table>

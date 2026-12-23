@@ -164,7 +164,7 @@ templates/.github/workflows/  ─project create→   .github/workflows/
 └── wf-metasync.yml                        └── wf-metasync.yml
 ```
 
-**設計理由:** reusable workflow を通じた sf-tools リポジトリへの依存をなくし、各プロジェクトのワークフローが独立して動作する。WF を変更する場合は `sf-tools/templates/` を更新し、`sft project update-workflows` で各プロジェクトへ反映する（管理者が手動で実行し、作業用ブランチ → PR で入れる。詳細は `doc/design/wf-distribution-strategy.md`）。
+**設計理由:** reusable workflow を通じた SF-TOOLS リポジトリへの依存をなくし、各プロジェクトのワークフローが独立して動作する。WF を変更する場合は `sf-tools/templates/` を更新し、`sft project update-workflows` で各プロジェクトへ反映する（管理者が手動で実行し、作業用ブランチ → PR で入れる。詳細は `doc/design/wf-distribution-strategy.md`）。
 
 処理の中身は `sft ci <手順>`（`src/core/ci/`）。sft の版は、各プロジェクトの `sf-tools/package.json`・`package-lock.json` に固定し、ワークフローは `npm ci --prefix sf-tools --ignore-scripts` で入れる（ローカルの開発者と同じ版が動く）。sft の版の変更は PR で入り、`sft project upgrade` が書き換える。
 
@@ -356,7 +356,7 @@ PAT の作成は、Note・Scopes・Expiration を入力済みの作成ページ�
 | 一方通行の決まりを、仕組みで強制する | 前の段階を飛ばしたリリースで、本番だけが失敗する事故を防ぐため。Hotfix の例外・wf-release の手動の実行はない。Ruleset が効かない組織でも、wf-release が組織を守る。 |
 | 環境ブランチ間の直接マージはブロック | 意図しない変更の混入を防止。作業用ブランチ経由を強制し、各環境のデプロイ内容を追跡可能にする。 |
 | ターゲットファイルが空なら正常終了（WF はスキップ。終了コードは 0） | CI でリリース定義だけ先に準備する運用を許容するため。 |
-| セルフコンテインド WF + `sf-tools/templates/` 一元管理 + sft の版をプロジェクトに固定 | reusable workflow を通じた sf-tools への依存をなくし、各プロジェクトのワークフローが独立して動作する。ローカルと Actions で同じ版の sft が動くため、再現性がある。版の更新・WF の更新は、管理者が PR で入れる。 |
+| セルフコンテインド WF + `sf-tools/templates/` 一元管理 + sft の版をプロジェクトに固定 | reusable workflow を通じた SF-TOOLS への依存をなくし、各プロジェクトのワークフローが独立して動作する。ローカルと Actions で同じ版の sft が動くため、再現性がある。版の更新・WF の更新は、管理者が PR で入れる。 |
 | sft の版をプロジェクトに固定し、自動更新しない | 開発者ごとに版がずれると、ローカルと Actions で結果が変わるため。更新は管理者が `sft project upgrade` で PR に入れる。Salesforce CLI などの更新は、人が `sft update-cli` で行う。 |
 | 本番の変更を定期同期（平日 3 時間おき）で main へ取り込む | 古いコードベースでの開発によるデグレを防止する（作業用ブランチは、`sft push` で main を取り込む）。 |
 | branches.txt でブランチ構成を動的化 | プロジェクト規模に応じて 1〜3 階層を選択可能にする。wf-sequence は origin/main から読み込む。 |

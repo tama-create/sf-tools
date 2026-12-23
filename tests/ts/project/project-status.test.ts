@@ -4,10 +4,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { orgKindLabel, runProjectStatus, tierSwitchWfProblems } from "../../../src/core/project/project-status.ts";
 import { runDiag } from "../../../src/core/shared/diag.ts";
-import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
+import { type Call, fakeToolbox, result, withOrigin } from "../fake-toolbox.ts";
 
-const T = "tpl";
-const deps = { folderName: "force-x", templateDir: T };
 const GOOD_WF = "jobs:\n  check:\n    steps:\n      - run: $SFT ci check-branch\n";
 
 type World = {
@@ -90,14 +88,12 @@ function respond(w: World) {
 function setup(w: World, local = "main\n") {
     const t = fakeToolbox(respond(w));
     t.files.set("sf-tools/config/branches.txt", local);
-    t.files.set(`${T}/wf-release.yml`, GOOD_WF);
-    t.files.set(`${T}/wf-validate.yml`, GOOD_WF);
     return t;
 }
 
 test("そろっていれば 0。接続先・組織・確認日時の既定を表示する", async () => {
     const t = setup(world());
-    assert.equal(await runProjectStatus([], t.box, deps), 0);
+    assert.equal(await runProjectStatus([], t.box), 0);
     const text = t.err.join("\n");
     assert.match(text, /リポジトリ: acme\/force-x/);
     assert.match(text, /✓ セットアップに、不足はありません。/);
@@ -111,9 +107,9 @@ test("そろっていれば 0。接続先・組織・確認日時の既定を表
 
 test("force-* の外・origin が GitHub でなければ止める", async () => {
     const t = setup(world());
-    assert.equal(await runProjectStatus([], t.box, { ...deps, folderName: "x" }), 1);
-    assert.match(t.err.join("\n"), /force-\* ディレクトリ内で実行してください/);
-    assert.equal(await runProjectStatus(["--bad"], t.box, deps), 1);
+    assert.equal(await runProjectStatus([], withOrigin(t.box, "https://github.com/acme/x.git")), 1);
+    assert.match(t.err.join("\n"), /force-\* ディレクトリの中ではありません（origin が acme\/x で/);
+    assert.equal(await runProjectStatus(["--bad"], t.box), 1);
 });
 
 test("本番が main 以外・同じ組織・不足は 1。未接続の段階も表示する", async () => {
@@ -125,7 +121,7 @@ test("本番が main 以外・同じ組織・不足は 1。未接続の段階も
         SF_ORG_KIND_STG: "production",
     });
     const t = setup(w, "main\nstaging\ndevelop\n");
-    assert.equal(await runProjectStatus([], t.box, deps), 1);
+    assert.equal(await runProjectStatus([], t.box), 1);
     const text = t.err.join("\n");
     assert.match(text, /staging は、main と、同じ組織につながっています/);
     assert.match(text, /\[ERROR\] {3}staging が、Salesforce の本番組織につながっています/);
@@ -141,7 +137,7 @@ test("段階の切り替え: 無効の段階の残り・名前でない行・wor
     w.originMain["sf-tools/config/branches.txt"] = "main\nfoo\ndevelop\n";
     w.originMain[".github/workflows/wf-propagate.yml"] = "x";
     const t = setup(w);
-    assert.equal(await runProjectStatus([], t.box, deps), 1);
+    assert.equal(await runProjectStatus([], t.box), 1);
     const text = t.err.join("\n");
     assert.match(text, /「foo」は、段階の名前/);
     assert.match(text, /develop は段階として無効です/);
@@ -153,12 +149,12 @@ test("段階の切り替え: 無効の段階の残り・名前でない行・wor
 
 test("fetch の失敗・origin/main に branches.txt がない は WARNING で続ける", async () => {
     const t = setup(world({ fetchFails: true }));
-    assert.equal(await runProjectStatus([], t.box, deps), 0);
+    assert.equal(await runProjectStatus([], t.box), 0);
     assert.match(t.err.join("\n"), /段階の切り替えの診断を省きます/);
     const w = world();
     delete w.originMain["sf-tools/config/branches.txt"];
     const t2 = setup(w);
-    assert.equal(await runProjectStatus([], t2.box, deps), 0);
+    assert.equal(await runProjectStatus([], t2.box), 0);
     assert.match(t2.err.join("\n"), /origin\/main に sf-tools\/config\/branches\.txt がありません/);
 });
 

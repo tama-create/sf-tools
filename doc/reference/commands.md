@@ -31,7 +31,7 @@
 | `sft menu` | 画面（ランチャー・VS Code の拡張機能）に出す項目の表を、JSON で出す（読み取りだけ） | 自動 | 人・AI |  |
 | `sft metasync` | 組織のメタデータを、main ブランチへ同期する（手で動かすのは管理者だけ。どこで実行してもよく、警告と確認が出る） | 自動 | GitHub Actions・人 |  |
 | `sft pr` | 次の段階へ PR を出す（出し先を確かめる） | 開発者 | 人・AI |  |
-| `sft project` | プロジェクトの作成と保守（update-workflows のほかは、どこで実行してもよい）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す） | 管理者 | 人 |  |
+| `sft project` | プロジェクトの作成と保守（update-workflows のほかは、どこで実行してもよい）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（SF-TOOLS の版を上げる・戻す） | 管理者 | 人 |  |
 | `sft pull` | 組織で自分が作った部品を取り込み、deploy-target.txt に追記する | 開発者 | 人・AI | Pull（組織で作った部品を取り込む） |
 | `sft push` | カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる） | 開発者 | 人・AI | Push & PR（変更をコミット・プッシュして、PR を出す） |
 | `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | 自動 | GitHub Actions・人 |  |
@@ -169,7 +169,7 @@ git フックの本体（フックから呼ばれる。run は AI 操作でも�
 | `run pre-commit` | コミット前: ターゲットファイルを検証する |
 | `run pre-push` | プッシュ前: 保護ブランチへの直接プッシュの拒否・検証・origin と main の取り込み |
 | `install` | pre-commit・pre-push フックを .git/hooks/ に入れる（上書き。husky の core.hooksPath は外す） |
-| `remove` | sf-tools が入れた pre-push フックを消す（pre-commit は残す） |
+| `remove` | SF-TOOLS が入れた pre-push フックを消す（pre-commit は残す） |
 | `-v, --verbose` | 受け付けるだけで、表示は変わらない |
 
 **終了コード（共通のほか）**
@@ -286,7 +286,7 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 ### 3.14 `sft project`
 
-プロジェクトの作成と保守（update-workflows のほかは、どこで実行してもよい）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す）
+プロジェクトの作成と保守（update-workflows のほかは、どこで実行してもよい）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（SF-TOOLS の版を上げる・戻す）
 
 **オプション**
 
@@ -301,7 +301,7 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 | `reconnect <main\|staging\|develop>` | 1 つの段階の接続先の組織を付け替える（ブラウザでログインし、外部クライアントアプリを作って、Secrets・Variables を更新する） |
 | `add-tier <staging\|develop>` | 段階を増やす（組織につなぎ、ブランチを作り、branches.txt に足す PR を作る。外した段階は、つなぎ直さずに戻せる） |
 | `remove-tier <staging\|develop> [--purge-secrets]` | 段階を外す PR を作る（ブランチ・接続情報は残す）。--purge-secrets は、マージ後に接続情報を消す |
-| `upgrade [<版>] \| upgrade --rollback \| upgrade --check` | force-* に固定した sft の版を上げる（版を省くと、公開中の最新の安定版。試験版は版を指定する）。予行演習（検証だけ。組織は変えない）のあと、確認して develop → staging → main を一気に上げる。--rollback は、全段階を前の版に一度で戻す。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示する（札を取れなければ、終了コード 2） |
+| `upgrade [<版>] \| upgrade --rollback \| upgrade --check` | force-* に固定した SF-TOOLS の版を上げる（版を省くと、公開中の最新の安定版。試験版は版を指定する）。予行演習（検証だけ。組織は変えない）のあと、確認して develop → staging → main を一気に上げる。--rollback は、全段階を前の版に一度で戻す。--check は、固定している版・公開されている版・段階と作業ブランチの版を表示する（札を取れなければ、終了コード 2） |
 | `update-secret` | GitHub Actions の JWT 認証の Secrets・Variables を更新する（秘密鍵だけの更新は、接続テストなし。ほかは接続テストのうえ） |
 | `-v, --verbose` | 受け付けるだけで、表示は変わらない |
 

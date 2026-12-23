@@ -15,7 +15,7 @@ import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { tierList } from "../shared/branches.ts";
 import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../shared/org.ts";
-import { originRepo } from "../shared/origin.ts";
+import { originRepo, projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { linkedKeyPath } from "./create-state.ts";
 import { chooseLoginUrl } from "./login-url.ts";
@@ -399,16 +399,16 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
     return 0;
 }
 
-/** folderName: 今いるフォルダの名前（force-* でなければ止める。別のリポジトリに Secrets を書かないため） */
+/** プロジェクト（force-XXXX）のクローンの中でなければ止める（別のリポジトリに Secrets を書かないため） */
 export async function runUpdateSecret(
     args: readonly string[],
     box: Toolbox,
-    deps: UpdateSecretDeps & { folderName: string },
+    deps: UpdateSecretDeps,
     ask: Ask,
 ): Promise<number> {
     try {
-        if (!isRealGithubActions(box) && !deps.folderName.startsWith("force-"))
-            throw new Stop(1, `force-* フォルダで実行してください（今いるフォルダ: ${deps.folderName}）。`);
+        const here = isRealGithubActions(box) ? null : await projectHere(box);
+        if (here?.kind === "stopped") throw new Stop(1, here.reason);
         return await updateSecret(args, box, deps, ask);
     } catch (e) {
         if (!(e instanceof Stop)) throw e;

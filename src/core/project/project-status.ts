@@ -23,16 +23,8 @@
 import { tierList } from "../shared/branches.ts";
 import { runDiag, tierSuffix } from "../shared/diag.ts";
 import type { OrgKind } from "../shared/org.ts";
-import { originRepo } from "../shared/origin.ts";
+import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-
-/** sft project status が使う部品（今いるフォルダの名前など） */
-export type ProjectStatusDeps = {
-    /** 今いるフォルダの名前（force-* でなければ止める） */
-    folderName: string;
-    /** sf-tools の雛形の .github/workflows/ の場所（段階の切り替えへの対応を比べる） */
-    templateDir: string;
-};
 
 const ORG_KIND_LABEL: Record<OrgKind, string> = {
     production: "本番",
@@ -92,11 +84,7 @@ async function ghText(box: Toolbox, args: readonly string[]): Promise<string> {
 }
 
 /** sft project status の本体。セットアップの診断と、段階ごとの接続先の一覧を出す（読み取りのみ）。終了コードを返す */
-export async function runProjectStatus(
-    args: readonly string[],
-    box: Toolbox,
-    deps: ProjectStatusDeps,
-): Promise<number> {
+export async function runProjectStatus(args: readonly string[], box: Toolbox): Promise<number> {
     const err = (l: string) => box.output.err(l);
     for (const a of args) {
         if (a !== "-v" && a !== "--verbose") {
@@ -105,17 +93,9 @@ export async function runProjectStatus(
         }
     }
     err("=== セットアップの診断と、Salesforce 接続（段階ごと） ===");
-    if (!deps.folderName.startsWith("force-")) {
-        err("[FATAL] force-* ディレクトリ内で実行してください。");
-        return 1;
-    }
-    const origin = await originRepo(box);
+    const origin = await projectHere(box);
     if (origin.kind !== "ok") {
-        err(
-            origin.kind === "none"
-                ? "[FATAL] git remote（origin）の URL を取得できません。"
-                : "[FATAL] origin が GitHub のリポジトリではありません。",
-        );
+        err(`[FATAL] ${origin.reason}`);
         return 1;
     }
     const repo = `${origin.owner}/${origin.repo}`;

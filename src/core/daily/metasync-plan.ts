@@ -86,7 +86,7 @@ export async function buildPlan(
     if (modes.extra === "on" && !box.files.exists(extraTable)) {
         throw new Stop(
             EXIT.failure,
-            `追加の取得の表が見つかりません（${extraTable}）。標準オブジェクトの部品を守れないため、計画を作りません（sf-tools の更新を確認してください）。`,
+            `追加の取得の表が見つかりません（${extraTable}）。標準オブジェクトの部品を守れないため、計画を作りません（SF-TOOLS の更新を確認してください）。`,
         );
     }
     if (box.files.exists(extraTable)) {

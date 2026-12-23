@@ -9,6 +9,15 @@ export function result(partial: Partial<RunResult> = {}): RunResult {
     return { code: 0, timedOut: false, aborted: false, output: stdout + stderr, ...partial, stdout, stderr };
 }
 
+/** origin だけを url に替えた箱（プロジェクトのクローンの外で動かしたときのため） */
+export const withOrigin = (box: Toolbox, url: string): Toolbox => ({
+    ...box,
+    run: async (command, args, options) =>
+        command === "git" && args.includes("get-url")
+            ? result({ stdout: `${url}\n` })
+            : box.run(command, args, options),
+});
+
 /** sf data query（組織の種類）の応答 */
 export function orgInfo(kind: "developer" | "production"): RunResult {
     const OrganizationType = kind === "developer" ? "Developer Edition" : "Enterprise Edition";

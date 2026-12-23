@@ -3,7 +3,7 @@
  *   1. 準備の確認: git・gh・node・npm・sf・code の有無と版、Java 17 以上・VS Code の Salesforce 拡張（足りなければ、案内を出して止める）、
  *      gh の認証（gh auth status が失敗したら止める。対話が要るため、gh auth login は動かさず、案内して止める）
  *   2. プロジェクトの確認: リポジトリ・クローン先の確認 → 状態ファイルを作り直す（GITHUB_OWNER・PROJECT_NAME・REPO_NAME・REPO_FULL_NAME・REPO_DIR）。
- *      sf-tools の版は聞かない（GitHub Actions も、固定した npm の版の sft を使う）。sft 自身の更新はしない（版の固定: doc/design/architecture.md 2.4.2）
+ *      SF-TOOLS の版は聞かない（GitHub Actions も、固定した npm の版の sft を使う）。sft 自身の更新はしない（版の固定: doc/design/architecture.md 2.4.2）
  *   3. リポジトリの作成: gh repo view → なければ gh repo create --private。クローン（あれば origin を確かめ、main にして pull --ff-only）。
  *      雛形（templates/）を全部コピー（コピーの前に、生成物でない未コミットの変更があれば止め、
  *      内容が違う既存のファイルは、一覧を示して確認してから上書きする）→ gitignore.template → .gitignore・sfdx-project.json の __REPO_NAME__ を置き換える
@@ -340,7 +340,7 @@ async function pinSftVersion(ctx: CreateCtx, repo: Toolbox): Promise<void> {
         if (!repo.files.exists("sf-tools/package-lock.json")) {
             err("[INFO] sf-tools/package-lock.json がないため、作ります。");
             await lockTo();
-        } else err("[INFO] sf-tools/package.json があるため、sft の版の固定は、そのままにします。");
+        } else err("[INFO] sf-tools/package.json があるため、SF-TOOLS の版の固定は、そのままにします。");
         return;
     }
     const version = ctx.deps.version;
@@ -356,7 +356,7 @@ async function pinSftVersion(ctx: CreateCtx, repo: Toolbox): Promise<void> {
     );
     await lockTo();
     err(
-        `[SUCCESS] sft の版を固定しました: @tama-create/sf-tools@${version}（sf-tools/package.json・package-lock.json）`,
+        `[SUCCESS] SF-TOOLS の版を固定しました: @tama-create/sf-tools@${version}（sf-tools/package.json・package-lock.json）`,
     );
 }
 
@@ -366,7 +366,7 @@ export async function phaseGenFiles(ctx: CreateCtx): Promise<void> {
     const repo = repoBox(ctx, s.REPO_DIR as string);
     const err = (l: string) => repo.output.err(l);
     err("[HEADER] ファイル生成");
-    err("[INFO] sf-tools の初期設定ファイルを生成中...");
+    err("[INFO] SF-TOOLS の初期設定ファイルを生成中...");
     // 設定ファイル: ないものだけ、雛形からコピーする（失敗は止める）
     try {
         repo.files.makeDir("sf-tools/config");

@@ -17,7 +17,8 @@ type W = { oldId?: string; newId?: string; sandbox?: boolean; jwt?: number; user
 function setup(w: W, env: Record<string, string> = {}) {
     const respond = (c: Call) => {
         const a = c.args.join(" ");
-        if (c.command === "git") return result({ stdout: "https://github.com/acme/force-shop.git\n" });
+        if (c.command === "git")
+            return result({ stdout: a.includes("--show-prefix") ? "\n" : "https://github.com/acme/force-shop.git\n" });
         if (c.command === "gh") {
             if (a === "api user --jq .login") return result({ stdout: `${w.user ?? "acme"}\n` });
             if (a.startsWith("api user/memberships")) return result({ code: 1 });
@@ -70,7 +71,6 @@ function setup(w: W, env: Record<string, string> = {}) {
         removeDir: (p: string) => void removed.push(p),
         platform: "linux",
         nowText: () => "2026-12-04 10:00",
-        folderName: "force-shop",
         home: "/home/u",
     };
     return { t, deps, removed };

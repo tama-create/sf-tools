@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>新規プロジェクトの作成（sft project create） | sf-tools（sft）ドキュメント</title>
+<title>新規プロジェクトの作成（sft project create） | SF-TOOLS（sft）ドキュメント</title>
 <meta name="description" content="sft project create で、新しい force-* プロジェクトを GitHub と Salesforce につなげて作る手順。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -18,7 +18,7 @@
 
 <div class="box warn">
   <div class="title">この作業が、全員の出発点です</div>
-  <p>sf-tools は、<strong>この手順で作るリポジトリ（<code>force-XXXX</code>）</strong>の上で動きます。開発者が作業を始めるのは、これが終わって、あなたから連絡を受けてからです。終わったら、開発者に、<strong>リポジトリの名前（<code>force-XXXX</code>）と、「使い始めてよい」</strong>ことを知らせてください。</p>
+  <p>SF-TOOLS は、<strong>この手順で作るリポジトリ（<code>force-XXXX</code>）</strong>の上で動きます。開発者が作業を始めるのは、これが終わって、あなたから連絡を受けてからです。終わったら、開発者に、<strong>リポジトリの名前（<code>force-XXXX</code>）と、「使い始めてよい」</strong>ことを知らせてください。</p>
 </div>
 <figure class="diagram">
   <div class="flow">
@@ -59,7 +59,7 @@
 
 <h3 id="team-plan">ブランチ保護を使うなら、GitHub Team にする（任意）</h3>
 <p>非公開リポジトリのブランチ保護（<a href="#in-rules">最初のコミットと、保護のルール</a>）は、GitHub の組織が<strong>無料プラン（Free）だと使えません</strong>。使うときは、<code>sft project create</code> を実行する前に、組織を <strong>GitHub Team</strong> にします（組織のオーナーが行います）。料金は 1 人あたり月 4 ドル（税別）で、Actions の無料の枠も、月 2,000 分から 3,000 分に増えます（どちらも 2026 年 12 月の時点）。</p>
-<p>リポジトリのオーナーが<strong>個人のアカウント</strong>のときは、GitHub Team は選べません。代わりに、個人向けの有料プラン <strong>GitHub Pro</strong> にすると、非公開リポジトリでも使えます（<a href="https://docs.github.com/ja/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets">GitHub の説明</a>）。GitHub Pro での動作は、sf-tools ではまだ確かめていません。次の手順は、組織の場合です。</p>
+<p>リポジトリのオーナーが<strong>個人のアカウント</strong>のときは、GitHub Team は選べません。代わりに、個人向けの有料プラン <strong>GitHub Pro</strong> にすると、非公開リポジトリでも使えます（<a href="https://docs.github.com/ja/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets">GitHub の説明</a>）。GitHub Pro での動作は、SF-TOOLS ではまだ確かめていません。次の手順は、組織の場合です。</p>
 <ol class="steps">
   <li><p>ブラウザで、組織の <strong>Settings → Billing and licensing → Licensing</strong> を開き、<strong>Upgrade to Team</strong> を押します（見つからないときは、<code>https://github.com/organizations/組織名/billing/plans</code> で、Team を選びます）。</p></li>
   <li><p>支払いの周期と、人数を確かめます。年払いでも割引はないので、まず様子を見るなら <strong>Pay monthly</strong>（月払い）にします。年払いが選ばれていることがあります。</p>
@@ -142,7 +142,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <tbody>
     <tr><td>1. 準備の確認</td><td>必要なツール（<code>git</code>・<code>gh</code>・<code>node</code>・<code>npm</code>・<code>sf</code>・<code>code</code>・<code>openssl</code>）があるかと、<strong>Java 17 以上</strong>（VS Code の Apex 拡張の要件。環境変数 <code>JAVA_HOME</code> で確認します）と、<strong>VS Code の Salesforce 拡張機能</strong>が入っているか、GitHub CLI へのログインを確かめます。足りないものは、まとめて案内したうえで、止まります（開発者と同じ環境をそろえてから、始めるためです。直し方は、<a href="troubleshooting.html#dev-java">困ったときの節</a>）。GitHub CLI にログインしていなければ、案内して止まります（<code>gh auth login</code> のあと、もう一度実行します）</td><td>なし</td></tr>
     <tr><td>2. プロジェクトの確認</td><td>作るリポジトリの名前と、管理者用のクローンの場所を表示して、確認します（Y/N/q。<code>N</code> か <code>q</code> で中断します）</td><td>確認</td></tr>
-    <tr><td>3. リポジトリの作成</td><td>GitHub に、<strong>非公開（Private）</strong>のリポジトリを作って、管理者用フォルダにクローンします。sf-tools の雛形（設定ファイル・ワークフロー）をコピーし、使っている sf-tools の版を固定して、Git のフック（コミット・プッシュの前に動くチェック）を入れます</td><td>なし</td></tr>
+    <tr><td>3. リポジトリの作成</td><td>GitHub に、<strong>非公開（Private）</strong>のリポジトリを作って、管理者用フォルダにクローンします。SF-TOOLS の雛形（設定ファイル・ワークフロー）をコピーし、使っている SF-TOOLS の版を固定して、Git のフック（コミット・プッシュの前に動くチェック）を入れます</td><td>なし</td></tr>
     <tr><td>4. ブランチの構成</td><td>変更を、段階的に確かめて、最後の段階（<code>main</code>）に出す流れ（<a href="#in-branch">ブランチの構成</a>）を選びます。GitHub のブランチは、ステップ 7 で作ります</td><td>選択</td></tr>
     <tr><td>5. GitHub の Token</td><td>自動で動くワークフローが、リポジトリを更新するための Token（PAT）を確かめて、Secret <code>PAT_TOKEN</code> に登録します</td><td>ブラウザで発行して、貼り付ける</td></tr>
     <tr><td>6. Slack の通知</td><td>ワークフローの結果を、Slack に通知するための設定をします（Secret <code>SLACK_BOT_TOKEN</code>・Variable <code>SLACK_CHANNEL_ID</code>）</td><td>ブラウザと Slack での操作</td></tr>
@@ -160,8 +160,8 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li>最初のメタデータの同期の結果（<a href="#metasync">最初のメタデータの同期</a>）</li>
 </ol>
 <div class="box">
-  <div class="title">使う版は、いま入れている <code>sft</code> の版です</div>
-  <p>作るプロジェクトには、実行した <code>sft</code> の版が固定されます。新しい版で作りたいときは、先に <code>npm install -g @tama-create/sf-tools@latest</code> で入れ直してください。途中で版を変えると、続きからの再開はできません（最初からやり直します）。</p>
+  <div class="title">使う版は、いま入れている SF-TOOLS の版です</div>
+  <p>作るプロジェクトには、実行した SF-TOOLS の版が固定されます。新しい版で作りたいときは、先に <code>npm install -g @tama-create/sf-tools@latest</code> で入れ直してください。途中で版を変えると、続きからの再開はできません（最初からやり直します）。</p>
 </div>
 
 <h2 id="inputs">入力する項目</h2>
@@ -179,9 +179,9 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p>あとから、段階を足したり（<a href="maintenance.html#add-tier">段階を足す</a>）、外したり（<a href="maintenance.html#remove-tier">段階を外す</a>）できます。最初に選んだ構成に縛られず、1〜3 段階の間で、いつでも変えられます。段階の考え方は、<a href="../design/cicd.html#branches">CI/CD の仕組み</a>にあります。</p>
 
 <h3 id="in-pat">GitHub の Token（PAT）</h3>
-<p>PAT（Personal Access Token）は、GitHub の「合鍵」のようなものです。自動で動くワークフローが、あなたの代わりに、リポジトリを更新するために使います（メタデータの同期で <code>main</code> に送るときなど。<code>main</code> は保護されていますが、リポジトリの管理者の Token なら、保護のルールを越えて送れます）。この Token は、作る <code>force-XXXX</code> のためのもので、sf-tools のリポジトリとは関係ありません。名前（<code>sf-metasync-XXXX</code>）は、どのプロジェクトの Token かを後で見分けるためです。期限なしにするのは、期限が切れると自動の同期が止まるためです（不要になったら、GitHub で削除できます）。</p>
+<p>PAT（Personal Access Token）は、GitHub の「合鍵」のようなものです。自動で動くワークフローが、あなたの代わりに、リポジトリを更新するために使います（メタデータの同期で <code>main</code> に送るときなど。<code>main</code> は保護されていますが、リポジトリの管理者の Token なら、保護のルールを越えて送れます）。この Token は、作る <code>force-XXXX</code> のためのもので、SF-TOOLS のリポジトリとは関係ありません。名前（<code>sf-metasync-XXXX</code>）は、どのプロジェクトの Token かを後で見分けるためです。期限なしにするのは、期限が切れると自動の同期が止まるためです（不要になったら、GitHub で削除できます）。</p>
 <ul>
-  <li><strong>どのアカウントで作るか:</strong> force-* のリポジトリの<strong>オーナー</strong>のアカウントです（組織のリポジトリなら、その組織の<strong>管理者</strong>）。作るアカウントは、実行の最初に表示されます。ブラウザで、別のアカウントにログインしているときは、切り替えてください。sf-tools の開発者のアカウントは、関係ありません。</li>
+  <li><strong>どのアカウントで作るか:</strong> force-* のリポジトリの<strong>オーナー</strong>のアカウントです（組織のリポジトリなら、その組織の<strong>管理者</strong>）。作るアカウントは、実行の最初に表示されます。ブラウザで、別のアカウントにログインしているときは、切り替えてください。SF-TOOLS の開発者のアカウントは、関係ありません。</li>
   <li><strong>作り方:</strong> ブラウザで、Token の作成ページが、自動で開きます（Note と Scopes は、入力済みです）。ページの一番下の「Generate token」を押して、表示された Token をコピーし、ターミナルに貼り付けます。「発行済みの Token があるか」は聞きません（Token の値は、作成した直後の 1 回しか表示されないためです）。保存してある Token があれば、それを貼り付けてもかまいません。</li>
   <li><strong>設定の内容:</strong> Note は <code>sf-metasync-{プロジェクト名}</code>（自動で表示）、Expiration は <code>No expiration</code>（期限なし）、Scopes は <code>repo</code>（全選択）と <code>workflow</code> です。
   <figure class="photo"><img src="../assets/setup/github-token.png" alt="GitHub の Token 作成ページ。Note・Expiration・Scopes が入力済み" loading="lazy"><figcaption>Token の作成ページ（このまま、一番下の「Generate token」を押します）</figcaption></figure></li>
@@ -335,7 +335,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
     [q] 中断</code></pre>
 <ul>
   <li><strong>[1] 続きをやる:</strong> 保存してある入力内容（ブランチの構成など）を使って、失敗した所から再開します（最初の準備の確認は、毎回行います）。表示される名前（「GitHub の Token」など）は、内部の処理の単位の名前で、画面のステップの名前と少し違うことがあります（「設定ファイルの作成」「初回のコミット」など）。</li>
-  <li><strong>[2] 最初からやり直す:</strong> 保存した状態を消して、最初から始めます。作成済みのリポジトリと <code>admin</code> フォルダは、削除せず、そのまま使います。設定は、上書きします（管理者用のクローンで、sf-tools の雛形と同じ名前のファイルを変えていたときは、雛形の内容に戻ります。上書きの前に、ファイルの一覧を示して確認します。ほかの未コミットの変更があるときは、止まります）。</li>
+  <li><strong>[2] 最初からやり直す:</strong> 保存した状態を消して、最初から始めます。作成済みのリポジトリと <code>admin</code> フォルダは、削除せず、そのまま使います。設定は、上書きします（管理者用のクローンで、SF-TOOLS の雛形と同じ名前のファイルを変えていたときは、雛形の内容に戻ります。上書きの前に、ファイルの一覧を示して確認します。ほかの未コミットの変更があるときは、止まります）。</li>
   <li><strong>[q] 中断:</strong> 何もせずに終わります。</li>
   <li><strong>Salesforce の接続は、段階ごとに、終わったことを記録します。</strong>途中（たとえば staging）で失敗しても、「続きをやる」では、終わった段階（main など）は飛ばして、残りの段階だけを実行します。ブラウザでのログインを、やり直さなくて済みます（登録した Secret が、いまもあるときだけ、飛ばします。秘密鍵を作り直したときは、すべての段階をやり直します）。</li>
   <li>GitHub に <code>main</code> を送ったと記録されているのに、GitHub に <code>main</code> が見つからないときは、続けずに止まります（記録と実際が食い違っているためです）。</li>

@@ -3,6 +3,7 @@
  *   版を固定したプロジェクトの中なら、そろっているかを確かめて、中の版へ渡す。固定がなければ、自分で動く。
  *   その前に、管理者専用の保守のコマンドは、どこで実行しても、管理者用のフォルダ（作業フォルダ/admin/force-XXXX）へ移る
  *   （場所の決め方は core/project/admin-place.ts。なければ、確かめてから作る: admin-folder-make.ts。中の版は、移った先のものになる）。
+ *   変更するコマンドなら、移ったあと、フォルダを最新の main にそろえてから、版をそろえる（admin-folder-sync.ts）。
  *
  * 全体の sft と中の版の受け渡しの約束（約束の版 1。凍結する: 4.7）
  *   - 中の版の入口 sf-tools/node_modules/\@tama-create/sf-tools/bin/sft.js を、同じプロセスで読み込む
@@ -30,7 +31,8 @@ import { pathToFileURL } from "node:url";
 import { main } from "./cli.ts";
 import { commands } from "./commands/index.ts";
 import { makeAdminFolder } from "./core/project/admin-folder-make.ts";
-import { type AdminFolder, adminPlace } from "./core/project/admin-place.ts";
+import { syncAdminFolder } from "./core/project/admin-folder-sync.ts";
+import { type AdminFolder, adminPlace, inAdmin, readsOnly } from "./core/project/admin-place.ts";
 import { runsWithEvents } from "./core/shared/command.ts";
 import { decidePlan, PACKAGE_NAME, type Plan } from "./core/shared/delegate.ts";
 import { encodeEvent } from "./core/shared/events.ts";
@@ -158,8 +160,14 @@ async function enterAdminFolder(argv: readonly string[], context: LaunchContext,
     if (context.env.SF_TOOLS_AI === "1") return null;
     const real = (path: string) => slashPath(realPathOf(path));
     const workRoot = real(workRootPath(context.env.SFT_WORK_DIR));
-    const place = await adminPlace(argv, box, real(context.cwd), workRoot);
+    const cwd = real(context.cwd);
+    const place = await adminPlace(argv, box, cwd, workRoot);
     if (place.kind === "stay") return null;
+    if (place.kind === "stopped") {
+        box.output.err(`[ERROR] ${place.reason}`);
+        return EXIT.failure;
+    }
+    let made = false;
     const choose = async (title: string, items: readonly string[]) => {
         const r = await chooseNumber(box.input, box.output, title, items);
         return r.kind === "chosen" ? r.index : "quit";
@@ -167,9 +175,13 @@ async function enterAdminFolder(argv: readonly string[], context: LaunchContext,
     let folder: AdminFolder;
     if (place.kind === "move") folder = place.folder;
     else if (place.kind === "choose") {
+        if (place.unknown.length > 0) {
+            box.output.err("[WARNING] どのプロジェクトのものか分からないフォルダがあります（下の一覧には出ません）。");
+            for (const line of place.unknown) box.output.err(`  - ${line}`);
+        }
         const i = await choose(
             "どのプロジェクトで実行しますか？",
-            place.folders.map((f) => `${f.repo}（${f.dir}）`),
+            place.folders.map((f) => `${f.repo}（${real(f.dir)}）`),
         );
         if (i === "quit") {
             box.output.err("[ERROR] 中断しました。");
@@ -177,19 +189,27 @@ async function enterAdminFolder(argv: readonly string[], context: LaunchContext,
         }
         folder = place.folders[i] as AdminFolder;
     } else {
-        const made = await makeAdminFolder(box, `${workRoot}/admin`, place.repo, {
+        const result = await makeAdminFolder(box, `${workRoot}/admin`, place.repo, {
             choose,
             confirm: async (question) => (await askYesNo(box.input, question)) === "yes",
         });
-        if (made.kind === "stopped") {
-            box.output.err(`[ERROR] ${made.reason}`);
+        if (result.kind === "stopped") {
+            box.output.err(`[ERROR] ${result.reason}`);
             return EXIT.failure;
         }
-        folder = made.folder;
+        folder = result.folder;
+        made = true;
     }
-    (context.chdir ?? process.chdir)(folder.dir);
-    context.cwd = folder.dir;
-    box.output.err(`[INFO] 管理者用のフォルダで実行します: ${folder.repo}（${folder.dir}）`);
+    const isAdmin = inAdmin(folder.dir);
+    // リンク（ジャンクション）でも、実際の場所で動かして、その場所を見せる
+    const dir = real(folder.dir);
+    if (dir !== cwd) {
+        (context.chdir ?? process.chdir)(dir);
+        context.cwd = dir;
+        const where = isAdmin ? "管理者用のフォルダ" : "プロジェクトのフォルダ";
+        box.output.err(`[INFO] ${where}で実行します: ${folder.repo}（${dir}）`);
+    }
+    if (!made && !readsOnly(argv)) await syncAdminFolder(box, dir);
     return null;
 }
 

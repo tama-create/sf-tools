@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { INSTALL_STEP, LOGIN_STEP, runProjectVerify, verifyTiers } from "../../../src/core/project/project-verify.ts";
 import { base64, HELLO_SET, VerifyGh } from "../../../src/core/project/verify-gh.ts";
 import type { Answer, Ask } from "../../../src/core/shared/ai-answers.ts";
-import { type Call, fakeToolbox, result } from "../fake-toolbox.ts";
+import { type Call, fakeToolbox, result, withOrigin } from "../fake-toolbox.ts";
 
 // ステップ名は、雛形にあるものだけを成功にする（確認が、雛形にない名前を探していると、テストが落ちる）
 const WF_DIR = "templates/.github/workflows";
@@ -45,7 +45,8 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
     const t = fakeToolbox(
         (c: Call) => {
             const a = c.args.map(String);
-            if (c.command === "git") return result({ stdout: "https://github.com/acme/force-x.git\n" });
+            if (c.command === "git")
+                return result({ stdout: a.includes("--show-prefix") ? "\n" : "https://github.com/acme/force-x.git\n" });
             const j = a.join(" ");
             if (a[0] === "api" && a[1] === "user") return result({ stdout: `${w.user ?? "acme"}\n` });
             if (a[0] === "api" && j.includes("/branches")) return result({ stdout: w.branches.join("\n") });
@@ -143,7 +144,7 @@ function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<str
     );
     const queue = [...answers];
     const ask: Ask = async () => queue.shift() ?? "no";
-    const deps = { folderName: "force-x", diag: async () => 0 };
+    const deps = { diag: async () => 0 };
     return { ...t, deps, ask, created, deleted, closed, prs };
 }
 
@@ -258,7 +259,7 @@ test("止める: 環境の NG・マージの失敗（残った段階の案内）
     assert.equal(await runProjectVerify(["--components", "--validate-only", "--cleanup"], s.box, s.deps, s.ask), 1);
     assert.equal(await runProjectVerify(["--with-objects"], s.box, s.deps, s.ask), 1);
     assert.match(s.err.join("\n"), /--with-objects は、--components と一緒に/);
-    assert.equal(await runProjectVerify([], s.box, { ...s.deps, folderName: "x" }, s.ask), 1);
+    assert.equal(await runProjectVerify([], withOrigin(s.box, "https://github.com/acme/x.git"), s.deps, s.ask), 1);
     s = setup({ branches: ["dev"], vars: VARS, files: new Set() });
     assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
     assert.match(s.err.join("\n"), /ブランチ main が見つかりません/);

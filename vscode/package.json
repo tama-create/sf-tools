@@ -1,8 +1,8 @@
 {
     "name": "sf-tools-vscode",
-    "displayName": "sf-tools（sft）",
+    "displayName": "SF-TOOLS（sft）",
     "description": "Salesforce の開発とリリースを、ボタンで安全に進める VS Code の拡張機能です。",
-    "version": "1.4.7",
+    "version": "1.4.8",
     "private": true,
     "publisher": "tama-create",
     "icon": "media/icon.png",
@@ -15,9 +15,9 @@
     "activationEvents": ["workspaceContains:sf-tools/package.json"],
     "contributes": {
         "viewsContainers": {
-            "activitybar": [{ "id": "sftools", "title": "sf-tools", "icon": "media/sft.svg" }]
+            "activitybar": [{ "id": "sftools", "title": "SF-TOOLS", "icon": "media/sft.svg" }]
         },
-        "mcpServerDefinitionProviders": [{ "id": "sftools.mcp", "label": "sf-tools（sft）" }],
+        "mcpServerDefinitionProviders": [{ "id": "sftools.mcp", "label": "SF-TOOLS（sft）" }],
         "views": {
             "sftools": [
                 { "id": "sftools.status", "name": "状況", "initialSize": 1 },
@@ -25,8 +25,8 @@
             ]
         },
         "commands": [
-            { "command": "sftools.run", "title": "sf-tools: 操作を実行する" },
-            { "command": "sftools.refresh", "title": "sf-tools: 項目を読み直す", "icon": "$(refresh)" }
+            { "command": "sftools.run", "title": "SF-TOOLS: 操作を実行する" },
+            { "command": "sftools.refresh", "title": "SF-TOOLS: 項目を読み直す", "icon": "$(refresh)" }
         ],
         "menus": {
             "view/title": [

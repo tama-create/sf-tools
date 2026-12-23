@@ -25,7 +25,7 @@ export function inputProblem(env: Env): string | null {
 
 /** 通知の本文（JSON）。入力は、inputProblem で確認済みであること */
 export function payload(env: Env): string {
-    const text = `:x: sf-tools の e2e（GitHub Actions）が失敗しました（${env.EVENT} / ${env.REF} / ${(env.SHA ?? "").slice(0, 7)}）\n${env.RUN_URL}`;
+    const text = `:x: SF-TOOLS の e2e（GitHub Actions）が失敗しました（${env.EVENT} / ${env.REF} / ${(env.SHA ?? "").slice(0, 7)}）\n${env.RUN_URL}`;
     return JSON.stringify({ channel: env.SLACK_CHANNEL_ID, text });
 }
 

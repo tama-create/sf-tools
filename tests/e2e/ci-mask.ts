@@ -1,6 +1,6 @@
 // tests/e2e/ci-mask.ts - GitHub Actions 上で、組織の ID・ユーザー名・My Domain の URL などを、公開ログに出さないよう、伏せる
 // .github/workflows/e2e.yml が、e2e の実行の前に、これを実行する（sf のインストールと、鍵一式の作成のあと）。
-// sf-tools は公開リポジトリのため、Actions のログは誰でも読める。sf のログイン時の表示などに、組織のユーザー名・組織 ID・
+// SF-TOOLS は公開リポジトリのため、Actions のログは誰でも読める。sf のログイン時の表示などに、組織のユーザー名・組織 ID・
 // My Domain の URL が出る。GitHub は、Secret に登録した値だけを伏せるため、ここで、テスト用の組織（main・staging・develop）に
 // 一度ログインして、その ID・ユーザー名・URL・アクセストークンを調べ、「::add-mask::」で、以降のログで伏せる。
 // 調べたあとは、ログインを外す（sf の状態を、元に戻す）。値そのものは、何も表示しない。GitHub Actions 上だけで動く。

@@ -225,7 +225,7 @@ export async function runStart(box: Toolbox, deps: StartDeps): Promise<number> {
     if (missing.length > 0) {
         const names = missing.join("・");
         err(
-            `[WARNING] AI 向けの案内（${names} の、手順書 ${AI_GUIDE} を指す行）がありません。AI が sf-tools の使い方を知らないまま作業します。`,
+            `[WARNING] AI 向けの案内（${names} の、手順書 ${AI_GUIDE} を指す行）がありません。AI が SF-TOOLS の使い方を知らないまま作業します。`,
         );
         err(
             `[WARNING]   sf-tools/node_modules/@tama-create/sf-tools/templates/ の ${names} の行を、プロジェクトのルートの同じ名前のファイルに足して（ファイルがなければコピーして）、コミットしてください。`,

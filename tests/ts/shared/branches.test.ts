@@ -84,6 +84,8 @@ test("GitHub の URL: 対応する形と、取り出せない形", () => {
         "http://github.com/o/r",
         "git@github.com:o/r.git",
         "ssh://git@github.com/o/r.git",
+        "https://GitHub.com/o/r.git",
+        "git@GITHUB.com:o/r.git",
     ];
     for (const u of ok) assert.deepEqual(parseGithubRemote(u), { owner: "o", repo: "r" }, u);
     const ng = [
@@ -93,6 +95,10 @@ test("GitHub の URL: 対応する形と、取り出せない形", () => {
         "https://github.com//r",
         "https://github.com/o//",
         "git@github.com:o",
+        "git@github-work:o/r.git",
+        "https://github.com.example.com/o/r",
+        "https://evilgithub.com/o/r",
+        "http://user@github.com/o/r",
         "",
         "/tmp/x",
     ];

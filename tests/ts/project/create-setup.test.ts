@@ -32,7 +32,7 @@ test("Phase 1: ツール・Java・VS Code の拡張・gh の認証を確かめ�
     await assert.rejects(phaseCheckEnv(s.ctx), /gh auth login/);
 });
 
-test("Phase 2: 確認のあと、状態ファイルを作り直す（sf-tools の版は聞かない）", async () => {
+test("Phase 2: 確認のあと、状態ファイルを作り直す（SF-TOOLS の版は聞かない）", async () => {
     let s = makeCtx({});
     s.t.files.set(ENV, 'OLD="1"\n');
     await phaseProjectInfo(s.ctx);

@@ -79,6 +79,7 @@ dist/core/log/log-status.js
 dist/core/log/log-summarize.js
 dist/core/project/admin-clone.js
 dist/core/project/admin-folder-make.js
+dist/core/project/admin-folder-sync.js
 dist/core/project/admin-place.js
 dist/core/project/create-connect.js
 dist/core/project/create-setup.js

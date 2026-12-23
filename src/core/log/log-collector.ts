@@ -8,7 +8,7 @@
  *      c. 取得（間隔（SF_LOG_INTERVAL。既定 180 秒）が来た・pull の依頼（requests/pull.<ID>）がある・前回の取り残しがある）:
  *         取得のロック（.fetch.lock）を 1 回だけ試し、取れたら 1 回の取得（log-pull.ts の fetchRound）。追いついたら拾い直し。
  *         取得の前に集めた依頼に、done.<ID>（RESULT=ok / error）で応える。失敗は、間隔を倍に（最大 600 秒）
- *      d. 自分の TraceFlag が、まだ自分のものか（なくなった・別の sf-tools の有効な TraceFlag に引き継がれた）を確かめ、
+ *      d. 自分の TraceFlag が、まだ自分のものか（なくなった・別の SF-TOOLS の有効な TraceFlag に引き継がれた）を確かめ、
  *         残りが 60 分未満なら、今から 2 時間に延ばす
  *      e. 5 分より古い依頼・応答（AT で判断）を消す
  *   3. 止まるときは、自分の印と、自分の環境の名乗りを消す（あとから登録した生きている起動の名乗りは残す。TraceFlag は消さない。
@@ -216,7 +216,7 @@ async function tfQuery(c: Collector) {
 /**
  * 自分の TraceFlag が、まだ自分のものかを確かめる（取得の回ごと）。
  * ok = 有効（または期限が切れただけ。延長で、また有効になる）・問い合わせの失敗 / gone = なくなった（作り直さない）/
- * yielded = 別の sf-tools の有効な TraceFlag に引き継がれた（止まる）
+ * yielded = 別の SF-TOOLS の有効な TraceFlag に引き継がれた（止まる）
  */
 export async function checkFlag(c: Collector): Promise<"ok" | "gone" | "yielded"> {
     const state = read(c.box, STATE_F);

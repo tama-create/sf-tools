@@ -1,5 +1,5 @@
 /**
- * 今いる場所の Git の作業ツリーの中で、sf-tools の版を固定したプロジェクトを探して、事実を集める（doc/design/architecture.md 4.2）。
+ * 今いる場所の Git の作業ツリーの中で、SF-TOOLS の版を固定したプロジェクトを探して、事実を集める（doc/design/architecture.md 4.2）。
  * 版を固定したプロジェクト = sf-tools/package.json の依存の欄に \@tama-create/sf-tools がある。
  * 探すのは、今いる場所から、作業ツリーの一番上まで。それより上は見ない（上の階層に置かれたファイルを、確認なしで実行しないため）。
  *   一番上は git に聞く（.git という名前があるだけでは信じない。ほかの利用者が持つリポジトリは、git の safe.directory の確認で
@@ -110,7 +110,7 @@ function isSameOrAbove(folder: string, place: string): boolean {
     return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 }
 
-/** 今いる場所から作業ツリーの一番上までで、sf-tools の版を固定したプロジェクトを探し、事実を集める。なければ null */
+/** 今いる場所から作業ツリーの一番上までで、SF-TOOLS の版を固定したプロジェクトを探し、事実を集める。なければ null */
 export async function findPinnedProject(start: string, runGit: Runner = run): Promise<PinFacts | null> {
     // ジャンクションやシンボリックリンクを通った場所は、実際の場所にしてから比べる
     const real = realpathSync.native(start);

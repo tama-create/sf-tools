@@ -325,7 +325,7 @@ test("--plan: 環境ブランチの上は R3（1）・push していない・飛
     assert.equal((await run(["--plan"], setup({ marks: { [HEAD]: ["staging"] } }, TARGETS))).code, 2);
 });
 
-test("PR: 対象が空でも、sf-tools の版・ワークフローを変える PR は、前の段階の印を求める（R1）。config だけなら求めない", async () => {
+test("PR: 対象が空でも、SF-TOOLS の版・ワークフローを変える PR は、前の段階の印を求める（R1）。config だけなら求めない", async () => {
     const empty = {
         "sf-tools/release/feat/deploy-target.txt": "# なし\n",
         "sf-tools/release/feat/remove-target.txt": "",

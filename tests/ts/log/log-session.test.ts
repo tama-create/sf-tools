@@ -132,7 +132,7 @@ test("取らない: 予約名・Actions・答えが off・端末でない・別�
     assert.match(s.err.join("\n"), /別の環境（wsl）/);
 });
 
-test("自動の規則: sf-tools の TraceFlag は引き継ぐ。それ以外は触らず skipped。失敗は 1 回やり直して error", async () => {
+test("自動の規則: SF-TOOLS の TraceFlag は引き継ぐ。それ以外は触らず skipped。失敗は 1 回やり直して error", async () => {
     let s = setup({ flags: [flag("7tf000000000002", "sf_tools_log_standard")] }, ["y"]);
     let session = await beginLog(s.box, s.deps, "dev");
     await settle(s.waits);
@@ -148,7 +148,7 @@ test("自動の規則: sf-tools の TraceFlag は引き継ぐ。それ以外は�
     for (let i = 0; i < 2000 && !(s.files.get("sf-tools/logs/sf-log.log") ?? "").includes("取りません"); i++)
         await new Promise((r) => setImmediate(r));
     await session?.leave();
-    assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /取りません（sf-tools 以外のログ設定があるため/);
+    assert.match(s.files.get("sf-tools/logs/sf-log.log") ?? "", /取りません（SF-TOOLS 以外のログ設定があるため/);
     assert.equal(
         s.calls.some((c) => c.args[1] === "create" && c.args.includes("TraceFlag")),
         false,
@@ -232,7 +232,7 @@ test("掃除: 閉じるとき、組織に残った期限切れの sft の TraceF
 });
 
 test("掃除: 別の取得役の有効な TraceFlag は、消さない（引き継ぎ以外で）", async () => {
-    // 有効な TraceFlag が sf-tools のものなら、自動の取り始めが引き継ぐ（既存の規則）。ここでは、期限切れだけが対象であることを確かめる
+    // 有効な TraceFlag が SF-TOOLS のものなら、自動の取り始めが引き継ぐ（既存の規則）。ここでは、期限切れだけが対象であることを確かめる
     const s = setup({ flags: [expired("7tf000000000031", "sf_tools_log_standard")] }, ["y"]);
     const session = await beginLog(s.box, s.deps, "dev");
     await settle(s.waits);

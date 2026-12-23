@@ -247,7 +247,7 @@ export class McpServer {
                     capabilities: { tools: {} },
                     serverInfo: { name: "sft", version: this.deps.version },
                     instructions:
-                        "sf-tools の毎日の操作。書き込みの操作（sft_deploy・sft_push）は、確認の質問で止まり、答えは渡せない。人に頼むこと。",
+                        "SF-TOOLS の毎日の操作。書き込みの操作（sft_deploy・sft_push）は、確認の質問で止まり、答えは渡せない。人に頼むこと。",
                 });
             }
             case "notifications/initialized":

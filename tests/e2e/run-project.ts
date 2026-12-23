@@ -33,7 +33,7 @@ export type RunCtx = CleanupCtx &
         /** y/N の確認。q は例外 */
         askYn: (question: string) => Promise<boolean>;
         makeDir: (path: string) => void;
-        /** 手元の sf-tools（このリポジトリ）のフォルダ */
+        /** 手元の SF-TOOLS（このリポジトリ）のフォルダ */
         toolsRoot: string;
     };
 
@@ -219,13 +219,13 @@ export async function verifyInterrupt(
     await chk.chk("（中断→再開）再開の画面に、前回の続きの案内が出た（前回のセットアップは）", () =>
         resumed.includes("前回のセットアップは"),
     );
-    // 初回コミット（chore: sf-tools 初期セットアップ）のあと、最初の同期のコミット（定期更新）も作る。重複を疑うのは、初回コミットが 2 つ以上あるとき
+    // 初回コミット（chore: SF-TOOLS 初期セットアップ）のあと、最初の同期のコミット（定期更新）も作る。重複を疑うのは、初回コミットが 2 つ以上あるとき
     await chk.chk("（中断→再開）再開で、初回コミットは 1 つ（重複しない）", async () => {
         const n = await repo.gh.gh([
             "api",
             `repos/${repo.gh.repo}/commits?sha=main&per_page=100`,
             "--jq",
-            '[.[] | select(.commit.message | startswith("chore: sf-tools 初期セットアップ"))] | length',
+            '[.[] | select(.commit.message | startswith("chore: SF-TOOLS 初期セットアップ"))] | length',
         ]);
         return n?.trim() === "1";
     });

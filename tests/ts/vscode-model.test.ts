@@ -113,6 +113,14 @@ test("sft status の出力を読んで、表示の行にする: 正しい形・�
         "組織: （接続していません）",
         "変更: 0 件",
     ]);
+    // プロジェクトで動いている SF-TOOLS の版（1.4.8 から）は、先頭に出す。形がおかしければ、出さない
+    const version = (v: unknown) => {
+        const r = parseStatus(JSON.stringify({ v: 1, version: v, branch: "b", org: "o", changes: 0 }));
+        return "status" in r ? statusLines(r.status)[0] : "";
+    };
+    assert.equal(version("1.4.8"), "SF-TOOLS: v1.4.8");
+    assert.equal(version("1.4.8-dev.1"), "SF-TOOLS: v1.4.8-dev.1");
+    for (const v of ["", "1 2", "<b>", "x".repeat(41), 1, null]) assert.equal(version(v), "ブランチ: b", String(v));
     // ログの詳細とブランチの段階の行（新しい sft）。ログは詳細があれば状態の代わりに出し、段階の行は最後に足す
     const rich = parseStatus(
         '{"v":1,"branch":"b","org":"o","changes":0,"logState":"collecting","logText":"取得中 (20:37/13本)","branchLine":"Branch: ✓ develop ⇒ ▸ staging (次のPR)","wantCheck":true}',

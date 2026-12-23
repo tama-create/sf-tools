@@ -1,5 +1,5 @@
 /**
- * sft project create: 新しい force-XXXX を GitHub に作り、sf-tools とつなぐまでを進める（管理者向け。Phase 1〜10 は create-setup.ts・create-connect.ts）。
+ * sft project create: 新しい force-XXXX を GitHub に作り、SF-TOOLS とつなぐまでを進める（管理者向け。Phase 1〜10 は create-setup.ts・create-connect.ts）。
  * 【使い方】 どこからでも sft project create（作業フォルダ ~/sft-work へ移って動く。移るのは src/commands/project.ts）。書式: sft project create [--owner OWNER] [--project XXXX] [--resume N | --only N]（両方を指定すると、--only だけが効く）
  * 【流れ】
  *   1. 引数（--only・--resume は 1〜10 の整数だけ）。admin・force-* の中（Git の作業ツリーの一番上が force-* も）では動かさない
@@ -62,11 +62,8 @@ import { runProjectVerify } from "./project-verify.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 import { VerifyGh } from "./verify-gh.ts";
 
-/** sft project create が使う部品（作成の部品に、ワークフローの雛形の場所などを足したもの） */
-export type ProjectCreateDeps = CreateDeps & {
-    /** ワークフローの雛形（status の確かめに使う） */
-    workflowTemplateDir: string;
-};
+/** sft project create が使う部品 */
+export type ProjectCreateDeps = CreateDeps;
 
 const REVIEW_GUIDE_URL = "https://tama-create.github.io/sf-tools/admin/setup.html#review-required";
 
@@ -567,25 +564,13 @@ async function create(args: readonly string[], root: Toolbox, deps: ProjectCreat
     const unlock = takeLock(ctx);
     try {
         const logged = fileLoggedBox(root, `${adminDir}/logs/project-create.log`, "sft project create");
-        return await afterLock(
-            { ...ctx, admin: scopeBox(logged, adminDir) },
-            a,
-            fullStart,
-            logged,
-            deps.workflowTemplateDir,
-        );
+        return await afterLock({ ...ctx, admin: scopeBox(logged, adminDir) }, a, fullStart, logged);
     } finally {
         unlock();
     }
 }
 
-async function afterLock(
-    ctx: CreateCtx,
-    a: Args,
-    fullStart: boolean,
-    root: Toolbox,
-    workflowTemplateDir: string,
-): Promise<number> {
+async function afterLock(ctx: CreateCtx, a: Args, fullStart: boolean, root: Toolbox): Promise<number> {
     const { admin, deps } = ctx;
     const err = (l: string) => admin.output.err(l);
     const repoName = `force-${ctx.project}`;
@@ -657,10 +642,10 @@ async function afterLock(
                     const repo = scopeBox(root, c.dir);
                     if (k === "1") {
                         // 不足があっても（終了コード 1）、表示のとおり。ここでは失敗にしない
-                        await runProjectStatus([], repo, { folderName: repoName, templateDir: workflowTemplateDir });
+                        await runProjectStatus([], repo);
                         return 0;
                     }
-                    return runProjectVerify([], repo, { folderName: repoName }, ctx.ask);
+                    return runProjectVerify([], repo, {}, ctx.ask);
                 }
                 if (k !== "3") return 0;
             }
@@ -812,8 +797,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
         }
         if (run) {
             const repoBox = scopeBox(admin, dir || ".");
-            const folder = { folderName: `force-${ctx.project}`, confirmed: true };
-            verify = (await runProjectVerify([], repoBox, folder, ctx.ask)) === 0 ? "done" : "failed";
+            verify = (await runProjectVerify([], repoBox, { confirmed: true }, ctx.ask)) === 0 ? "done" : "failed";
         } else verify = "skipped";
     }
     // d. admin ブランチ（動作の確認のあと）

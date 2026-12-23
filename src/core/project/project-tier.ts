@@ -28,15 +28,15 @@
 
 import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
-import { originRepo } from "../shared/origin.ts";
+import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { linkedKeyPath } from "./create-state.ts";
 import { type EcaDeps, EcaStop, registerJwtSecretEca } from "./eca.ts";
 import { tierSwitchWfProblems } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 
-/** 段階の増減が使う部品（ECA の部品に、フォルダ名・ホーム・雛形の場所を足したもの） */
-export type TierDeps = EcaDeps & { folderName: string; home: string; templateDir: string };
+/** 段階の増減が使う部品（ECA の部品に、ホーム・雛形の場所を足したもの） */
+export type TierDeps = EcaDeps & { home: string; templateDir: string };
 
 const BRANCHES_REL = "sf-tools/config/branches.txt";
 const TIERS = {
@@ -129,9 +129,8 @@ async function prepare(
     const t = name === "staging" || name === "develop" ? TIERS[name] : undefined;
     if (t === undefined || rest.filter((a) => !a.startsWith("-")).length !== 1)
         throw new Stop(1, `${cmd} には staging または develop を指定してください。`);
-    if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* ディレクトリ内で実行してください。");
-    const origin = await originRepo(box);
-    if (origin.kind !== "ok") throw new Stop(1, "origin から GitHub のリポジトリを特定できません。");
+    const origin = await projectHere(box);
+    if (origin.kind !== "ok") throw new Stop(1, origin.reason);
     await must(box, "git", ["fetch", "origin", "main"], "origin/main の取得に失敗しました。");
     const shown = await box
         .run("git", ["show", `origin/main:${BRANCHES_REL}`], { env: { MSYS_NO_PATHCONV: "1" } })
@@ -403,7 +402,7 @@ async function removeTier(args: readonly string[], box: Toolbox, deps: TierDeps,
             `[INFO] origin/main の workflow が、段階の切り替えに対応していません（または、雛形と違います）: ${wf.join(" ")}`,
         );
         err(
-            "[INFO]   sf-tools を更新し、作業用のブランチで sft project update-workflows を実行して、workflow を main まで入れてから、実行してください。",
+            "[INFO]   SF-TOOLS を更新し、作業用のブランチで sft project update-workflows を実行して、workflow を main まで入れてから、実行してください。",
         );
         err(
             "[INFO]   （古い workflow のままでは、branches.txt から行を消しても、リリース・検証は止まりません。廃止した wf-propagate.yml は sft project update-workflows --remove で消します）",

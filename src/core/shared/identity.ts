@@ -10,24 +10,13 @@ export type GithubRepo = { owner: string; repo: string };
 
 /**
  * GitHub の URL から owner と repo を取り出す。対応: https://github.com/o/r(.git)・https://user@github.com/o/r・
- * http://github.com/o/r・git@github.com:o/r(.git)・ssh://git@github.com/o/r（末尾の / と .git は除く）。
+ * http://github.com/o/r・git@github.com:o/r(.git)・ssh://git@github.com/o/r（末尾の / と .git は除く。ホスト名の大文字・小文字は問わない）。
  * GitHub の URL でない・owner/repo の 2 階層でないときは null
  */
 export function parseGithubRemote(url: string): GithubRepo | null {
-    let rest: string;
-    if (
-        /^https:\/\/github\.com\//.test(url) ||
-        /^https:\/\/[^/]*@github\.com\//.test(url) ||
-        /^http:\/\/github\.com\//.test(url)
-    ) {
-        rest = url.slice(url.indexOf("github.com/") + "github.com/".length);
-    } else if (url.startsWith("git@github.com:")) {
-        rest = url.slice("git@github.com:".length);
-    } else if (url.startsWith("ssh://git@github.com/")) {
-        rest = url.slice("ssh://git@github.com/".length);
-    } else {
-        return null;
-    }
+    const host = /^(?:https:\/\/(?:[^/]*@)?|http:\/\/|ssh:\/\/git@)github\.com\/|^git@github\.com:/i.exec(url);
+    if (host === null) return null;
+    let rest = url.slice(host[0].length);
     if (rest.endsWith("/")) rest = rest.slice(0, -1);
     if (rest.endsWith(".git")) rest = rest.slice(0, -4);
     const parts = rest.split("/");

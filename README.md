@@ -1,22 +1,24 @@
-# <img src="https://raw.githubusercontent.com/tama-create/sf-tools/main/site/assets/icon.png" alt="" width="40" height="40" align="top"> sf-tools（sft） — Salesforce 開発自動化ツール
+# <img src="https://raw.githubusercontent.com/tama-create/sf-tools/main/site/assets/icon.png" alt="" width="40" height="40" align="top"> SF-TOOLS（sft） — Salesforce 開発自動化ツール
 
 > **使ってみて、ご意見をください。** Salesforce の開発を、もっと楽で安全にしたくて作っているツールです。公開したばかりで、実際の業務での利用実績はまだありません。
 > 「ここが分かりにくい」「こう変わったら使ってみたい」「うちの現場ではこうしている」など、どんな声でも歓迎します。いただいた意見をもとに育てていきたいと考えています。
 > 👉 **[意見・感想・不具合を書く](https://github.com/tama-create/sf-tools/issues/new/choose)**（GitHub のアカウントが必要です。公開の場なので、組織の名前や接続の情報は書かないでください。セキュリティの報告は [SECURITY.md](https://github.com/tama-create/sf-tools/blob/main/SECURITY.md) を見てください）
 
 > ⚠️ **動作は保証できません。** このツールは、**Salesforce の組織のメタデータを変更・削除できます**。まず **Sandbox か Developer Edition** で試し、十分に確かめてから本番で使ってください。利用は自己責任です（ライセンスは [The Unlicense](https://github.com/tama-create/sf-tools/blob/main/LICENSE)。無保証・現状のままの提供）。個人で開発しているため、返事や対応に時間がかかったり、ご要望にそえなかったりすることがあります。
+>
+> SF-TOOLS は個人が開発しているもので、**Salesforce 社の公式製品ではありません**。Salesforce は、Salesforce, Inc. の商標です。
 
 > **この README は概要です。** 詳しい使い方・管理者向けの手順・コマンドの説明は、**[文書サイト](https://tama-create.github.io/sf-tools/)** にあります。
 
 ---
 
-## 1. sf-tools とは
+## 1. SF-TOOLS とは
 
 Salesforce の組織は、そのままでは Git で管理されていません。変更の履歴が残らず、誰が、いつ、何を変えたかをあとから追いにくい状態です。
 
-sf-tools は、**ソースコードを Git で管理する普通の開発の流れ**（手元で開発 → commit・push → PR → マージ）の中で、**検証から本番へのリリースまでを自動でつなげる道具**です。共有の環境へのリリースは、組織に向けて直接コマンドを打つのではなく、**Git への変更の取り込み（マージ）の結果として起きます**（自分用の組織には手元から試せます）。変更セットでリリースするやり方とは、別のアプローチです。
+SF-TOOLS は、**ソースコードを Git で管理する普通の開発の流れ**（手元で開発 → commit・push → PR → マージ）の中で、**検証から本番へのリリースまでを自動でつなげる道具**です。共有の環境へのリリースは、組織に向けて直接コマンドを打つのではなく、**Git への変更の取り込み（マージ）の結果として起きます**（自分用の組織には手元から試せます）。変更セットでリリースするやり方とは、別のアプローチです。
 
-内部では Salesforce CLI を使っています。CLI は使いこなすのが難しいため、sf-tools が包んで、日々の作業を「**番号を選ぶだけ**」にしました。コマンドの名前は `sft` で、npm の [`@tama-create/sf-tools`](https://www.npmjs.com/package/@tama-create/sf-tools) として配っています。
+内部では Salesforce CLI を使っています。CLI は使いこなすのが難しいため、SF-TOOLS が包んで、日々の作業を「**番号を選ぶだけ**」にしました。コマンドの名前は `sft` で、npm の [`@tama-create/sf-tools`](https://www.npmjs.com/package/@tama-create/sf-tools) として配っています。
 
 **全体の構成**（誰が、どこで、何を使うのか）は、**[文書サイトのトップページ](https://tama-create.github.io/sf-tools/)** の図にあります。
 
@@ -32,7 +34,7 @@ sf-tools は、**ソースコードを Git で管理する普通の開発の流�
 
 #### 1.1.3 本番の変更を定期的に Git へ取り込む
 
-本番（`main` の組織）の最新のメタデータを、平日の 9 時・12 時・15 時・18 時ごろ（日本時間）に、Git の `main` へ取り込みます（GitHub の混み具合で遅れることがあります）。sf-tools を使わない変更（変更セット・本番の直接の修正）があっても、Git はあとで本番に追いつきます。作業ブランチは、push のときに `main` を取り込むので、古い状態を土台にした作業や、気づかない上書きを避けやすくなります。取り込むのは、各プロジェクトの `sf-tools/config/metadata.txt` に書いた種類だけです。
+本番（`main` の組織）の最新のメタデータを、平日の 9 時・12 時・15 時・18 時ごろ（日本時間）に、Git の `main` へ取り込みます（GitHub の混み具合で遅れることがあります）。SF-TOOLS を使わない変更（変更セット・本番の直接の修正）があっても、Git はあとで本番に追いつきます。作業ブランチは、push のときに `main` を取り込むので、古い状態を土台にした作業や、気づかない上書きを避けやすくなります。取り込むのは、各プロジェクトの `sf-tools/config/metadata.txt` に書いた種類だけです。
 
 ```
   変更セット・本番での直接の修正
@@ -47,7 +49,7 @@ sf-tools は、**ソースコードを Git で管理する普通の開発の流�
 
 #### 1.1.4 版を固定して使う
 
-各プロジェクト（`force-XXXX`）は、使う sf-tools の版を `sf-tools/package.json` に固定します。手元と GitHub Actions が同じ版で動き、ツールの更新で、作業中のプロジェクトの動きが急に変わることはありません。版は、管理者が `sft project upgrade` で上げます。
+各プロジェクト（`force-XXXX`）は、使う SF-TOOLS の版を `sf-tools/package.json` に固定します。手元と GitHub Actions が同じ版で動き、ツールの更新で、作業中のプロジェクトの動きが急に変わることはありません。版は、管理者が `sft project upgrade` で上げます。
 
 #### 1.1.5 Windows・Mac のどちらでも動く
 
@@ -55,7 +57,13 @@ sf-tools は、**ソースコードを Git で管理する普通の開発の流�
 
 ### 1.2 補足: AI にコードを書かせる開発との相性
 
-AI でコードを作る開発でも、手元で作って、Git で管理し、GitHub に集める流れは変わりません。sf-tools は、AI 向けの手順書をプロジェクトに配ります。手順書では、AI が書き込みをする前に人の確認を取ることを決まりにしています。AI が動作を調べるための、デバッグログの取得（`sft log`）もあります。
+AI でコードを作る開発でも、手元で作って、Git で管理し、GitHub に集める流れは変わりません。SF-TOOLS は、AI 向けの手順書をプロジェクトに配ります。手順書では、AI が書き込みをする前に人の確認を取ることを決まりにしています。AI が動作を調べるための、デバッグログの取得（`sft log`）もあります。
+
+### 1.3 補足: 名前とアイコン
+
+名前は **SF-TOOLS**（エスエフツールズ）、打つコマンドは `sft` です。小文字の `sf-tools` は、npm のパッケージ・GitHub・フォルダの名前で使っています。
+
+アイコンは、**コマンドのプロンプト（`>_`）を抱えたイカ**です。イカは、まっすぐ泳いで、止まって、また進みます。SF-TOOLS も、変更を develop → staging → main へまっすぐ進め、段階ごとに止まって確かめます。中で動いているのは、コマンドです。
 
 ---
 
@@ -63,7 +71,7 @@ AI でコードを作る開発でも、手元で作って、Git で管理し、G
 
 使う人ごとに、関わり方が違います。
 
-- 🔑 **最初の準備**は、プロジェクト管理者が**先に** 1 回だけ行います。sf-tools は、管理者が雛形から作るリポジトリ（`force-XXXX`）の上で動くので、**開発者はそのあとで始めます。**
+- 🔑 **最初の準備**は、プロジェクト管理者が**先に** 1 回だけ行います。SF-TOOLS は、管理者が雛形から作るリポジトリ（`force-XXXX`）の上で動くので、**開発者はそのあとで始めます。**
 - 💻 **毎日の作業**で使うのはおもに開発者です。コマンドは、**ランチャー**（番号で選ぶメニュー）から使うのがおすすめです。
 - 👀 業務担当の方がコマンドを使う必要はほとんどありません。Slack に届く結果の通知を見る形で関わります。
 
@@ -140,7 +148,7 @@ sft job
 
 ## 5. コマンド早見表
 
-`sft <名前> --help` で、使い方とオプションを表示できます。🔑 は**管理者専用**のコマンドです（変更するものは、始めに赤い枠の警告と確認が出ます。読み取りだけの `sft project status` などは、確認なしです）。`sft project` は、どこで打っても、管理者用のフォルダ（`~/sft-work/admin/force-XXXX`）で動きます（`update-workflows` だけは、`sft job` で作った作業フォルダの中で打ちます）。⚠️ は注意が必要なコマンドです。
+`sft <名前> --help` で、使い方とオプションを表示できます。🔑 は**管理者専用**のコマンドです（変更するものは、始めに赤い枠の警告と確認が出ます。読み取りだけの `sft project status` などは、確認なしです）。`sft project` の保守のコマンドは、どこからでも打てます。管理者用のフォルダ（`~/sft-work/admin/force-XXXX`）へ移って動きます（作業フォルダの中で打った、読み取りだけのものは、その場で動きます。`update-workflows` は、`sft job` で作った作業フォルダの中で打ちます）。⚠️ は注意が必要なコマンドです。
 
 | 対象 | コマンド | 用途 |
 |---|---|---|
@@ -161,7 +169,7 @@ sft job
 | 管理者 | 🔑 `sft project create` | 新しいプロジェクトを作る |
 | 管理者 | 🔑 `sft project status` / `verify` / `reconnect` | 診断と接続先の一覧 / 実際の組織で動作を確かめる / 接続先の付け替え |
 | 管理者 | 🔑 `sft project add-tier` / `remove-tier` | 段階（staging・develop）を増やす・外す |
-| 管理者 | 🔑 `sft project update-secret` / `update-workflows` / `upgrade` | 認証情報の登録し直し / ワークフローの更新 / sft の版を上げる |
+| 管理者 | 🔑 `sft project update-secret` / `update-workflows` / `upgrade` | 認証情報の登録し直し / ワークフローの更新 / SF-TOOLS の版を上げる |
 | 管理者 | 🔑 `sft admin test-types` | 個人用の組織で、メタデータの種類ごとに、リリースと削除ができるかを確かめる |
 | 自動 | `sft release` / `metasync` / `ci` / `status` / `menu` / `mcp` | ほかのコマンド・git のフック・GitHub Actions から動く |
 
@@ -181,7 +189,7 @@ sft job
 | 仕組みを知りたい人 | CI/CD の仕組み（ブランチ戦略・ワークフローの全体像・設計上の判断） |
 | 言葉が分からない人 | 用語集 |
 
-### 6.2 sf-tools の開発者向け
+### 6.2 SF-TOOLS の開発者向け
 
 設計書と開発の手順は、リポジトリの [`doc/`](https://github.com/tama-create/sf-tools/tree/main/doc) にあります。開発と検証の流れは `doc/dev-guide.md`、実装の地図は `doc/dev-reference.md`、AI 向けの作業ルールは `CLAUDE.md` です。
 
@@ -189,6 +197,6 @@ sft job
 
 ## 7. ライセンス
 
-sf-tools は公開リポジトリです。ライセンスは The Unlicense（パブリックドメイン）で、誰でも自由に、コピー・改変・公開・使用できます。
+SF-TOOLS は公開リポジトリです。ライセンスは The Unlicense（パブリックドメイン）で、誰でも自由に、コピー・改変・公開・使用できます。
 
-> ⚠️ sf-tools に、認証情報や個人の秘密情報を含めないでください（履歴を含め、すべて公開されます）。
+> ⚠️ SF-TOOLS に、認証情報や個人の秘密情報を含めないでください（履歴を含め、すべて公開されます）。

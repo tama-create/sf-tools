@@ -20,6 +20,7 @@ import type { Command } from "../core/shared/command.ts";
 import { EXIT } from "../core/shared/exit-codes.ts";
 import { fillUpstream, parseGitStatus, uncommittedTargets } from "../core/shared/launcher-status.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
+import { readVersion } from "../io/package-version.ts";
 
 const readOrNull = (box: Toolbox, path: string): string | null => {
     try {
@@ -57,6 +58,7 @@ export const statusCommand: Command = {
         const gitStatus = await fillUpstream(box, git !== null && git.code === 0 ? git.stdout : "");
         const branch = parseGitStatus(gitStatus).branch;
         const status = buildStatus({
+            version: readVersion(),
             gitStatus,
             sfConfig: readOrNull(box, ".sf/config.json"),
             apexStatus: readOrNull(box, "logs/apex/.status"),

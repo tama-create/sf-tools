@@ -74,7 +74,7 @@ sft project remove-tier develop --purge-secrets  # 接続情報を消す（行�
 
 `remove-tier` で行を消しても、force-* のワークフロー（wf-release・wf-validate）が古いままだと、リリース・検証が止まらない。そのため、次の順にする。
 
-1. sf-tools を新しい版にして、各 force-* で `sft project update-workflows` を実行し、新しいワークフローを、通常の変更と同じ順序（develop → staging → main）で main まで入れる
+1. SF-TOOLS を新しい版にして、各 force-* で `sft project update-workflows` を実行し、新しいワークフローを、通常の変更と同じ順序（develop → staging → main）で main まで入れる
 2. `sft project remove-tier develop` を実行する。**origin/main のワークフローが段階の切り替えに対応していなければ、止める**（3.2 の 2）
 3. できた PR（`branches.txt` から develop を消す）をマージする。この時点から、develop のリリース・検証が止まる
 
@@ -82,7 +82,7 @@ sft project remove-tier develop --purge-secrets  # 接続情報を消す（行�
 
 1. 段階が staging / develop か・force-* か・origin から owner/repo を求める
 2. origin/main の `branches.txt` を読む（読めなければ止める）。その段階の行がない → 止める（すでに外れている）。staging を外すのに develop の行がある → 止める（develop を先に外す）
-3. origin/main の `.github/workflows/` が、段階の切り替えに対応しているかを確かめる（`tierSwitchWfProblems`）。wf-release・wf-validate は、`sft ci check-branch` を呼んでいること。wf-metasync は、`sft metasync` を呼び、コメント以外に `git push` がないこと。`wf-propagate.yml` が残っていれば、対応していない扱い。していなければ、「sf-tools を更新し、`sft project update-workflows` でワークフローを main まで入れてから、実行してください」と出して止める
+3. origin/main の `.github/workflows/` が、段階の切り替えに対応しているかを確かめる（`tierSwitchWfProblems`）。wf-release・wf-validate は、`sft ci check-branch` を呼んでいること。wf-metasync は、`sft metasync` を呼び、コメント以外に `git push` がないこと。`wf-propagate.yml` が残っていれば、対応していない扱い。していなければ、「SF-TOOLS を更新し、`sft project update-workflows` でワークフローを main まで入れてから、実行してください」と出して止める
 4. 影響を表示する（読み取りのみ）:
    - その段階にだけあって、main にない変更（最大 20 行と件数）。「ブランチは消さないので、この変更は失われません。ただし、段階を外すと、リリースされなくなります」
    - その段階をマージ先にする、開いている PR。「マージしても、リリースされなくなります（PR の検証もされません）」

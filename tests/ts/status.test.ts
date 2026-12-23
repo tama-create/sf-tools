@@ -2,20 +2,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { statusCommand } from "../../src/commands/status.ts";
-import { buildStatus } from "../../src/core/daily/status.ts";
+import { buildStatus, type StatusSource } from "../../src/core/daily/status.ts";
 import { fillUpstream, parseGitStatus } from "../../src/core/shared/launcher-status.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
 const GIT = "# branch.oid abc123\n# branch.head feature/x\n1 .M N... 100644 100644 100644 a b src/a.ts\n? new.txt\n";
 
+/** 版は、どの場面でも同じ */
+const build = (source: Omit<StatusSource, "version">) => buildStatus({ version: "1.4.8", ...source });
+
 test("状況: ブランチ・変更の数・組織・デバッグログの状態と警告を、読んだ内容から作る", () => {
-    const s = buildStatus({
+    const s = build({
         gitStatus: GIT,
         sfConfig: '{"target-org":"my-dev"}',
         apexStatus: "STATE=on\nWARNING=もうすぐ切れます\n",
     });
     assert.deepEqual(s, {
         v: 1,
+        version: "1.4.8",
         branch: "feature/x",
         org: "my-dev",
         changes: 2,
@@ -30,13 +34,14 @@ test("状況: ブランチ・変更の数・組織・デバッグログの状態
 });
 
 test("状況: 読めないものは空。detached は、ブランチが空。画面を崩す文字は掃除する", () => {
-    const s = buildStatus({
+    const s = build({
         gitStatus: "# branch.head (detached)\n",
         sfConfig: '{"target-org":"a\\u202eb"}',
         apexStatus: null,
     });
     assert.deepEqual(s, {
         v: 1,
+        version: "1.4.8",
         branch: "",
         org: "ab",
         changes: 0,
@@ -48,7 +53,7 @@ test("状況: 読めないものは空。detached は、ブランチが空。画
         stageNote: "",
         wantCheck: false,
     });
-    assert.equal(buildStatus({ gitStatus: "", sfConfig: "壊れた", apexStatus: null }).org, "");
+    assert.equal(build({ gitStatus: "", sfConfig: "壊れた", apexStatus: null }).org, "");
 });
 
 test("sft status --json: JSON を 1 つ出す。git は --no-optional-locks で動かす（index を書き換えない）。引数が違えば、エラー", async () => {
@@ -77,17 +82,17 @@ const nextStatus = (extra = "") =>
 const base = { gitStatus: GIT_HEAD, sfConfig: null, apexStatus: null, envBranches: ["develop", "staging"], nowMs: NOW };
 
 test("状況: ログの詳細は、ランチャーの Log: と同じ（色なし）", () => {
-    const s = buildStatus({
+    const s = build({
         ...base,
         apexStatus: "STATE=collecting\nEXPIRES_AT=20:37\nCOUNT_TODAY=13\nLAST_FETCH=18:38\n",
     });
     assert.equal(s.logText, "取得中 (20:37/13本・最後の取得 18:38)");
-    assert.equal(buildStatus({ ...base, apexStatus: "STATE=starting\n" }).logText, "準備中");
-    assert.equal(buildStatus({ ...base, apexStatus: null }).logText, "");
+    assert.equal(build({ ...base, apexStatus: "STATE=starting\n" }).logText, "準備中");
+    assert.equal(build({ ...base, apexStatus: null }).logText, "");
 });
 
 test("状況: ブランチの段階は、next-status.txt から作る（使える結果があれば、判定は要らない・「更新中」と出さない）", () => {
-    const s = buildStatus({ ...base, nextStatus: nextStatus() });
+    const s = build({ ...base, nextStatus: nextStatus() });
     assert.equal(s.wantCheck, false);
     assert.match(s.branchLine, /^Branch: ✓ develop ⇒ ▸ staging \(次のPR/);
     assert.match(s.branchLine, /× main/);
@@ -96,25 +101,25 @@ test("状況: ブランチの段階は、next-status.txt から作る（使え�
 });
 
 test("状況: 使える結果がなければ、判定が要る（確かめています）。判定のあと（afterCheck）も使えなければ、理由を出す", () => {
-    const none = buildStatus({ ...base, nextStatus: null });
+    const none = build({ ...base, nextStatus: null });
     assert.equal(none.wantCheck, true);
     assert.match(none.branchLine, /確かめています/);
-    const failed = buildStatus({ ...base, nextStatus: null, afterCheck: true });
+    const failed = build({ ...base, nextStatus: null, afterCheck: true });
     assert.equal(failed.wantCheck, true);
     assert.match(failed.branchLine, /確認できません: 判定の結果を取れませんでした/);
     // 先端のコミットが違う結果は使わない（前回の結果として出しつつ、判定をやり直す）
-    const stale = buildStatus({ ...base, nextStatus: nextStatus().replace(HEAD, "1111111aaaaaaa") });
+    const stale = build({ ...base, nextStatus: nextStatus().replace(HEAD, "1111111aaaaaaa") });
     assert.equal(stale.wantCheck, true);
 });
 
 test("状況: 環境ブランチの上は、注意を出して判定を頼まない。ブランチの上にいなければ、何も出さない。段階の入力がなければ、段階は出さない", () => {
-    const env = buildStatus({ ...base, gitStatus: "# branch.oid a\n# branch.head develop\n", nextStatus: null });
+    const env = build({ ...base, gitStatus: "# branch.oid a\n# branch.head develop\n", nextStatus: null });
     assert.match(env.branchLine, /環境ブランチの上です/);
     assert.equal(env.wantCheck, false);
-    const detached = buildStatus({ ...base, gitStatus: "# branch.head (detached)\n", nextStatus: null });
+    const detached = build({ ...base, gitStatus: "# branch.head (detached)\n", nextStatus: null });
     assert.equal(detached.branchLine, "");
     assert.equal(detached.wantCheck, false);
-    const old = buildStatus({ gitStatus: GIT_HEAD, sfConfig: null, apexStatus: null });
+    const old = build({ gitStatus: GIT_HEAD, sfConfig: null, apexStatus: null });
     assert.equal(old.branchLine, "");
     assert.equal(old.wantCheck, false);
 });

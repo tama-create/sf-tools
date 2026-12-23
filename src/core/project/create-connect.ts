@@ -95,7 +95,7 @@ export async function phasePatToken(ctx: CreateCtx): Promise<void> {
         "",
         "  GitHub の Token（アクセス用の合言葉）を作って、登録します。",
         "  自動で動くワークフローが、このリポジトリを更新するために必要です。",
-        "  （sf-tools が公開リポジトリであることとは、関係ありません）",
+        "  （SF-TOOLS が公開リポジトリであることとは、関係ありません）",
         "",
         `  【作るアカウント】 ${owner}`,
         "      ・組織のリポジトリの場合は、その組織の管理者のアカウントです",
@@ -295,7 +295,7 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
             .filter((x) => x !== ""))
             err(`  ${l}`);
         // --no-verify を付けない（Phase 4 で入れた pre-commit フックを動かす）
-        await must(repo, "git", ["commit", "-m", "chore: sf-tools 初期セットアップ"], "git commit に失敗しました。");
+        await must(repo, "git", ["commit", "-m", "chore: SF-TOOLS 初期セットアップ"], "git commit に失敗しました。");
     }
     const env = { SF_INIT_PUSH_TOKEN: token, GIT_TERMINAL_PROMPT: "0" };
     // .github/workflows/ を含むため、workflow の権限を持つ PAT で push する（gh の OAuth は workflow の権限を持たない）
@@ -494,7 +494,7 @@ const issueCert = (box: Toolbox, key: string, crt: string, repoName: string) =>
         },
     );
 
-/** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の sf-tools の Mac・Linux の不具合の直し）。置き場がリンクなら止める */
+/** 既存の証明書の発行先が空なら、秘密鍵はそのままで、証明書だけを作り直す（以前の SF-TOOLS の Mac・Linux の不具合の直し）。置き場がリンクなら止める */
 export async function ensureCertSubject(box: Toolbox, dir: string, repoName: string): Promise<void> {
     const crt = `${dir}/server.crt`;
     if (box.files.isLink?.(crt)) throw new CreateStop(1, `証明書がリンクです。実体のファイルにしてください: ${crt}`);

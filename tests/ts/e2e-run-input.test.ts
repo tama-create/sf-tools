@@ -5,7 +5,7 @@ import { makeIdentityInput, makeInput, makeResumeInput, toStdin } from "../e2e/r
 
 const S = { pat: "PAT", slack: "SLACK", channel: "C123" };
 
-test("入力: Y Y（sf-tools の版は聞かない）、層数の番号、PAT・空行・Slack・チャンネル・空行、ログイン先を層数だけ", () => {
+test("入力: Y Y（SF-TOOLS の版は聞かない）、層数の番号、PAT・空行・Slack・チャンネル・空行、ログイン先を層数だけ", () => {
     assert.deepEqual(makeInput(1, S), ["Y", "Y", "3", "PAT", "", "SLACK", "C123", "", "1", "Y"]);
     assert.deepEqual(makeInput(2, S), ["Y", "Y", "2", "PAT", "", "SLACK", "C123", "", "1", "Y", "1", "Y"]);
     assert.deepEqual(makeInput(3, S), ["Y", "Y", "1", "PAT", "", "SLACK", "C123", "", "1", "Y", "1", "Y", "1", "Y"]);

@@ -1,5 +1,5 @@
 /**
- * sf-tools の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと画面（出力の欄と、確認の選択・入力のダイアログ）で `sft <名前>` を動かす。
+ * SF-TOOLS の VS Code の拡張機能（骨組み。段階 7 の最初の版）。サイドバーに、`sft menu --json` の項目を出し、押すと画面（出力の欄と、確認の選択・入力のダイアログ）で `sft <名前>` を動かす。
  * 押したあとは、「本当に実行しますか？」のダイアログを出す（誤って押したときのため。確認の印がある項目だけ）。SwitchOrg だけは、1 つの入力画面（エイリアス・ログイン元のラジオボタン・実行）で済ませる（org-form.ts）。
  * 動かしているあいだは、ほかの項目（動かしている項目も）を押せない。通知の「キャンセル」で中断できる（SwitchOrg はブラウザのログインだけを止め、
  * 元の接続設定は sft が戻す。ほかは sft とその下の処理を止める。Windows では強制終了になるので、.git/index.lock が残ることがある。
@@ -616,7 +616,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 const sft = pinnedSft();
                 const root = vscode.workspace.workspaceFolders?.[0]?.uri;
                 if (sft === null || root === undefined) return [];
-                const server = new vscode.McpStdioServerDefinition("sf-tools（sft）", "node", mcpArgs(sft), {});
+                const server = new vscode.McpStdioServerDefinition("SF-TOOLS（sft）", "node", mcpArgs(sft), {});
                 server.cwd = root;
                 return [server];
             },

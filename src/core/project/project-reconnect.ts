@@ -5,8 +5,8 @@
  * 流れ:
  *   1. 段階が main（prod も main）/ staging / develop 以外・force-* でない・origin が GitHub でないときは止める。
  *      staging / develop は、sf-tools/config/branches.txt にその行がなければ止める
- *   2. いまの接続（Variables のログイン先・種類・ユーザー・組織名・組織 ID）を表示し、管理者向けの警告 → gh の認証ユーザーが
- *      オーナー（組織なら有効な管理者）か → 「付け替えますか？」（いいえは止める。Actions の上でも省かない）
+ *   2. 始めの確認（admin-gate.ts: 警告 → gh の認証ユーザーがオーナー（組織なら有効な管理者）か → 「続けますか？」）→ いまの接続
+ *      （Variables のログイン先・種類・ユーザー・組織名・組織 ID）を表示 → 「付け替えますか？」（いいえは止める。どちらも Actions の上でも省かない）
  *   3. ~/.sf-jwt/<リポジトリ名>/server.key・server.crt のどちらかがなければ止める
  *   4. registerJwtSecretEca（eca.ts）: ログイン → 種類の確認（本番は main のみ）→ アプリの作成 → 鍵の取得 → JWT の接続テスト → 登録
  *   5. 以前の組織 ID と新しい組織 ID が両方あって違うときは、以前の組織にアプリ SF_TOOLS_<名前> が残ることと、削除の場所を表示する
@@ -18,15 +18,14 @@
  * @packageDocumentation
  */
 
-import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { contentLines } from "../shared/branches.ts";
 import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { adminGate } from "./admin-gate.ts";
 import { linkedKeyPath } from "./create-state.ts";
 import { type EcaDeps, EcaStop, type EcaTarget, ecaName, registerJwtSecretEca } from "./eca.ts";
 import { orgKindLabel } from "./project-status.ts";
-import { ghOwnerProblem } from "./update-secret.ts";
 
 /** reconnect が使う部品（ECA の部品に、ホームを足したもの） */
 export type ReconnectDeps = EcaDeps & { home: string };
@@ -70,7 +69,9 @@ async function reconnect(args: readonly string[], box: Toolbox, deps: ReconnectD
             throw new Stop(1, `${t.tier} は、branches.txt にありません（段階を増やすときは add-tier ${t.tier}）。`);
     }
 
-    // 2. いまの接続を表示し、確認する
+    // 2. 管理者向けの警告と確認（CLAUDE.md 2.4）→ いまの接続を表示し、確認する。Actions の上でも省かない（Actions で動かす想定がない）
+    const stopped = await adminGate(box, ask, [`${t.tier} の接続先（Secrets / Variables）が書き換わります`], repo);
+    if (stopped !== null) throw new Stop(stopped.code, stopped.message);
     const variable = async (name: string) => {
         const r = await box.run("gh", ["variable", "get", name, "-R", repo]).catch(() => null);
         return r !== null && r.code === 0 ? r.stdout.replace(/\r/g, "").trim() : "";
@@ -91,11 +92,7 @@ async function reconnect(args: readonly string[], box: Toolbox, deps: ReconnectD
         err(`      組織       : ${oldName || "（未確認）"}${oldId !== "" ? `（ID ${oldId}）` : ""}`);
     } else err("      （未接続）");
     err("");
-    // 管理者向けの警告と確認（CLAUDE.md 2.4）。Actions の上でも省かない（Actions で動かす想定がない）
-    adminWarning(box, ["接続先（Secrets / Variables）が書き換わります"]);
     err(`[WARNING] この段階（${t.tier}）の接続先を、付け替えます。Secrets / Variables が、まとめて更新されます。`);
-    const owner = await ghOwnerProblem(box, origin.owner);
-    if (owner !== null) throw new Stop(1, owner);
     const a = await ask("", "  付け替えますか？");
     if (a === "need") throw new Stop(20, "");
     if (a !== "yes") throw new Stop(1, "中断しました。");

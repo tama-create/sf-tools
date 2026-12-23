@@ -27,12 +27,12 @@
 
 <div class="box admin">
   <div class="title">管理者専用です</div>
-  <p>実際のリポジトリに、PR とコミットが残ります。実際の組織にも、リリースします。始める前に、管理者向けの警告と、実行する内容が表示されます。<strong><code>Y</code> を打って <code>Enter</code> を押すと始まります</strong>（<code>Enter</code> だけでは始まりません）。<code>N</code> / <code>q</code> で中断すれば、何も変更しません。本番（または、種類を判定できない）組織があるときは、質問の文面で、本番を含むことを明示します。</p>
+  <p>実際のリポジトリに、PR とコミットが残ります。実際の組織にも、リリースします。始めに、管理者向けの警告が出て、続けてよいかを聞かれます。そのあと、診断をして、実行する内容が表示されます。<strong>もう一度 <code>Y</code> を打って <code>Enter</code> を押すと始まります</strong>（<code>Enter</code> だけでは始まりません）。<code>N</code> / <code>q</code> で中断すれば、何も変更しません。本番（または、種類を判定できない）組織があるときは、質問の文面で、本番を含むことを明示します。</p>
 </div>
 
 <h2 id="usage">使い方</h2>
 <p>どこで実行しても、管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）で動きます（<a href="maintenance.html#where">実行する場所</a>）。</p>
-<pre><code>sft project verify               # 診断 → 実行内容の表示 → 確認 → リリース → 削除 → 結果
+<pre><code>sft project verify               # 警告と確認 → 診断 → 実行内容の表示 → 確認 → リリース → 削除 → 結果
 sft project verify --plan        # 診断と、実行内容の表示だけ（何も変更しない。確認も出ない）
 sft project verify --no-metasync # wf-metasync（Salesforce → Git の同期）の実行を、省略する
 sft project verify --cleanup     # 削除のみ（リリースの途中で止まって、組織に Hello World が残ったとき）</code></pre>
@@ -43,13 +43,13 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
 <p>次の 2 つの場面からも、同じ確認を呼び出せます。</p>
 <ul>
   <li><strong>セットアップの最後（ステップ 9）:</strong> 「動作を確認しますか？ [Enter = 確認する / s = あとで]」と聞かれます。Enter なら、環境全体の確認から、リリースと削除までを、続けて実行します（⏱️ 約 20 分。3 層の場合）。ここで答えているので、確認の画面は、もう一度は出ません。確認で失敗があっても、セットアップは、完了扱いです（結果と直し方が表示されます）。</li>
-  <li><strong>セットアップが完了済みのプロジェクトで、<code>sft project create</code> をもう一度実行:</strong> メニューの「[2] 動作を、確認する」を選ぶと、実行します（こちらは、確認の画面が出ます）。</li>
+  <li><strong>セットアップが完了済みのプロジェクトで、<code>sft project create</code> をもう一度実行:</strong> メニューの「[2] 動作を、確認する」を選ぶと、実行します（こちらは、実行内容の表示のあとに、確認の画面が出ます。警告は <code>sft project create</code> の始めに出ているので、もう一度は出ません）。</li>
 </ul>
 
 <h2 id="flow">流れ</h2>
 <figure class="diagram">
   <div class="flow">
-    <div class="node auto"><span class="who">① 〜 ③</span><strong>診断・表示・確認</strong><small>不足があれば、ここで止まる（組織は変わらない）</small></div>
+    <div class="node auto"><span class="who">① 〜 ③</span><strong>診断・表示・確認</strong><small>始めに警告と確認。不足があれば、ここで止まる（組織は変わらない）</small></div>
     <div class="arrow">→</div>
     <div class="node auto"><span class="who">④</span><strong>環境の確認</strong><small>NG なら、リリースへ進まない</small></div>
     <div class="arrow">→</div>
@@ -62,9 +62,9 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
   <figcaption>組織を変えるのは、⑤ と ⑥ だけです（④ の wf-metasync は、組織の変更を Git に取り込むだけで、組織は変えません）。⑤ でリリースしたものが、⑥ で削除されます。</figcaption>
 </figure>
 <ol class="steps">
-  <li><p><strong>診断:</strong> <a href="maintenance.html#status"><code>status</code></a> と同じ診断です（対象は、下の「対象にする段階」で決まった段階だけ）。不足があれば、ここで中断します（直し方が表示されます）。検証用と同じ名前のクラスのファイルが、どれかの段階のブランチに、すでにあるときも、中断します（<a href="#notes">注意</a>）。</p></li>
+  <li><p><strong>診断:</strong> 管理者向けの警告が出て、gh にログインしているユーザーが管理者かを確かめ、続けてよいか（Y/N/q）を聞いてから始めます（<code>--plan</code> では、警告も質問も出ません）。<a href="maintenance.html#status"><code>status</code></a> と同じ診断です（対象は、下の「対象にする段階」で決まった段階だけ）。不足があれば、ここで中断します（直し方が表示されます）。検証用と同じ名前のクラスのファイルが、どれかの段階のブランチに、すでにあるときも、中断します（<a href="#notes">注意</a>）。</p></li>
   <li><p><strong>実行内容の表示:</strong> リポジトリ・段階ごとの組織の名前と種類（本番は、赤く表示）・実行する内容・目安の時間。<code>--plan</code> は、ここで終わります。</p></li>
-  <li><p><strong>確認:</strong> 管理者向けの警告のあと、<code>Y</code> を打って <code>Enter</code> を押すだけです（<code>Enter</code> だけでは進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p>
+  <li><p><strong>確認:</strong> 実行内容を確かめて、<code>Y</code> を打って <code>Enter</code> を押すだけです（<code>Enter</code> だけでは進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p>
     <figure class="photo"><img src="../assets/setup/verify-confirm.png" alt="これから行うことの一覧（段階ごとの組織、内容、目安の時間）と、検証を始めますかの質問" loading="lazy"><figcaption>実行内容と確認の画面（名前は例に置き換えています）。段階と組織の対応を確かめてから、Y を打って Enter</figcaption></figure></li>
   <li>
     <p><strong>環境の確認</strong>（<code>--cleanup</code> 以外。リリースの前。NG があれば、リリースへ進まず、組織には、何も変更しません）。</p>

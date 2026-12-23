@@ -127,10 +127,11 @@ test("add-tier: 組織につなぐときの質問の順番が、e2e の台本（
     const ask: Ask = async (_n, q) => (next(q) === "Y" ? "yes" : "no");
     assert.equal(await runProjectAddTier(["staging"], s.t.box, deps, ask), 0);
     assert.equal(lines.length, 0, "台本の行が余らない");
-    assert.equal(asked.length, 3);
-    assert.match(asked[0] ?? "", /続行/);
-    assert.match(asked[1] ?? "", /どこからログイン/);
-    assert.match(asked[2] ?? "", /反映/);
+    assert.equal(asked.length, 4);
+    assert.match(asked[0] ?? "", /続けますか/);
+    assert.match(asked[1] ?? "", /続行/);
+    assert.match(asked[2] ?? "", /どこからログイン/);
+    assert.match(asked[3] ?? "", /反映/);
 });
 
 test("add-tier: 接続情報が残っていて、つなぎ直さないなら、ブランチを作り、行を足す PR を作って、admin に戻る", async () => {
@@ -179,6 +180,12 @@ test("add-tier: 止める（登録済み・staging より先の develop・未コ
     assert.ok(!cmds(s.t.calls, "git").some((a) => a.startsWith("checkout")), "接続できなければブランチは変えない");
     s = setup({});
     assert.equal(await runProjectAddTier(["staging"], s.t.box, s.deps, always("no")), 1);
+    // 始めの確認は「はい」、内容を見て「いいえ」
+    s = setup({});
+    const second: Ask = async (_n, q) => (q.includes("続けますか") ? "yes" : "no");
+    assert.equal(await runProjectAddTier(["staging"], s.t.box, s.deps, second), 1);
+    assert.match(s.t.err.join("\n"), /追加 tier[\s\S]*中断しました/);
+    assert.ok(!cmds(s.t.calls, "git").some((a) => a.startsWith("checkout")));
     s = setup({});
     assert.equal(await runProjectAddTier(["main"], s.t.box, s.deps, always("yes")), 1);
 });

@@ -540,7 +540,7 @@ test("管理者の警告と確認: 手元は警告を出して確認する（-y 
     const d = deps();
     assert.equal(await runMetasync([], t.box, d), 0);
     assert.match(t.err.join("\n"), /このコマンドは管理者専用です/);
-    assert.equal(d.asked[0], "続行しますか？");
+    assert.equal(d.asked[0], "o/force-a で、続けますか？");
     const no = world({ plan: "" });
     assert.equal(await runMetasync([], no.box, deps("no")), 1);
     assert.equal(retrieves(no).length, 0);

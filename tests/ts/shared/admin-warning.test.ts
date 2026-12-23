@@ -43,14 +43,18 @@ test("管理者専用のコマンドは、どれもこの部品で警告する�
     const has = (text: RegExp) => files.filter((f) => text.test(readFileSync(join(src, f), "utf8"))).sort();
     assert.deepEqual(has(/このコマンドは管理者専用です|管理者以外は/), ["core/shared/admin-warning.ts"]);
     assert.deepEqual(has(/^ +adminWarning\(/m), [
-        "core/daily/metasync-source.ts",
         "core/daily/test-types.ts",
+        "core/project/admin-gate.ts",
         "core/project/project-create.ts",
+        "core/project/update-secret.ts",
+        "core/project/update-workflows.ts",
+    ]);
+    // 調べてから変更するコマンドは、始めの確認（admin-gate.ts）を通す（順番は admin-gate.test.ts）
+    assert.deepEqual(has(/await adminGate\(/), [
+        "core/daily/metasync-source.ts",
         "core/project/project-reconnect.ts",
         "core/project/project-tier.ts",
         "core/project/project-upgrade.ts",
         "core/project/project-verify.ts",
-        "core/project/update-secret.ts",
-        "core/project/update-workflows.ts",
     ]);
 });

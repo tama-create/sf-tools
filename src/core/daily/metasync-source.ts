@@ -4,8 +4,7 @@
  *
  * @packageDocumentation
  */
-import { ghOwnerProblem } from "../project/update-secret.ts";
-import { adminWarning } from "../shared/admin-warning.ts";
+import { adminGate } from "../project/admin-gate.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
@@ -101,13 +100,21 @@ export function readTypes(c: Ctx): string[] {
     return types;
 }
 
-/** 管理者向けの警告・gh のユーザーが管理者かの確かめ・確認（手元のときだけ） */
+/** 始めの確認（admin-gate.ts: 警告・gh のユーザーが管理者か・続けるか）。手元のときだけ。組織や GitHub を調べる前に通す。-y は質問だけを省く */
 export async function confirmAdmin(c: Ctx): Promise<void> {
     if (c.isActions) return;
-    adminWarning(c.box, ["main の Salesforce 組織からメタデータを取得し", "main ブランチへ push します"]);
-    const problem = await ghOwnerProblem(c.box, c.repoFull.split("/")[0] ?? "");
-    if (problem !== null) throw new Stop(EXIT.failure, problem);
-    if (!c.opts.assumeYes) await c.ask("続行しますか？");
+    const o = await originRepo(c.box);
+    if (o.kind !== "ok") throw new Stop(EXIT.failure, "origin から、GitHub の owner/repo を特定できません。");
+    const stopped = await adminGate(
+        c.box,
+        async (_name, question) => {
+            if (!c.opts.assumeYes) await c.ask(question); // いいえは、ここで止まる
+            return "yes";
+        },
+        ["main の Salesforce 組織からメタデータを取得し", "main ブランチへ push します"],
+        `${o.owner}/${o.repo}`,
+    );
+    if (stopped !== null) throw new Stop(stopped.code, stopped.message);
 }
 
 /** 公開リポジトリ（または、確認できないとき）は、取得の前に止める */

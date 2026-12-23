@@ -142,6 +142,12 @@ test("止める: branches.txt にない段階・確認でいいえ・鍵がな�
     s = setup({});
     assert.equal(await runProjectReconnect(["main"], s.t.box, s.deps, always("no")), 1);
     assert.ok(!s.t.calls.some((c) => c.command === "sf"));
+    // 始めの確認は「はい」、いまの接続を見て「いいえ」
+    s = setup({});
+    const second: Ask = async (_n, q) => (q.includes("続けますか") ? "yes" : "no");
+    assert.equal(await runProjectReconnect(["main"], s.t.box, s.deps, second), 1);
+    assert.match(s.t.err.join("\n"), /いまの接続[\s\S]*中断しました/);
+    assert.ok(!s.t.calls.some((c) => c.command === "sf"));
     s = setup({});
     assert.equal(await runProjectReconnect(["main"], s.t.box, s.deps, always("need")), 20);
     s = setup({});
@@ -159,7 +165,7 @@ test("JWT の接続テストが通らず、スキップしないなら止める�
     const s = setup({ jwt: 1 });
     assert.equal(
         await runProjectReconnect(["main"], s.t.box, s.deps, async (_n, q) =>
-            q.includes("付け替え") || q.includes("反映") ? "yes" : "no",
+            q.includes("続けますか") || q.includes("付け替え") || q.includes("反映") ? "yes" : "no",
         ),
         1,
     );

@@ -97,8 +97,9 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
 </figure>
 <p>実行すると、次の順に進みます。</p>
 <ol>
+  <li><strong>管理者向けの警告と確認</strong>が出ます。gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「続けますか？」（Y/N/q）と聞かれます。<code>GITHUB_ACTIONS=true</code> でも、省略しません。</li>
   <li><strong>足せるかを確かめます。</strong>GitHub の最新の <code>main</code> の <code>branches.txt</code>（段階の一覧のファイル）を読んで、すでにある段階を、もう一度足そうとしていないか、<code>develop</code> を足すときに <code>staging</code> があるかを確かめます（手元のファイルではなく、GitHub の <code>main</code> で確かめます）。</li>
-  <li><strong>管理者向けの警告と確認</strong>が出ます。gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「続行しますか？」（Y/N/q）と聞かれます。<code>GITHUB_ACTIONS=true</code> でも、省略しません。</li>
+  <li>足す段階と、対象のリポジトリを表示して、「続行しますか？」（Y/N/q）と聞かれます。</li>
   <li><strong>足す段階の組織に接続して、認証情報を登録します。</strong>ログイン先を選んで、ブラウザでログインします（<a href="#org-login">ログイン先の選び方</a>）。<code>staging</code> なら <code>STG</code>、<code>develop</code> なら <code>DEV</code> の名前で、Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を登録します。</li>
   <li>GitHub に、新しいブランチ（<code>staging</code> または <code>develop</code>）を作ります（すでにあれば、作りません）。</li>
   <li>作業用のブランチ（<code>system-add-tier-段階-日時</code>）を作り、<code>branches.txt</code> に段階を足して、コミットとプッシュをします。</li>
@@ -155,8 +156,9 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 
 <h3 id="remove-tier-flow">流れ</h3>
 <ol class="steps">
+  <li><p>管理者向けの警告が出て、gh にログインしているユーザーが管理者かを確かめてから、「続けますか？」と聞かれます。</p></li>
   <li><p>影響を表示します（読み取りのみ）：その段階にだけあって <code>main</code> にない変更・その段階をマージ先にする、開いている PR・その段階の接続情報の名前（値は出しません）・その段階を対象にする Ruleset。ブランチは消さないので、<code>main</code> にない変更も失われません（ただし、リリースされなくなります）。</p></li>
-  <li><p>管理者向けの警告のあと、続けるかを聞きます。</p></li>
+  <li><p>影響を見たうえで、「続行しますか？」と聞かれます。</p></li>
   <li><p>作業用のブランチ（<code>system-remove-tier-段階-日時</code>）で、<code>branches.txt</code> から、その段階の行だけを消し、PR を作ります。</p></li>
   <li><p>作られた PR を、GitHub でマージしてください。マージした時点で、その段階へのリリース・PR の検証が止まります。</p></li>
 </ol>
@@ -168,8 +170,8 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 <pre><code>sft project reconnect &lt;段階&gt;      # 段階: main / staging / develop</code></pre>
 <p>1 つの段階について、接続先の Salesforce 組織を、別の組織に付け替えます（「お試しで Sandbox につないだが、本番につなぎたい」「組織を作り直した」ときなど）。最初のセットアップと同じ画面の流れで、外部クライアントアプリの自動作成まで行います。ログイン先の選び方と、本番は main にだけつなげるというルールは、<a href="#org">組織の接続の考え方</a>のとおりです。段階は増やしません（増やすときは <code>add-tier</code>）。鍵やユーザー名の部分的な更新は、<a href="secrets.html#update"><code>sft project update-secret</code></a> で行います。</p>
 <ol>
-  <li>いまの接続（ログイン先・組織の種類・ユーザー・組織名・組織の ID）を表示します。</li>
-  <li>管理者向けの警告が出て、gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「付け替えますか？」（Y/N/q）と聞かれます（<code>N</code> / <code>q</code> で中止）。</li>
+  <li>管理者向けの警告が出て、gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「続けますか？」（Y/N/q）と聞かれます。</li>
+  <li>いまの接続（ログイン先・組織の種類・ユーザー・組織名・組織の ID）を表示して、「付け替えますか？」（Y/N/q）と聞かれます（<code>N</code> / <code>q</code> で中止）。</li>
   <li>ログイン先を選んで、ブラウザで、新しい組織にログインします。組織の種類を確かめて、外部クライアントアプリを作り、接続をテストします。</li>
   <li>Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を、新しい組織の値に更新します。</li>
   <li>接続し直す前の組織と新しい組織が違うときは、前の組織に、sft が作った外部クライアントアプリ（<code>SF_TOOLS_</code> で始まる名前）が残っていることと、削除する場所（外部クライアントアプリ マネージャ）を表示します。<strong>自動では削除しません。</strong>前の組織の ID が記録されていなかったときは、確かめるよう案内が出ます。</li>
@@ -199,6 +201,7 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
 </ul>
 <h3 id="upgrade-flow">上げるときの流れ</h3>
 <ol>
+  <li>管理者向けの警告が出て、gh にログインしているユーザーが管理者かを確かめてから、「続けますか？」と聞きます。</li>
   <li>各段階がいまどの版かを表示して、「予行演習を始めますか？」と聞きます。</li>
   <li><code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
   <li><strong>予行演習:</strong> 段階ごとに、確認用の Apex を足した一時的な PR を作り、新しい版で<strong>検証だけ</strong>を動かします。組織は何も変わりません。PR とブランチは、自動で閉じて消します。1 つでも失敗したら、何も上げずに止まります。</li>

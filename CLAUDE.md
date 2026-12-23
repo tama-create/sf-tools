@@ -160,7 +160,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 
 ### 2.4 安全ガード（管理者向けの操作）
 
-- **管理者向けのコマンドは、冒頭に警告（赤い枠。`src/core/shared/admin-warning.ts` だけを使う）を表示し、確認（Y/N/q）を取ってから進む。警告だけで流さない**。`GITHUB_ACTIONS=true` で省く処理を足すときは慎重に（`sft project`・`sft project update-workflows` は省かない／`sft admin test-types` は Actions では拒否する。表は `site/reference/commands.html`）
+- **管理者向けのコマンドは、冒頭に警告（赤い枠。`src/core/shared/admin-warning.ts` だけを使う）を表示し、確認（Y/N/q）を取ってから進む。警告だけで流さない**。診断や調査をしてから変更するコマンドは、調べるより先に `src/core/project/admin-gate.ts`（警告 → gh の認証ユーザーが管理者か → 続けるか）を通す。`GITHUB_ACTIONS=true` で省く処理を足すときは慎重に（`sft project`・`sft project update-workflows` は省かない／`sft admin test-types` は Actions では拒否する。表は `site/reference/commands.html`）
 - 削除・書き込みは、名前の形式とオーナーの一致を確かめたものだけ。**安全ガードを緩めない**（`sft admin test-types` の `SfToolsE2eMin` の制限、e2e の `isTarget*`）
 - 本番や共有の段階（予約名）への、ローカルからの強制操作は拒否する
 

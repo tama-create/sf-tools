@@ -137,7 +137,7 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
     // --- 1・2: 対象の段階を外す → PR をマージ ---
     if (
         !(await chk.chk(`sft project remove-tier ${t} が成功した`, () =>
-            runOk(rc, "remove-tier", clone, ["project", "remove-tier", t], { input: "Y\n", tee: false }),
+            runOk(rc, "remove-tier", clone, ["project", "remove-tier", t], { input: "Y\nY\n", tee: false }),
         ))
     )
         return null;
@@ -205,7 +205,7 @@ export async function tierSwitch(s: ScnEnv): Promise<string | null> {
     // --- 7・8: 戻す（接続情報が残っているので、つなぎ直さない）→ PR をマージ ---
     if (
         !(await chk.chk(`sft project add-tier ${t}（つなぎ直さずに戻す）が成功した`, () =>
-            runOk(rc, "add-tier", clone, ["project", "add-tier", t], { input: "Y\nY\n", tee: false }),
+            runOk(rc, "add-tier", clone, ["project", "add-tier", t], { input: "Y\nY\nY\n", tee: false }),
         ))
     )
         return null;

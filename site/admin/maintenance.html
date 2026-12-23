@@ -22,12 +22,14 @@
 </div>
 
 <h2 id="where">実行する場所</h2>
-<p><strong>どこで実行しても構いません。</strong>管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）へ、自動で移って動きます。どのプロジェクトで動くかは、始めに表示します。</p>
+<p><strong>どこで実行しても構いません。</strong>管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）へ、自動で移って動きます。どのプロジェクトで動くかは、始めに表示します。変更するコマンドは、始めに、このフォルダへ最新の <code>main</code> を取り込みます。</p>
 <pre><code>[INFO] 管理者用のフォルダで実行します: オーナー/force-XXXX（…/sft-work/admin/force-XXXX）</code></pre>
 <ul>
   <li><strong>プロジェクトが複数あるとき:</strong> 番号で選びます。<code>force-*</code> のフォルダの中で実行したときは、そのプロジェクトになります。</li>
   <li><strong>開発の作業フォルダ（<code>sft job</code> で作ったもの）の中で実行したとき:</strong> 同じプロジェクトの、管理者用のフォルダで動きます。作業中のブランチには触りません。読み取りだけの <code>status</code>・<code>upgrade --check</code>・<code>verify --plan</code> は、その場で動きます。</li>
   <li><strong>管理者用のフォルダが、このパソコンにないとき:</strong> 「GitHub から取ってきて、作りますか？」と聞きます。<code>Y</code> で作って、そのまま続けます。<code>force-*</code> の外で実行したときは、あなたが管理者のプロジェクトの一覧から、番号で選びます。</li>
+  <li><strong>どのプロジェクトのものか分からないフォルダがあるとき:</strong> 別のプロジェクトを変えないように、自動では決めません。理由を表示して、番号で選んでもらうか、止まります。どのプロジェクトかは、フォルダの名前ではなく、クローンの <code>origin</code>（<code>https://github.com/オーナー/force-XXXX.git</code>）で決めます。SSH の別名（<code>git@別名:…</code>）は読めないので、この形に直してください。</li>
+  <li><strong>「管理者用のフォルダに、main を取り込めませんでした」などの警告が出たとき:</strong> 今の中身のまま動くので、古い版で動くことがあります。警告に書いてある直し方を行ってから、もう一度実行してください。</li>
   <li><strong>管理者でない人が実行したとき:</strong> フォルダも作らず、何も変えずに止まります。管理者かどうかは、フォルダがあるかではなく、<strong>GitHub の権限</strong>（リポジトリのオーナー本人か、その組織の管理者か）で決めます（読み取りだけの <code>status</code> などと、<code>update-workflows</code> は、確かめません）。</li>
   <li><strong>例外は <code>update-workflows</code> です。</strong>変更を PR にするので、<code>sft job</code> で作った作業フォルダの中で実行します（<a href="workflows.html#sync">雛形に合わせて更新する</a>）。</li>
 </ul>

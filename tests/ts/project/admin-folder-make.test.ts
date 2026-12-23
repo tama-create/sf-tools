@@ -37,7 +37,9 @@ function setup(w: World, answers: { choose?: number | "quit"; yes?: boolean } = 
         if (command === "git") {
             if (args[0] === "clone") return result({ code: w.cloneFails ? 128 : 0 });
             if (a.includes("refs/remotes/origin/admin")) return result({ code: w.remoteAdmin ? 0 : 1 });
-            if (a.includes("merge --ff-only")) return result({ code: w.ffFails ? 1 : 0 });
+            if (a.includes("symbolic-ref")) return result({ stdout: "main\n" });
+            if (a.includes("refs/heads/admin")) return result({ code: 1 });
+            if (a.includes("--ff-only")) return result({ code: w.ffFails ? 1 : 0 });
         }
         return result();
     });
@@ -63,24 +65,30 @@ test("管理者なら、聞いてからクローンし、admin ブランチに m
         folder: { dir: `${ADMIN}/force-a`, repo: "acme/force-a" },
     });
     assert.deepEqual(s.asked, ["GitHub から取ってきて、作りますか？"]);
-    assert.deepEqual(s.git(), [
-        `clone -c core.longpaths=true https://github.com/acme/force-a.git ${ADMIN}/force-a`,
-        `-C ${ADMIN}/force-a rev-parse --verify --quiet refs/remotes/origin/admin`,
-        `-C ${ADMIN}/force-a checkout -b admin --track origin/admin`,
-        `-C ${ADMIN}/force-a merge --ff-only origin/main`,
-    ]);
+    const [clone, ...rest] = s.git();
+    assert.equal(clone, `clone -c core.longpaths=true https://github.com/acme/force-a.git ${ADMIN}/force-a`);
+    assert.deepEqual(
+        rest.filter((l) => !/ (rev-parse|symbolic-ref) /.test(l)),
+        [
+            `-C ${ADMIN}/force-a checkout --quiet -b admin --track origin/admin`,
+            `-C ${ADMIN}/force-a merge --quiet --ff-only origin/main`,
+        ],
+    );
 });
 
 test("GitHub に admin ブランチがなければ、main のまま（手元だけの admin で、セットアップの完了と取り違えない）", async () => {
     const s = setup({ user: "me" });
     assert.equal((await s.make("me/force-a")).kind, "made");
-    assert.equal(s.git().length, 2);
+    assert.deepEqual(
+        s.git().filter((l) => / (checkout|branch|push) /.test(l)),
+        [],
+    );
 });
 
 test("main を取り込めないときは、知らせて続ける", async () => {
     const s = setup({ orgs: { acme: "admin" }, remoteAdmin: true, ffFails: true });
     assert.equal((await s.make("acme/force-a")).kind, "made");
-    assert.match(s.fake.err.join("\n"), /\[WARNING\] admin ブランチに main を取り込めませんでした/);
+    assert.match(s.fake.err.join("\n"), /\[WARNING\] .*main を取り込めませんでした.*直し方: /);
 });
 
 test("管理者でない・gh のユーザーを読めないときは、聞かず・作らずに止める", async () => {
@@ -111,7 +119,7 @@ test("同じ名前のフォルダが、すでにあれば（別のもの）、�
     const s = setup({ user: "me" });
     s.fake.files.set(`${ADMIN}/force-a`, "");
     const got = await s.make("me/force-a");
-    assert.match(got.kind === "stopped" ? got.reason : "", /me\/force-a のクローンではありません/);
+    assert.match(got.kind === "stopped" ? got.reason : "", /me\/force-a のクローンだと確かめられません/);
     assert.deepEqual([s.asked, s.git()], [[], []]);
 });
 

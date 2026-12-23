@@ -5,13 +5,14 @@
  *   2. gh のユーザーが、管理者（オーナー本人か、その組織の有効な管理者）か。違えば、作らずに止める
  *   3. 同じ名前のものがすでにあれば（別のリポジトリのクローン・ただのフォルダ）、触らずに止める
  *   4. 作ってよいかを聞く
- *   5. クローンする。GitHub に admin ブランチがあれば（= セットアップが完了している）admin に切り替えて、main を取り込む（早送りだけ）。
+ *   5. クローンする。GitHub に admin ブランチがあれば（= セットアップが完了している）admin に切り替えて、main を取り込む（admin-folder-sync.ts）。
  *      なければ main のまま（手元だけに admin を作ると、sft project create が、完了したものと取り違えるため）。GitHub には何も書かない
  *
  * @packageDocumentation
  */
 import { ghExistingProjects, ghOwnerCandidates } from "../shared/gh-identity.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { syncAdminFolder } from "./admin-folder-sync.ts";
 import type { AdminFolder } from "./admin-place.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 
@@ -66,7 +67,7 @@ export async function makeAdminFolder(
     const dir = `${admin}/${name}`;
     if (box.files.exists(dir))
         return stopped(
-            `同じ名前のフォルダがありますが、${target} のクローンではありません: ${dir}（中身を確かめて、名前を変えるか移してから、もう一度実行してください）`,
+            `同じ名前のフォルダがありますが、${target} のクローンだと確かめられません: ${dir}（${target} のクローンなら、origin を https://github.com/${target}.git に直してください。違うなら、名前を変えるか移してから、もう一度実行してください）`,
         );
     err(`[INFO] このパソコンに、${target} の管理者用のフォルダがありません（作る場所: ${dir}）。`);
     if (!(await prompts.confirm("GitHub から取ってきて、作りますか？"))) return QUIT;
@@ -78,15 +79,7 @@ export async function makeAdminFolder(
         .run("git", ["clone", "-c", "core.longpaths=true", `https://github.com/${target}.git`, dir])
         .catch(() => null);
     if (clone === null || clone.code !== 0) return stopped(`クローンに失敗しました: ${target}`);
-    const git = async (...args: string[]) => (await box.run("git", ["-C", dir, ...args]).catch(() => null))?.code === 0;
-    if (await git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/admin")) {
-        if (!(await git("checkout", "-b", "admin", "--track", "origin/admin")))
-            err("[WARNING] admin ブランチに切り替えられませんでした（main のまま続けます）。");
-        else if (!(await git("merge", "--ff-only", "origin/main")))
-            err(
-                "[WARNING] admin ブランチに main を取り込めませんでした。git merge origin/main を実行してください（古い版のままになります）。",
-            );
-    }
+    await syncAdminFolder(box, dir, true);
     err(`[SUCCESS] 管理者用のフォルダを作りました: ${dir}`);
     return { kind: "made", folder: { dir, repo: target } };
 }

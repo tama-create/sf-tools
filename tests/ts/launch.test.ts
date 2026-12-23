@@ -545,14 +545,20 @@ function adminClone(work: string, name: string) {
     return made;
 }
 
-/** 移る先を集める、起動の組（ファイルと git は本物。入力は keys） */
+/** 移る先を集める、起動の組（ファイルと git は本物。GitHub からの取得だけは、呼んだことを集めて、失敗にする。入力は keys） */
 function fromOutside(cwd: string, work: string, keys: string[] = [], argv = ["project", "status"]) {
     const c = context(cwd, keys, { SFT_WORK_DIR: join(base, work) }, argv);
     const moved: string[] = [];
+    const fetched: string[] = [];
     const real = realToolbox();
-    c.value.box = { ...c.fake.box, files: real.files, run: real.run };
+    const run: Toolbox["run"] = async (command, args, options) => {
+        if (!args.includes("fetch")) return real.run(command, args, options);
+        fetched.push(realpathSync.native(args[1] ?? ""));
+        return result({ code: 1 });
+    };
+    c.value.box = { ...c.fake.box, files: real.files, run };
     c.value.chdir = (dir) => moved.push(realpathSync.native(dir));
-    return { ...c, moved };
+    return { ...c, moved, fetched };
 }
 
 test("sft project の保守: force-* の外で打つと、管理者用のフォルダへ移り、そのプロジェクトの中の版へ渡す", async () => {
@@ -562,11 +568,21 @@ test("sft project の保守: force-* の外で打つと、管理者用のフォ�
     assert.deepEqual(c.moved, [made.project]);
     assert.deepEqual(c.loaded, [made.entry]);
     assert.match(c.fake.err.join("\n"), /管理者用のフォルダで実行します: o\/force-one（/);
+    // 読み取りだけなら、管理者用のフォルダの中身も変えない
+    assert.deepEqual(c.fetched, []);
     // 版の戻し（project upgrade --rollback）は、移ってから、固定した版に渡さず、今の版で動く（固定した版が壊れていても戻せる）
     writeFileSync(join(made.tools, "package-lock.json"), "{ broken");
     const back = fromOutside(base, "保守1", [], ["project", "upgrade", "--rollback"]);
     await launch(back.value);
     assert.deepEqual(back.moved, [made.project]);
+    // 変更するものは、始めに、管理者用のフォルダを最新にそろえる。できなければ、知らせて続ける
+    assert.deepEqual(back.fetched, [made.project]);
+    assert.match(back.fake.err.join("\n"), /\[WARNING\] .*GitHub から取得できませんでした/);
+    // すでにその中にいるときも、そろえる（移った知らせは出さない）
+    const inside = fromOutside(made.project, "保守1", [], ["project", "upgrade", "--rollback"]);
+    await launch(inside.value);
+    assert.deepEqual([inside.moved, inside.fetched], [[], [made.project]]);
+    assert.doesNotMatch(inside.fake.err.join("\n"), /で実行します/);
     assert.deepEqual(back.loaded, []);
     assert.equal(DELEGATED in back.env, false);
     assert.doesNotMatch(back.fake.err.join("\n"), /JSON として読めません/);
@@ -590,6 +606,21 @@ test("sft project の保守: 複数あれば番号で選ぶ。q なら、移ら�
     assert.equal(await launch(quit.value), 1);
     assert.deepEqual([quit.moved, quit.loaded], [[], []]);
     assert.match(quit.fake.err.join("\n"), /中断しました/);
+    // どのプロジェクトか分からないフォルダがあれば、残りが 1 つでも、理由を見せて、人が選ぶ
+    const only = adminClone("保守3", "force-b");
+    const strange = adminClone("保守3", "force-a");
+    execFileSync("git", ["-C", strange.project, "remote", "set-url", "origin", "git@github-work:o/force-a.git"]);
+    const pick = fromOutside(base, "保守3", ["1"]);
+    assert.equal(await launch(pick.value), 7);
+    assert.deepEqual(pick.moved, [only.project]);
+    assert.match(
+        pick.fake.err.join("\n"),
+        /どのプロジェクトのものか分からないフォルダがあります.*\n {2}- .*force-a: origin が GitHub のリポジトリではありません[\s\S]*1\) o\/force-b（/,
+    );
+    const stuck = fromOutside(strange.project, "保守3", [], ["metasync"]);
+    assert.equal(await launch(stuck.value), 1);
+    assert.deepEqual([stuck.moved, stuck.loaded], [[], []]);
+    assert.match(stuck.fake.err.join("\n"), /\[ERROR\] このフォルダが、どのプロジェクトのものか分からない/);
     // なければ、GitHub から探して、作ってよいかを聞く。断れば、何も作らない（gh は偽物）
     for (const [key, code, text] of [
         ["n", 1, /中断しました/],

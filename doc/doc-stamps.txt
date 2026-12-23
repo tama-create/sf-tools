@@ -98,11 +98,11 @@ site/admin/setup.html | src/core/project/project-create.ts | 762c838945ff | c2fe
 site/admin/setup.html | src/core/project/create-setup.ts | 70a792c2fd2b | c2fe1f3
 site/admin/setup.html | src/core/project/create-connect.ts | 20e1c4c35cdd | c2fe1f3
 site/admin/setup.html | src/core/project/eca.ts | cc8c0cc349fa | c2fe1f3
-site/admin/maintenance.html | src/core/project/project-status.ts | acacf7c2a01f | c2fe1f3
-site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab8785 | c2fe1f3
-site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | c2fe1f3
-site/admin/maintenance.html | src/core/project/project-upgrade.ts | c4aa00e699a1 | c2fe1f3
-site/admin/maintenance.html | src/core/project/admin-place.ts | b22ccbc069c3 | c2fe1f3
+site/admin/maintenance.html | src/core/project/project-status.ts | acacf7c2a01f | 31078e9
+site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab8785 | 31078e9
+site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | 31078e9
+site/admin/maintenance.html | src/core/project/project-upgrade.ts | c4aa00e699a1 | 31078e9
+site/admin/maintenance.html | src/core/project/admin-place.ts | d68501b8152b | 31078e9
 site/admin/verify.html | src/core/project/project-verify.ts | b0414bdcc1de | fbb6f91
 site/guide/daily.html | src/core/shared/launcher-status.ts | 626110d084c4 | c2fe1f3
 site/guide/daily.html | src/ui/launcher.ts | 15d3b71f2ccd | c2fe1f3

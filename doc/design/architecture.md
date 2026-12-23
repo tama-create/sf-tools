@@ -197,7 +197,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 | 場面 | 入れ方 |
 |---|---|
 | force-* の中 | **`sf-tools/package.json` と `sf-tools/package-lock.json`（SF-TOOLS 専用。Git に入れる）**に、版を固定して書く。入れるのは `npm ci --prefix sf-tools`。force-* の `package.json`（LWC の jest・eslint・prettier など）とは分ける |
-| 管理者の保守（`sft project`） | どこからでも打てる。全体の `sft` が、管理者用のフォルダ（`~/sft-work/admin/force-XXXX`）へ移ってから、その中の版に処理を渡す（決め方の正本は `src/core/project/admin-place.ts`）。なければ、GitHub の権限で管理者かを確かめ、聞いてから作る（`admin-folder-make.ts`）。開発者の作業フォルダでは、変更を動かさない |
+| 管理者の保守（`sft project`） | どこからでも打てる。全体の `sft` が、管理者用のフォルダ（`~/sft-work/admin/force-XXXX`）へ移り、最新の `main` にそろえてから（`admin-folder-sync.ts`。読み取りだけなら省く）、その中の版に処理を渡す（決め方の正本は `src/core/project/admin-place.ts`。どのプロジェクトか決められないフォルダがあれば、自動では移らない）。なければ、GitHub の権限で管理者かを確かめ、聞いてから作る（`admin-folder-make.ts`）。開発者の作業フォルダでは、変更を動かさない |
 | 毎日の起動 | どこからでも `sft`（全体に入れた `sft`: `npm install -g @tama-create/sf-tools`）。カレントが force-* なら、その中の版に処理を渡す（下記） |
 | 新しいプロジェクトを作る（管理者） | 全体に、決まった版を入れてから `sft project create`。作った force-* には、同じ版を固定する |
 | GitHub Actions | `npm ci --prefix sf-tools` のあと、入れた場所の `bin/sft.js` を `node` で直接呼ぶ（4.6）。`git clone` も `npx` もしない |

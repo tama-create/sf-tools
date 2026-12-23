@@ -4,8 +4,8 @@
  *   1 行目: 「  >> LAUNCHER <<   <ブランチ> \@ <組織> ／ 変更 N 件 ／ Log: <デバッグログの状態>」（ないものは出さない）
  *           ブランチの上にいなければ「（ブランチの上にいません）」（と組織）だけ
  *   Log の WARNING があれば「⚠ Log: …」をもう 1 行。環境ブランチの上なら「⚠ 環境ブランチの上です…」で終わる
- *   2 行目から: リリースの段階を、1 段階 1 行で縦に出す（「✓ 出し終わった・▸ 次に出す・× まだ」と説明）。注記（下の「（…）」）は、並びの下の行。
- *           並びを出せないときは「リリースの段階: （…）」の 1 行。同じ内容の横 1 行（「Branch: …」）は branchLine で返す（拡張機能の古い版向け）。
+ *   2 行目: リリースの段階を、横 1 行で出す（「Branch: ✓ develop ⇒ ▸ staging (次のPR) ⇒ × main」。✓ 出し終わった・▸ 次に出す・× まだ。注記（下の「（…）」）は、行の終わり）。
+ *           端末では縦に並べない（メニューが間延びするため）。1 段階 1 行の縦の並びは stages で返し、VS Code の拡張機能だけが使う。
  *           判定しなくても分かる次の 2 つは、最初の段階を「▸」にした並びを出し、判定は頼まない（黄色の注意にしない）。
  *             - 対象のファイル（作業ツリー）が両方とも空: 「（出す対象は、まだありません）」
  *             - 対象を書いたが、コミット前の変更か、push していないコミットがある: 「（Push すると出せます）」
@@ -242,8 +242,8 @@ const PAD = " ".repeat(19); // 「  >> LAUNCHER <<   」と同じ幅
 export type Stage = { name: string; state: "done" | "next" | "wait"; note: string };
 
 /**
- * 見出しの行（lines）と、裏の判定を頼むか（wantCheck）。stages・stageNote は段階の縦の並びと、その注記。
- * branchLine は、同じ内容の横 1 行（環境ブランチの上では、その注意。ブランチの上にいなければ空）
+ * 見出しの行（lines）と、裏の判定を頼むか（wantCheck）。branchLine は、リリースの段階の横 1 行（lines にも入る。環境ブランチの上では、その注意。
+ * ブランチの上にいなければ空）。stages・stageNote は、同じ内容の縦の並びと、その注記（VS Code の拡張機能向け。端末には出さない）
  */
 export type StatusView = {
     lines: string[];
@@ -252,14 +252,6 @@ export type StatusView = {
     stageNote: string;
     branchLine: string;
 };
-
-const MARKS = { done: "✓", next: "▸", wait: "×" } as const;
-
-function stageLines(stages: Stage[], paint: Paint): string[] {
-    const width = Math.max(...stages.map((s) => s.name.length));
-    const color = { done: paint.green, next: paint.boldCyan, wait: paint.dim };
-    return stages.map((s) => `${PAD}${color[s.state](`${MARKS[s.state]} ${s.name.padEnd(width)}  ${s.note}`)}`);
-}
 
 /** 見出しの行と、裏の判定を頼むか（使える next-status.txt がなく、ブランチの上にいるとき） */
 export function statusLines(input: StatusInput, paint: Paint): StatusView {
@@ -282,14 +274,11 @@ export function statusLines(input: StatusInput, paint: Paint): StatusView {
         lines.push(`${PAD}${warn}`);
         return { lines, wantCheck: false, ...noStages, branchLine: warn };
     }
-    // 段階の並びがあれば縦に（注記は下の行）、なければ横 1 行の内容をそのまま出す
+    // 端末に出すのは、横 1 行だけ。縦の並び（stages・stageNote）は、VS Code の拡張機能に渡す
     const view = (rel: string, stages: Stage[], stageNote: string, wantCheck: boolean): StatusView => {
-        if (stages.length === 0) lines.push(`${PAD}リリースの段階: ${rel}`);
-        else {
-            lines.push(...stageLines(stages, paint));
-            if (stageNote !== "") lines.push(`${PAD}${paint.dim(stageNote)}`);
-        }
-        return { lines, wantCheck, stages, stageNote, branchLine: `Branch: ${rel}` };
+        const branchLine = `Branch: ${rel}`;
+        lines.push(`${PAD}${branchLine}`);
+        return { lines, wantCheck, stages, stageNote, branchLine };
     };
     // これから出すぶんは、最初の段階からになる（判定しなくても分かる）
     const names = ["develop", "staging", "main"].filter((t) => t === "main" || input.envBranches.includes(t));

@@ -103,7 +103,7 @@ site/admin/maintenance.html | src/core/project/project-reconnect.ts | 40182cab87
 site/admin/maintenance.html | src/core/project/project-tier.ts | 9225af98dc56 | caba457
 site/admin/maintenance.html | src/core/project/project-upgrade.ts | ea8e5fa0de43 | caba457
 site/admin/verify.html | src/core/project/project-verify.ts | b0414bdcc1de | fbb6f91
-site/guide/daily.html | src/core/shared/launcher-status.ts | 25c8bd13db8b | fb616e2
+site/guide/daily.html | src/core/shared/launcher-status.ts | ffda4a463863 | fc299e2
 site/guide/daily.html | src/ui/launcher.ts | 15d3b71f2ccd | fb616e2
 site/reference/commands.html | src/commands/menu.ts | e0540e872727 | 1082662
 site/reference/commands.html | src/commands/status.ts | 4c771c366116 | 1082662

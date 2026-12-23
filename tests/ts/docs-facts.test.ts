@@ -2,6 +2,7 @@
 //   1. すべてのコマンド（sft <名前>）が、文書のどこかに載っている（載せ忘れ）
 //   2. コマンドのオプション（--xxx）が、文書のどこかに載っている（載せ忘れ）
 //   3. 文書の「sft <コマンド> ... --xxx」の形が、そのコマンドの持つオプションである（取り違え・古い記述）。外のコマンドのオプションは ALLOW に書く
+//   4. コマンドの分類（開発者・管理者・自動: Command の audience）が、README の早見表とコマンド一覧で、コードと同じである
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -27,6 +28,41 @@ const longFlags = (flag: string): string[] => [...flag.matchAll(/--[a-z][a-z0-9-
 test("すべてのコマンドが、文書に載っている", () => {
     const missing = commands.filter((c) => !mentions(c.name).test(all)).map((c) => c.name);
     assert.deepEqual(missing, []);
+});
+
+test("コマンドの分類（開発者・管理者・自動）が、README の早見表と、コードで同じ", () => {
+    const label = { 開発者: "developer", 管理者: "admin", 自動: "auto" } as const;
+    const seen = new Map<string, string>();
+    for (const m of read("README.md").matchAll(/^\| (開発者|管理者|自動) \| ([^|]*) \|/gm)) {
+        const [, kind = "", cell = ""] = m;
+        // 「`sft 名前`」と、続けて並べた「`名前`」。管理者の行の続きは、sft project のサブコマンドなので、数えない
+        const re = kind === "管理者" ? /`sft ([a-z][a-z-]*)/g : /`(?:sft )?([a-z][a-z-]*)/g;
+        for (const [, name = ""] of cell.matchAll(re))
+            if (commands.some((c) => c.name === name)) seen.set(name, label[kind as keyof typeof label]);
+    }
+    const expected = commands.map((c) => [c.name, c.audience]).sort();
+    assert.deepEqual([...seen].sort(), expected);
+});
+
+test("コマンドの分類が、コマンド一覧のページの 3 つの表と、コードで同じ", () => {
+    const page = read("site/reference/commands.html");
+    const heads = ["開発者が使うコマンド", "管理者専用のコマンド", "自動で動くコマンド"];
+    const at = heads.map((h) => page.indexOf(`<h3>${h}</h3>`));
+    assert.ok(
+        at.every((i) => i > 0),
+        "見出しがない",
+    );
+    for (const [i, audience] of (["developer", "admin", "auto"] as const).entries()) {
+        const table = page.slice(at[i], page.indexOf("</table>", at[i]));
+        // 各行の 1 列目の「sft <名前>」
+        const first = [...table.matchAll(/<tr><td>(.*?)<\/td>/g)].map((m) => m[1] ?? "").join("\n");
+        const names = commands.filter((c) => mentions(c.name).test(first)).map((c) => c.name);
+        assert.deepEqual(
+            names,
+            commands.filter((c) => c.audience === audience).map((c) => c.name),
+            heads[i],
+        );
+    }
 });
 
 test("コマンドのオプションが、文書に載っている（短い形 -v・-m だけで書いてあってもよい）", () => {

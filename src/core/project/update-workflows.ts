@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { branchList, isProtectedBranch } from "../shared/branches.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
@@ -73,13 +74,7 @@ async function updateWorkflows(
         throw new Stop(1, `${branch} ブランチでは実行できません（環境ブランチです）。`);
 
     if (!check) {
-        for (const l of [
-            "!!  GitHub Actions のワークフローを書き換えます",
-            "    CI/CD（リリース・検証）の動作が変わります",
-            "    管理者以外は、実行しないでください",
-        ]) {
-            output.err(l);
-        }
+        adminWarning(box, ["GitHub Actions のワークフローを書き換えます", "CI/CD（リリース・検証）の動作が変わります"]);
         await confirm(ask, "続行しますか？");
     }
 

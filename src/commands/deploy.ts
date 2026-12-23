@@ -21,6 +21,7 @@ export const deployCommand: Command = {
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
         { flag: "-f, --force, -r, --release", summary: "受け付けるだけ（deploy は、いつも上書きでリリースする）" },
     ],
+    audience: "developer",
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、deploy.force の答えがない）" }],
     questions: ["deploy.force"],

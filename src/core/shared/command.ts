@@ -10,6 +10,21 @@ import type { Toolbox } from "./toolbox.ts";
 /** 使い手（3.2） */
 export type User = "human" | "ai" | "actions";
 
+/**
+ * だれのためのコマンドか。--help・README・コマンド一覧は、この分類で分けて並べる（食い違いは tests/ts/docs-facts.test.ts が見つける）。
+ *   - developer: 開発者が、毎日の作業で使う
+ *   - admin: 管理者専用。変更するものは、始めに赤い枠の警告（admin-warning.ts）と確認を出す
+ *   - auto: 人がふだん打たない。GitHub Actions・画面・AI から動く
+ */
+export type Audience = "developer" | "admin" | "auto";
+
+/** 分類の見出し（この順に並べる） */
+export const AUDIENCES: Readonly<Record<Audience, string>> = {
+    developer: "開発者が使うコマンド",
+    admin: "管理者専用のコマンド（開発者は実行しないでください。変更するものは、始めに警告と確認が出ます）",
+    auto: "自動で動くコマンド（GitHub Actions・画面・AI から動きます。ふだんは打ちません）",
+};
+
 /** コマンドのオプション 1 つの定義（名前の形・説明など）。--help と文書が、ここから作られる */
 export type Option = {
     /** 例: "--check" */
@@ -30,6 +45,7 @@ export type Command = {
     /** --help に出す 1 行の説明 */
     summary: string;
     options: readonly Option[];
+    audience: Audience;
     users: readonly User[];
     /** 共通の 0・1・20・130 のほかに、意味のあるコード */
     exitCodes: readonly ExitCodeNote[];
@@ -58,8 +74,12 @@ export function helpText(version: string, commands: readonly Command[]): string 
         "",
         "使い方: sft <サブコマンド> [引数]",
         "",
-        ...commands.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`),
-        "",
+        ...(Object.keys(AUDIENCES) as Audience[]).flatMap((a) => {
+            const own = commands.filter((c) => c.audience === a);
+            if (own.length === 0) return [];
+            return [`${AUDIENCES[a]}:`, ...own.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`), ""];
+        }),
+        "共通:",
         "  -h, --help     使い方を表示する",
         "  -v, --version  版を表示する",
     ].join("\n");
@@ -67,7 +87,9 @@ export function helpText(version: string, commands: readonly Command[]): string 
 
 /** サブコマンドの --help */
 export function commandHelpText(command: Command): string {
-    const lines = [`使い方: sft ${command.name}`, "", command.summary];
+    const lines = [`使い方: sft ${command.name}`, ""];
+    if (command.audience === "admin") lines.push("【管理者専用】開発者は実行しないでください", "");
+    lines.push(command.summary);
     if (command.options.length > 0) {
         lines.push("", "オプション:", ...command.options.map((o) => `  ${o.flag}  ${o.summary}`));
     }

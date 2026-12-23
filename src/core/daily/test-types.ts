@@ -10,6 +10,7 @@
  *
  * @packageDocumentation
  */
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { isReservedOrgAlias } from "../shared/branches.ts";
 import { createLineWriter } from "../shared/lines.ts";
@@ -146,7 +147,7 @@ async function testTypes(args: readonly string[], box: Toolbox, deps: TestTypesD
                     "個人用の組織で、検証だけ行います（何も反映しません）。",
                     "名前に SfToolsE2eMin を含むものだけ扱います。",
                 ];
-    for (const l of ["", "!!  このコマンドは管理者専用です", ...warning.map((w) => `    ${w}`), ""]) err(l);
+    adminWarning(box, warning);
     if (!assumeYes) {
         const a = await ask("", "続行しますか？");
         if (a === "need") throw new Stop(20, "");

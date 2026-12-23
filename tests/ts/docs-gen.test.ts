@@ -17,6 +17,7 @@ const cmd = (name: string, extra: Partial<Command> = {}): Command => ({
     name,
     summary: `${name} の説明 | 縦線あり`,
     options: [{ flag: "--x", summary: "x の説明" }],
+    audience: "developer",
     users: ["human", "ai"],
     exitCodes: [{ code: 3, summary: "三" }],
     questions: ["q1"],
@@ -58,12 +59,12 @@ test("枠: 知らない名前・ないコマンドは、エラー", () => {
     );
 });
 
-test("コマンドのリファレンス: 見出しの番号・縦線の退避・使い手・終了コード・質問", () => {
+test("コマンドのリファレンス: 見出しの番号・縦線の退避・対象・使い手・終了コード・質問", () => {
     const md = renderCommandsMd([cmd("a"), cmd("b", { options: [], exitCodes: [], questions: [] })]);
     assert.match(md, /^# sft コマンドリファレンス（自動生成）/);
     assert.match(md, /\n### 3\.1 `sft a`\n/);
     assert.match(md, /\n### 3\.2 `sft b`\n/);
-    assert.match(md, /\| `sft a` \| a の説明 \\\| 縦線あり \| 人・AI \| {2}\|/);
+    assert.match(md, /\| `sft a` \| a の説明 \\\| 縦線あり \| 開発者 \| 人・AI \| {2}\|/);
     assert.match(md, /\*\*AI 操作の質問\*\*: `q1`\n/);
     const b = md.slice(md.indexOf("### 3.2"));
     assert.doesNotMatch(b, /\*\*オプション\*\*|\*\*終了コード（共通のほか）\*\*|AI 操作の質問/);

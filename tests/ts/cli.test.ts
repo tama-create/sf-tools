@@ -23,6 +23,38 @@ test("引数なし・--help・-h は、使い方を出して 0", async () => {
     }
 });
 
+test("使い方は、開発者・管理者専用・自動の 3 つに分けて並べる。管理者専用のコマンドの --help にも、そう書く", async () => {
+    const fake = fakeToolbox();
+    assert.equal(await main(["--help"], fake.box), 0);
+    const text = fake.out.join("\n");
+    const at = [
+        "開発者が使うコマンド",
+        "\n  push ",
+        "管理者専用のコマンド",
+        "\n  project ",
+        "自動で動くコマンド",
+        "\n  release ",
+        "共通:",
+    ];
+    const found = at.map((s) => text.indexOf(s));
+    assert.ok(
+        found.every((i) => i >= 0),
+        JSON.stringify(found),
+    );
+    assert.deepEqual(
+        found,
+        [...found].sort((a, b) => a - b),
+    );
+    for (const [name, marked] of [
+        ["project", true],
+        ["push", false],
+    ] as const) {
+        const one = fakeToolbox();
+        await main([name, "--help"], one.box);
+        assert.equal(one.out.join("\n").includes("【管理者専用】"), marked, name);
+    }
+});
+
 test("--version・-v・version は、版だけを出す", async () => {
     for (const argv of [["--version"], ["-v"], ["version"]]) {
         const r = await run(...argv);

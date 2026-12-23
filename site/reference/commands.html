@@ -36,37 +36,49 @@
     <tr><td><a href="commands-dev.html#sf-push"><code>sft push</code></a></td><td>コミット・プッシュして、次の段階へ PR を出す</td><td>○ Push &amp; PR</td></tr>
     <tr><td><a href="commands-dev.html#sf-pull"><code>sft pull</code></a></td><td>組織で自分が作った部品を取り込む</td><td>○ Pull</td></tr>
     <tr><td><a href="commands-dev.html#sf-pr"><code>sft pr</code></a></td><td>次の PR 先を確かめる</td><td>—</td></tr>
-    <tr><td><a href="commands-dev.html#sf-release"><code>sft release</code></a></td><td>検証・リリースの本体（共有環境・本番へは、手元からは実行できません）</td><td>—</td></tr>
     <tr><td><a href="commands-dev.html#sf-switch-org"><code>sft switch-org</code></a></td><td>接続先の組織を切り替える</td><td>○ SwitchOrg</td></tr>
     <tr><td><a href="commands-dev.html#sf-log"><code>sft log</code></a></td><td>デバッグログを取り、AI が読む要約を作る</td><td>—</td></tr>
     <tr><td><a href="commands-dev.html#sf-hook"><code>sft hook install</code> / <code>remove</code></a></td><td>検証のフックを入れる / pre-push を外す</td><td>—</td></tr>
+    <tr><td><a href="commands-auto.html#sf-refresh"><code>sft doctor</code></a></td><td>手元の準備と確認（<code>sft</code> の起動のときにも、自動で動く）</td><td>—</td></tr>
     <tr><td><a href="commands-auto.html#sf-update-cli"><code>sft update-cli</code></a></td><td>npm・Salesforce CLI・Git を最新にする</td><td>—</td></tr>
     <tr><td><code>sft version</code>（<code>sft --version</code>）</td><td>版を表示する。<code>force-*</code> の中では、公開されている版と、段階・作業ブランチの版も表示する。<code>--history</code> は版の履歴（<a href="../admin/maintenance.html#versions">例</a>）</td><td>—</td></tr>
   </tbody>
 </table>
 
-<h3>管理者が使うコマンド</h3>
+<h3>管理者専用のコマンド</h3>
+<p>開発者は実行しないでください。「どこでも」のコマンドは、打った場所に関係なく、<strong>管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）へ移って動きます</strong>（<a href="../admin/maintenance.html#where">実行する場所</a>）。</p>
 <table>
-  <thead><tr><th>コマンド</th><th>用途</th></tr></thead>
+  <thead><tr><th>コマンド</th><th>用途</th><th>実行できる場所</th></tr></thead>
   <tbody>
-    <tr><td><a href="../admin/setup.html"><code>sft project create</code></a></td><td>🔑 新規プロジェクトの初期セットアップ（どこで実行しても、作業フォルダ <code>~/sft-work</code> に作る）</td></tr>
-    <tr><td><a href="../admin/maintenance.html#add-tier"><code>sft project add-tier</code></a></td><td>🔑 段階（staging・develop）を足す</td></tr>
-    <tr><td><a href="../admin/maintenance.html#remove-tier"><code>sft project remove-tier</code></a></td><td>🔑 段階を外す</td></tr>
-    <tr><td><a href="../admin/maintenance.html#status"><code>sft project status</code></a></td><td>診断と接続先の一覧（組織や設定は変更しない）</td></tr>
-    <tr><td><a href="../admin/maintenance.html#reconnect"><code>sft project reconnect</code></a></td><td>🔑 段階の接続先を付け替える</td></tr>
-    <tr><td><a href="../admin/verify.html"><code>sft project verify</code></a></td><td>🔑 実際の組織で、リリースと削除が動くことを確かめる</td></tr>
-    <tr><td><a href="../admin/secrets.html#update"><code>sft project update-secret</code></a></td><td>🔑 JWT 認証の Secrets / Variables を再登録する</td></tr>
-    <tr><td><a href="../admin/workflows.html#sync"><code>sft project update-workflows</code></a></td><td>🔑 ワークフローを雛形に合わせる</td></tr>
-    <tr><td><a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a></td><td>🔑 固定した sf-tools の版を上げる（<code>--rollback</code> で前の版に戻す）</td></tr>
-    <tr><td><a href="../admin/verify.html#typecheck"><code>sft admin test-types</code></a></td><td>🔑 個人用の組織で、メタデータの種類ごとの可否を確かめる</td></tr>
+    <tr><td><a href="../admin/setup.html"><code>sft project create</code></a></td><td>🔑 新規プロジェクトの初期セットアップ</td><td>どこでも（作業フォルダ <code>~/sft-work</code> に作る）</td></tr>
+    <tr><td><a href="../admin/maintenance.html#add-tier"><code>sft project add-tier</code></a></td><td>🔑 段階（staging・develop）を足す</td><td>どこでも</td></tr>
+    <tr><td><a href="../admin/maintenance.html#remove-tier"><code>sft project remove-tier</code></a></td><td>🔑 段階を外す</td><td>どこでも</td></tr>
+    <tr><td><a href="../admin/maintenance.html#status"><code>sft project status</code></a></td><td>🔑 診断と接続先の一覧（組織や設定は変更しない。警告・確認なし）</td><td>どこでも</td></tr>
+    <tr><td><a href="../admin/maintenance.html#reconnect"><code>sft project reconnect</code></a></td><td>🔑 段階の接続先を付け替える</td><td>どこでも</td></tr>
+    <tr><td><a href="../admin/verify.html"><code>sft project verify</code></a></td><td>🔑 実際の組織で、リリースと削除が動くことを確かめる</td><td>どこでも</td></tr>
+    <tr><td><a href="../admin/secrets.html#update"><code>sft project update-secret</code></a></td><td>🔑 JWT 認証の Secrets / Variables を再登録する</td><td>どこでも</td></tr>
+    <tr><td><a href="../admin/workflows.html#sync"><code>sft project update-workflows</code></a></td><td>🔑 ワークフローを雛形に合わせる</td><td><code>sft job</code> で作った作業フォルダの中（<code>main</code> などの環境ブランチの上では、止まります）</td></tr>
+    <tr><td><a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a></td><td>🔑 固定した sf-tools の版を上げる（<code>--rollback</code> で前の版に戻す）</td><td>どこでも</td></tr>
+    <tr><td><a href="../admin/verify.html#typecheck"><code>sft admin test-types</code></a></td><td>🔑 個人用の組織で、メタデータの種類ごとの可否を確かめる</td><td>どこでも（その場で動く）</td></tr>
   </tbody>
 </table>
 
-<h3>自動で実行されるコマンド</h3>
-<p><code>sft doctor</code>・<code>sft hook run</code>・<code>sft metasync</code>・<code>sft ci</code> です。このほかに、VS Code の拡張機能が画面の項目を読むための <code>sft menu --json</code>（項目の表）と <code>sft status --json</code>（ブランチ・接続先の組織・変更の数・デバッグログの状態と詳細・ブランチの段階の行）があります。どちらも読み取りだけで、何も変えません（通信もしません。ブランチの段階の行は、ランチャーが裏で判定して書いた結果の読み取りです。<code>sft status --json --after-check</code> は、その判定のあとの読み直しで、まだ使える結果がなければ、理由を出します）。AI エージェントから呼ぶ <a href="commands-auto.html#sf-mcp"><code>sft mcp</code></a> もあります。<a href="commands-auto.html">自動実行コマンド</a>に説明があります。</p>
+<h3>自動で動くコマンド</h3>
+<p>GitHub Actions・画面・AI から動きます。ふだんは打ちません。</p>
+<table>
+  <thead><tr><th>コマンド</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td><a href="commands-dev.html#sf-release"><code>sft release</code></a></td><td>検証・リリースの本体（<code>dryrun</code>・<code>deploy</code>・ワークフローが使う。共有環境・本番へは、手元からは実行できません）</td></tr>
+    <tr><td><a href="commands-auto.html#sf-metasync"><code>sft metasync</code></a></td><td>組織のメタデータを <code>main</code> に同期する（手で動かすのは管理者だけ。どこで打っても、管理者用のフォルダで動き、警告と確認が出ます）</td></tr>
+    <tr><td><code>sft ci</code></td><td>ワークフローの手順</td></tr>
+    <tr><td><code>sft status</code>・<code>sft menu</code></td><td>画面に出す状況と項目を、JSON で出す（読み取りだけ）</td></tr>
+    <tr><td><a href="commands-auto.html#sf-mcp"><code>sft mcp</code></a></td><td>AI エージェントから、毎日の操作を呼べるようにする</td></tr>
+  </tbody>
+</table>
+<p>git のフックから動く <code>sft hook run</code> も、ここに入ります。VS Code の拡張機能は、画面の項目を読むために <code>sft menu --json</code>（項目の表）と <code>sft status --json</code>（ブランチ・接続先の組織・変更の数・デバッグログの状態と詳細・ブランチの段階の行）を使います。どちらも読み取りだけで、何も変えません（通信もしません。ブランチの段階の行は、ランチャーが裏で判定して書いた結果の読み取りです。<code>sft status --json --after-check</code> は、その判定のあとの読み直しで、まだ使える結果がなければ、理由を出します）。<a href="commands-auto.html">自動実行コマンド</a>に説明があります。</p>
 
 <h2 id="admin">管理者専用コマンドの安全ガード</h2>
-<p>🔑 のついたコマンドは<strong>管理者専用</strong>です。実行すると、最初に赤い警告ボックスが表示されて、続けてよいかを聞かれます。警告は、必ず確認とセットで、表示だけで先へ進むことはありません。まちがえて実行したときは、<code>N</code> か <code>q</code> で、止められます（Enter で進む確認でも、<code>N</code> / <code>q</code> で止まります）。</p>
+<p>🔑 のついたコマンドは<strong>管理者専用</strong>です。実行すると、最初に「このコマンドは管理者専用です」という赤い枠の警告が表示されて、続けてよいかを聞かれます（どのコマンドも同じ形です。何も変えない <code>status</code>・<code>--check</code>・<code>--plan</code> では出ません）。警告は、必ず確認とセットで、表示だけで先へ進むことはありません。まちがえて実行したときは、<code>N</code> か <code>q</code> で、止められます（Enter で進む確認でも、<code>N</code> / <code>q</code> で止まります）。</p>
 <table>
   <thead><tr><th>コマンド</th><th>確認</th><th>GitHub Actions 上</th><th>gh のユーザーの確認</th></tr></thead>
   <tbody>
@@ -78,7 +90,7 @@
     <tr><td><code>sft project update-workflows</code></td><td>Y/N/q と、上書きの直前の確認（<code>--check</code> は確認なし）</td><td>省略しない</td><td>しない</td></tr>
     <tr><td><code>sft project upgrade</code></td><td>Y/N/q（予行演習の前と後の 2 回。<code>--rollback</code> は 1 回。<code>--check</code> は確認なし）</td><td>省略しない</td><td>する（<code>--check</code> は除く）</td></tr>
     <tr><td><code>sft admin test-types</code></td><td>Y/N/q（<code>-y</code> で省略。警告は表示）</td><td>実行を拒否する（<code>--list</code>・<code>--coverage</code> は除く）</td><td>しない</td></tr>
-    <tr><td><code>sft metasync</code></td><td>Y/N/q（プッシュの前にも、計画を表示して確認）</td><td>警告・確認を省いて実行する</td><td>しない</td></tr>
+    <tr><td><code>sft metasync</code></td><td>Y/N/q（プッシュの前にも、計画を表示して確認）</td><td>警告・確認を省いて実行する</td><td>する（GitHub Actions 上は除く）</td></tr>
   </tbody>
 </table>
 <ul>

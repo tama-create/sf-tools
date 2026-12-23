@@ -61,8 +61,8 @@
 <pre><code>sft metasync [-n [-y]] [--full] [--allow-mass-delete] [-j] [-v]</code></pre>
 <p><code>main</code> の組織のメタデータを取得して、Git の <code>main</code> にコミットしてプッシュします。<strong>組織の内容を正</strong>とします。</p>
 <div class="box admin">
-  <div class="title">管理者向け</div>
-  <p>手元で実行すると、警告と確認（Y/N）が出ます。GitHub Actions では、確認せずに実行します。</p>
+  <div class="title">手で動かすのは、管理者だけです</div>
+  <p>どこで実行しても、管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）で動きます（<a href="../admin/maintenance.html#where">実行する場所</a>）。gh のユーザーが管理者かを確かめ、警告と確認（Y/N）を出してから進みます。GitHub Actions では、確認せずに実行します。</p>
 </div>
 <table>
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>

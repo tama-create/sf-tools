@@ -89,12 +89,11 @@ export async function logSecrets(s: ScnEnv): Promise<string | null> {
 
 // ------------------------------------------------------------------------------
 // manual-delete: Secret・Variable を手で削除 → sft project status が、不足を見つけ、直し方を示す → 元に戻す → 診断が、元に戻る
-//   status は、管理者用のクローン（admin/force-XXXX）で実行する。もともと診断が通らないとき（不足がある）は、確認の意味がないため、実行できないとする
+//   status は、force-* の外（作業フォルダ）で打ち、管理者用のクローン（admin/force-XXXX）へ移って動くことも確かめる。もともと診断が通らないとき（不足がある）は、確認の意味がないため、実行できないとする
 // ------------------------------------------------------------------------------
 async function statusRun(s: ScnEnv): Promise<{ code: number; out: string }> {
     const { rc, info } = s;
-    const clone = `${info.work}/admin/${info.repoName}`;
-    const code = await execSft(rc, "sft-status", clone, ["project", "status"], {
+    const code = await execSft(rc, "sft-status", info.work, ["project", "status"], {
         input: "Y\n",
         tee: false,
     });

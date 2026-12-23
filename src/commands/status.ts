@@ -40,6 +40,7 @@ export const statusCommand: Command = {
             summary: "次の PR 先の判定（sft pr --status）のあとに読み直すとき。まだ使える結果がなければ、理由を出す",
         },
     ],
+    audience: "auto",
     users: ["human", "ai"],
     exitCodes: [],
     questions: [],

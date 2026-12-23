@@ -52,6 +52,7 @@ function world(s: Script = {}) {
             }
             if (c.command === "gh") {
                 if (a[0] === "variable") return result({ stdout: `${ORG_ID}\n` });
+                if (a[0] === "api" && a[1] === "user") return result({ stdout: "o\n" }); // オーナー本人
                 if (a[0] === "api") return result({ stdout: `${s.vis ?? "private"}\n` });
             }
             if (c.command === "git") {

@@ -131,7 +131,7 @@ test("本番が main 以外・同じ組織・不足は 1。未接続の段階も
     assert.match(text, /\[ERROR\] {3}staging が、Salesforce の本番組織につながっています/);
     assert.match(text, /develop {2}→ （未接続）/);
     assert.match(text, /✗ SF_CONSUMER_KEY_STG がありません/);
-    assert.match(text, /直し方: force-\* の中で sft project add-tier develop/);
+    assert.match(text, /直し方: sft project add-tier develop/);
 });
 
 test("段階の切り替え: 無効の段階の残り・名前でない行・workflow の非対応", async () => {

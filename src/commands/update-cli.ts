@@ -12,6 +12,7 @@ export const updateCliCommand: Command = {
     name: "update-cli",
     summary: "npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する）",
     options: [{ flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" }],
+    audience: "developer",
     users: ["human"],
     exitCodes: [],
     questions: [],

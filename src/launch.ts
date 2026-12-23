@@ -1,6 +1,8 @@
 /**
  * 入口（bin/sft.js）から呼ぶ、起動の最初の手順（doc/design/architecture.md 4.2）:
  *   版を固定したプロジェクトの中なら、そろっているかを確かめて、中の版へ渡す。固定がなければ、自分で動く。
+ *   その前に、管理者専用の保守のコマンドは、どこで実行しても、管理者用のフォルダ（作業フォルダ/admin/force-XXXX）へ移る
+ *   （場所の決め方は core/project/admin-place.ts。なければ、確かめてから作る: admin-folder-make.ts。中の版は、移った先のものになる）。
  *
  * 全体の sft と中の版の受け渡しの約束（約束の版 1。凍結する: 4.7）
  *   - 中の版の入口 sf-tools/node_modules/\@tama-create/sf-tools/bin/sft.js を、同じプロセスで読み込む
@@ -27,6 +29,8 @@ import { isAbsolute, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { main } from "./cli.ts";
 import { commands } from "./commands/index.ts";
+import { makeAdminFolder } from "./core/project/admin-folder-make.ts";
+import { type AdminFolder, adminPlace } from "./core/project/admin-place.ts";
 import { runsWithEvents } from "./core/shared/command.ts";
 import { decidePlan, PACKAGE_NAME, type Plan } from "./core/shared/delegate.ts";
 import { encodeEvent } from "./core/shared/events.ts";
@@ -38,6 +42,9 @@ import { type EventsIo, eventsToolbox, stdioEventsIo } from "./io/events-box.ts"
 import { readVersion } from "./io/package-version.ts";
 import { findPinnedProject } from "./io/pinned-project.ts";
 import { realToolbox } from "./io/toolbox.ts";
+import { slashPath, workRootPath } from "./io/work-root.ts";
+import { askYesNo } from "./ui/confirm.ts";
+import { chooseNumber } from "./ui/prompt.ts";
 
 /** 中の版へ渡したことを、渡した先に知らせる環境変数の名前 */
 export const DELEGATED = "SFT_DELEGATED";
@@ -51,6 +58,8 @@ export type LaunchContext = {
     cwd: string;
     env: NodeJS.ProcessEnv;
     box?: Toolbox;
+    /** 今いるフォルダを変える（省くと、process.chdir） */
+    chdir?: (dir: string) => void;
     /** 中の版を読み込んで、終了コードを返す */
     load?: (entry: string) => Promise<number>;
     /** `--events` の行の出入り口（省くと、標準出力・標準入力） */
@@ -143,6 +152,47 @@ async function install(
     return (await installPinned(plan, box)) ? null : EXIT.failure;
 }
 
+/** 管理者専用の保守のコマンドなら、管理者用のフォルダへ移る（なければ、確かめてから作る）。続けてよければ null、止まるときは終了コード */
+async function enterAdminFolder(argv: readonly string[], context: LaunchContext, box: Toolbox): Promise<number | null> {
+    // AI 操作では動かさない。人に頼む合図は、本体（ai-guard.ts）が出す
+    if (context.env.SF_TOOLS_AI === "1") return null;
+    const real = (path: string) => slashPath(realPathOf(path));
+    const workRoot = real(workRootPath(context.env.SFT_WORK_DIR));
+    const place = await adminPlace(argv, box, real(context.cwd), workRoot);
+    if (place.kind === "stay") return null;
+    const choose = async (title: string, items: readonly string[]) => {
+        const r = await chooseNumber(box.input, box.output, title, items);
+        return r.kind === "chosen" ? r.index : "quit";
+    };
+    let folder: AdminFolder;
+    if (place.kind === "move") folder = place.folder;
+    else if (place.kind === "choose") {
+        const i = await choose(
+            "どのプロジェクトで実行しますか？",
+            place.folders.map((f) => `${f.repo}（${f.dir}）`),
+        );
+        if (i === "quit") {
+            box.output.err("[ERROR] 中断しました。");
+            return EXIT.failure;
+        }
+        folder = place.folders[i] as AdminFolder;
+    } else {
+        const made = await makeAdminFolder(box, `${workRoot}/admin`, place.repo, {
+            choose,
+            confirm: async (question) => (await askYesNo(box.input, question)) === "yes",
+        });
+        if (made.kind === "stopped") {
+            box.output.err(`[ERROR] ${made.reason}`);
+            return EXIT.failure;
+        }
+        folder = made.folder;
+    }
+    (context.chdir ?? process.chdir)(folder.dir);
+    context.cwd = folder.dir;
+    box.output.err(`[INFO] 管理者用のフォルダで実行します: ${folder.repo}（${folder.dir}）`);
+    return null;
+}
+
 async function start(context: LaunchContext, box: Toolbox): Promise<number> {
     // サブコマンドは、--events を知らない（箱の差し替えだけ。ここで除く）
     const argv = context.argv.filter((a) => a !== EVENTS);
@@ -157,6 +207,9 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
         );
         return EXIT.failure;
     }
+
+    const stoppedAt = await enterAdminFolder(argv, context, box);
+    if (stoppedAt !== null) return stoppedAt;
 
     // 版の戻し（--rollback）は、固定した版に渡さず、全体の sft で動かす。固定した版が壊れていても、戻せるように
     if (argv[0] === "project" && argv[1] === "upgrade" && argv.includes("--rollback")) return main(argv, box);

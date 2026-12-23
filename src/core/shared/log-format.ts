@@ -47,13 +47,16 @@ export function screenLines(level: LogLevel, message: string, color: boolean): s
 
 const taggedLine = /^\s*\[(HEADER|INFO|SUCCESS|WARNING|ERROR|FATAL)\]/;
 const headingLine = /^=== .* ===$/;
+/** 管理者専用の警告の枠（admin-warning.ts） */
+const warningBox = /^(╔═+╗|║.*║|╚═+╝)$/;
 
-/** 画面に出す文の、段階の印（[SUCCESS] など）で始まる行と、見出し（=== … ===）の行に、色を付ける。color が false なら、そのまま */
+/** 画面に出す文の、段階の印（[SUCCESS] など）で始まる行と、見出し（=== … ===）の行、管理者専用の警告の枠（赤の太字）に、色を付ける。color が false なら、そのまま */
 export function colorLines(text: string, color: boolean): string {
     if (!color) return text;
     return text
         .split("\n")
         .map((line) => {
+            if (warningBox.test(line)) return `\u001b[1;31m${line}\u001b[0m`;
             const level = (taggedLine.exec(line)?.[1] ?? (headingLine.test(line) ? "HEADER" : "")) as LogLevel | "";
             const code = level === "" ? undefined : colors[level];
             return code === undefined ? line : `\u001b[${code}m${line}\u001b[0m`;

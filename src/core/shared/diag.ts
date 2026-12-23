@@ -73,7 +73,7 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
     if (branches !== null) {
         for (const tier of tiers) {
             if (branches.includes(tier)) line("ok", `ブランチ ${tier} があります`);
-            else line("ng", `ブランチ ${tier} がありません`, `force-* の中で sft project add-tier ${tier}`);
+            else line("ng", `ブランチ ${tier} がありません`, `sft project add-tier ${tier}`);
         }
     } else {
         line("unknown", "ブランチの一覧を、確認できませんでした");
@@ -100,10 +100,10 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
     if (secrets !== null) {
         need(secrets, "PAT_TOKEN", "force-* の中で gh secret set PAT_TOKEN（Classic Token: repo・workflow）");
         need(secrets, "SLACK_BOT_TOKEN", "force-* の中で gh secret set SLACK_BOT_TOKEN");
-        need(secrets, "SF_PRIVATE_KEY", "force-* の中で sft project update-secret（メニュー 1: 秘密鍵）");
+        need(secrets, "SF_PRIVATE_KEY", "sft project update-secret（メニュー 1: 秘密鍵）");
         for (const tier of tiers) {
             const sfx = tierSuffix(tier);
-            if (sfx !== "") need(secrets, `SF_CONSUMER_KEY_${sfx}`, `force-* の中で sft project reconnect ${tier}`);
+            if (sfx !== "") need(secrets, `SF_CONSUMER_KEY_${sfx}`, `sft project reconnect ${tier}`);
         }
     } else {
         line("unknown", "Secrets の一覧を、確認できませんでした（権限がない、または、通信エラー）");
@@ -117,12 +117,12 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
         for (const tier of tiers) {
             const sfx = tierSuffix(tier);
             if (sfx === "") continue;
-            need(vars, `SF_USERNAME_${sfx}`, `force-* の中で sft project reconnect ${tier}`);
-            need(vars, `SF_INSTANCE_URL_${sfx}`, `force-* の中で sft project reconnect ${tier}`);
+            need(vars, `SF_USERNAME_${sfx}`, `sft project reconnect ${tier}`);
+            need(vars, `SF_INSTANCE_URL_${sfx}`, `sft project reconnect ${tier}`);
             if (!vars.includes(`SF_ORG_ID_${sfx}`)) {
                 line(
                     "warn",
-                    `SF_ORG_ID_${sfx} がありません（組織の種類が、記録されていません）。force-* の中で sft project reconnect ${tier} で、記録できます`,
+                    `SF_ORG_ID_${sfx} がありません（組織の種類が、記録されていません）。sft project reconnect ${tier} で、記録できます`,
                 );
             }
         }

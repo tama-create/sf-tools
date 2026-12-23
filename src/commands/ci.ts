@@ -121,6 +121,7 @@ export const ciCommand: Command = {
                 "手元のブランチの、次に出してよい段階を計算する（--quick は --plan 専用: R2（同じブランチの前のリリースの部品）の確認と、直近 60 秒以内の取得を省く）",
         },
     ],
+    audience: "auto",
     users: ["actions", "human"],
     exitCodes: [
         { code: 1, summary: "promote-check: 一方通行の決まりを破っている" },

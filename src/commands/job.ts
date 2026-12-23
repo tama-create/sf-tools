@@ -32,6 +32,7 @@ export const jobCommand: Command = {
             summary: "GitHub のオーナー。省くと、作業フォルダのクローンか gh の候補から選ぶか、入力する",
         },
     ],
+    audience: "developer",
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、job.resume・job.existing・job.create の答えがない）" }],
     questions: ["job.resume", "job.existing", "job.create"],

@@ -72,6 +72,8 @@ type Script = {
     pullFail?: boolean;
     popFail?: boolean;
     ghVariable?: string;
+    /** gh のユーザー（省くと、リポジトリのオーナー本人） */
+    ghUser?: string;
     orgDisplayFail?: boolean;
     /** node（lib/metasync.js）の部品ごとの応答 */
     node?: Record<string, Reply>;
@@ -105,6 +107,8 @@ function world(s: Script = {}, env: Record<string, string> = {}) {
             }
             if (c.command === "gh") {
                 if (a[0] === "variable") return result({ stdout: `${s.ghVariable ?? ORG_ID}\n` });
+                if (a[0] === "api" && a[1] === "user") return result({ stdout: `${s.ghUser ?? "o"}\n` });
+                if (a[0] === "api" && a[1]?.startsWith("user/memberships/")) return result({ code: 1 });
                 if (a[0] === "api") return result({ stdout: `${s.vis ?? "private"}\n` });
             }
             if (c.command === "git") {
@@ -544,6 +548,22 @@ test("管理者の警告と確認: 手元は警告を出して確認する（-y 
     const ad = deps();
     assert.equal(await runMetasync([], actionsBox(actions), ad), 0);
     assert.doesNotMatch(logs(actions), /このコマンドは管理者専用です/);
+});
+
+test("手元では、gh のユーザーが管理者でなければ、-y でも、聞かず・取得せず・ブランチも変えずに止まる。Actions では確かめない", async () => {
+    for (const args of [[], ["--dry-run", "-y"]]) {
+        const t = world({ plan: "", ghUser: "dev", head: "feature/x" });
+        const d = deps();
+        assert.equal(await runMetasync(args, t.box, d), 1);
+        assert.match(logs(t), /gh の認証ユーザー（dev）がリポジトリオーナー（o）と一致せず/);
+        assert.deepEqual(d.asked, []);
+        assert.equal(retrieves(t).length, 0);
+        // main へ切り替えない（後始末の「元のブランチへ戻る」は、同じブランチなので何も変えない）
+        assert.equal(gitCalls(t, "checkout", "main").length, 0);
+        assert.equal(gitCalls(t, "stash").length, 0);
+    }
+    const actions = world({ plan: "", ghUser: "dev" });
+    assert.equal(await runMetasync([], actionsBox(actions), deps()), 0);
 });
 
 test("取得の間にパッケージのフォルダが変わったら、反映もコミットもせずに止める（後始末で消さない）", async () => {

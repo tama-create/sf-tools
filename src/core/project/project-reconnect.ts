@@ -18,6 +18,7 @@
  * @packageDocumentation
  */
 
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { contentLines } from "../shared/branches.ts";
 import { originRepo } from "../shared/origin.ts";
@@ -92,13 +93,7 @@ async function reconnect(args: readonly string[], box: Toolbox, deps: ReconnectD
     } else err("      （未接続）");
     err("");
     // 管理者向けの警告と確認（CLAUDE.md 2.4）。Actions の上でも省かない（Actions で動かす想定がない）
-    for (const l of [
-        "!!  このコマンドは管理者専用です",
-        "    接続先（Secrets / Variables）が書き換わります",
-        "    管理者以外は、実行しないでください",
-        "",
-    ])
-        err(l);
+    adminWarning(box, ["接続先（Secrets / Variables）が書き換わります"]);
     err(`[WARNING] この段階（${t.tier}）の接続先を、付け替えます。Secrets / Variables が、まとめて更新されます。`);
     const owner = await ghOwnerProblem(box, origin.owner);
     if (owner !== null) throw new Stop(1, owner);

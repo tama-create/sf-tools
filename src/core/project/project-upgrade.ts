@@ -28,6 +28,7 @@
  * @packageDocumentation
  */
 
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { AI_GUIDE_TEMPLATES, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import { type Tier, tierList } from "../shared/branches.ts";
@@ -168,11 +169,12 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     // 版を下げるとき（--rollback を含む）は、「下げ」と言う
     const word = (from: string) => (isNewer(from, version) ? "下げ" : "上げ");
     const verb = word(todo.map((t) => pinned.get(t) ?? "").find((v) => isNewer(v, version)) ?? "");
+    adminWarning(box, [
+        rollback ? `sf-tools の版を、${version} に戻します` : `sf-tools の版を、${version} に${verb}ます`,
+        "CI/CD（リリース・検証）の動作が変わります",
+    ]);
     for (const l of [
-        "",
-        rollback
-            ? `!!  ${repo} の sf-tools の版を、${version} に戻します`
-            : `!!  ${repo} の sf-tools の版を ${version} に${verb}ます`,
+        `  リポジトリ: ${repo}`,
         ...tiers.map(
             (t) =>
                 `    ${t}: ${pinned.get(t) === version ? `${version}（済み）` : `${pinned.get(t) || "不明"} → ${version}`}`,
@@ -185,7 +187,6 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         ...(!rollback && todo.some((t) => isNewer(pinned.get(t) ?? "", version))
             ? ["    注意: 今より古い版に下げる段階があります"]
             : []),
-        "    CI/CD（リリース・検証）の動作が変わります。管理者以外は、実行しないでください",
         "",
     ])
         err(l);

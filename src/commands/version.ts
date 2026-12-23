@@ -16,6 +16,7 @@ export const versionCommand: Command = {
     name: "version",
     summary: "版を表示する（公開されている版・プロジェクトで使われている版も）",
     options: [{ flag: "--history", summary: "このプロジェクトの版の履歴（いつ・どの段階・どの版に・だれ）を表示する" }],
+    audience: "developer",
     users: ["human", "ai", "actions"],
     exitCodes: [],
     questions: [],

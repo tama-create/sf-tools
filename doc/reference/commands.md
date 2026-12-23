@@ -16,35 +16,35 @@
 
 ## 2. コマンド一覧
 
-| コマンド | 用途 | 使い手 | ランチャーのメニュー |
-|---|---|---|---|
-| `sft admin` | 管理者（開発者）向けの道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ | 人 |  |
-| `sft check` | ターゲットファイルの構文を確かめる | 人・AI・GitHub Actions | Check（ターゲットファイルの構文チェック） |
-| `sft ci` | GitHub Actions から呼ぶ手順（promote-check など） | GitHub Actions・人 |  |
-| `sft deploy` | 現在の開発物を、接続先の組織へ強制リリースする（個人用の組織） | 人・AI | Deploy（現在接続中の組織へリリース） |
-| `sft doctor` | 手元の準備と確認（sf・Java・フック・リリース管理ディレクトリ・npm install） | 人 |  |
-| `sft dryrun` | 組織への検証（dry-run）を動かす。-r を付けると、実際に反映する | 人・AI | Dryrun（現在接続中の組織へリリース検証） |
-| `sft hook` | git フックの本体（フックから呼ばれる。run は AI 操作でも動く）と、フックの入れ替え（install・remove） | 人・GitHub Actions |  |
-| `sft job` | 作業用のブランチを main から作り、ジョブフォルダにクローンして、ランチャーを開く（AI 操作では、クローンまで） | 人・AI |  |
-| `sft log` | デバッグログを組織から取り、AI 向けの要約を作る（log pull。組織には書き込まない） | AI・人 |  |
-| `sft mcp` | sft の毎日の操作を、MCP（AI エージェントとの連携）の道具として出す（標準入出力） | AI・人 |  |
-| `sft menu` | 画面（ランチャー・VS Code の拡張機能）に出す項目の表を、JSON で出す（読み取りだけ） | 人・AI |  |
-| `sft metasync` | 組織のメタデータを、main ブランチへ同期する（管理者向け） | GitHub Actions・人 |  |
-| `sft pr` | 次の段階へ PR を出す（出し先を確かめる） | 人・AI |  |
-| `sft project` | プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す） | 人 |  |
-| `sft pull` | 組織で自分が作った部品を取り込み、deploy-target.txt に追記する | 人・AI | Pull（組織で作った部品を取り込む） |
-| `sft push` | カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる） | 人・AI | Push & PR（変更をコミット・プッシュして、PR を出す） |
-| `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | GitHub Actions・人 |  |
-| `sft status` | いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ） | 人・AI |  |
-| `sft switch-org` | 接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗して新しい接続設定が書かれていなければ、元に戻す） | 人 | SwitchOrg（接続組織を切り替える） |
-| `sft update-cli` | npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する） | 人 |  |
-| `sft version` | 版を表示する（公開されている版・プロジェクトで使われている版も） | 人・AI・GitHub Actions |  |
+| コマンド | 用途 | 対象 | 使い手 | ランチャーのメニュー |
+|---|---|---|---|---|
+| `sft admin` | 管理者が使う確認の道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ | 管理者 | 人 |  |
+| `sft check` | ターゲットファイルの構文を確かめる | 開発者 | 人・AI・GitHub Actions | Check（ターゲットファイルの構文チェック） |
+| `sft ci` | GitHub Actions から呼ぶ手順（promote-check など） | 自動 | GitHub Actions・人 |  |
+| `sft deploy` | 現在の開発物を、接続先の組織へ強制リリースする（個人用の組織） | 開発者 | 人・AI | Deploy（現在接続中の組織へリリース） |
+| `sft doctor` | 手元の準備と確認（sf・Java・フック・リリース管理ディレクトリ・npm install） | 開発者 | 人 |  |
+| `sft dryrun` | 組織への検証（dry-run）を動かす。-r を付けると、実際に反映する | 開発者 | 人・AI | Dryrun（現在接続中の組織へリリース検証） |
+| `sft hook` | git フックの本体（フックから呼ばれる。run は AI 操作でも動く）と、フックの入れ替え（install・remove） | 開発者 | 人・GitHub Actions |  |
+| `sft job` | 作業用のブランチを main から作り、ジョブフォルダにクローンして、ランチャーを開く（AI 操作では、クローンまで） | 開発者 | 人・AI |  |
+| `sft log` | デバッグログを組織から取り、AI 向けの要約を作る（log pull。組織には書き込まない） | 開発者 | AI・人 |  |
+| `sft mcp` | sft の毎日の操作を、MCP（AI エージェントとの連携）の道具として出す（標準入出力） | 自動 | AI・人 |  |
+| `sft menu` | 画面（ランチャー・VS Code の拡張機能）に出す項目の表を、JSON で出す（読み取りだけ） | 自動 | 人・AI |  |
+| `sft metasync` | 組織のメタデータを、main ブランチへ同期する（手で動かすのは管理者だけ。どこで実行してもよく、警告と確認が出る） | 自動 | GitHub Actions・人 |  |
+| `sft pr` | 次の段階へ PR を出す（出し先を確かめる） | 開発者 | 人・AI |  |
+| `sft project` | プロジェクトの作成と保守（update-workflows のほかは、どこで実行してもよい）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す） | 管理者 | 人 |  |
+| `sft pull` | 組織で自分が作った部品を取り込み、deploy-target.txt に追記する | 開発者 | 人・AI | Pull（組織で作った部品を取り込む） |
+| `sft push` | カレント配下をコミットしてプッシュする（最後に、次の段階への PR を出せる） | 開発者 | 人・AI | Push & PR（変更をコミット・プッシュして、PR を出す） |
+| `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | 自動 | GitHub Actions・人 |  |
+| `sft status` | いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ） | 自動 | 人・AI |  |
+| `sft switch-org` | 接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗して新しい接続設定が書かれていなければ、元に戻す） | 開発者 | 人 | SwitchOrg（接続組織を切り替える） |
+| `sft update-cli` | npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する） | 開発者 | 人 |  |
+| `sft version` | 版を表示する（公開されている版・プロジェクトで使われている版も） | 開発者 | 人・AI・GitHub Actions |  |
 
 ## 3. コマンドごと
 
 ### 3.1 `sft admin`
 
-管理者（開発者）向けの道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ
+管理者が使う確認の道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ
 
 **オプション**
 
@@ -239,7 +239,7 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 ### 3.12 `sft metasync`
 
-組織のメタデータを、main ブランチへ同期する（管理者向け）
+組織のメタデータを、main ブランチへ同期する（手で動かすのは管理者だけ。どこで実行してもよく、警告と確認が出る）
 
 **オプション**
 
@@ -286,14 +286,14 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 ### 3.14 `sft project`
 
-プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す）
+プロジェクトの作成と保守（update-workflows のほかは、どこで実行してもよい）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す）
 
 **オプション**
 
 | オプション | 内容 |
 |---|---|
 | `create [--owner OWNER] [--project XXXX] [--resume N \| --only N]` | 新しい force-XXXX を GitHub に作り、Token・Slack・保護のルール・Salesforce の接続までを進める（作業フォルダ ~/sft-work に作る。どこで実行してもよい。途中で止まったら、続きから再開できる。--resume と --only を両方指定すると、--only だけが効く） |
-| `update-workflows` | 違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない） |
+| `update-workflows` | 違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない。作業用のブランチのある force-* の中で実行する） |
 | `update-workflows --check` | 違いがあるかだけを調べる（警告・確認なし。違えば 1） |
 | `update-workflows --remove <ファイル名>` | 雛形から廃止されたワークフローを削除する |
 | `status` | セットアップの診断と、段階ごとの Salesforce の接続先を表示する（組織や設定は変更しない。git fetch はする。不足・違反があれば 1） |

@@ -114,7 +114,7 @@ node tools/docs-stamp.ts --list
 ## 8. force-* のローカルの構成
 
 ```
-{作業フォルダ}/                   ← ~/sft-work（SFT_WORK_DIR で変更可）。sft project create・sft job は、どこで実行してもここに作る
+{作業フォルダ}/                   ← ~/sft-work（SFT_WORK_DIR で変更可）。sft project create・sft job は、どこで実行してもここに作る。sft project の保守は、どこで実行しても admin/force-XXXX へ移って動く（core/project/admin-place.ts。update-workflows は除く）
 ├── admin/                        ← 管理者用（force-XXXX のクローンと、途中の状態 .sf-init-XXXX.env / .progress）
 └── {ジョブ名}/force-XXXX/        ← sft job が作る（VS Code で開く単位）
     ├── sf-tools/package.json     ← sft の版の固定（package-lock.json も記録する。node_modules/ は記録しない）

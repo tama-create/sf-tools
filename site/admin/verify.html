@@ -31,7 +31,7 @@
 </div>
 
 <h2 id="usage">使い方</h2>
-<p><code>force-*</code> フォルダの中で実行します（管理者用の <code>admin/force-XXXX</code> など。GitHub のリポジトリを origin に持つクローンであることが必要です）。</p>
+<p>どこで実行しても、管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）で動きます（<a href="maintenance.html#where">実行する場所</a>）。</p>
 <pre><code>sft project verify               # 診断 → 実行内容の表示 → 確認 → リリース → 削除 → 結果
 sft project verify --plan        # 診断と、実行内容の表示だけ（何も変更しない。確認も出ない）
 sft project verify --no-metasync # wf-metasync（Salesforce → Git の同期）の実行を、省略する

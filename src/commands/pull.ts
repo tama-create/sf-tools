@@ -22,6 +22,7 @@ export const pullCommand: Command = {
         { flag: "--org エイリアス", summary: "接続先の組織（省くと、今の接続先）" },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "developer",
     users: ["human", "ai"],
     exitCodes: [
         { code: 6, summary: "衝突（手元では別の場所にある・手元で消したため、取り込まなかった部品がある）" },

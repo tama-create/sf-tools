@@ -29,6 +29,7 @@
  * @packageDocumentation
  */
 
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { runDiag, tierSuffix } from "../shared/diag.ts";
 import { stripTermCodes } from "../shared/log-format.ts";
@@ -569,14 +570,7 @@ async function confirmStart(r: Run, f: Flags, repo: string, needProd: boolean, a
         : f.components
           ? "サンプルを、リリースして、削除します"
           : "Hello World を、リリースして、削除します";
-    out("");
-    for (const l of [
-        "!!  実際のリポジトリと組織に、リリースします",
-        `    ${doing}`,
-        "    管理者以外は、実行しないでください",
-    ])
-        out(l);
-    out("");
+    adminWarning(r.box, ["実際のリポジトリと組織を使います", doing]);
     if (needProd) out(`  本番（または、種類を判定できない）組織に、${f.what} を、リリースして、削除します。`);
     const a = await ask("", `${needProd ? "本番の組織を含みます。" : ""}${repo} の検証を始めますか？`);
     if (a === "need") throw new Stop(20, "");

@@ -27,6 +27,7 @@ export const pushCommand: Command = {
         },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "developer",
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、-m がない）" }],
     questions: ["push.message"],

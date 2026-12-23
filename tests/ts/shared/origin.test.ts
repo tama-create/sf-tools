@@ -1,7 +1,13 @@
 // src/core/shared/origin.ts のテスト（偽物の道具の箱で、git の応答を決める）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { discoverClones, originProblem, originRepo, redactedOrigin } from "../../../src/core/shared/origin.ts";
+import {
+    discoverClones,
+    originProblem,
+    originRepo,
+    projectHere,
+    redactedOrigin,
+} from "../../../src/core/shared/origin.ts";
 import { fakeToolbox, result } from "../fake-toolbox.ts";
 
 /** -C の場所ごとに、origin の URL を決める（null は origin なし） */
@@ -24,6 +30,30 @@ test("origin: GitHub なら owner と repo・origin なし・GitHub 以外を見
     assert.deepEqual(await originRepo(t.box, "gl"), { kind: "notGithub" });
     assert.deepEqual(await originRepo(t.box, "none"), { kind: "none" });
     assert.deepEqual(t.calls[1]?.args, ["-C", "gl", "remote", "get-url", "origin"]);
+});
+
+test("今いるプロジェクト: フォルダの名前は見ず、一番上のフォルダか・origin が force-XXXX かで決める", async () => {
+    const at = (url: string | null, prefix: string | null = "") =>
+        projectHere(
+            fakeToolbox(({ args }) => {
+                if (args.includes("--show-prefix"))
+                    return prefix === null ? result({ code: 128 }) : result({ stdout: `${prefix}\n` });
+                return url === null ? result({ code: 2 }) : result({ stdout: `${url}\n` });
+            }).box,
+        );
+    for (const repo of ["force-a", "Force-A"])
+        assert.deepEqual(await at(`https://github.com/o/${repo}.git`), { kind: "ok", owner: "o", repo });
+    for (const [url, prefix, reason] of [
+        ["https://github.com/o/shop.git", "", /origin が o\/shop で、プロジェクトの force-XXXX ではありません/],
+        ["https://github.com/o/force-.git", "", /ではありません/],
+        ["https://github.com/o/force-a.git", "sf-tools/", /一番上のフォルダで実行してください/],
+        ["https://github.com/o/force-a.git", null, /force-\* ディレクトリの中ではありません/],
+        ["git@work:o/force-a.git", "", /GitHub のリポジトリではありません/],
+        [null, "", /URL を取得できません/],
+    ] as const) {
+        const got = await at(url, prefix);
+        assert.match(got.kind === "stopped" ? got.reason : "", reason, `${url} ${prefix}`);
+    }
 });
 
 test("止める理由の文: URL の認証情報を出さない", async () => {

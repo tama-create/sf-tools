@@ -181,7 +181,7 @@ async function enterAdminFolder(argv: readonly string[], context: LaunchContext,
         }
         const i = await choose(
             "どのプロジェクトで実行しますか？",
-            place.folders.map((f) => `${f.repo}（${f.dir}）`),
+            place.folders.map((f) => `${f.repo}（${real(f.dir)}）`),
         );
         if (i === "quit") {
             box.output.err("[ERROR] 中断しました。");

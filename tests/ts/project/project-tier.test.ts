@@ -92,7 +92,6 @@ function setup(w: W) {
         removeDir: () => {},
         platform: "linux",
         nowText: () => "2026-12-04 10:00",
-        folderName: "force-shop",
         home: "/home/u",
         templateDir: "/tpl",
     };

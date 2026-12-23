@@ -17,7 +17,7 @@ function setup(w: W = {}, keys: string[] = [], lines: (string | null)[] = []) {
     const openBrowser = async (url: string) => {
         opened.push(url);
     };
-    const deps = { ...s.ctx.deps, workflowTemplateDir: "/tpl/.github/workflows", openBrowser };
+    const deps = { ...s.ctx.deps, openBrowser };
     deps.prompts = { ...deps.prompts, line: async () => (queue.length > 0 ? (queue.shift() as string | null) : null) };
     const run = (args: string[]) => runProjectCreate(args, s.t.box, deps, s.ctx.ask);
     return { ...s, deps, run, opened, text: () => s.t.err.join("\n") };

@@ -1,12 +1,13 @@
 // 管理者用のフォルダを、最新の main にそろえる（src/core/project/admin-folder-sync.ts）。git は本物（GitHub の代わりに、手元のリポジトリ）
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { promisify } from "node:util";
 import { syncAdminFolder } from "../../../src/core/project/admin-folder-sync.ts";
+import { isWorktreeTop } from "../../../src/core/shared/origin.ts";
 import { realToolbox } from "../../../src/io/toolbox.ts";
 import { fakeToolbox } from "../fake-toolbox.ts";
 
@@ -68,7 +69,25 @@ describe("管理者用のフォルダをそろえる", { concurrency: true }, ()
         await none.advance("2");
         await none.sync();
         assert.equal(await none.now(), "main 2");
+        // admin がなくても、ほかのブランチ・ブランチの外なら、触らずに、毎回知らせる
+        await git(none.dir, "checkout", "-q", "-b", "system-x");
+        for (const fresh of [false, true])
+            assert.match(await none.sync(fresh), /main ブランチではありません（今: system-x）.*git checkout main/);
+        await git(none.dir, "checkout", "-q", "--detach");
+        assert.match(await none.sync(), /main ブランチではありません（今: ブランチの外）/);
         await assert.rejects(git(none.dir, "rev-parse", "--verify", "--quiet", "refs/heads/admin"));
+    });
+
+    test("壊れた .git（空のフォルダ）だと、git は、上のフォルダのリポジトリを答える。それを、一番上ではないと見分ける", async () => {
+        const outer = join(base, "outer");
+        const inner = join(outer, "force-a");
+        await run("init", "-q", outer);
+        mkdirSync(join(inner, ".git"), { recursive: true });
+        const box = realToolbox();
+        assert.deepEqual(
+            [await isWorktreeTop(box, outer), await isWorktreeTop(box, inner), await isWorktreeTop(box, base)],
+            [true, false, false],
+        );
     });
 
     test("できないときは、理由と直し方を毎回出し、中身には触らない。直したら、次の実行でそろう", async () => {

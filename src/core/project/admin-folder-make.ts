@@ -13,7 +13,7 @@
 import { ghExistingProjects, ghOwnerCandidates } from "../shared/gh-identity.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { syncAdminFolder } from "./admin-folder-sync.ts";
-import type { AdminFolder } from "./admin-place.ts";
+import { type AdminFolder, identify } from "./admin-place.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 
 /** 人に聞く部品 */
@@ -65,10 +65,14 @@ export async function makeAdminFolder(
     const problem = await ghOwnerProblem(box, owner);
     if (problem !== null) return stopped(`管理者であることを確かめられないため、実行できません。${problem}`);
     const dir = `${admin}/${name}`;
-    if (box.files.exists(dir))
-        return stopped(
-            `同じ名前のフォルダがありますが、${target} のクローンだと確かめられません: ${dir}（${target} のクローンなら、origin を https://github.com/${target}.git に直してください。違うなら、名前を変えるか移してから、もう一度実行してください）`,
-        );
+    if (box.files.exists(dir)) {
+        const is = await identify(box, dir);
+        const why =
+            is !== null && "unknown" in is
+                ? is.unknown
+                : `中身は ${is?.repo ?? "別のもの"} です。中身を確かめて、名前を変えるか移してください。`;
+        return stopped(`同じ名前のフォルダがありますが、${target} のクローンだと確かめられません: ${dir}\n  ${why}`);
+    }
     err(`[INFO] このパソコンに、${target} の管理者用のフォルダがありません（作る場所: ${dir}）。`);
     if (!(await prompts.confirm("GitHub から取ってきて、作りますか？"))) return QUIT;
 

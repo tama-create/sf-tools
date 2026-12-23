@@ -2,8 +2,8 @@
  * 管理者用のフォルダ（作業フォルダ/admin/force-XXXX）を、変更するコマンドの前に、最新の main にそろえる（launch.ts が呼ぶ）。
  * 古いままだと、古い版の sft と、古い設定で操作することになるため。作った直後にそろえられなかったときも、次の実行で直る
  *   1. GitHub から取得する（作った直後は省く）
- *   2. admin ブランチの上でなければ、admin に切り替える。main の上にいて、GitHub に admin ブランチがあり（= セットアップが完了している）、
- *      未コミットの変更がないときだけ。ほかのブランチ（作業の途中）には触らない
+ *   2. main の上にいて、GitHub に admin ブランチがあり（= セットアップが完了している）、未コミットの変更がなければ、admin に切り替える。
+ *      ほかのブランチの上・ブランチの外（作業の途中）なら、触らずに知らせる
  *   3. main を取り込む（早送りだけ。GitHub に admin がなく、main の上にいるときも）
  * できないときは、毎回、理由と直し方を WARNING で出して、続ける（今の中身で動く）。GitHub には何も書かない
  *
@@ -26,12 +26,14 @@ export async function syncAdminFolder(box: Toolbox, dir: string, fresh = false):
     const before = await git("rev-parse", "HEAD");
     let branch = await git("symbolic-ref", "--short", "HEAD");
     const setUp = (await git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/admin")) !== null;
+    if (branch !== "admin" && branch !== "main" && !(fresh && setUp)) {
+        const right = setUp ? "admin" : "main";
+        return warn(
+            `管理者用のフォルダが、${right} ブランチではありません（今: ${branch ?? "ブランチの外"}）。`,
+            `作業の途中でなければ、${run(`git checkout ${right}`)}`,
+        );
+    }
     if (branch !== "admin" && setUp) {
-        if (!fresh && branch !== "main")
-            return warn(
-                `管理者用のフォルダが、admin ブランチではありません（今: ${branch ?? "ブランチの外"}）。`,
-                `作業の途中でなければ、${run("git checkout admin")}`,
-            );
         if (!fresh && (await git("status", "--porcelain", "--untracked-files=no")) !== "")
             return warn(
                 "管理者用のフォルダに、コミットしていない変更があるため、admin ブランチに切り替えられません。",
@@ -43,11 +45,10 @@ export async function syncAdminFolder(box: Toolbox, dir: string, fresh = false):
             return warn("管理者用のフォルダを、admin ブランチに切り替えられませんでした。", run("git checkout admin"));
         branch = "admin";
     }
-    if (branch !== "admin" && branch !== "main") return;
     if ((await git("merge", "--quiet", "--ff-only", "origin/main")) === null)
         return warn(
             `管理者用のフォルダ（${branch} ブランチ）に、main を取り込めませんでした。`,
-            run("git merge origin/main"),
+            `途中のマージなどがあれば終わらせてから、${run("git merge origin/main")}`,
         );
     // 何も変わらなかったときは、知らせない
     if (!fresh && (await git("rev-parse", "HEAD")) !== before)

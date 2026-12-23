@@ -33,7 +33,7 @@ import type { Ask } from "../shared/ai-answers.ts";
 import { AI_GUIDE_TEMPLATES, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import { type Tier, tierList } from "../shared/branches.ts";
 import { isNewer, npmJson } from "../shared/new-version.ts";
-import { originRepo } from "../shared/origin.ts";
+import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 import { EMPTY_TARGET, HELLO_SET, VerifyGh, verifyTiming } from "./verify-gh.ts";
@@ -48,9 +48,6 @@ const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 /** 実行が始まってもいないとき（VerifyGh.notStarted）の説明。後ろに「待ってから…」を続ける */
 const NOT_STARTED =
     "GitHub Actions のジョブが始まりませんでした（無料枠の使い切りか、支払いの問題です。コードの不具合ではありません）。組織の請求の設定を直すか、無料枠が戻るのを";
-
-/** sft project upgrade が使う部品（今いるフォルダの名前） */
-export type ProjectUpgradeDeps = { folderName: string };
 
 class Stop extends Error {
     readonly code: number;
@@ -81,7 +78,7 @@ async function latestStable(box: Toolbox): Promise<string> {
     throw new Stop(1, "公開中の安定版を確かめられません。版を指定して実行してください（sft project upgrade <版>）。");
 }
 
-async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgradeDeps, ask: Ask): Promise<number> {
+async function upgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise<number> {
     const { files, output } = box;
     const err = (l: string) => output.err(l);
     let version = "";
@@ -99,7 +96,8 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         throw new Stop(1, "--rollback には、版を指定しません（版を選ぶときは、版だけを指定してください）。");
     if (version !== "" && !VERSION_RE.test(version))
         throw new Stop(1, `版の形が正しくありません（1.2.3 または 1.2.3-dev.4）: ${version}`);
-    if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* ディレクトリの中ではありません。");
+    const origin = await projectHere(box);
+    if (origin.kind !== "ok") throw new Stop(1, origin.reason);
     if (!files.exists(PKG)) throw new Stop(1, `${PKG} がありません（SF-TOOLS の版を固定していないプロジェクトです）。`);
     let pkg: { dependencies?: Record<string, string> };
     try {
@@ -121,8 +119,6 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
         for (const line of await projectVersions(box)) err(`[INFO] ${line}`);
         return 0;
     }
-    const origin = await originRepo(box);
-    if (origin.kind !== "ok") throw new Stop(1, "origin から GitHub のリポジトリを特定できません。");
     const repo = `${origin.owner}/${origin.repo}`;
     await git(box, ["fetch", "--prune", "origin"], "origin の取得に失敗しました。");
     const list = tierList(await show(box, "origin/main", "sf-tools/config/branches.txt"), { strict: true });
@@ -571,14 +567,9 @@ async function stage(
 }
 
 /** sft project upgrade の本体。force-* に固定した SF-TOOLS の版を上げる。終了コードを返す */
-export async function runProjectUpgrade(
-    args: readonly string[],
-    box: Toolbox,
-    deps: ProjectUpgradeDeps,
-    ask: Ask,
-): Promise<number> {
+export async function runProjectUpgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise<number> {
     try {
-        return await upgrade(args, box, deps, ask);
+        return await upgrade(args, box, ask);
     } catch (e) {
         if (!(e instanceof Stop)) throw e;
         if (e.message !== "") box.output.err(`[ERROR] ${e.message}`);

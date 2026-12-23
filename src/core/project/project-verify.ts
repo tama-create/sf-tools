@@ -34,16 +34,15 @@ import type { Ask } from "../shared/ai-answers.ts";
 import { runDiag, tierSuffix } from "../shared/diag.ts";
 import { stripTermCodes } from "../shared/log-format.ts";
 import { hasSecret, maskSecrets } from "../shared/mask.ts";
-import { originRepo } from "../shared/origin.ts";
+import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 import { EMPTY_TARGET, HELLO_SET, VerifyGh, type VerifySet } from "./verify-gh.ts";
 import { labelsFileIsOurs, SAMPLE_LABELS_PATH, sampleSet } from "./verify-samples.ts";
 
-/** sft project verify が使う部品（フォルダ名・セットアップの診断など） */
+/** sft project verify が使う部品（セットアップの診断など） */
 export type ProjectVerifyDeps = {
-    folderName: string;
     /** セットアップの診断（✗ の数）。省くと diag.ts の runDiag */
     diag?: (box: Toolbox, repo: string, tiers: readonly string[]) => Promise<number>;
     /** 呼び出し元（sft project create）で実行の確認が済んでいる。環境変数では渡せない */
@@ -411,12 +410,10 @@ function parseFlags(args: readonly string[]): Flags {
 type Target = { repo: string; g: VerifyGh; tiers: string[]; labels: boolean };
 
 /** 0. 実行できる場所か確かめ、リポジトリ・段階を決める。--components は、サンプルを develop の組織だけに入れる（本番・staging には入れない） */
-async function resolveTarget(box: Toolbox, deps: ProjectVerifyDeps, f: Flags): Promise<Target> {
+async function resolveTarget(box: Toolbox, f: Flags): Promise<Target> {
     if (box.env("GITHUB_ACTIONS") === "true") throw new Stop(1, "GitHub Actions 上では、実行できません。");
-    if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* フォルダで実行してください。");
-    const origin = await originRepo(box);
-    if (origin.kind !== "ok")
-        throw new Stop(1, "origin が GitHub のリポジトリではありません（origin を確認してください）。");
+    const origin = await projectHere(box);
+    if (origin.kind !== "ok") throw new Stop(1, origin.reason);
     const repo = `${origin.owner}/${origin.repo}`;
     const out = (l: string) => box.output.err(l);
     out(`=== リポジトリの検証（${repo}） ===`);
@@ -728,7 +725,7 @@ function report(r: Run, f: Flags, repo: string): number {
 
 async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerifyDeps, ask: Ask): Promise<number> {
     const f = parseFlags(args);
-    const t = await resolveTarget(box, deps, f);
+    const t = await resolveTarget(box, f);
     const set = f.components ? sampleSet({ objects: f.objects, flow: f.flow, labels: t.labels }) : HELLO_SET;
     const r: Run = {
         box,

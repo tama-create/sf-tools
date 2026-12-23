@@ -119,7 +119,10 @@ test("同じ名前のフォルダが、すでにあれば（別のもの）、�
     const s = setup({ user: "me" });
     s.fake.files.set(`${ADMIN}/force-a`, "");
     const got = await s.make("me/force-a");
-    assert.match(got.kind === "stopped" ? got.reason : "", /me\/force-a のクローンだと確かめられません/);
+    assert.match(
+        got.kind === "stopped" ? got.reason : "",
+        /me\/force-a のクローンだと確かめられません.*\n {2}\S.*名前を変えるか移してください/,
+    );
     assert.deepEqual([s.asked, s.git()], [[], []]);
 });
 

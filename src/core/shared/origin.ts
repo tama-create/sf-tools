@@ -45,6 +45,39 @@ export async function originProblem(box: Toolbox, dir?: string): Promise<string 
     return `origin が GitHub のリポジトリではありません: ${await redactedOrigin(box, dir)}`;
 }
 
+/** プロジェクトのリポジトリの名前（force-XXXX。大文字・小文字は問わない）か */
+export const isProjectName = (name: string): boolean => /^force-./i.test(name);
+
+/**
+ * フォルダ（省略時はカレント）が、git の作業ツリーの一番上か。.git が壊れている（クローンが途中で止まったなど）と、git は、
+ * 上のフォルダのリポジトリを使う。それを、このフォルダのものと取り違えないように、origin を信じる前に確かめる
+ */
+export async function isWorktreeTop(box: Toolbox, dir?: string): Promise<boolean> {
+    const r = await box.run("git", [...(dir ? ["-C", dir] : []), "rev-parse", "--show-prefix"]).catch(() => null);
+    return r !== null && r.code === 0 && r.stdout.trim() === "";
+}
+
+/**
+ * 今いるフォルダが、プロジェクト（force-XXXX）のクローンの一番上なら、その owner と repo。違えば、止める理由。
+ * フォルダの名前は変えられるので、見ない（別のリポジトリに書き込まないための確かめ）
+ */
+export async function projectHere(
+    box: Toolbox,
+): Promise<{ kind: "ok"; owner: string; repo: string } | { kind: "stopped"; reason: string }> {
+    const stopped = (reason: string) => ({ kind: "stopped" as const, reason });
+    if (!(await isWorktreeTop(box)))
+        return stopped(
+            "force-* ディレクトリの中ではありません（プロジェクトのクローンの、一番上のフォルダで実行してください）。",
+        );
+    const r = await originRepo(box);
+    if (r.kind !== "ok") return stopped((await originProblem(box)) ?? "origin を読めません。");
+    if (!isProjectName(r.repo))
+        return stopped(
+            `force-* ディレクトリの中ではありません（origin が ${r.owner}/${r.repo} で、プロジェクトの force-XXXX ではありません）。`,
+        );
+    return r;
+}
+
 /** origin の URL を、認証情報（https://user:TOKEN@ の部分）を伏せて返す。origin がなければ「なし」。エラーの文言・ログに出すときに使う */
 export async function redactedOrigin(box: Toolbox, dir?: string): Promise<string> {
     const url = await originUrl(box, dir);

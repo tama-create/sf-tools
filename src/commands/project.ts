@@ -9,7 +9,6 @@
  *
  * @packageDocumentation
  */
-import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileLoggedBox } from "../core/log/log-box.ts";
 import { runProjectCreate } from "../core/project/project-create.ts";
@@ -116,7 +115,7 @@ export const projectCommand: Command = {
             box.env("SF_TOOLS_WORKFLOW_TEMPLATE_DIR") ||
             fileURLToPath(new URL("../../templates/.github/workflows", import.meta.url));
         // status は読み取りのみ（確認の質問をしない）
-        if (sub === "status") return runProjectStatus(rest, box, { folderName: basename(process.cwd()), templateDir });
+        if (sub === "status") return runProjectStatus(rest, box);
         let ask: ReturnType<typeof createAsk>;
         try {
             ask = createAsk(box, "project", (q) => askYesNo(box.input, q));
@@ -126,28 +125,16 @@ export const projectCommand: Command = {
         }
         if (sub === "create") {
             if (!enterWorkRoot(box)) return 1;
-            return runProjectCreate(rest, box, realCreateDeps(box, templateDir), ask);
+            return runProjectCreate(rest, box, realCreateDeps(box), ask);
         }
-        if (sub === "verify") return runProjectVerify(rest, box, { folderName: basename(process.cwd()) }, ask);
-        if (sub === "update-secret")
-            return runUpdateSecret(
-                rest,
-                box,
-                { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()) },
-                ask,
-            );
-        if (sub === "reconnect")
-            return runProjectReconnect(
-                rest,
-                box,
-                { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()) },
-                ask,
-            );
+        if (sub === "verify") return runProjectVerify(rest, box, {}, ask);
+        if (sub === "update-secret") return runUpdateSecret(rest, box, realUpdateSecretDeps(box), ask);
+        if (sub === "reconnect") return runProjectReconnect(rest, box, realUpdateSecretDeps(box), ask);
         if (sub === "add-tier" || sub === "remove-tier") {
-            const deps = { ...realUpdateSecretDeps(box), folderName: basename(process.cwd()), templateDir };
+            const deps = { ...realUpdateSecretDeps(box), templateDir };
             return (sub === "add-tier" ? runProjectAddTier : runProjectRemoveTier)(rest, box, deps, ask);
         }
-        if (sub === "upgrade") return runProjectUpgrade(rest, box, { folderName: basename(process.cwd()) }, ask);
-        return runUpdateWorkflows(rest, box, { templateDir, folderName: basename(process.cwd()) }, ask);
+        if (sub === "upgrade") return runProjectUpgrade(rest, box, ask);
+        return runUpdateWorkflows(rest, box, { templateDir }, ask);
     },
 };

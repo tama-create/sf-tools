@@ -16,7 +16,7 @@ import { realUpdateSecretDeps } from "./update-secret-deps.ts";
 import { slashPath } from "./work-root.ts";
 
 /** sft project create の外の部品の本物を作る */
-export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): ProjectCreateDeps {
+export function realCreateDeps(box: Toolbox): ProjectCreateDeps {
     const base = realUpdateSecretDeps(box);
     return {
         ...base,
@@ -38,7 +38,6 @@ export function realCreateDeps(box: Toolbox, workflowTemplateDir: string): Proje
         cwd: slashPath(process.cwd()),
         templatesDir: fileURLToPath(new URL("../../templates", import.meta.url)),
         gitmessageFile: fileURLToPath(new URL("../../config/install/gitmessage", import.meta.url)),
-        workflowTemplateDir,
         doctor: realDoctorDeps(box),
         openBrowser,
         pid: process.pid,

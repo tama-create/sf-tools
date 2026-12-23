@@ -21,15 +21,15 @@
 import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { contentLines } from "../shared/branches.ts";
-import { originRepo } from "../shared/origin.ts";
+import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { linkedKeyPath } from "./create-state.ts";
 import { type EcaDeps, EcaStop, type EcaTarget, ecaName, registerJwtSecretEca } from "./eca.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 
-/** reconnect が使う部品（ECA の部品に、フォルダ名とホームを足したもの） */
-export type ReconnectDeps = EcaDeps & { folderName: string; home: string };
+/** reconnect が使う部品（ECA の部品に、ホームを足したもの） */
+export type ReconnectDeps = EcaDeps & { home: string };
 
 const TIERS: Record<string, Pick<EcaTarget, "tier" | "suffix" | "label" | "alias">> = {
     main: { tier: "main", suffix: "PROD", label: "メイン組織", alias: "prod" },
@@ -56,9 +56,8 @@ async function reconnect(args: readonly string[], box: Toolbox, deps: ReconnectD
     err(`[HEADER] 接続先の付け替え: ${rest[0]}`);
 
     // 1. リポジトリ・段階の確認
-    if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* ディレクトリ内で実行してください。");
-    const origin = await originRepo(box);
-    if (origin.kind !== "ok") throw new Stop(1, "origin から GitHub のリポジトリを特定できません。");
+    const origin = await projectHere(box);
+    if (origin.kind !== "ok") throw new Stop(1, origin.reason);
     const repo = `${origin.owner}/${origin.repo}`;
     if (t.tier !== "main") {
         let lines: string[] = [];

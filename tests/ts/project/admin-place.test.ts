@@ -9,11 +9,13 @@ const A = `${ROOT}/admin/force-a`;
 const B = `${ROOT}/admin/force-b`;
 const JOB = `${ROOT}/JOB-1/force-a`;
 
-/** clones: フォルダ → origin の owner/repo（"" は origin なし。: を含めば、URL そのもの） */
-function setup(clones: Record<string, string>, env: Record<string, string> = {}) {
+/** clones: フォルダ → origin の owner/repo（"" は origin なし。: を含めば、URL そのもの）。broken: .git が壊れていて、git が、上のフォルダのリポジトリを答えるもの */
+function setup(clones: Record<string, string>, env: Record<string, string> = {}, broken: string[] = []) {
     const fake = fakeToolbox(
         ({ command, args }) => {
             const repo = command === "git" && args[0] === "-C" ? clones[args[1] ?? ""] : undefined;
+            if (command === "git" && args.includes("--show-prefix"))
+                return result({ stdout: broken.some((d) => d === args[1]) ? "admin/x/\n" : "\n" });
             const url = repo?.includes(":") ? repo : `https://github.com/${repo}.git`;
             return repo ? result({ stdout: `${url}\n` }) : result({ code: 2 });
         },
@@ -52,6 +54,8 @@ test("force-* の外: 複数なら、人が選ぶ。どのプロジェクトか�
         [`${ROOT}/admin/none`]: "",
     });
     s.fake.files.set(`${ROOT}/admin/logs/file`, "");
+    // ただのファイルは、名前が force- でも、フォルダではない
+    s.fake.files.set(`${ROOT}/admin/force-notes.txt`, "");
     assert.deepEqual(await s.place("/home/u", "upgrade"), {
         kind: "choose",
         folders: [
@@ -147,6 +151,26 @@ test("どのプロジェクトか決められないフォルダの中: 変更す
         }
         assert.deepEqual(await s.place(dir, "status"), { kind: "stay" });
     }
+});
+
+test("壊れた .git のフォルダは、上のフォルダのプロジェクトと取り違えない", async () => {
+    // 作業フォルダ自体が、別のプロジェクトのクローン。admin/force-a の .git は、途中で止まったクローンの残り
+    const clones = { [ROOT]: "o/force-work", [A]: "o/force-work" };
+    const s = setup(clones, {}, [A]);
+    for (const cwd of [A, "/home/u"]) {
+        const got = await s.place(cwd, "upgrade");
+        assert.ok(got.kind === "stopped", cwd);
+        assert.match(got.reason, /Git のクローンとして読めません/);
+        // この状態で origin を直させると、上のフォルダのほうを書き換えてしまう
+        assert.doesNotMatch(got.reason, /set-url/);
+    }
+    const two = await setup({ ...clones, [B]: "o/force-b" }, {}, [A]).place("/home/u", "upgrade");
+    assert.ok(two.kind === "choose");
+    assert.deepEqual(two.folders, [{ dir: B, repo: "o/force-b" }]);
+    // プロジェクトらしくない名前のものは、関係ないものとして飛ばす（外側のプロジェクトで決める）
+    const inner = `${JOB}/tmp`;
+    const t = setup({ [A]: "o/force-a", [JOB]: "o/force-a", [inner]: "o/force-a" }, {}, [inner]);
+    assert.deepEqual(await t.place(inner, "upgrade"), move(A, "o/force-a"));
 });
 
 test("sft metasync を手で動かすときも、管理者用のフォルダへ移る（計画の表示だけでも、main へ切り替えるため）。Actions では移らない", async () => {

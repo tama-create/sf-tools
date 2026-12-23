@@ -15,7 +15,7 @@ const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url
 /** sft admin のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const adminCommand: Command = {
     name: "admin",
-    summary: "管理者（開発者）向けの道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ",
+    summary: "管理者が使う確認の道具。いまは test-types（メタデータの種類ごとの、リリース・削除の可否の確認）だけ",
     options: [
         {
             flag: "test-types --org ALIAS",
@@ -34,6 +34,7 @@ export const adminCommand: Command = {
             summary: "確認を省く（冒頭の確認と、接続先を示した確認の両方。警告は表示する）",
         },
     ],
+    audience: "admin",
     users: ["human"],
     exitCodes: [],
     questions: [],

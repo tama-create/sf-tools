@@ -23,6 +23,7 @@ export const releaseCommand: Command = {
         { flag: "-j, --json", summary: "sf のコマンドに --json を付ける" },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "auto",
     users: ["actions", "human"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、リリースの確認が要る）" }],
     questions: [], // 確認に名前はない（最後の守りなので、AI 操作では答えを受け付けず、20 で止まる）

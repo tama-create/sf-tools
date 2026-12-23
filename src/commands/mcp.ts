@@ -26,6 +26,7 @@ export const mcpCommand: Command = {
     name: "mcp",
     summary: "sft の毎日の操作を、MCP（AI エージェントとの連携）の道具として出す（標準入出力）",
     options: [],
+    audience: "auto",
     users: ["ai", "human"],
     exitCodes: [],
     questions: [],

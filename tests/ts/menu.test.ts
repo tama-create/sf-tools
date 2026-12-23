@@ -10,6 +10,7 @@ const cmd = (name: string, menu?: Command["menu"], readOnly?: boolean): Command 
     name,
     summary: name,
     options: [],
+    audience: "developer",
     users: ["human"],
     exitCodes: [],
     questions: [],

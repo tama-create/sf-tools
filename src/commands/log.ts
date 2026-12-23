@@ -47,6 +47,7 @@ export const logCommand: Command = {
         { flag: "--max N", summary: "pull・summarize: 要約に入れるログの数の上限（既定 50。超えたら新しいほうから）" },
         { flag: "--since 分", summary: "pull・summarize: しおりを使わず、直近 N 分に始まったログを要約する" },
     ],
+    audience: "developer",
     users: ["ai", "human"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、log.start・log.replace の答えがない）" }],
     questions: ["log.start", "log.replace"],

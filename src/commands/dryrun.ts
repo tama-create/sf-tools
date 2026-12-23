@@ -21,6 +21,7 @@ export const dryrunCommand: Command = {
             summary: "そのまま release に渡す（-j・-f・-r など）。不明なものは release が中断する",
         },
     ],
+    audience: "developer",
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（-r を付けたとき、AI 操作で）" }],
     questions: [],

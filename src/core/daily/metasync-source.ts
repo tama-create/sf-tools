@@ -4,6 +4,8 @@
  *
  * @packageDocumentation
  */
+import { ghOwnerProblem } from "../project/update-secret.ts";
+import { adminWarning } from "../shared/admin-warning.ts";
 import { EXIT } from "../shared/exit-codes.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
@@ -99,18 +101,12 @@ export function readTypes(c: Ctx): string[] {
     return types;
 }
 
-/** 管理者向けの警告と確認（手元のときだけ） */
-export async function adminWarning(c: Ctx): Promise<void> {
+/** 管理者向けの警告・gh のユーザーが管理者かの確かめ・確認（手元のときだけ） */
+export async function confirmAdmin(c: Ctx): Promise<void> {
     if (c.isActions) return;
-    for (const l of [
-        "",
-        "このコマンドは管理者専用です",
-        "管理者以外は絶対に実行しないでください",
-        "",
-        "main の Salesforce 組織からメタデータを取得し",
-        "main ブランチへ push します。",
-    ])
-        c.box.output.err(l);
+    adminWarning(c.box, ["main の Salesforce 組織からメタデータを取得し", "main ブランチへ push します"]);
+    const problem = await ghOwnerProblem(c.box, c.repoFull.split("/")[0] ?? "");
+    if (problem !== null) throw new Stop(EXIT.failure, problem);
     if (!c.opts.assumeYes) await c.ask("続行しますか？");
 }
 

@@ -3,7 +3,9 @@
  * update-secret（src/core/project/update-secret.ts）・status（src/core/project/project-status.ts）・verify（src/core/project/project-verify.ts）・
  * reconnect（src/core/project/project-reconnect.ts）・add-tier・remove-tier（src/core/project/project-tier.ts）・create（src/core/project/project-create.ts）。
  * upgrade は、sft の版の固定を、予行演習のあと全段階まで上げる（--rollback で前の版に戻す。src/core/project/project-upgrade.ts）。
- * create は、どこで実行しても、作業フォルダ（~/sft-work。src/io/work-root.ts）へ移ってから動く
+ * create は、どこで実行しても、作業フォルダ（~/sft-work。src/io/work-root.ts）へ移ってから動く。
+ * update-workflows のほかは、どこで実行しても、管理者用のフォルダ（作業フォルダ/admin/force-XXXX）へ移ってから、ここに来る
+ * （なければ、確かめてから作る。src/launch.ts・src/core/project/admin-place.ts・admin-folder-make.ts）。update-workflows は、作業用のブランチのある force-* の中で実行する
  *
  * @packageDocumentation
  */
@@ -29,7 +31,7 @@ import { askYesNo } from "../ui/confirm.ts";
 export const projectCommand: Command = {
     name: "project",
     summary:
-        "プロジェクトの作成と保守（管理者向け）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す）",
+        "プロジェクトの作成と保守（update-workflows のほかは、どこで実行してもよい）。create（新しい force-* を作る）・update-workflows（ワークフローを雛形に合わせる）・update-secret（JWT の Secrets の更新）・status（診断と接続先の一覧）・verify（実際の組織でリリースと削除を検証）・reconnect（段階の接続先の付け替え）・add-tier・remove-tier（段階を増やす・外す）・upgrade（sft の版を上げる・戻す）",
     options: [
         {
             flag: "create [--owner OWNER] [--project XXXX] [--resume N | --only N]",
@@ -38,7 +40,8 @@ export const projectCommand: Command = {
         },
         {
             flag: "update-workflows",
-            summary: "違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない）",
+            summary:
+                "違いを表示し、確認のうえ、雛形で上書きする（コミット・プッシュはしない。作業用のブランチのある force-* の中で実行する）",
         },
         { flag: "update-workflows --check", summary: "違いがあるかだけを調べる（警告・確認なし。違えば 1）" },
         { flag: "update-workflows --remove <ファイル名>", summary: "雛形から廃止されたワークフローを削除する" },
@@ -78,6 +81,7 @@ export const projectCommand: Command = {
         },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "admin",
     users: ["human"],
     exitCodes: [
         { code: 1, summary: "中断、--check で違いあり、status で不足・違反あり、または verify で失敗した確認がある" },

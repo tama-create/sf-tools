@@ -61,6 +61,7 @@ export function menuCommand(table: () => readonly Command[]): Command {
         name: "menu",
         summary: "画面（ランチャー・VS Code の拡張機能）に出す項目の表を、JSON で出す（読み取りだけ）",
         options: [{ flag: "--json", summary: "JSON で出す（必須。いまは、この形だけ）" }],
+        audience: "auto",
         users: ["human", "ai"],
         exitCodes: [],
         questions: [],

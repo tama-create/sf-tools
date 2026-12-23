@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { tierList } from "../shared/branches.ts";
 import { isRealGithubActions, type OrgKind, orgKind, parseOrgInfo } from "../shared/org.ts";
@@ -319,7 +320,7 @@ async function updateSecret(args: readonly string[], box: Toolbox, deps: UpdateS
     const err = (s: string): void => box.output.err(s);
     // 警告と確認を省くのは、本物の Actions だけ（GITHUB_ACTIONS=true だけでは外れない）
     if (!isRealGithubActions(box)) {
-        for (const l of ["!!  GitHub Secrets を更新します。", "    誤った値を設定すると CI/CD が停止します。"]) err(l);
+        adminWarning(box, ["GitHub Secrets を更新します", "誤った値を設定すると、CI/CD が停止します"]);
         if (!(await yes(ask, "続行しますか？"))) throw new Stop(1, "中断しました。");
     }
     const origin = await originRepo(box);

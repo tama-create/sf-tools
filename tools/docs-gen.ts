@@ -16,7 +16,7 @@
  *   - 入力は、コードの実物（src/commands/index.ts の commands と、exit-codes.ts）。冒頭コメントは解析しない
  *   - REQUIRED_BLOCKS の枠が文書から消えていると、--check・--update は失敗する
  *   - 枠の対象は、git が追跡している .md と .html（node_modules と、出力先の typedoc/out は除く）
- *   - 使い手（users）とメニュー（menu）は、画面に出す名前に直して表にする
+ *   - 対象（audience）・使い手（users）とメニュー（menu）は、画面に出す名前に直して表にする
  *
  * @packageDocumentation
  */
@@ -25,7 +25,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commands } from "../src/commands/index.ts";
-import type { Command, User } from "../src/core/shared/command.ts";
+import type { Audience, Command, User } from "../src/core/shared/command.ts";
 import { EXIT, EXIT_SUMMARY } from "../src/core/shared/exit-codes.ts";
 
 /** 生成専用のファイル */
@@ -33,6 +33,7 @@ export const COMMANDS_MD = "doc/reference/commands.md";
 
 export type Format = "md" | "html";
 
+const AUDIENCE_LABEL: Readonly<Record<Audience, string>> = { developer: "開発者", admin: "管理者", auto: "自動" };
 const USER_LABEL: Readonly<Record<User, string>> = { human: "人", ai: "AI", actions: "GitHub Actions" };
 
 const mdCell = (s: string): string => s.replaceAll("|", "\\|").replaceAll("\n", " ");
@@ -82,10 +83,17 @@ export function commandListTable(format: Format, list: readonly Command[]): stri
     const rows = list.map((c) => [
         `sft ${c.name}`,
         c.summary,
+        AUDIENCE_LABEL[c.audience],
         c.users.map((u) => USER_LABEL[u]).join("・"),
         menuText(c),
     ]);
-    return table(format, ["コマンド", "用途", "使い手", "ランチャーのメニュー"], rows, [true, false, false, false]);
+    return table(format, ["コマンド", "用途", "対象", "使い手", "ランチャーのメニュー"], rows, [
+        true,
+        false,
+        false,
+        false,
+        false,
+    ]);
 }
 
 /** 1 つのコマンドの、オプションの表（なければ空） */

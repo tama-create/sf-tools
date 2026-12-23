@@ -19,6 +19,7 @@ export const checkCommand: Command = {
         },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "developer",
     users: ["human", "ai", "actions"],
     exitCodes: [{ code: 1, summary: "エラーがある（書式・パス・可否の ng）" }],
     questions: [],

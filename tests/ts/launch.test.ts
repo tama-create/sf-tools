@@ -19,9 +19,11 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { decidePlan, PACKAGE_NAME, type PinFacts, REGISTRY_PREFIX } from "../../src/core/shared/delegate.ts";
+import type { Toolbox } from "../../src/core/shared/toolbox.ts";
 import { launchInClone } from "../../src/io/job-deps.ts";
 import { readVersion } from "../../src/io/package-version.ts";
 import { findPinnedProject } from "../../src/io/pinned-project.ts";
+import { realToolbox } from "../../src/io/toolbox.ts";
 import { DELEGATED, type LaunchContext, launch } from "../../src/launch.ts";
 import { fakeToolbox, result } from "./fake-toolbox.ts";
 
@@ -536,10 +538,79 @@ test("sft job のクローン後: 固定した版へ、引数なしで渡す（j
     }
 });
 
-test("版の戻し（project upgrade --rollback）は、固定した版に渡さず、今の版で動く（固定した版が壊れていても戻せる）", async () => {
-    const made = makeProject("戻す");
-    const c = context(made.deep, [], {}, ["project", "upgrade", "--rollback"]);
-    await launch(c.value);
-    assert.deepEqual(c.loaded, []);
-    assert.equal(DELEGATED in c.env, false);
+/** 作業フォルダに、管理者用のフォルダ（版を固定した本物の git のクローン）を置く */
+function adminClone(work: string, name: string) {
+    const made = makeProject(`${work}/admin/${name}`);
+    execFileSync("git", ["-C", made.project, "remote", "add", "origin", `https://github.com/o/${name}.git`]);
+    return made;
+}
+
+/** 移る先を集める、起動の組（ファイルと git は本物。入力は keys） */
+function fromOutside(cwd: string, work: string, keys: string[] = [], argv = ["project", "status"]) {
+    const c = context(cwd, keys, { SFT_WORK_DIR: join(base, work) }, argv);
+    const moved: string[] = [];
+    const real = realToolbox();
+    c.value.box = { ...c.fake.box, files: real.files, run: real.run };
+    c.value.chdir = (dir) => moved.push(realpathSync.native(dir));
+    return { ...c, moved };
+}
+
+test("sft project の保守: force-* の外で打つと、管理者用のフォルダへ移り、そのプロジェクトの中の版へ渡す", async () => {
+    const made = adminClone("保守1", "force-one");
+    const c = fromOutside(base, "保守1");
+    assert.equal(await launch(c.value), 7);
+    assert.deepEqual(c.moved, [made.project]);
+    assert.deepEqual(c.loaded, [made.entry]);
+    assert.match(c.fake.err.join("\n"), /管理者用のフォルダで実行します: o\/force-one（/);
+    // 版の戻し（project upgrade --rollback）は、移ってから、固定した版に渡さず、今の版で動く（固定した版が壊れていても戻せる）
+    writeFileSync(join(made.tools, "package-lock.json"), "{ broken");
+    const back = fromOutside(base, "保守1", [], ["project", "upgrade", "--rollback"]);
+    await launch(back.value);
+    assert.deepEqual(back.moved, [made.project]);
+    assert.deepEqual(back.loaded, []);
+    assert.equal(DELEGATED in back.env, false);
+    assert.doesNotMatch(back.fake.err.join("\n"), /JSON として読めません/);
+    // AI 操作では、移らずに、確認待ちで止まる
+    const ai = fromOutside(base, "保守1");
+    ai.env.SF_TOOLS_AI = "1";
+    ai.value.box = { ...(ai.value.box as Toolbox), env: (name) => ai.env[name] };
+    assert.equal(await launch(ai.value), 20);
+    assert.deepEqual(ai.moved, []);
+});
+
+test("sft project の保守: 複数あれば番号で選ぶ。q なら、移らず・動かさずに止まる。なければ、確かめてから作る", async () => {
+    adminClone("保守2", "force-a");
+    const b = adminClone("保守2", "force-b");
+    const c = fromOutside(base, "保守2", ["2"]);
+    assert.equal(await launch(c.value), 7);
+    assert.deepEqual(c.moved, [b.project]);
+    assert.deepEqual(c.loaded, [b.entry]);
+    assert.match(c.fake.err.join("\n"), /1\) o\/force-a（.*\n.*2\) o\/force-b（/);
+    const quit = fromOutside(base, "保守2", ["q"]);
+    assert.equal(await launch(quit.value), 1);
+    assert.deepEqual([quit.moved, quit.loaded], [[], []]);
+    assert.match(quit.fake.err.join("\n"), /中断しました/);
+    // なければ、GitHub から探して、作ってよいかを聞く。断れば、何も作らない（gh は偽物）
+    for (const [key, code, text] of [
+        ["n", 1, /中断しました/],
+        ["y", 1, /クローンに失敗しました: me\/force-x/],
+    ] as const) {
+        const none = fromOutside(base, "保守なし", [key]);
+        const git = (none.value.box as Toolbox).run;
+        const cloned: string[] = [];
+        none.value.box = {
+            ...(none.value.box as Toolbox),
+            run: async (command, args, options) => {
+                if (command === "gh" && args[1] === "user") return result({ stdout: "me\n" });
+                if (command === "gh") return result({ stdout: args[0] === "repo" ? "x\n" : "" });
+                if (args[0] !== "clone") return git(command, args, options);
+                cloned.push(args.at(-2) ?? "");
+                return result({ code: 128 });
+            },
+        };
+        assert.equal(await launch(none.value), code);
+        assert.deepEqual([none.moved, none.loaded], [[], []]);
+        assert.deepEqual(cloned, key === "y" ? ["https://github.com/me/force-x.git"] : []);
+        assert.match(none.fake.err.join("\n"), text);
+    }
 });

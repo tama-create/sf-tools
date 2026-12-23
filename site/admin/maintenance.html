@@ -14,12 +14,23 @@
 <main id="doc" class="doc">
 
 <h1>🔧 構成の変更と診断</h1>
-<p class="lead">セットアップが済んだあとの、管理者のメンテナンスです。段階（ブランチの階層）を足す・外す、接続先の組織を付け替える、sf-tools の版を上げる、いまの状態を診断する、の順に説明します。どれも、<code>force-*</code> フォルダの中（管理者用の <code>admin/force-XXXX</code>）で実行します。</p>
+<p class="lead">セットアップが済んだあとの、管理者のメンテナンスです。段階（ブランチの階層）を足す・外す、接続先の組織を付け替える、sf-tools の版を上げる、いまの状態を診断する、の順に説明します。</p>
 
 <div class="box">
   <div class="title">まず困ったら、診断から</div>
   <p>「どこで間違えたか分からない」というときは、<a href="#status"><code>sft project status</code></a> から始めてください。組織や設定は変更せずに、足りないものと、直し方を教えてくれます。</p>
 </div>
+
+<h2 id="where">実行する場所</h2>
+<p><strong>どこで実行しても構いません。</strong>管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）へ、自動で移って動きます。どのプロジェクトで動くかは、始めに表示します。</p>
+<pre><code>[INFO] 管理者用のフォルダで実行します: オーナー/force-XXXX（…/sft-work/admin/force-XXXX）</code></pre>
+<ul>
+  <li><strong>プロジェクトが複数あるとき:</strong> 番号で選びます。<code>force-*</code> のフォルダの中で実行したときは、そのプロジェクトになります。</li>
+  <li><strong>開発の作業フォルダ（<code>sft job</code> で作ったもの）の中で実行したとき:</strong> 同じプロジェクトの、管理者用のフォルダで動きます。作業中のブランチには触りません。読み取りだけの <code>status</code>・<code>upgrade --check</code>・<code>verify --plan</code> は、その場で動きます。</li>
+  <li><strong>管理者用のフォルダが、このパソコンにないとき:</strong> 「GitHub から取ってきて、作りますか？」と聞きます。<code>Y</code> で作って、そのまま続けます。<code>force-*</code> の外で実行したときは、あなたが管理者のプロジェクトの一覧から、番号で選びます。</li>
+  <li><strong>管理者でない人が実行したとき:</strong> フォルダも作らず、何も変えずに止まります。管理者かどうかは、フォルダがあるかではなく、<strong>GitHub の権限</strong>（リポジトリのオーナー本人か、その組織の管理者か）で決めます（読み取りだけの <code>status</code> などと、<code>update-workflows</code> は、確かめません）。</li>
+  <li><strong>例外は <code>update-workflows</code> です。</strong>変更を PR にするので、<code>sft job</code> で作った作業フォルダの中で実行します（<a href="workflows.html#sync">雛形に合わせて更新する</a>）。</li>
+</ul>
 
 <h2 id="which">どのコマンドを使うか</h2>
 <p>管理者のメンテナンスのコマンドを、「やりたいこと」から探せます。</p>
@@ -66,8 +77,7 @@
 
 <h2 id="add-tier">段階を足す（<code>add-tier</code>）</h2>
 <p>セットアップのあとで、<code>main</code> だけの構成から、<code>staging</code>・<code>develop</code> へ、段階を足せます。</p>
-<pre><code># force-* フォルダの中で実行
-sft project add-tier staging    # main のみ → main + staging
+<pre><code>sft project add-tier staging    # main のみ → main + staging
 sft project add-tier develop    # main + staging → main + staging + develop</code></pre>
 <figure class="diagram">
   <div class="flow">
@@ -122,8 +132,7 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
 </ul>
 
 <h2 id="remove-tier">段階を外す（<code>remove-tier</code>）</h2>
-<pre><code>cd ~/sft-work/admin/force-XXXX
-sft project remove-tier develop                    # main + staging + develop → main + staging
+<pre><code>sft project remove-tier develop                    # main + staging + develop → main + staging
 sft project remove-tier staging                    # main + staging → main のみ（develop を先に外す）
 sft project remove-tier develop --purge-secrets    # 外したあと（PR のマージ後）に、接続情報を消す（任意）</code></pre>
 <p>段階を外すと、その段階への<strong>リリース・PR の検証が止まります</strong>（一方通行の決まりでも、外した段階は、前の段階として数えません）。組織を別の用途に回したいとき（検証環境の組織を、開発用に使うなど）や、段階を減らして運用を軽くしたいときに使います。最初に作った構成に関係なく、1〜3 段階の間で、いつでも減らしたり戻したりできます（戻すときは <a href="#re-add"><code>add-tier</code></a>）。</p>
@@ -177,7 +186,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 </div>
 
 <h2 id="upgrade">sf-tools の版を上げる（<code>upgrade</code>）</h2>
-<p>プロジェクトは、使う sf-tools の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、<code>force-*</code> のフォルダ（管理者用のクローン <code>sft-work/admin/force-XXXX</code> など）で実行します。</p>
+<p>プロジェクトは、使う sf-tools の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、次のコマンドを使います（<a href="#where">どこで実行しても構いません</a>）。</p>
 <pre><code>sft project upgrade               # 公開中の最新の安定版に上げる（予行演習のあと、全段階を続けて上げる）
 sft project upgrade 版            # 版を指定して上げる。例: sft project upgrade 1.4.0
 sft project upgrade --rollback    # 全段階を、前の版に一度で戻す
@@ -192,7 +201,7 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
   <li><code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
   <li><strong>予行演習:</strong> 段階ごとに、確認用の Apex を足した一時的な PR を作り、新しい版で<strong>検証だけ</strong>を動かします。組織は何も変わりません。PR とブランチは、自動で閉じて消します。1 つでも失敗したら、何も上げずに止まります。</li>
   <li>すべて成功したら、「develop → staging → main を上げますか？」と聞きます。<code>Y</code> を押すと、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、PR・検査・マージ・リリースを続けて行います（途中の段階で止める指定はできません）。<code>N</code> を押すと、どの段階にもマージせずに中止します。</li>
-  <li>終わると、作業ブランチを消します。管理者用のクローン（<code>admin</code> ブランチ）で実行したときは、そのフォルダにも <code>main</code> を取り込みます。</li>
+  <li>終わると、作業ブランチを消します。管理者用のフォルダ（<code>admin</code> ブランチ）にも、<code>main</code> を取り込みます。</li>
 </ol>
 <p>成功すると、次のように表示します（3 段階の場合。一部を省いています）。</p>
 <pre><code>  予行演習を始めますか？ [Y/N/q]: y

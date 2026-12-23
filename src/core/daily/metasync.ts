@@ -23,8 +23,8 @@ import { runDetection, shouldSkipRetrieve } from "./metasync-detect.ts";
 import { buildPlan, secretScan } from "./metasync-plan.ts";
 import { retrieveExtra, retrieveMetadata } from "./metasync-retrieve.ts";
 import {
-    adminWarning,
     checkVisibility,
+    confirmAdmin,
     parseArgs,
     prepareWorkDir,
     readOriginalBranch,
@@ -51,7 +51,7 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
         await resolveTargetOrg(c);
         await readOriginalBranch(c);
         const types = readTypes(c);
-        await adminWarning(c);
+        await confirmAdmin(c);
         // 公開リポジトリでは実行しない（取得の前。切り替えなし）
         await checkVisibility(c);
         await switchToMainAndUpdate(c);

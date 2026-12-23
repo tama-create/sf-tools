@@ -32,6 +32,7 @@ export const hookCommand: Command = {
         { flag: "remove", summary: "sf-tools が入れた pre-push フックを消す（pre-commit は残す）" },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "developer",
     users: ["human", "actions"],
     exitCodes: [{ code: 1, summary: "コミット・プッシュを中止する" }],
     questions: [],

@@ -26,6 +26,7 @@
  * @packageDocumentation
  */
 
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { originRepo } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
@@ -100,10 +101,6 @@ async function confirm(ask: Ask, question: string): Promise<void> {
     const a = await ask("", question);
     if (a === "need") throw new Stop(20, "");
     if (a !== "yes") throw new Stop(1, "中断しました。");
-}
-
-function warning(box: Toolbox, lines: string[]): void {
-    for (const l of ["", ...lines, ""]) box.output.err(l);
 }
 
 async function ownerCheck(c: Ctx): Promise<void> {
@@ -213,10 +210,9 @@ async function addTier(args: readonly string[], box: Toolbox, deps: TierDeps, as
         );
     err(`[INFO]   対象リポジトリ: ${c.repo}`);
     err(`[INFO]   追加 tier     : ${t.tier}（${t.label}）`);
-    warning(box, [
-        "!!  このコマンドは管理者専用です",
-        "    段階（ブランチ）と、Salesforce 組織への接続を",
-        "    追加します。Secrets / Variables が書き換わります",
+    adminWarning(box, [
+        "段階（ブランチ）と、Salesforce 組織への接続を",
+        "追加します。Secrets / Variables が書き換わります",
     ]);
     err(
         "[WARNING] 途中で失敗しても、Salesforce 側に作った外部クライアントアプリと、登録した Secrets / Variables と、作成したブランチは、自動では、元に戻しません。",
@@ -351,11 +347,7 @@ async function purgeSecrets(c: Ctx): Promise<number> {
         err(`[SUCCESS] ${t.tier} の接続情報（Secrets / Variables）は、ありません。消すものはありません。`);
         return 0;
     }
-    warning(box, [
-        "!!  このコマンドは管理者専用です",
-        `    ${t.tier} の接続情報を消します。この段階の`,
-        "    組織に、CI からつながらなくなります",
-    ]);
+    adminWarning(box, [`${t.tier} の接続情報を消します。この段階の`, "組織に、CI からつながらなくなります"]);
     err(`[INFO] 消す Secrets  : ${ts.join(" ") || "（なし）"}`);
     err(`[INFO] 消す Variables: ${tv.join(" ") || "（なし）"}`);
     err(
@@ -483,11 +475,7 @@ async function removeTier(args: readonly string[], box: Toolbox, deps: TierDeps,
         if (hit.length > 0) err(`[INFO]      残します。段階が無効のあいだは、${t.tier} への PR を出さないでください。`);
     }
 
-    warning(box, [
-        "!!  このコマンドは管理者専用です",
-        `    段階 ${t.tier} を外す PR を作ります`,
-        "    （マージすると、リリース・検証が止まります）",
-    ]);
+    adminWarning(box, [`段階 ${t.tier} を外す PR を作ります`, "（マージすると、リリース・検証が止まります）"]);
     err(
         "[INFO] 変えるのは、branches.txt の PR だけです。ブランチ・Secrets / Variables・Ruleset・Salesforce 組織は、変えません。",
     );

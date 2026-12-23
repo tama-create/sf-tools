@@ -28,6 +28,7 @@ export const prCommand: Command = {
         { flag: "--status", summary: "判定して next-status.txt を書くだけ（ランチャーが裏で動かす）" },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "developer",
     users: ["human", "ai"],
     exitCodes: [{ code: 20, summary: "確認待ち（AI 操作で、pr.create の答えがない）" }],
     questions: ["pr.create"],

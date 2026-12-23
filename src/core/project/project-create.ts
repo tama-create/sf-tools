@@ -27,6 +27,7 @@
  */
 
 import { fileLoggedBox } from "../log/log-box.ts";
+import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { ghExistingProjects, ghOwnerCandidates } from "../shared/gh-identity.ts";
 import { normalizeProjectName } from "../shared/identity.ts";
@@ -186,18 +187,6 @@ function stepHeader(box: Toolbox, n: number): void {
     out(box, ["", RULE, `  ステップ ${n} / ${TOTAL}: ${STEP_TITLES[n]}`]);
     if (done !== "") out(box, [`  （完了: ${done}）`]);
     out(box, [RULE, "", `  ${STEP_PURPOSES[n]}`]);
-}
-
-/** 管理者向けの警告（赤い枠。中身の幅は 54） */
-function adminWarning(box: Toolbox, extra: string[]): void {
-    const lines = ["!!  このコマンドは管理者専用です", "    管理者以外は絶対に実行しないでください", "", ...extra];
-    const width = (s: string) => [...s].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) > 0x7e ? 2 : 1), 0);
-    out(box, [`╔${"═".repeat(54)}╗`]);
-    for (const l of lines) {
-        const s = `  ${l}`;
-        out(box, [`║${s}${" ".repeat(Math.max(0, 54 - width(s)))}║`]);
-    }
-    out(box, [`╚${"═".repeat(54)}╝`]);
 }
 
 /** Enter / Y で進み、N / q・入力の終わりで止める（wizard_confirm） */
@@ -679,7 +668,7 @@ async function afterLock(
     }
     if (!fullStart && (await completed(ctx)) !== null) {
         err(`[ERROR]   このプロジェクト（${ctx.owner}/${repoName}）は、セットアップが、すでに完了しています。`);
-        err("[WARNING]   接続先を付け替える        : force-* の中で sft project reconnect <main|staging|develop>");
+        err("[WARNING]   接続先を付け替える        : sft project reconnect <main|staging|develop>");
         err(
             "[WARNING]   いまの状態を見る・動作を確認する・最初からやり直す : --resume / --only を付けずに（--owner / --project は付けてよい）sft project create を実行して、選んでください",
         );
@@ -873,8 +862,8 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
             : verify === "failed"
               ? "4. 動作の確認: 失敗した項目があります。上の [NG] を確認してください（やり直し: 同じ sft project create で 2 を選ぶ。組織にサンプルが残ったときの削除のみ: sft project verify --cleanup）"
               : verify === "skipped"
-                ? `4. 動作の確認は、あとで行えます: 管理者用フォルダで、sft project verify（または、作業フォルダ（${deps.cwd}）で、同じオーナー・プロジェクト名で sft project create を再実行して、2 を選ぶ）`
-                : "4. 動作の確認は、あとで行えます: 管理者用フォルダで、sft project verify";
+                ? `4. 動作の確認は、あとで行えます: sft project verify（または、作業フォルダ（${deps.cwd}）で、同じオーナー・プロジェクト名で sft project create を再実行して、2 を選ぶ）`
+                : "4. 動作の確認は、あとで行えます: sft project verify";
     const syncLine =
         sync === "done"
             ? "5. Salesforce のメタデータは、同期済みです（リポジトリにも、この管理者用のクローンにも、入っています）。以後は、平日 3 時間おきに、自動で同期されます"

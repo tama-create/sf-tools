@@ -1,5 +1,6 @@
 /**
- * sft metasync: main の組織のメタデータを、main ブランチへ同期する（管理者向け。Actions の wf-metasync が毎日呼ぶ）。
+ * sft metasync: main の組織のメタデータを、main ブランチへ同期する（Actions の wf-metasync が、決まった時刻に呼ぶ）。
+ * 手で動かすのは管理者だけ。どこで実行しても、管理者用のフォルダへ移ってから、ここに来る（src/launch.ts・src/core/project/admin-place.ts）。
  * 本体は src/core/daily/metasync.ts（計画・反映などの Node の部品は lib/metasync.js）
  *
  * @packageDocumentation
@@ -12,7 +13,8 @@ import { realMetasyncDeps } from "../io/metasync-deps.ts";
 /** sft metasync のサブコマンドの定義（名前・説明・オプション・実行する本体）。サブコマンドの表（index.ts）に並べる */
 export const metasyncCommand: Command = {
     name: "metasync",
-    summary: "組織のメタデータを、main ブランチへ同期する（管理者向け）",
+    summary:
+        "組織のメタデータを、main ブランチへ同期する（手で動かすのは管理者だけ。どこで実行してもよく、警告と確認が出る）",
     options: [
         {
             flag: "-n, --dry-run",
@@ -25,6 +27,7 @@ export const metasyncCommand: Command = {
         { flag: "-j, --json", summary: "取得の応答（JSON）の先頭を、ログにも記録する" },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
+    audience: "auto",
     users: ["actions", "human"],
     exitCodes: [
         { code: 1, summary: "中断（追加の取得が on なのに、その表がないときも）" },

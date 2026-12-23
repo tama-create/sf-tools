@@ -197,6 +197,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 | 場面 | 入れ方 |
 |---|---|
 | force-* の中 | **`sf-tools/package.json` と `sf-tools/package-lock.json`（sf-tools 専用。Git に入れる）**に、版を固定して書く。入れるのは `npm ci --prefix sf-tools`。force-* の `package.json`（LWC の jest・eslint・prettier など）とは分ける |
+| 管理者の保守（`sft project`） | どこからでも打てる。全体の `sft` が、管理者用のフォルダ（`~/sft-work/admin/force-XXXX`）へ移ってから、その中の版に処理を渡す（決め方の正本は `src/core/project/admin-place.ts`）。なければ、GitHub の権限で管理者かを確かめ、聞いてから作る（`admin-folder-make.ts`）。開発者の作業フォルダでは、変更を動かさない |
 | 毎日の起動 | どこからでも `sft`（全体に入れた `sft`: `npm install -g @tama-create/sf-tools`）。カレントが force-* なら、その中の版に処理を渡す（下記） |
 | 新しいプロジェクトを作る（管理者） | 全体に、決まった版を入れてから `sft project create`。作った force-* には、同じ版を固定する |
 | GitHub Actions | `npm ci --prefix sf-tools` のあと、入れた場所の `bin/sft.js` を `node` で直接呼ぶ（4.6）。`git clone` も `npx` もしない |
@@ -331,7 +332,8 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 
 ### 5.6 管理者向けの警告
 
-- 赤い枠の警告と、確認（N と q で中断）を、必ず組で出す。
+- 赤い枠の警告と、確認（N と q で中断）を、必ず組で出す。枠と文面は `src/core/shared/admin-warning.ts` の 1 か所で決め、どのコマンドも同じにする。
+- だれのためのコマンドか（開発者・管理者・自動）は、`Command` の `audience` で決める。`--help`・README・コマンド一覧は、この分類で並べる。
 - `sft ci` でも省略しないコマンド: `project create`・`add-tier`・`remove-tier`・`reconnect`・`update-workflows`・`upgrade`。`admin test-types` と `project verify` は、GitHub Actions の上では動かさない。
 - `admin test-types` の安全ガード（予約名・本番・共有の組織（組織 ID）を拒む・`SfToolsE2eMin` を含むものだけを作って消す）を、緩めない。
 

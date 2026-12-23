@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>構成の変更と診断 | sf-tools（sft）ドキュメント</title>
+<title>構成の変更と診断 | SF-TOOLS（sft）ドキュメント</title>
 <meta name="description" content="段階の追加、接続先の付け替え、セットアップの診断、Salesforce 組織の接続の考え方。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -14,7 +14,7 @@
 <main id="doc" class="doc">
 
 <h1>🔧 構成の変更と診断</h1>
-<p class="lead">セットアップが済んだあとの、管理者のメンテナンスです。段階（ブランチの階層）を足す・外す、接続先の組織を付け替える、sf-tools の版を上げる、いまの状態を診断する、の順に説明します。</p>
+<p class="lead">セットアップが済んだあとの、管理者のメンテナンスです。段階（ブランチの階層）を足す・外す、接続先の組織を付け替える、SF-TOOLS の版を上げる、いまの状態を診断する、の順に説明します。</p>
 
 <div class="box">
   <div class="title">まず困ったら、診断から</div>
@@ -43,7 +43,7 @@
     <tr><td>接続先の Salesforce 組織を、付け替えたい</td><td><code>sft project reconnect</code></td><td><a href="#reconnect">接続先を付け替える</a></td></tr>
     <tr><td>秘密鍵・ユーザー名などを、登録し直したい</td><td><code>sft project update-secret</code></td><td><a href="secrets.html#update">再登録する</a></td></tr>
     <tr><td>ワークフローを、最新の雛形に合わせたい</td><td><code>sft project update-workflows</code></td><td><a href="workflows.html#sync">雛形に合わせて更新する</a></td></tr>
-    <tr><td>sf-tools の版を上げたい</td><td><code>sft project upgrade</code></td><td><a href="#upgrade">版を上げる</a></td></tr>
+    <tr><td>SF-TOOLS の版を上げたい</td><td><code>sft project upgrade</code></td><td><a href="#upgrade">版を上げる</a></td></tr>
     <tr><td>実際に動くことを、確かめたい</td><td><code>sft project verify</code></td><td><a href="verify.html">動作の確認</a></td></tr>
   </tbody>
 </table>
@@ -185,8 +185,8 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
   </ul>
 </div>
 
-<h2 id="upgrade">sf-tools の版を上げる（<code>upgrade</code>）</h2>
-<p>プロジェクトは、使う sf-tools の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、次のコマンドを使います（<a href="#where">どこで実行しても構いません</a>）。</p>
+<h2 id="upgrade">SF-TOOLS の版を上げる（<code>upgrade</code>）</h2>
+<p>プロジェクトは、使う SF-TOOLS の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、次のコマンドを使います（<a href="#where">どこで実行しても構いません</a>）。</p>
 <pre><code>sft project upgrade               # 公開中の最新の安定版に上げる（予行演習のあと、全段階を続けて上げる）
 sft project upgrade 版            # 版を指定して上げる。例: sft project upgrade 1.4.0
 sft project upgrade --rollback    # 全段階を、前の版に一度で戻す

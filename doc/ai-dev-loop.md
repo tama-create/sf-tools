@@ -1,7 +1,7 @@
-# AI 向けの手順書（sf-tools のコマンドの使い方と、デバッグログを読みながら直す開発のサイクル）
+# AI 向けの手順書（SF-TOOLS のコマンドの使い方と、デバッグログを読みながら直す開発のサイクル）
 
 > この手順書は、force-* のプロジェクトで Salesforce の開発を手伝う AI（Claude Code・Codex など）が読む。
-> force-* の `CLAUDE.md`・`AGENTS.md` は、この文書を指す行だけを持つ（sf-tools の `templates/` から入る。その行は消さない）。
+> force-* の `CLAUDE.md`・`AGENTS.md` は、この文書を指す行だけを持つ（SF-TOOLS の `templates/` から入る。その行は消さない）。
 > この手順書は sft と一緒に配られ、プロジェクトに固定した版のものを読む。設計の考え方は、GitHub の [sf-log-design](https://github.com/tama-create/sf-tools/blob/main/doc/design/sf-log-design.md)（11 章）と [ai-operation-design](https://github.com/tama-create/sf-tools/blob/main/doc/design/ai-operation-design.md)（リンク先は `main` の最新で、固定した版と違うことがある。動きは、この手順書と `sft <名前> --help` に従う）。
 
 ## 1. 前提

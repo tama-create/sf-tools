@@ -1,4 +1,4 @@
-# sf-tools（sft）
+# SF-TOOLS（sft）
 
 **Salesforce の開発とリリースを、ボタンで安全に進める VS Code の拡張機能です。**
 
@@ -38,21 +38,26 @@
 | Push & PR | 変更を保存して送り、PR を出す |
 | SwitchOrg | 接続する自分用の組織（Sandbox・Developer Edition など）を切り替える。本番や、チームで共有している組織（staging・develop）にはつなげません（共有の組織かどうかを GitHub で確かめられないときは、警告が出ます） |
 
-- 「状況」の欄で、いまのブランチ・接続中の組織・変更の数・リリースがどの段階まで進んだかが分かります
+- 「状況」の欄で、プロジェクトで動いている SF-TOOLS の版・いまのブランチ・接続中の組織・変更の数・リリースがどの段階まで進んだかが分かります
 - 確認や入力はダイアログで聞きます。Dryrun と Deploy は、実行の前に確認します
 - AI（Copilot など）に同じ操作を頼めます。確認が要る操作は、あなたが確認するまで進みません
 
 ## 始める前に必要なもの
 
-- **sf-tools で作ったプロジェクト**: 管理者が `sft project create` で作ります（GitHub・Salesforce の接続・自動リリースの設定まで、対話で案内します）
+- **SF-TOOLS で作ったプロジェクト**: 管理者が `sft project create` で作ります（GitHub・Salesforce の接続・自動リリースの設定まで、対話で案内します）
 - Git・Node.js・Salesforce CLI
 - プロジェクトの `sf-tools` フォルダで `npm ci` を実行してあること
 - VS Code でワークスペースを「信頼」していること
 
 手順は、[文書サイト](https://tama-create.github.io/sf-tools/)を見てください。
 
+## アイコンについて
+
+アイコンは、**コマンドのプロンプト（`>_`）を抱えたイカ**です。イカは、まっすぐ泳いで、止まって、また進みます。SF-TOOLS も、変更を develop → staging → main へまっすぐ進め、段階ごとに止まって確かめます。中で動いているのは、コマンドです。
+
 ## 注意
 
+- SF-TOOLS は個人が開発しているもので、**Salesforce 社の公式製品ではありません**。Salesforce は、Salesforce, Inc. の商標です
 - **動作は保証できません。** 組織の内容を変更・削除できるので、まず Sandbox か Developer Edition で試し、十分に確かめてから本番で使ってください
 - 操作は、右下の通知の「キャンセル」で中断できます。ただし Deploy は、中断しても組織側の反映が続くことがあります
 - Windows で git の操作中に中断すると、`.git/index.lock` が残ることがあります。残ったら、そのファイルを削除してください

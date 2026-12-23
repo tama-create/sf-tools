@@ -10,7 +10,7 @@
 //                  パスワードを待って止まる。WSL・Linux で起こる）・git のユーザー名とメールアドレス（無いと、コミットで失敗する）
 //   4. 鍵一式    : fixture.env の有無・権限（600。Windows は除く）・必須の項目・認証 URL の形式・gh のユーザーが E2E_GH_USER と同じか・作業フォルダ（E2E_HOME_ROOT）
 //   5. openssl   : JWT 用の鍵と証明書を、sft project create と同じ関数で作れるか（PKCS#1 形式・発行先が空でないこと）
-//   6. sf-tools  : 手元の sf-tools が development で、origin/development と一致しているか（GitHub Actions は origin を使うため）
+//   6. SF-TOOLS  : 手元の SF-TOOLS が development で、origin/development と一致しているか（GitHub Actions は origin を使うため）
 //
 // 【使い方】 node tests/e2e/doctor.ts
 // 【戻り値】 0 = 要対応なし（注意があっても 0）/ 1 = 要対応あり
@@ -273,7 +273,7 @@ export async function runDoctor(ctx: DoctorCtx): Promise<DoctorResult> {
         ok("development ブランチで、origin/development と一致している");
     else
         warn(
-            `手元の sf-tools が、development / origin/development と一致していません（ブランチ: ${branch === "" ? "不明" : branch}）`,
+            `手元の SF-TOOLS が、development / origin/development と一致していません（ブランチ: ${branch === "" ? "不明" : branch}）`,
             "GitHub Actions は origin/development を使うため、Actions の確認が、手元の変更を反映しません。git checkout development && git pull",
         );
 

@@ -62,7 +62,7 @@ test("ログが書けなくても、コマンドは止めない", async () => {
     assert.equal((await box.run("git", ["status"])).code, 0);
 });
 
-test("毎日のコマンドの記録: 画面の行と [CMD] だけを書き、外のコマンドの出力は書かない。pr --status と sf-tools のない場所では書かない", async () => {
+test("毎日のコマンドの記録: 画面の行と [CMD] だけを書き、外のコマンドの出力は書かない。pr --status と SF-TOOLS のない場所では書かない", async () => {
     const command: Command = {
         name: "pr",
         summary: "",

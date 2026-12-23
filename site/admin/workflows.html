@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ワークフローの更新（sft project update-workflows） | sf-tools（sft）ドキュメント</title>
+<title>ワークフローの更新（sft project update-workflows） | SF-TOOLS（sft）ドキュメント</title>
 <meta name="description" content="sft project create が作る 4 つのワークフローの動き（一方通行のリリースの決まりを含む）と、sft project update-workflows で雛形に合わせて更新する手順。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -14,7 +14,7 @@
 <main id="doc" class="doc">
 
 <h1>⚙️ ワークフローの更新（sft project update-workflows）</h1>
-<p class="lead">ワークフローは、GitHub の上で自動で動く処理です（検証・リリース・同期など。GitHub Actions という仕組みで動きます）。このページでは、<code>sft project create</code> が作る 4 つのワークフローが、いつ・何をするのかと、作成済みのプロジェクトのワークフローを、固定した版の sf-tools の雛形に合わせて更新する <code>sft project update-workflows</code> の使い方を説明します。</p>
+<p class="lead">ワークフローは、GitHub の上で自動で動く処理です（検証・リリース・同期など。GitHub Actions という仕組みで動きます）。このページでは、<code>sft project create</code> が作る 4 つのワークフローが、いつ・何をするのかと、作成済みのプロジェクトのワークフローを、固定した版の SF-TOOLS の雛形に合わせて更新する <code>sft project update-workflows</code> の使い方を説明します。</p>
 
 <div class="box">
   <div class="title">このページの要点</div>
@@ -22,7 +22,7 @@
     <li>ワークフローは、<code>sft project create</code> が作る <strong>4 つ</strong>（validate・sequence・release・metasync）です。</li>
     <li>リリースは<strong>一方通行</strong>です。<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<strong>同じコミットのまま</strong>上げます。前の段階に出していないコミットは、次の段階へ出せません（<a href="#one-way">一方通行の決まり</a>）。</li>
     <li><code>main</code> / <code>staging</code> への PR は、2 つのチェック（<code>デプロイ検証</code>・<code>順序チェック</code>）が通らないと、マージできません（ブランチ保護が効いているとき）。</li>
-    <li>リリースや同期の処理の中身は、ワークフローが、プロジェクトに固定した版の sf-tools を npm から入れて使います。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で上げるまで、変わりません。</li>
+    <li>リリースや同期の処理の中身は、ワークフローが、プロジェクトに固定した版の SF-TOOLS を npm から入れて使います。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で上げるまで、変わりません。</li>
     <li><strong>ワークフローのファイル自体</strong>の修正も、<code>sft project upgrade</code> で版を上げると、一緒に入ります。版を変えずに雛形との違いだけを直すときは、<code>sft project update-workflows</code>（管理者専用）を使います。</li>
     <li><code>sft project update-workflows --check</code> は、差分があるかを調べるだけです（何も変更しません）。</li>
   </ul>
@@ -46,7 +46,7 @@
   </div>
   <figcaption>点線の箱は、自動で動きます。<code>wf-sequence</code>（マージ順序の確認）は、<code>main</code> / <code>staging</code> への PR のときに、検証と同時に動きます。</figcaption>
 </figure>
-<p><code>sft project create</code> は、プロジェクトの <code>.github/workflows/</code> に、次の 4 つを作ります（雛形は、sf-tools のパッケージの <code>templates/.github/workflows/</code>）。GitHub の Actions の画面には、2 列目の名前で表示されます。</p>
+<p><code>sft project create</code> は、プロジェクトの <code>.github/workflows/</code> に、次の 4 つを作ります（雛形は、SF-TOOLS のパッケージの <code>templates/.github/workflows/</code>）。GitHub の Actions の画面には、2 列目の名前で表示されます。</p>
 <table>
   <thead><tr><th>ファイル</th><th>画面での名前</th><th>いつ動くか</th><th>手動の実行</th></tr></thead>
   <tbody>
@@ -124,7 +124,7 @@
 </ul>
 
 <h3 id="one-way">一方通行の決まり（develop → staging → main）</h3>
-<p>開発したものは、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<strong>同じコミットのまま</strong>上げます。<code>staging</code> で問題が出たら、<code>staging</code> では直さず、開発の環境で直して、<code>develop</code> から出し直します。この決まりは、ワークフローが仕組みとして強制します（判定の本体は、sf-tools の中の 1 か所です。設計: <code>doc/design/one-way-promotion-design.md</code>）。</p>
+<p>開発したものは、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<strong>同じコミットのまま</strong>上げます。<code>staging</code> で問題が出たら、<code>staging</code> では直さず、開発の環境で直して、<code>develop</code> から出し直します。この決まりは、ワークフローが仕組みとして強制します（判定の本体は、SF-TOOLS の中の 1 か所です。設計: <code>doc/design/one-way-promotion-design.md</code>）。</p>
 <table>
   <thead><tr><th>決まり</th><th>内容</th><th>確かめる場所</th></tr></thead>
   <tbody>
@@ -238,10 +238,10 @@
 <pre><code>sft project update-workflows            # 雛形との差分を表示し、確認のうえ、上書きする
 sft project update-workflows --check    # 差分があるかだけを調べる（何も変更しない）
 sft project update-workflows --remove wf-old.yml   # 雛形から廃止されたワークフローを削除する</code></pre>
-<p><code>sft project create</code> で作成済みの <code>force-*</code> に、あとから、ワークフローの修正（不具合の修正・安全対策など）を反映するコマンドです。sf-tools の雛形と、プロジェクトのワークフローを比べて、違いを表示します。確認のうえで、雛形の内容に上書きします。</p>
+<p><code>sft project create</code> で作成済みの <code>force-*</code> に、あとから、ワークフローの修正（不具合の修正・安全対策など）を反映するコマンドです。SF-TOOLS の雛形と、プロジェクトのワークフローを比べて、違いを表示します。確認のうえで、雛形の内容に上書きします。</p>
 
 <h3 id="when">いつ必要になるか</h3>
-<p>4 つのワークフローは、<code>sf-tools/package.json</code> に固定した版の sf-tools を入れて、<code>sft</code> を呼びます。リリースや同期の処理の中身は、<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で版を上げたときに新しくなります。</p>
+<p>4 つのワークフローは、<code>sf-tools/package.json</code> に固定した版の SF-TOOLS を入れて、<code>sft</code> を呼びます。リリースや同期の処理の中身は、<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で版を上げたときに新しくなります。</p>
 <p><code>sft project upgrade</code> は、新しい版の雛形でワークフローを上書きするので、版を上げるときに、このコマンドは要りません。<code>sft project update-workflows</code> は、版を変えずに、ワークフローを雛形に戻す・合わせるときに使います（手で書き換えてしまったときなど）。違いがあるかは、<code>sft project update-workflows --check</code> で調べられます。比べる相手は、いま動いている版（プロジェクトの中では、固定した版）の雛形です。</p>
 
 <div class="box admin">

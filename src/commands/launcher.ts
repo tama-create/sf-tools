@@ -8,6 +8,7 @@
 import { basename } from "node:path";
 import type { Command } from "../core/shared/command.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
+import { readVersion } from "../io/package-version.ts";
 import type { LauncherDeps } from "../ui/launcher.ts";
 import { runLauncher } from "../ui/launcher.ts";
 
@@ -101,6 +102,7 @@ export async function openLauncher(
             run,
         })),
         folderName: basename(process.cwd()),
+        version: readVersion(),
         // 誤って押したときのため、確認の印（menu の confirm）がある項目は、動かす前に確かめる（VS Code のサイドバーと同じ決まり）
         confirmBeforeRun: true,
         color: process.stderr.isTTY === true && box.env("NO_COLOR") === undefined,

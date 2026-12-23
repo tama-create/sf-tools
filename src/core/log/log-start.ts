@@ -160,7 +160,7 @@ export type Level = keyof typeof LEVELS;
 
 /**
  * TraceFlag を延ばすか作る。その ID と期限。
- * auto（sft の起動からの自動の取り始め）: ほかの有効な USER_DEBUG が 1 つなら、sf-tools のもの（DebugLevel が sf_tools_log_*）は
+ * auto（sft の起動からの自動の取り始め）: ほかの有効な USER_DEBUG が 1 つなら、SF-TOOLS のもの（DebugLevel が sf_tools_log_*）は
  * 消して引き継ぐ（後から起動したほうを優先する。消せなければ作らない）。それ以外（人・ほかの道具の設定）は、触らずに 10 で止める
  */
 export async function ensureTraceFlag(
@@ -225,7 +225,7 @@ export async function ensureTraceFlag(
             );
             throw new Stop(
                 10,
-                `sf-tools 以外のログ設定があるため。期限 ${localHm(other.expires)}。置き換えは sft log start`,
+                `SF-TOOLS 以外のログ設定があるため。期限 ${localHm(other.expires)}。置き換えは sft log start`,
             );
         }
         // 準備のあいだに sft が終了していたら、引き継がない（使う人がいないのに、相手の取得を止めないため）

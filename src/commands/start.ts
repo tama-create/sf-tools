@@ -3,7 +3,7 @@
  * 手元の準備のうち時間のかかる分（sf・Java の確認・LWC の部品）は、ランチャーの裏で動かし、メニューを先に出す。
  * デバッグログを自動で取るなら、ランチャーの裏（同じプロセスの中）で取り続け、閉じたら後始末する（src/core/log/log-session.ts）。
  * 後始末の前にその旨を出し、すべて済んでから「終了しました」と出す。
- * 起動の前に、新しい版（sf-tools・Salesforce CLI）の知らせを 1 行ずつ出す（自動では更新しない。SFT_NO_UPDATE_CHECK=1 で省く）。
+ * 起動の前に、新しい版（SF-TOOLS・Salesforce CLI）の知らせを 1 行ずつ出す（自動では更新しない。SFT_NO_UPDATE_CHECK=1 で省く）。
  * サブコマンドの表の 1 行ではなく、入口（src/cli.ts）と sft job（クローンのあと）から呼ぶ
  *
  * @packageDocumentation

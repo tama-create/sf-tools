@@ -3,7 +3,7 @@
 admin/maintenance.html#add-tier | 段階を足す（add-tier）
 admin/maintenance.html#remove-tier | 段階を外す（remove-tier）
 admin/maintenance.html#status | セットアップを診断する（status）
-admin/maintenance.html#upgrade | sf-tools の版を上げる（upgrade）
+admin/maintenance.html#upgrade | SF-TOOLS の版を上げる（upgrade）
 admin/secrets.html#list | 使い分け
 admin/setup.html#flow | 画面の流れ（全 9 ステップ）
 admin/setup.html#in-rules | 最初のコミットと、保護のルール（自動）
@@ -35,6 +35,6 @@ guide/daily.html#push | 変更を送る（sft push）
 guide/glossary.html | 📖 用語集
 guide/install.html | 🧰 前提条件とインストール
 guide/install.html#install | sft を入れる
-index.html | sf-tools（sft）
+index.html | SF-TOOLS（sft）
 reference/commands-dev.html#sf-log | sft log
 reference/target-files.html | 📝 ターゲットファイルの書き方

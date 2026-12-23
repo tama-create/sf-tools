@@ -27,7 +27,7 @@ export type RunOptions = {
     onChunk?: (text: string, stream: "stdout" | "stderr") => void;
     /**
      * npm のものでない .cmd（VS Code の code.cmd など）を、cmd.exe を通して起動してよい（Windows だけで意味がある: 7.1）。
-     * このとき引数には、sf-tools が作った決まった値だけを渡す（利用者の入力を、そのまま渡さない）
+     * このとき引数には、SF-TOOLS が作った決まった値だけを渡す（利用者の入力を、そのまま渡さない）
      */
     allowCmdShell?: boolean;
 };

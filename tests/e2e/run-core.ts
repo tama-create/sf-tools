@@ -262,7 +262,7 @@ export async function runRefused(
 
 /**
  * 条件が満たされるまで、pollMs おきに確かめる（上限 timeoutMs）。満たされれば true。
- * 例: sft job が背景で動かす sf-tools の準備（フック設置・npm install）の完了待ち
+ * 例: sft job が背景で動かす SF-TOOLS の準備（フック設置・npm install）の完了待ち
  */
 export async function waitUntil(
     ctx: Pick<ExecCtx, "sleep">,

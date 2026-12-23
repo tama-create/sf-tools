@@ -1,4 +1,4 @@
-# sf-tools 開発リファレンス
+# SF-TOOLS 開発リファレンス
 
 > **本書の位置づけ:** `CLAUDE.md` のルールを補う「地図」と「記録」です。**仕様の正本は各ファイルの冒頭コメント**で、ここには写しません（食い違ったらコードが正）。
 
@@ -92,7 +92,7 @@ npm run check
 | 冒頭コメント | `node tools/docs-stamp.ts --diff <文書>` で読み直し、`--update <文書>` |
 | 新しいコマンド | `commands/index.ts`・`doc/doc-stamps.txt`（印がないとテストが失敗）・`site/reference/` |
 | 雛形のジョブ名 | `requiredStatusCheckNames`（`branches.ts`）と、既存の `force-*` の Ruleset |
-| `.github/workflows/test-ts.yml` のジョブ名 | sf-tools の Ruleset `protect-main`（9.5） |
+| `.github/workflows/test-ts.yml` のジョブ名 | SF-TOOLS の Ruleset `protect-main`（9.5） |
 | `sft project create` の質問の順番 | `tests/e2e/run-input.ts` |
 | 公開物のファイル | `package.json` の `files`・`tests/ts/pack-files.txt` |
 | e2e の対象のパス | `tools/needs-e2e.ts`（正本） |
@@ -153,7 +153,7 @@ node tools/docs-stamp.ts --list
 
 ### 9.5 ガードレール
 
-- sf-tools の `main` は Ruleset `protect-main`（削除禁止・強制プッシュ禁止・PR 必須・必須チェック）。
+- SF-TOOLS の `main` は Ruleset `protect-main`（削除禁止・強制プッシュ禁止・PR 必須・必須チェック）。
 - 必須チェックは `TypeScript（ubuntu-latest）`・`TypeScript（windows-latest）`・`TypeScript（macos-latest）`（`test-ts.yml` の `check`）。ジョブ名を変えるときは、Ruleset も合わせる（変える前にユーザーに確認する）。
 - e2e は必須チェックにしない（動かない PR が永久に止まるため）。
 - `force-*` の Ruleset の必須チェックは**ジョブ名だけ**（`デプロイ検証`・`順序チェック`）。`ワークフロー名 / ジョブ名` で登録すると PR が永久に止まる。
@@ -166,14 +166,14 @@ node tools/docs-stamp.ts --list
 
 **「検証済み」と書くのは、実際に動かした環境だけ。** `README.md` と `site/guide/install.html` の「動作環境」は、ここに合わせる。`run.ts` が最後に出す 1 行を、成功したら追記する。
 
-| OS | Node | sft の版 | sf-tools のコミット | 日付 | 結果 |
+| OS | Node | sft の版 | SF-TOOLS のコミット | 日付 | 結果 |
 |---|---|---|---|---|---|
 | Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.3-dev.19 | a3774f1 | 2026-12-20 | e2e 102 件成功 / 0 件失敗（1 層）とシナリオ 12 本が成功（Windows）・クライアント側 42 件成功（macOS）。テスト用の組織は GitHub Team（main・staging に Ruleset あり） |
 | Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.4-dev.2 | 57eeaf1 | 2026-12-20 | e2e 102 件成功 / 0 件失敗（1 層）とシナリオがすべて成功（Windows）・クライアント側 42 件成功（macOS） |
 | Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.2-dev.15 | 8cc0ce5 | 2026-12-18 | e2e 全部とシナリオ 10 本が成功（Windows）・クライアント側が成功（macOS）。この内容を 1.4.2（`latest`）として公開（`gitHead` は記録されていない） |
 | macOS 27.2.1（実機・arm64。Mac mini M4） | 26.5.0（npm 12.2.3） | 1.4.0-dev.17（`status` は dev.18・MCP は dev.24 で確認） | b69abda | 2026-12-12〜13 | `npm run check` が成功（761 件。npm 12 の出力の形の不具合は 85775b7 で修正）。force-test-mac で、起動・ログイン・ランチャー・`status`・`check`・`dryrun`（組織は Developer Edition）・フック（通常の PATH と、Homebrew のない PATH）・改行（LF）・`code`・ブラウザの起動が成功。MCP は、Claude Code から読むだけの道具が動き、`sft_push` が確認待ち（終了コード 20）で止まり、何も push されなかった。VS Code 1.148・1.101.0（最低版）の拡張機能（サイドバー・端末実行・画面で実行・確認の質問と中止・MCP の依頼の通知）が成功。e2e の通しは、実機の macOS では動かしていない |
 | Windows 11（実機） | 24.14.0 | 1.4.0-dev.18 | 55eab56 | 2026-12-12 | e2e 3 層: 179 件成功 / 0 件失敗（63 分 43 秒） |
-| Windows 11（実機） | 24.14.0 | 開発中の版（手元の sf-tools へのリンク） | - | 2026-12-11〜12 | MCP: Claude Code 2.1.332 から、読むだけの道具が動き、`sft_deploy` が確認待ちで止まった。VS Code の拡張機能（拡張機能開発ホスト・Copilot）で、MCP の自動登録・確認待ちの通知・「画面で実行」・`sft_push` の commit と push まで確認（force-test-ts・組織は tama-dev。出典: 2026-12-11〜12 の作業記録。コミットは記録していない） |
+| Windows 11（実機） | 24.14.0 | 開発中の版（手元の SF-TOOLS へのリンク） | - | 2026-12-11〜12 | MCP: Claude Code 2.1.332 から、読むだけの道具が動き、`sft_deploy` が確認待ちで止まった。VS Code の拡張機能（拡張機能開発ホスト・Copilot）で、MCP の自動登録・確認待ちの通知・「画面で実行」・`sft_push` の commit と push まで確認（force-test-ts・組織は tama-dev。出典: 2026-12-11〜12 の作業記録。コミットは記録していない） |
 | Windows・macOS（GitHub Actions の `e2e.yml`） | 24 | 1.4.0-dev.18 | 76f6c0f | 2026-12-11 | e2e 全部とシナリオ 10 本が成功（Windows）・クライアント側が成功（macOS） |
 | Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | f96a0c2 | 2026-12-07 | e2e 3 層: 180 件成功 / 0 件失敗（64 分 48 秒） |
 | Windows 11（実機） | 24.14.0 | 1.4.0-dev.17 | - | 2026-12-07 | シナリオ 10 本が成功（2 層）。2 層の通しは 145 件成功 |

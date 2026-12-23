@@ -1,5 +1,5 @@
 /**
- * 「sf-tools の新しい版があります（今 1.3.0 → 1.4.0）」の知らせ（architecture.md 4.3・6.1）。自動では入れ替えない（force-* の版は固定する: architecture.md 4.2）。
+ * 「SF-TOOLS の新しい版があります（今 1.3.0 → 1.4.0）」の知らせ（architecture.md 4.3・6.1）。自動では入れ替えない（force-* の版は固定する: architecture.md 4.2）。
  * npm への問い合わせは、24 時間に 1 回まで（結果を、記録のファイルに書く）。問い合わせに失敗したら、黙って知らせない（通信できない場所で、止めない）。
  * 比べる札: 今の版が試しの版（1.4.0-dev.N など、- を含む）なら next、そうでなければ latest。GitHub Actions では動かさない（CI の邪魔をしない）。
  * ソースから動かした開発中の版（0.0.0-dev.*）は、比べない
@@ -120,6 +120,6 @@ export async function newVersionNotice(box: Toolbox, deps: NewVersionDeps): Prom
         if (latest === null) return null;
     }
     return isNewer(latest, deps.current)
-        ? `sf-tools の新しい版があります（今 ${deps.current} → ${latest}）。自動では入れ替えません。版を上げるのは、管理者の操作です（sft project upgrade。管理者に頼んでください）。`
+        ? `SF-TOOLS の新しい版があります（今 ${deps.current} → ${latest}）。自動では入れ替えません。版を上げるのは、管理者の操作です（sft project upgrade。管理者に頼んでください）。`
         : null;
 }

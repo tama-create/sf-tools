@@ -1,5 +1,5 @@
 /**
- * sft admin: sf-tools の開発者・管理者向けの道具。いまは test-types だけ（本体は src/core/daily/test-types.ts。サンプルの作成・削除は lib/typecheck.js）
+ * sft admin: SF-TOOLS の開発者・管理者向けの道具。いまは test-types だけ（本体は src/core/daily/test-types.ts。サンプルの作成・削除は lib/typecheck.js）
  *
  * @packageDocumentation
  */

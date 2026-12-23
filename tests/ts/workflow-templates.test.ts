@@ -32,7 +32,7 @@ test("呼ぶ sft ci の手順は、すべて実在する", () => {
     }
 });
 
-test("古い道具（sf-tools の clone・sf-*.sh・SF_TOOLS_BRANCH）を使わない", () => {
+test("古い道具（SF-TOOLS の clone・sf-*.sh・SF_TOOLS_BRANCH）を使わない", () => {
     for (const f of files) {
         const b = body(f);
         assert.doesNotMatch(b, /git clone/, f);
@@ -44,7 +44,7 @@ test("古い道具（sf-tools の clone・sf-*.sh・SF_TOOLS_BRANCH）を使わ�
 
 test("sft の入口は、1 か所（SFT）に書き、凍結した場所を指す", () => {
     for (const f of files) {
-        // ジョブ全体の定義（2 字下げ）のほか、PR の先端の sf-tools を使うステップが、自分の env に持つ
+        // ジョブ全体の定義（2 字下げ）のほか、PR の先端の SF-TOOLS を使うステップが、自分の env に持つ
         const defs = body(f).match(/^ +SFT: node .*$/gm) ?? [];
         assert.ok(defs.length >= 1, `${f}: SFT の定義がない`);
         for (const d of defs) assert.match(d, /sf-tools\/node_modules\/@tama-create\/sf-tools\/bin\/sft\.js$/, f);
@@ -111,7 +111,7 @@ test("Node の版は、sft の engines（package.json）を満たす", () => {
     }
 });
 
-test("working-directory を持つステップは、そのフォルダの sf-tools に入れた sft を使う（固定した版が入っていないと止まるため）", () => {
+test("working-directory を持つステップは、そのフォルダの SF-TOOLS に入れた sft を使う（固定した版が入っていないと止まるため）", () => {
     for (const f of files) {
         const b = body(f);
         // ステップごとに切る

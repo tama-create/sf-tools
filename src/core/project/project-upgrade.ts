@@ -1,5 +1,5 @@
 /**
- * sft project upgrade [<版>]: force-* に固定した sf-tools の版を、予行演習をしてから、全段階まで一気に上げる（管理者向け。architecture.md 4.3）。
+ * sft project upgrade [<版>]: force-* に固定した SF-TOOLS の版を、予行演習をしてから、全段階まで一気に上げる（管理者向け。architecture.md 4.3）。
  * sft project upgrade --rollback: 全段階を、前の版に一度で戻す（予行演習はしない。固定した版が壊れていても動くように、全体の sft で動く: launch.ts）。
  *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了。
  *      --rollback の戻し先は、段階の版がそろっていれば、main で最後に版を変える前の版（Git の履歴）。そろっていないときは、
@@ -100,7 +100,7 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     if (version !== "" && !VERSION_RE.test(version))
         throw new Stop(1, `版の形が正しくありません（1.2.3 または 1.2.3-dev.4）: ${version}`);
     if (!deps.folderName.startsWith("force-")) throw new Stop(1, "force-* ディレクトリの中ではありません。");
-    if (!files.exists(PKG)) throw new Stop(1, `${PKG} がありません（sft の版を固定していないプロジェクトです）。`);
+    if (!files.exists(PKG)) throw new Stop(1, `${PKG} がありません（SF-TOOLS の版を固定していないプロジェクトです）。`);
     let pkg: { dependencies?: Record<string, string> };
     try {
         pkg = JSON.parse(files.readText(PKG)) as typeof pkg;
@@ -170,7 +170,7 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     const word = (from: string) => (isNewer(from, version) ? "下げ" : "上げ");
     const verb = word(todo.map((t) => pinned.get(t) ?? "").find((v) => isNewer(v, version)) ?? "");
     adminWarning(box, [
-        rollback ? `sf-tools の版を、${version} に戻します` : `sf-tools の版を、${version} に${verb}ます`,
+        rollback ? `SF-TOOLS の版を、${version} に戻します` : `SF-TOOLS の版を、${version} に${verb}ます`,
         "CI/CD（リリース・検証）の動作が変わります",
     ]);
     for (const l of [
@@ -229,11 +229,11 @@ async function upgrade(args: readonly string[], box: Toolbox, deps: ProjectUpgra
     if (!rollback) err("[INFO] 不具合があったときは、sft project upgrade --rollback で、前の版に一度で戻せます。");
     await refreshAdminBranch(box);
     err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、この版が自動で入ります。");
-    // 古い形のままだと、AI が sf-tools の手順書を読めない（書き換えない）
+    // 古い形のままだと、AI が SF-TOOLS の手順書を読めない（書き換えない）
     const stale = aiGuidanceMissing(box);
     if (stale.length > 0) {
         err(
-            `[WARNING] ${stale.join("・")} の「sf-tools の案内」の行が、古い形です（AI が sf-tools の手順書を読めません）。`,
+            `[WARNING] ${stale.join("・")} の「sf-tools の案内」の行が、古い形です（AI が SF-TOOLS の手順書を読めません）。`,
         );
         err(
             `[INFO]   ${AI_GUIDE_TEMPLATES.join(" ・ ")} の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください（その外に書いたプロジェクト独自の決まりは、そのまま）`,
@@ -321,7 +321,7 @@ async function rehearse(
             item.before = await g.latestPrRun("wf-validate.yml", branch);
             item.pr = await g.prCreate(
                 branch,
-                `予行演習: sf-tools ${version}（${tier}。マージしません）`,
+                `予行演習: SF-TOOLS ${version}（${tier}。マージしません）`,
                 "sft project upgrade の予行演習です。検証だけを動かし、自動で閉じます。",
                 tier,
             );
@@ -466,7 +466,7 @@ async function prepareBranch(box: Toolbox, work: string, version: string, from: 
             );
         await git(
             box,
-            ["commit", "--no-verify", "-m", `chore: sf-tools の版を ${version} に${verb}る`],
+            ["commit", "--no-verify", "-m", `chore: SF-TOOLS の版を ${version} に${verb}る`],
             "git commit に失敗しました。",
         );
         // --no-verify: 版とワークフローだけの、管理者による自動の操作のため
@@ -518,7 +518,7 @@ async function stage(
     if (n === "") {
         const made = await g.prCreate(
             work,
-            `chore: sf-tools の版を ${version} に${verb}る`,
+            `chore: SF-TOOLS の版を ${version} に${verb}る`,
             `sft project upgrade ${version}`,
             tier,
         );
@@ -570,7 +570,7 @@ async function stage(
     err(`[SUCCESS] ${tier}: ${version} に${verb}ました。`);
 }
 
-/** sft project upgrade の本体。force-* に固定した sf-tools の版を上げる。終了コードを返す */
+/** sft project upgrade の本体。force-* に固定した SF-TOOLS の版を上げる。終了コードを返す */
 export async function runProjectUpgrade(
     args: readonly string[],
     box: Toolbox,

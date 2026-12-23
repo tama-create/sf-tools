@@ -139,6 +139,8 @@ export function confirmMessage(label: string, description: string): string {
 
 /** `sft status --json` の中身（形の版 1） */
 export type Status = {
+    /** プロジェクトで動いている SF-TOOLS の版（1.4.8 の形）。なければ空（1.4.7 までの sft は出さない） */
+    version: string;
     branch: string;
     org: string;
     changes: number;
@@ -186,6 +188,7 @@ export function parseStatus(stdout: string): { status: Status } | { error: strin
         return { error: "sft status の出力の形が違います" };
     return {
         status: {
+            version: typeof d.version === "string" && /^[0-9A-Za-z.-]{1,40}$/.test(d.version) ? d.version : "",
             branch: d.branch,
             org: d.org,
             changes: d.changes,
@@ -202,7 +205,9 @@ export function parseStatus(stdout: string): { status: Status } | { error: strin
 
 /** 状況の表示（行の並び）。ないものは出さない。ブランチの上にいなければ、そう出す */
 export function statusLines(s: Status): string[] {
-    const lines = [s.branch === "" ? "（ブランチの上にいません）" : `ブランチ: ${s.branch}`];
+    // 出すのは、プロジェクトに固定した SF-TOOLS の版。拡張機能の版ではない（拡張機能の版は、VS Code の拡張機能のページで見られる）
+    const lines = s.version === "" ? [] : [`SF-TOOLS: v${s.version}`];
+    lines.push(s.branch === "" ? "（ブランチの上にいません）" : `ブランチ: ${s.branch}`);
     lines.push(`組織: ${s.org === "" ? "（接続していません）" : s.org}`);
     lines.push(`変更: ${s.changes} 件`);
     // ログは、詳細（本数・最後の取得）があればそれを、なければ状態だけ（古い sft）

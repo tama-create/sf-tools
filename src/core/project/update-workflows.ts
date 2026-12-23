@@ -1,5 +1,5 @@
 /**
- * sft project update-workflows: force-* の .github/workflows/ を、sf-tools の雛形に合わせる（管理者向け）。
+ * sft project update-workflows: force-* の .github/workflows/ を、SF-TOOLS の雛形に合わせる（管理者向け）。
  * 警告と 1 回目の確認（続行しますか）→ 違いの表示 → 2 回目の確認（上書きしますか）→ 雛形のファイルで上書きする。コミット・プッシュはしない。--check は違いがあるかだけ（警告・確認なし。違えば 1）。
  * --remove <ファイル名> は、雛形から廃止されたワークフローだけを消す（警告の確認と、削除の確認の 2 回）。
  * 警告と確認は、GitHub Actions の上でも省かない（CLAUDE.md 2.4 の例外）。環境ブランチの上では動かさない。

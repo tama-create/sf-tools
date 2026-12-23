@@ -2,7 +2,7 @@
 // 純粋な関数だけ（外との出入りなし）。
 //
 // sft project create に流す入力（質問の順番）:
-//   Phase 1 続行 Y → Phase 2 確認 Y（sf-tools の版は聞かない）→ Phase 5 ブランチの番号
+//   Phase 1 続行 Y → Phase 2 確認 Y（SF-TOOLS の版は聞かない）→ Phase 5 ブランチの番号
 //   → Phase 6 PAT（先頭の改行は、直前の入力の残りを秘密の入力が空行として無視する。Token は、GitHub に問い合わせて検証される。値は、画面に出ない）
 //   → 空行（Phase 7 の Enter）→ Slack Token → チャンネル ID → 空行（招待の Enter）
 //   → Phase 10（段階ごと） ログイン先 1・反映の確認 Y（login.salesforce.com。アプリの種類は聞かない: 既定は外部クライアントアプリ。ログイン先は、段階の数だけ聞かれる）

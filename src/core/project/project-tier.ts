@@ -403,7 +403,7 @@ async function removeTier(args: readonly string[], box: Toolbox, deps: TierDeps,
             `[INFO] origin/main の workflow が、段階の切り替えに対応していません（または、雛形と違います）: ${wf.join(" ")}`,
         );
         err(
-            "[INFO]   sf-tools を更新し、作業用のブランチで sft project update-workflows を実行して、workflow を main まで入れてから、実行してください。",
+            "[INFO]   SF-TOOLS を更新し、作業用のブランチで sft project update-workflows を実行して、workflow を main まで入れてから、実行してください。",
         );
         err(
             "[INFO]   （古い workflow のままでは、branches.txt から行を消しても、リリース・検証は止まりません。廃止した wf-propagate.yml は sft project update-workflows --remove で消します）",

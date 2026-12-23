@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CI/CD の仕組み（設計の考え方） | sf-tools（sft）ドキュメント</title>
-<meta name="description" content="sf-tools のブランチ戦略とリリースの仕組み。なぜこの作りなのか、各ワークフローが何をするのか。">
+<title>CI/CD の仕組み（設計の考え方） | SF-TOOLS（sft）ドキュメント</title>
+<meta name="description" content="SF-TOOLS のブランチ戦略とリリースの仕組み。なぜこの作りなのか、各ワークフローが何をするのか。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-root="../">
@@ -14,7 +14,7 @@
 <main id="doc" class="doc">
 
 <h1>🧭 CI/CD の仕組み（設計の考え方）</h1>
-<p class="lead">sf-tools は、変更を 1 段ずつ確かめながら、本番に届ける仕組みを、自動で動かします。このページでは、その<strong>全体像と、なぜこの作りなのか</strong>を説明します。コマンドの使い方は、<a href="../reference/commands.html">コマンド一覧</a>にあります。このページは考え方の説明です。いまの正確な動きは、コマンドや運用のページ（元はコードの冒頭コメント）に従ってください。</p>
+<p class="lead">SF-TOOLS は、変更を 1 段ずつ確かめながら、本番に届ける仕組みを、自動で動かします。このページでは、その<strong>全体像と、なぜこの作りなのか</strong>を説明します。コマンドの使い方は、<a href="../reference/commands.html">コマンド一覧</a>にあります。このページは考え方の説明です。いまの正確な動きは、コマンドや運用のページ（元はコードの冒頭コメント）に従ってください。</p>
 
 <div class="box">
   <div class="title">ひとことで言うと</div>
@@ -22,16 +22,16 @@
   <p>（CI/CD は、変更の確認と反映を自動で行う仕組みのことです。）</p>
 </div>
 
-<h2 id="position">sf-tools の位置づけ</h2>
-<p>sf-tools は、<strong>ソースコードを Git で管理する普通の開発の流れ</strong>（手元で開発 → commit・push → PR → マージ）の中で、<strong>検証から本番へのリリースまでを自動でつなげる道具</strong>です。共有の環境へのリリースは、組織に向けてコマンドを打つのではなく、<strong>マージの結果として起きます</strong>（<a href="#release">リリースの流れ</a>）。自分用の組織には、手元から試せます（<a href="#local">手元での検証と、共有の環境の保護</a>）。</p>
-<p>Salesforce には、変更セットや DevOps Center など、リリースのための仕組みが標準で用意されています。sf-tools は、それらとは別のアプローチで、Git と GitHub を中心に置きます。どちらが正しいということではなく、Git を中心にして開発したいチームのための選択肢です。比べた図は、<a href="../index.html#position">トップページ</a>にあります。</p>
+<h2 id="position">SF-TOOLS の位置づけ</h2>
+<p>SF-TOOLS は、<strong>ソースコードを Git で管理する普通の開発の流れ</strong>（手元で開発 → commit・push → PR → マージ）の中で、<strong>検証から本番へのリリースまでを自動でつなげる道具</strong>です。共有の環境へのリリースは、組織に向けてコマンドを打つのではなく、<strong>マージの結果として起きます</strong>（<a href="#release">リリースの流れ</a>）。自分用の組織には、手元から試せます（<a href="#local">手元での検証と、共有の環境の保護</a>）。</p>
+<p>Salesforce には、変更セットや DevOps Center など、リリースのための仕組みが標準で用意されています。SF-TOOLS は、それらとは別のアプローチで、Git と GitHub を中心に置きます。どちらが正しいということではなく、Git を中心にして開発したいチームのための選択肢です。比べた図は、<a href="../index.html#position">トップページ</a>にあります。</p>
 
 <h2 id="pillars">設計の 3 つの柱</h2>
 <p>Salesforce のメタデータは、変更した部分だけを、差分として扱えます。この特性を活かして、Git（変更の履歴）と各組織（本番・ステージング・開発）の内容を、いつもそろえます。</p>
 <ol class="steps">
   <li><p><strong>本番が正（原本）</strong> — 本番の組織を、いつも「原本」として扱います。本番で起きた変更は、平日に 1 日 4 回を目安に、自動で見つけて Git の <code>main</code> に取り込みます。開発のブランチは、push のときに <code>main</code> を取り込みます（取り込むのは、<code>sf-tools/config/metadata.txt</code> に書いた種類だけです）。</p></li>
   <li><p><strong>作業用のブランチから、各環境へ、1 本ずつ届ける</strong>（スター型のプロモート） — 作業用のブランチから、各環境へ向けて、<strong>それぞれ別に PR</strong>（取り込みの依頼）を出します。環境のブランチどうしを、直接つなぐことは、禁止です。</p></li>
-  <li><p><strong>自己完結型のワークフロー</strong> — 自動で動く処理（ワークフロー）の定義（いつ・何を動かすか）を、各プロジェクト（<code>force-*</code>）の中に含めます。雛形は sf-tools が持っていて、プロジェクトを作るときに、コピーします。処理の中身（<code>sft</code>）は、プロジェクトに固定した版を、ワークフローが npm から入れて使います（<a href="#workflows">ワークフローの全体像</a>）。</p></li>
+  <li><p><strong>自己完結型のワークフロー</strong> — 自動で動く処理（ワークフロー）の定義（いつ・何を動かすか）を、各プロジェクト（<code>force-*</code>）の中に含めます。雛形は SF-TOOLS が持っていて、プロジェクトを作るときに、コピーします。処理の中身（<code>sft</code>）は、プロジェクトに固定した版を、ワークフローが npm から入れて使います（<a href="#workflows">ワークフローの全体像</a>）。</p></li>
 </ol>
 
 <figure class="diagram">
@@ -138,14 +138,14 @@
 </div>
 
 <h2 id="workflows">ワークフローの全体像</h2>
-<p>ワークフローの定義は、各プロジェクトの <code>.github/workflows/</code> に含まれます。雛形は sf-tools のパッケージが持ち、<code>sft project create</code> がコピーします。</p>
+<p>ワークフローの定義は、各プロジェクトの <code>.github/workflows/</code> に含まれます。雛形は SF-TOOLS のパッケージが持ち、<code>sft project create</code> がコピーします。</p>
 <pre><code>sf-tools（雛形の正本）                       force-* リポジトリ
 templates/.github/workflows/  ─ create →       .github/workflows/
 ├── wf-validate.yml                          ├── wf-validate.yml
 ├── wf-sequence.yml                          ├── wf-sequence.yml
 ├── wf-release.yml                           ├── wf-release.yml
 └── wf-metasync.yml                          └── wf-metasync.yml</code></pre>
-<p><strong>版を固定する:</strong> 4 つのワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci</code> で入れて、<code>sft</code> を呼びます。手元と同じ版で動き、sf-tools の更新で、急に動きが変わることはありません。版を上げるのは管理者です（<a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a>。ワークフローの定義も、新しい版のものに一緒に入れ替わり、PR で各段階に取り込みます）。</p>
+<p><strong>版を固定する:</strong> 4 つのワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci</code> で入れて、<code>sft</code> を呼びます。手元と同じ版で動き、SF-TOOLS の更新で、急に動きが変わることはありません。版を上げるのは管理者です（<a href="../admin/maintenance.html#upgrade"><code>sft project upgrade</code></a>。ワークフローの定義も、新しい版のものに一緒に入れ替わり、PR で各段階に取り込みます）。</p>
 
 <table>
   <thead><tr><th>ワークフロー</th><th>目的</th><th>ブロックするか</th></tr></thead>
@@ -179,7 +179,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
     <tr><td>一方通行の決まりを、仕組みで強制する（警告だけにしない。Hotfix の例外も、手動のリリースもない）</td><td>前の段階に出していないコミットは、どこでも検証されていないため、飛ばしたリリースで本番だけが失敗しうる。ブランチ保護が効かない組織でも、<code>wf-release</code> が組織を守る</td></tr>
     <tr><td>環境ブランチどうしの直接マージは、ブロックする</td><td>意図しない変更の混入を防ぐ。作業用のブランチ経由を強制して、各環境のデプロイ内容を追えるようにする</td></tr>
     <tr><td>ターゲットファイル（<code>deploy-target.txt</code> と <code>remove-target.txt</code>）が両方とも空なら、正常に終わる</td><td>CI で、リリースの定義だけ、先に準備する運用を許すため</td></tr>
-    <tr><td>自己完結のワークフローと、雛形の一元管理</td><td>ワークフローの定義が、sf-tools の定義を呼び出さずに、各プロジェクトの中だけで動くようにするため。処理の中身は固定した版の <code>sft</code> で、管理者が版を上げたときに変わる。ワークフローの定義の変更は、<code>sft project update-workflows</code> で、管理者が反映する</td></tr>
+    <tr><td>自己完結のワークフローと、雛形の一元管理</td><td>ワークフローの定義が、SF-TOOLS の定義を呼び出さずに、各プロジェクトの中だけで動くようにするため。処理の中身は固定した版の <code>sft</code> で、管理者が版を上げたときに変わる。ワークフローの定義の変更は、<code>sft project update-workflows</code> で、管理者が反映する</td></tr>
     <tr><td>ツールは自動で更新しない</td><td>作業の途中や CI で、動きが急に変わらないようにするため。版はプロジェクトに固定し、新しい版は知らせるだけにする</td></tr>
     <tr><td>本番の変更を、定期的に（平日に 1 日 4 回を目安に）<code>main</code> へ取り込む</td><td>古いコードをもとにした開発による、デグレを避けやすくするため（開発のブランチは、<code>sft push</code> で <code>main</code> を取り込むので、重なった変更は、その時点で見つかる）</td></tr>
     <tr><td>ブランチ保護の必須チェックは、ジョブ名だけで登録する</td><td>GitHub の必須チェックの名前は、ワークフロー名を含まない、ジョブ名だけのため（ワークフロー名つきで登録すると、条件が満たされず、PR をマージできない）。実際の GitHub で確かめた</td></tr>

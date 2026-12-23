@@ -116,7 +116,7 @@ async function checkSf(box: Toolbox, deps: DoctorDeps): Promise<void> {
     const first = r.output.split("\n")[0] ?? "";
     if (first !== "") box.output.err(`[ERROR]   出力: ${first}`);
     box.output.err(
-        "[ERROR]   sf-tools は、npm 版の Salesforce CLI を前提としています（Windows の公式インストーラー版は、成功しても終了コード 1 になります）。",
+        "[ERROR]   SF-TOOLS は、npm 版の Salesforce CLI を前提としています（Windows の公式インストーラー版は、成功しても終了コード 1 になります）。",
     );
     box.output.err(
         "[ERROR]   対処: インストーラー版をアンインストールし、npm install -g @salesforce/cli で入れ直してください。",
@@ -168,7 +168,7 @@ export async function checkJava(
 export async function setupHooks(box: Toolbox, deps: Pick<DoctorDeps, "nodePath" | "makeExecutable">): Promise<void> {
     if (!box.files.exists(HOOK_ENTRY)) {
         box.output.err(
-            "[INFO] このフォルダの sf-tools には sft が入っていないため、Git のフックは入れません（開発は、sft job で作るフォルダで行います）。",
+            "[INFO] このフォルダの sf-tools/ には sft が入っていないため、Git のフックは入れません（開発は、sft job で作るフォルダで行います）。",
         );
         return;
     }

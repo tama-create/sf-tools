@@ -76,7 +76,7 @@ export function osLabel(o: OsInfo): string {
     return `${o.platform} (${o.arch})`;
 }
 
-/** 検証の記録の表（doc/dev-reference.md 9.7）の、貼れる 1 行。列: OS | Node | sft の版 | sf-tools のコミット | 日付 | 結果 */
+/** 検証の記録の表（doc/dev-reference.md 9.7）の、貼れる 1 行。列: OS | Node | sft の版 | SF-TOOLS のコミット | 日付 | 結果 */
 export function recordLine(p: {
     os: string;
     node: string;

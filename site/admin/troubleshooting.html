@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>トラブルシューティング | sf-tools（sft）ドキュメント</title>
+<title>トラブルシューティング | SF-TOOLS（sft）ドキュメント</title>
 <meta name="description" content="コマンドや GitHub Actions がうまく動かないときの、原因と直し方。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -164,7 +164,7 @@
 <p>失敗するときは、次を確かめてください。</p>
 <ul>
   <li><strong><code>wf-validate</code> が「Salesforce 組織にログイン」で失敗する:</strong> <code>main</code> / <code>staging</code> 以外への PR は、<code>develop</code> の組織で検証します。<code>develop</code> が有効なのに接続情報がないとき、または、ワークフローが古いか <code>branches.txt</code> がないときに、失敗します（<code>develop</code> が無効なら、検証はスキップされ、失敗しません）。</li>
-  <li><strong>PR のコメントが「⚠️ 検証が実行されませんでした」:</strong> 検証の前のステップ（ログイン・sf-tools の取得など）で止まったか、取り消し・時間切れです。Actions の画面で、失敗したステップを見ます。</li>
+  <li><strong>PR のコメントが「⚠️ 検証が実行されませんでした」:</strong> 検証の前のステップ（ログイン・SF-TOOLS の取得など）で止まったか、取り消し・時間切れです。Actions の画面で、失敗したステップを見ます。</li>
   <li><strong>「❌ 検証失敗」:</strong> dry-run の検証そのものが失敗しています。コメントのログに、原因（どのファイルの、どの問題か）が出ます。開発者が、ターゲットファイルか変更の内容を直して、プッシュし直します。</li>
   <li><strong><code>順序チェック</code> が失敗する:</strong> 前の段階に出していないコミットを出しているか、環境ブランチ（<code>main</code> / <code>staging</code> / <code>develop</code> など）から、直接 PR を出しています（<a href="#one-way">一方通行の決まりで止められた</a>）。</li>
 </ul>
@@ -253,7 +253,7 @@
   <li>Java が 17 未満（調べる場所は、環境変数 <code>JAVA_HOME</code>、なければ PATH の <code>java</code>。VS Code の設定は、読みません）</li>
   <li>Java が見つからない・バージョンを読み取れない</li>
 </ul>
-<p><strong>見る場所は、<code>JAVA_HOME</code> に一本化しています。</strong>VS Code の Apex 拡張・ターミナル・sf-tools が、同じ Java を見るため、「VS Code は動くのに、sft だけ警告が出る」というずれが起きません。</p>
+<p><strong>見る場所は、<code>JAVA_HOME</code> に一本化しています。</strong>VS Code の Apex 拡張・ターミナル・SF-TOOLS が、同じ Java を見るため、「VS Code は動くのに、sft だけ警告が出る」というずれが起きません。</p>
 <p><strong>直し方:</strong></p>
 <ol>
   <li><strong>JDK 17 以上を入れる。</strong>Windows は <code>winget install --id Microsoft.OpenJDK.17</code>（管理者の確認画面が出ます）。管理者権限が使えないときは、<a href="https://learn.microsoft.com/java/openjdk/download">Microsoft Build of OpenJDK のダウンロードページ</a>から、17 の zip を取得し、自分のフォルダ（例: <code>C:\Users\（ユーザー名）\tools\jdk-17</code>）に展開します。</li>
@@ -278,7 +278,7 @@
 <p>npm の入れ先（<code>npm config get prefix</code>）が、<code>C:\Program Files\nodejs</code> のように、書き込みに管理者権限が要る場所になっていることがあります。入れ先を、自分のフォルダに変えると、管理者権限なしで更新できます（最初の 1 回だけ。手順は、<a href="../guide/install.html#npm-prefix">npm の入れ先を、自分のフォルダにする</a>）。</p>
 
 <h3 id="dev-npm-node">「npm の最新版は、今の Node では入れられません」と出る</h3>
-<p>失敗ではなく、案内です。npm は Node に付いてきて、最新の npm は、Node が新しくないと入らないことがあります。そのときは、npm は今の版のままにして、更新しません。sf-tools は、npm の最低の版を決めていないので、<strong>そのままでも動きます</strong>。</p>
+<p>失敗ではなく、案内です。npm は Node に付いてきて、最新の npm は、Node が新しくないと入らないことがあります。そのときは、npm は今の版のままにして、更新しません。SF-TOOLS は、npm の最低の版を決めていないので、<strong>そのままでも動きます</strong>。</p>
 <p>npm を新しくしたいときは、Node を更新します（Windows）。管理者の確認画面が 1 回出ます。</p>
 <pre><code>winget upgrade --id OpenJS.NodeJS.LTS</code></pre>
 
@@ -299,7 +299,7 @@
 <p>Windows と、ほかの環境の、改行コード（行の終わりの印）の違いを知らせる、Git の警告です。動作には影響しないので、そのままで大丈夫です。</p>
 
 <h2 id="report">直らないとき・不具合を連絡するとき（ログの渡し方）</h2>
-<p>sf-tools は、失敗したことを、<strong>開発者へ自動で知らせたり、送ったりはしません</strong>。あなたのプロジェクトの情報が、勝手に外へ出ないようにするためです。直らないときや、不具合だと思うときは、<strong>ログを、あなたが確かめてから、管理者（または sf-tools の担当者）へ渡して</strong>ください。ログがあれば、担当者が、同じ版の sf-tools と近い環境を用意して、同じ失敗を再現して調べられます。</p>
+<p>SF-TOOLS は、失敗したことを、<strong>開発者へ自動で知らせたり、送ったりはしません</strong>。あなたのプロジェクトの情報が、勝手に外へ出ないようにするためです。直らないときや、不具合だと思うときは、<strong>ログを、あなたが確かめてから、管理者（または SF-TOOLS の担当者）へ渡して</strong>ください。ログがあれば、担当者が、同じ版の SF-TOOLS と近い環境を用意して、同じ失敗を再現して調べられます。</p>
 
 <h3 id="report-what">渡すもの</h3>
 <ul>

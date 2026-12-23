@@ -22,7 +22,7 @@ export type MetasyncDeps = {
     confirm: (question: string) => Promise<"yes" | "no" | "quit" | "interrupted">;
     /** lib/metasync.js の場所 */
     metasyncJs: string;
-    /** sf-tools の config/ の場所（metadata-dirs.txt・metasync-*.txt） */
+    /** SF-TOOLS の config/ の場所（metadata-dirs.txt・metasync-*.txt） */
     configDir: string;
     /** 今日の日付（yyyy-MM-dd。コミットの件名に使う） */
     today: () => string;

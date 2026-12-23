@@ -40,7 +40,7 @@ export function loadFixtureEnv(
 }
 
 /**
- * 実行前のガード。通れば ok: true と、GITHUB_ACTIONS・CI を外した環境（sf-tools の各コマンドは、GITHUB_ACTIONS=true だと警告・確認を飛ばし、
+ * 実行前のガード。通れば ok: true と、GITHUB_ACTIONS・CI を外した環境（SF-TOOLS の各コマンドは、GITHUB_ACTIONS=true だと警告・確認を飛ばし、
  * 予約名の確認などを変える。クライアント PC と同じ動きを確かめる e2e では、そのままにしない）。通らなければ、止める理由
  */
 export async function passGuard(

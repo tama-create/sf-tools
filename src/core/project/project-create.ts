@@ -1,5 +1,5 @@
 /**
- * sft project create: 新しい force-XXXX を GitHub に作り、sf-tools とつなぐまでを進める（管理者向け。Phase 1〜10 は create-setup.ts・create-connect.ts）。
+ * sft project create: 新しい force-XXXX を GitHub に作り、SF-TOOLS とつなぐまでを進める（管理者向け。Phase 1〜10 は create-setup.ts・create-connect.ts）。
  * 【使い方】 どこからでも sft project create（作業フォルダ ~/sft-work へ移って動く。移るのは src/commands/project.ts）。書式: sft project create [--owner OWNER] [--project XXXX] [--resume N | --only N]（両方を指定すると、--only だけが効く）
  * 【流れ】
  *   1. 引数（--only・--resume は 1〜10 の整数だけ）。admin・force-* の中（Git の作業ツリーの一番上が force-* も）では動かさない

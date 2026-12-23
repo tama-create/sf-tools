@@ -53,6 +53,7 @@ test("ランチャー: 判定が終わらなければ、時間切れの理由を
     const code = await runLauncher([], t.box, {
         items,
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick,
         startPrStatus: () => {
@@ -97,6 +98,7 @@ test("ランチャー: 開く前に始めた判定を引き継ぐ（もう一度
     const code = await runLauncher([], t.box, {
         items,
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick,
         startPrStatus: () => {
@@ -159,6 +161,7 @@ test("ランチャー: 項目を動かしたあとは、前回の結果を出し
     const code = await runLauncher([], t.box, {
         items: oneItem(ran),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick: () => new Promise<void>(() => {}),
         startPrStatus: async () => {
@@ -194,6 +197,7 @@ test("ランチャー: 60 秒たつと、Enter を待たずに判定し直す（
     const code = await runLauncher([], t.box, {
         items: oneItem([]),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick,
         startPrStatus: async () => {
@@ -235,6 +239,7 @@ test("ランチャー: 60 秒ごとの判定し直しで、表示が変わらな
     const code = await runLauncher([], t.box, {
         items: oneItem([]),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick,
         startPrStatus: async () => {
@@ -245,7 +250,7 @@ test("ランチャー: 60 秒ごとの判定し直しで、表示が変わらな
     assert.ok(started >= 2);
     const text = t.err.join("\n");
     // 描き直すのは、最初（更新中つき）・その消去・結果が変わったとき（更新中つき）・その消去の 4 回だけ。60 秒ごとの判定し直しでは、内容が同じなら流さない
-    const frames = text.split(">> LAUNCHER <<").slice(1);
+    const frames = text.split(">> SF-TOOLS <<").slice(1);
     assert.equal(frames.length, 4);
     assert.doesNotMatch(frames[3] ?? "", /更新中/);
     assert.match(text, /▸ staging/);
@@ -285,6 +290,7 @@ test("ランチャー: 判定が終わって内容が同じでも、画面に残
     const code = await runLauncher([], t.box, {
         items: oneItem([]),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick,
         startPrStatus: () =>
@@ -293,7 +299,7 @@ test("ランチャー: 判定が終わって内容が同じでも、画面に残
             }),
     });
     assert.equal(code, 0);
-    const frames = t.err.join("\n").split(">> LAUNCHER <<").slice(1);
+    const frames = t.err.join("\n").split(">> SF-TOOLS <<").slice(1);
     assert.match(frames[frames.length - 1] ?? "", /Branch: ▸ develop \(次のPR/);
     assert.doesNotMatch(frames[frames.length - 1] ?? "", /更新中/); // 最後に画面に残る内容に、更新中がない
     assert.ok(frames.some((f) => /更新中/.test(f)));

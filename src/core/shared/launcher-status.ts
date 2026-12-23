@@ -1,10 +1,11 @@
 /**
  * ランチャーの見出し（メニューの上の数行）を作る。
  * 読み取りのみ。通信しない。ファイルの中身・git の出力は、呼ぶ側が読んで渡す（core は Node 専用の機能を使わない: 3.4）。
- *   1 行目: 「  >> LAUNCHER <<   <ブランチ> \@ <組織> ／ 変更 N 件 ／ Log: <デバッグログの状態>」（ないものは出さない）
+ *   1 行目: 「  >> SF-TOOLS <<   <ブランチ> \@ <組織> ／ 変更 N 件 ／ Log: <デバッグログの状態>」（ないものは出さない）
  *           ブランチの上にいなければ「（ブランチの上にいません）」（と組織）だけ
+ *   2 行目の左（見出しの名前の下）に、動いている SF-TOOLS の版（v1.4.8 の形・薄い色）。続く行がなければ、版だけの行にする
  *   Log の WARNING があれば「⚠ Log: …」をもう 1 行。環境ブランチの上なら「⚠ 環境ブランチの上です…」で終わる
- *   2 行目: リリースの段階を、横 1 行で出す（「Branch: ✓ develop ⇒ ▸ staging (次のPR) ⇒ × main」。✓ 出し終わった・▸ 次に出す・× まだ。注記（下の「（…）」）は、行の終わり）。
+ *   続く行: リリースの段階を、横 1 行で出す（「Branch: ✓ develop ⇒ ▸ staging (次のPR) ⇒ × main」。✓ 出し終わった・▸ 次に出す・× まだ。注記（下の「（…）」）は、行の終わり）。
  *           端末では縦に並べない（メニューが間延びするため）。1 段階 1 行の縦の並びは stages で返し、VS Code の拡張機能だけが使う。
  *           判定しなくても分かる次の 2 つは、最初の段階を「▸」にした並びを出し、判定は頼まない（黄色の注意にしない）。
  *             - 対象のファイル（作業ツリー）が両方とも空: 「（出す対象は、まだありません）」
@@ -234,9 +235,18 @@ export type StatusInput = {
     error?: string;
     /** 使える前回の結果があっても、判定をやり直すか（Enter の再表示）。前回の結果は、待つあいだ出し続ける */
     refresh?: boolean;
+    /** 動いている SF-TOOLS の版（1.4.8 の形）。なければ、出さない */
+    version?: string;
 };
 
-const PAD = " ".repeat(19); // 「  >> LAUNCHER <<   」と同じ幅
+const PAD = " ".repeat(19); // 「  >> SF-TOOLS <<   」と同じ幅
+
+/** 名前の下に置く版（右の列をそろえる幅まで、空白で埋める）。版がなければ、空白だけ */
+function versionPad(version: string | undefined, paint: Paint): string {
+    if (!version) return PAD;
+    const text = `v${cleanText(version)}`;
+    return `     ${paint.dim(text)}${" ".repeat(Math.max(PAD.length - 5 - text.length, 2))}`;
+}
 
 /** リリースの段階の 1 行。state は、出し終わった・次に出す・まだ */
 export type Stage = { name: string; state: "done" | "next" | "wait"; note: string };
@@ -255,7 +265,17 @@ export type StatusView = {
 
 /** 見出しの行と、裏の判定を頼むか（使える next-status.txt がなく、ブランチの上にいるとき） */
 export function statusLines(input: StatusInput, paint: Paint): StatusView {
-    const lines: string[] = [];
+    const { rows, ...rest } = statusRows(input, paint);
+    const [first = "", ...others] = rows;
+    // 版は、名前のすぐ下（2 行目の左）に出す。続く行がなければ、版だけの行にする
+    const below = others.length === 0 && input.version ? [""] : others;
+    const lines = below.map((row, i) => `${i === 0 ? versionPad(input.version, paint) : PAD}${row}`.trimEnd());
+    return { ...rest, lines: [`  ${paint.bold(">> SF-TOOLS <<")}   ${first}`, ...lines] };
+}
+
+/** 見出しの各行の、右の列の中身（1 行目は、ブランチ・組織など。続く行は、注意と段階） */
+function statusRows(input: StatusInput, paint: Paint): Omit<StatusView, "lines"> & { rows: string[] } {
+    const rows: string[] = [];
     const branch = cleanText(input.git.branch);
     const { org } = input;
     const log = apexlogSummary(input.apexlog, paint);
@@ -265,20 +285,20 @@ export function statusLines(input: StatusInput, paint: Paint): StatusView {
             ? `${paint.bold(branch)}${org !== "" ? ` @ ${org}` : ""}${sep}変更 ${input.git.changes} 件`
             : `${paint.yellow("（ブランチの上にいません）")}${org !== "" ? `${sep}${org}` : ""}`;
     if (log.text !== "") parts += `${sep}Log: ${log.text}`;
-    lines.push(`  ${paint.bold(">> LAUNCHER <<")}   ${parts}`);
-    if (log.warn !== "") lines.push(`${PAD}${paint.yellow(`⚠ Log: ${log.warn}`)}`);
+    rows.push(parts);
+    if (log.warn !== "") rows.push(paint.yellow(`⚠ Log: ${log.warn}`));
     const noStages = { stages: [] as Stage[], stageNote: "" };
-    if (branch === "") return { lines, wantCheck: false, ...noStages, branchLine: "" };
+    if (branch === "") return { rows, wantCheck: false, ...noStages, branchLine: "" };
     if (branch === "main" || input.envBranches.includes(branch)) {
         const warn = paint.yellow("⚠ 環境ブランチの上です。作業は、sft job で作ったブランチで行います");
-        lines.push(`${PAD}${warn}`);
-        return { lines, wantCheck: false, ...noStages, branchLine: warn };
+        rows.push(warn);
+        return { rows, wantCheck: false, ...noStages, branchLine: warn };
     }
     // 端末に出すのは、横 1 行だけ。縦の並び（stages・stageNote）は、VS Code の拡張機能に渡す
-    const view = (rel: string, stages: Stage[], stageNote: string, wantCheck: boolean): StatusView => {
+    const view = (rel: string, stages: Stage[], stageNote: string, wantCheck: boolean) => {
         const branchLine = `Branch: ${rel}`;
-        lines.push(`${PAD}${branchLine}`);
-        return { lines, wantCheck, stages, stageNote, branchLine };
+        rows.push(branchLine);
+        return { rows, wantCheck, stages, stageNote, branchLine };
     };
     // これから出すぶんは、最初の段階からになる（判定しなくても分かる）
     const names = ["develop", "staging", "main"].filter((t) => t === "main" || input.envBranches.includes(t));

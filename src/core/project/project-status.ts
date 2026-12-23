@@ -30,7 +30,7 @@ import type { Toolbox } from "../shared/toolbox.ts";
 export type ProjectStatusDeps = {
     /** 今いるフォルダの名前（force-* でなければ止める） */
     folderName: string;
-    /** sf-tools の雛形の .github/workflows/ の場所（段階の切り替えへの対応を比べる） */
+    /** SF-TOOLS の雛形の .github/workflows/ の場所（段階の切り替えへの対応を比べる） */
     templateDir: string;
 };
 

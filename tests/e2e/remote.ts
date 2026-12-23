@@ -257,7 +257,7 @@ function apexPackageXml(names: readonly string[]): string {
 }
 
 /**
- * Hello World の Apex クラス（とそのテスト）を、sf-tools の経路（sft push・wf-release）を通さずに、組織へ直接デプロイする。
+ * Hello World の Apex クラス（とそのテスト）を、SF-TOOLS の経路（sft push・wf-release）を通さずに、組織へ直接デプロイする。
  * 「組織側だけに差分がある」状態を作る（wf-metasync の反映の確認用。scenario の metasync-diff）。
  * デプロイできるのは、許可された 2 つの名前だけ（isTargetApex）。管理用ログイン済みであること。削除は deleteApex。成否は sf の終了コード
  */

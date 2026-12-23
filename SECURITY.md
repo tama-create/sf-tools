@@ -2,7 +2,7 @@
 
 ## 1. 脆弱性の報告
 
-sf-tools は、公開して間もないツールです（[README](README.md) を参照）。セキュリティ上の問題（Token・秘密鍵・認証 URL が漏れる、意図しない削除や書き込みが起きる、など）を見つけたときは、**Issues に書かずに**、次のどちらかで知らせてください。
+SF-TOOLS は、公開して間もないツールです（[README](README.md) を参照）。セキュリティ上の問題（Token・秘密鍵・認証 URL が漏れる、意図しない削除や書き込みが起きる、など）を見つけたときは、**Issues に書かずに**、次のどちらかで知らせてください。
 
 - GitHub の **「Report a vulnerability」**（リポジトリの Security タブ → Advisories）。非公開で報告できます。
 - 上が使えないときは、Issues に「セキュリティの報告があります」とだけ書いてください（詳細は書かないでください）。連絡の方法をお返しします。
@@ -10,7 +10,7 @@ sf-tools は、公開して間もないツールです（[README](README.md) を
 ## 2. 報告に含めてほしいこと
 
 - 何が起きるか（影響）と、再現の手順
-- 使った OS・sf-tools のコミット（`git -C ~/sf-tools rev-parse --short HEAD`）
+- 使った OS・SF-TOOLS のコミット（`git -C ~/sf-tools rev-parse --short HEAD`）
 - Token・秘密鍵・認証 URL などの**実際の値は、書かないでください**（伏せてください）
 
 ## 3. 対応について

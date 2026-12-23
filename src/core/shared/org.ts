@@ -3,7 +3,7 @@
  * sf は、渡された道具の箱だけで呼ぶ（7.2）。共有環境・本番へのローカルからのリリースを止める番人なので、
  * 「確かめられないときは、止める側に倒す」（種類を確認できない組織は、本番と同じく、ローカルからは実行させない）
  * 共有の組織（本番・staging・develop）かどうかは、エイリアスの名前ではなく、組織 ID で見分ける（sft project が GitHub の Variable
- * SF_ORG_ID_PROD・SF_ORG_ID_STG・SF_ORG_ID_DEV に保存した ID と比べる）。守るのは、sf-tools を使う場合だけ（ほかの道具は範囲外）
+ * SF_ORG_ID_PROD・SF_ORG_ID_STG・SF_ORG_ID_DEV に保存した ID と比べる）。守るのは、SF-TOOLS を使う場合だけ（ほかの道具は範囲外）
  *
  * @packageDocumentation
  */

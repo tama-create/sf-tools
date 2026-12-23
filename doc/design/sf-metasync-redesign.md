@@ -54,7 +54,7 @@
 | `metasync-sync.ts` | 反映・状態ファイルの書き込み・コミット・push |
 | `lib/metasync.js` | `plan`・`apply`・`root`・`detect`・`fingerprint`・`fpcompare`・`manifest`・`scan`（3.1 の表） |
 | `config/metadata-dirs.txt` | 種類 → フォルダ名の表 |
-| `config/metasync-detect.txt`・`metasync-fingerprint.txt`・`metasync-extra.txt` | 検知の区分・指紋を取る種類・追加の取得の対象（sf-tools 側に置く。sft の版を上げると、既存の force-* に届く） |
+| `config/metasync-detect.txt`・`metasync-fingerprint.txt`・`metasync-extra.txt` | 検知の区分・指紋を取る種類・追加の取得の対象（SF-TOOLS 側に置く。sft の版を上げると、既存の force-* に届く） |
 | force-* の `sf-tools/config/metadata.txt` | 同期する種類 |
 | force-* の `.forceignore` | 残すファイルの判定と、取得の除外（一時プロジェクトへ写す） |
 | force-* の `sf-tools/metasync/state.json`・`fingerprint.json` | 検知・指紋の状態（4.5） |

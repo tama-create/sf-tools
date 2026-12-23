@@ -102,7 +102,7 @@ test("Phase 8: コミットし、PAT を環境変数で渡して push し、な�
     s.t.files.set(`${REPO}/sf-tools/config/branches.txt`, "# c\nmain\nstaging\ndevelop\n");
     await phaseInitialCommit(s.ctx);
     const git = s.t.calls.filter((c) => c.command === "git");
-    assert.ok(git.some((c) => c.args.join(" ") === "commit -m chore: sf-tools 初期セットアップ"));
+    assert.ok(git.some((c) => c.args.join(" ") === "commit -m chore: SF-TOOLS 初期セットアップ"));
     const pushes = git.filter((c) => c.args.includes("push"));
     assert.deepEqual(
         pushes.map((c) => c.args.slice(4).join(" ")),

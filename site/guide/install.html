@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>前提条件とインストール | sf-tools（sft）ドキュメント</title>
-<meta name="description" content="sf-tools を使うために必要なツールと、インストールの手順。">
+<title>前提条件とインストール | SF-TOOLS（sft）ドキュメント</title>
+<meta name="description" content="SF-TOOLS を使うために必要なツールと、インストールの手順。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-root="../">
@@ -14,11 +14,11 @@
 <main id="doc" class="doc">
 
 <h1>🧰 前提条件とインストール</h1>
-<p class="lead">sf-tools を使い始めるための、準備のページです。必要なツールをそろえて、<code>sft</code> コマンドを入れるまでを説明します。順番に進めれば大丈夫です。</p>
+<p class="lead">SF-TOOLS を使い始めるための、準備のページです。必要なツールをそろえて、<code>sft</code> コマンドを入れるまでを説明します。順番に進めれば大丈夫です。</p>
 
 <div class="box warn">
   <div class="title">作業を始めるのは管理者の連絡を受けてから</div>
-  <p>ツールと <code>sft</code> は先に入れておけます。<strong>作業（<code>sft job</code>）を始めるのは、管理者から「プロジェクトができました」と連絡を受けてからです。</strong>sf-tools は、管理者が雛形から作るリポジトリ（<code>force-XXXX</code>）の上で動くためです。プロジェクトの名前（<code>XXXX</code>）は管理者に聞いてください。</p>
+  <p>ツールと <code>sft</code> は先に入れておけます。<strong>作業（<code>sft job</code>）を始めるのは、管理者から「プロジェクトができました」と連絡を受けてからです。</strong>SF-TOOLS は、管理者が雛形から作るリポジトリ（<code>force-XXXX</code>）の上で動くためです。プロジェクトの名前（<code>XXXX</code>）は管理者に聞いてください。</p>
 </div>
 
 <figure class="diagram">
@@ -44,7 +44,7 @@
     <tr><td>Salesforce CLI（<strong>npm 版</strong>）</td><td><code>sf --version</code></td><td>組織への接続・反映・取得</td><td><code>npm install -g @salesforce/cli</code>（<strong>公式インストーラー版は使えません</strong>。入れる順番は<a href="#order">次の節</a>、理由と入れ替えは<a href="#npm">その次の節</a>で説明します）</td></tr>
     <tr><td>GitHub CLI</td><td><code>gh --version</code></td><td>GitHub へのログイン・作業用のブランチの作成・PR の状況の確認（管理者は、リポジトリの作成や認証情報の登録にも使います）</td><td><code>winget install --id GitHub.cli</code></td></tr>
     <tr><td>Visual Studio Code</td><td><code>code --version</code></td><td>エディタの起動・コミットメッセージの入力（<code>sft push</code> のコミットメッセージの入力に使います）。Salesforce の拡張機能（Salesforce Extension Pack）を、事前に入れておくのがおすすめです（<a href="#vscode-ext">下の囲み</a>）</td><td><code>winget install --id Microsoft.VisualStudioCode</code></td></tr>
-    <tr><td>Java（<strong>17 以上</strong>の JDK）</td><td><code>java -version</code></td><td>VS Code の Apex 拡張（Apex の補完・定義ジャンプ・エラー表示を行う言語サーバー）が使います。sf-tools のコマンド自体は、Java がなくても動きます（<a href="#vscode-ext">下の囲み</a>）</td><td><code>winget install --id Microsoft.OpenJDK.17</code>（管理者の確認画面が出ます。出せないときは、zip 版を展開する方法が<a href="../admin/troubleshooting.html#dev-java">困ったときの節</a>にあります）。入れたら、環境変数 <code>JAVA_HOME</code> も、その JDK のフォルダに設定します（同じ節）</td></tr>
+    <tr><td>Java（<strong>17 以上</strong>の JDK）</td><td><code>java -version</code></td><td>VS Code の Apex 拡張（Apex の補完・定義ジャンプ・エラー表示を行う言語サーバー）が使います。SF-TOOLS のコマンド自体は、Java がなくても動きます（<a href="#vscode-ext">下の囲み</a>）</td><td><code>winget install --id Microsoft.OpenJDK.17</code>（管理者の確認画面が出ます。出せないときは、zip 版を展開する方法が<a href="../admin/troubleshooting.html#dev-java">困ったときの節</a>にあります）。入れたら、環境変数 <code>JAVA_HOME</code> も、その JDK のフォルダに設定します（同じ節）</td></tr>
     <tr><td>Slack</td><td>—</td><td>リリース結果の通知を受け取る</td><td><a href="https://slack.com/downloads/windows">公式サイト</a>のインストーラーを実行</td></tr>
   </tbody>
 </table>
@@ -57,9 +57,9 @@ code --version
 java -version</code></pre>
 <div class="box" id="vscode-ext">
   <div class="title">VS Code には、Salesforce の拡張機能を入れておくのがおすすめです</div>
-  <p>VS Code で開発するときは、Salesforce の拡張機能（<strong>Salesforce Extension Pack</strong>）を、事前に入れておくことをお勧めします。sf-tools のコマンド自体は、拡張機能がなくても動きますが、Apex や LWC の編集や、組織の参照がずっと楽になります。</p>
+  <p>VS Code で開発するときは、Salesforce の拡張機能（<strong>Salesforce Extension Pack</strong>）を、事前に入れておくことをお勧めします。SF-TOOLS のコマンド自体は、拡張機能がなくても動きますが、Apex や LWC の編集や、組織の参照がずっと楽になります。</p>
   <p>プロジェクト（<code>force-XXXX</code>）を VS Code で開くと、推奨の拡張機能の案内が出ます（プロジェクトの <code>.vscode/extensions.json</code> に、推奨の一覧があります）。案内から、そのまま入れられます。</p>
-  <p><strong>Apex 拡張は、Java 17 以上が必要です。</strong>Java が古い（11 など）と、Apex の言語サーバーが起動せず、「telemetry handler is null」のような、原因の分かりにくいエラーが出ます。<code>sft</code> の起動のときに（手元の準備 <code>sft doctor</code> が）Java のバージョンを確かめ、17 未満のとき・見つからないときに、警告を表示します（警告だけで、作業は止まりません）。見る場所は、環境変数 <code>JAVA_HOME</code>（なければ PATH の <code>java</code>）です。VS Code・ターミナル・sf-tools が、同じ Java を見るようにするため、JAVA_HOME を設定してください（<a href="../admin/troubleshooting.html#dev-java">設定のしかたは困ったときの節</a>）。</p>
+  <p><strong>Apex 拡張は、Java 17 以上が必要です。</strong>Java が古い（11 など）と、Apex の言語サーバーが起動せず、「telemetry handler is null」のような、原因の分かりにくいエラーが出ます。<code>sft</code> の起動のときに（手元の準備 <code>sft doctor</code> が）Java のバージョンを確かめ、17 未満のとき・見つからないときに、警告を表示します（警告だけで、作業は止まりません）。見る場所は、環境変数 <code>JAVA_HOME</code>（なければ PATH の <code>java</code>）です。VS Code・ターミナル・SF-TOOLS が、同じ Java を見るようにするため、JAVA_HOME を設定してください（<a href="../admin/troubleshooting.html#dev-java">設定のしかたは困ったときの節</a>）。</p>
   <p>なお、管理者が使う <code>sft project create</code> は、Java 17 以上と Salesforce の拡張機能が入っていないと、最初の確認で止まります（管理者が、開発者と同じ環境をそろえて、指導するためです）。</p>
 </div>
 <div class="box">
@@ -106,11 +106,11 @@ java -version</code></pre>
   <div class="title">初めて入れる方は、上の「入れる順番」だけで大丈夫です</div>
   <p>この節の「入れ替え」の手順は、<strong>公式インストーラー版の Salesforce CLI を、すでに入れてしまった方</strong>だけが読めば足ります。</p>
 </div>
-<p>sf-tools は、Salesforce CLI（<code>sf</code>）の <strong>npm 版</strong>（<code>npm install -g @salesforce/cli</code>）で動かすことを前提にしています。npm 版も、Salesforce が案内しているインストール方法の 1 つです。</p>
+<p>SF-TOOLS は、Salesforce CLI（<code>sf</code>）の <strong>npm 版</strong>（<code>npm install -g @salesforce/cli</code>）で動かすことを前提にしています。npm 版も、Salesforce が案内しているインストール方法の 1 つです。</p>
 
 <h3 id="npm-why">理由</h3>
 <p>Windows で<strong>公式インストーラー版</strong>の Salesforce CLI を使うと、<code>sf</code> は成功しても、終了コード 1（失敗を表す値）を返し続けることがあります。同じバージョンの npm 版は、正しく返します。</p>
-<p>sf-tools は、コマンドが成功したかどうかをこの終了コードで判断します。そのため、公式インストーラー版では、成功した処理も失敗として扱われてしまいます。</p>
+<p>SF-TOOLS は、コマンドが成功したかどうかをこの終了コードで判断します。そのため、公式インストーラー版では、成功した処理も失敗として扱われてしまいます。</p>
 
 <h3 id="npm-check">確認する方法</h3>
 <p>次の 2 つを順に実行して、2 つ目が <code>0</code> と表示されれば、問題ありません（PowerShell）。</p>
@@ -168,16 +168,16 @@ $LASTEXITCODE</code></pre>
 <p><strong>プロジェクトの版:</strong> 各プロジェクト（<code>force-XXXX</code>）は、使う版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。プロジェクトの中で <code>sft</code> を打つと、固定した版に引き継がれて動きます。固定した版がまだ入っていなければ、そのまま <code>npm ci --prefix sf-tools</code> で入れます（入るのは、npm の公式の置き場の版だけです）。信頼できないリポジトリの中では、<code>sft</code> を動かさないでください（git のフックと同じ扱いです）。</p>
 
 <h3 id="auto-update">更新のしかた</h3>
-<p>sf-tools もツールも<strong>勝手には更新しません</strong>。作業の途中で動きが変わらないためです。</p>
+<p>SF-TOOLS もツールも<strong>勝手には更新しません</strong>。作業の途中で動きが変わらないためです。</p>
 <table>
   <thead><tr><th>もの</th><th>更新する人と方法</th></tr></thead>
   <tbody>
-    <tr><td>プロジェクトが固定した sf-tools の版</td><td>管理者が <code>sft project upgrade</code> で上げます（予行演習のあと、PR を作って各段階にマージするところまで行います）</td></tr>
+    <tr><td>プロジェクトが固定した SF-TOOLS の版</td><td>管理者が <code>sft project upgrade</code> で上げます（予行演習のあと、PR を作って各段階にマージするところまで行います）</td></tr>
     <tr><td>パソコンに入れた <code>sft</code></td><td>各自が、入れるときと同じ <code>npm install -g</code> を実行します</td></tr>
     <tr><td>npm・Salesforce CLI・Git（Windows のみ）</td><td>各自が <code>sft update-cli</code> を実行します。失敗したものは最後に一覧で出ます</td></tr>
   </tbody>
 </table>
-<p>新しい版（sf-tools・Salesforce CLI）があると、<code>sft</code> の起動のときに 1 行で知らせます（問い合わせは 24 時間に 1 回まで。環境変数 <code>SFT_NO_UPDATE_CHECK=1</code> で省けます）。</p>
+<p>新しい版（SF-TOOLS・Salesforce CLI）があると、<code>sft</code> の起動のときに 1 行で知らせます（問い合わせは 24 時間に 1 回まで。環境変数 <code>SFT_NO_UPDATE_CHECK=1</code> で省けます）。</p>
 <p><code>sft</code> を起動するたびに、手元の準備（<code>sft doctor</code>）が次を確かめます。<code>sf</code>・Java の確認と部品の準備は、ランチャーの裏で続くので、メニューは待たずに出ます（終わる前に項目を選ぶと、終わるまで待ちます）。</p>
 <ul>
   <li>プロジェクトの設定ファイル（<code>sf-tools/config/</code> の <code>metadata.txt</code>・<code>branches.txt</code>）があるか。</li>
@@ -188,10 +188,10 @@ $LASTEXITCODE</code></pre>
 </ul>
 
 <h3 id="vscode-sft">VS Code の拡張機能を入れる（任意）</h3>
-<p>VS Code のサイドバーから、毎日の操作（Check・Dryrun・Deploy・Push &amp; PR）をボタンで動かせる拡張機能 <a href="https://marketplace.visualstudio.com/items?itemName=tama-create.sf-tools-vscode"><strong>sf-tools（sft）</strong></a> があります。ターミナルだけで使う場合は入れなくてかまいません。</p>
-<p>VS Code の拡張機能の画面で「sf-tools」を検索して入れるか、次のコマンドを実行します（VS Code 1.101 以上）。</p>
+<p>VS Code のサイドバーから、毎日の操作（Check・Dryrun・Deploy・Push &amp; PR）をボタンで動かせる拡張機能 <a href="https://marketplace.visualstudio.com/items?itemName=tama-create.sf-tools-vscode"><strong>SF-TOOLS（sft）</strong></a> があります。ターミナルだけで使う場合は入れなくてかまいません。</p>
+<p>VS Code の拡張機能の画面で「SF-TOOLS」を検索して入れるか、次のコマンドを実行します（VS Code 1.101 以上）。</p>
 <pre><code>code --install-extension tama-create.sf-tools-vscode</code></pre>
-<p>使えるのは、<code>sf-tools/package.json</code> があるプロジェクト（<code>force-XXXX</code>）を開いて、ワークスペースを信頼し、固定された版の <code>sft</code> が入っているときです。サイドバーに「sf-tools」が出ないときは、VS Code を開き直します。</p>
+<p>使えるのは、<code>sf-tools/package.json</code> があるプロジェクト（<code>force-XXXX</code>）を開いて、ワークスペースを信頼し、固定された版の <code>sft</code> が入っているときです。「状況」の先頭には、プロジェクトで動いている SF-TOOLS の版が出ます（拡張機能の版は、VS Code の拡張機能の画面で見られます）。サイドバーに「SF-TOOLS」が出ないときは、VS Code を開き直します。</p>
 
 <h2 id="env">動作環境</h2>
 <p>実際に動かして確かめた環境だけを書いています。</p>
@@ -223,7 +223,7 @@ $LASTEXITCODE</code></pre>
 <ul>
   <li>動作の確認は、<strong>Developer Edition</strong>（Sales・Service の標準機能つき）の組織で行いました。Sales Cloud・Service Cloud・Experience Cloud など、特定の製品を前提にした確認はしていません。ほかのエディション（Enterprise など）や Sandbox でも、確認していません。</li>
   <li>本番から取り込むメタデータの種類は、各プロジェクトの設定ファイル（<code>sf-tools/config/metadata.txt</code>）に、書き足せます。書き足した種類は確認していません。リリースは内部で Salesforce CLI を使って行うので、CLI が対応している種類なら、原則としてリリースできる見込みです。</li>
-  <li>メタデータの種類ごとの確認の表（sf-tools の <code>config/metadata-capability.txt</code>）は、Developer Edition（API 64.0）で確かめた結果です。表で「できない（ng）」の種類を、ターゲットファイルに書くと、<code>sft check</code> がエラーにします。表にない種類は止めません。</li>
+  <li>メタデータの種類ごとの確認の表（SF-TOOLS の <code>config/metadata-capability.txt</code>）は、Developer Edition（API 64.0）で確かめた結果です。表で「できない（ng）」の種類を、ターゲットファイルに書くと、<code>sft check</code> がエラーにします。表にない種類は止めません。</li>
 </ul>
 
 <div class="box next">

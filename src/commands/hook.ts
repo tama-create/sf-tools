@@ -29,7 +29,7 @@ export const hookCommand: Command = {
             flag: "install",
             summary: "pre-commit・pre-push フックを .git/hooks/ に入れる（上書き。husky の core.hooksPath は外す）",
         },
-        { flag: "remove", summary: "sf-tools が入れた pre-push フックを消す（pre-commit は残す）" },
+        { flag: "remove", summary: "SF-TOOLS が入れた pre-push フックを消す（pre-commit は残す）" },
         { flag: "-v, --verbose", summary: "受け付けるだけで、表示は変わらない" },
     ],
     audience: "developer",

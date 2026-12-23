@@ -152,7 +152,7 @@ test("JWT の鍵: PKCS#1 でなければ要対応", async () => {
     assert.ok(w.logs.some((l) => l.includes("PKCS#1 形式")));
 });
 
-test("sf-tools が development / origin/development と一致していなければ、注意（要対応ではない）", async () => {
+test("SF-TOOLS が development / origin/development と一致していなければ、注意（要対応ではない）", async () => {
     const w = world({ branch: "feature/x" });
     const r = await runDoctor(w.ctx);
     assert.equal(r.ng, 0);

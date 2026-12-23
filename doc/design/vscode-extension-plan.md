@@ -43,7 +43,7 @@ VS Code の Marketplace と、.vsix のファイル（拡張機能の入れ方�
 ## 5. 試し方
 
 1. 試す `force-*` に、固定された `sft` を置く。開発中の `sft`（`menu`・`status` を持つ版）を使うときは、手元の `sf-tools` へのジャンクション（`sf-tools/node_modules/@tama-create/sf-tools`）と、中身が空の `sf-tools/package.json`（版を固定しない印）を置く。**ランチャーが入れた git フックが、そのリンクの先の `sft.js` を呼ぶので、後片付けでリンクを外すときは、フックも外す（`sft hook remove`）。**
-2. このリポジトリ（`sf-tools`）を VS Code で開き、「実行とデバッグ」から「sf-tools の拡張機能を試す」を動かす（F5 でもよい）。F5 の前に、`npm run vscode:build` が走る。
+2. このリポジトリ（`sf-tools`）を VS Code で開き、「実行とデバッグ」から「SF-TOOLS の拡張機能を試す」を動かす（F5 でもよい）。F5 の前に、`npm run vscode:build` が走る。
 3. 聞かれたら、`force-*` の絶対パスを入れる。**開いた窓にフォルダーが開かないときは（その `force-*` を別の窓で開いていると、そちらが前に出る）、その窓を閉じてから、拡張機能の窓の「最近」で開く。**
 4. 左の活動バー（`sf-tools` のアイコン）で、状況と項目が出ることを確かめる。項目を押すと、画面で動く（Dryrun・Deploy は、先に「本当に実行しますか？」が出る。SwitchOrg は入力画面が開く）。**Deploy は、確認で必ず「中止」を選ぶ**（組織へ反映されるため）。
 

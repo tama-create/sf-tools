@@ -50,6 +50,8 @@ export type LauncherItem = {
 export type LauncherDeps = {
     items: readonly LauncherItem[];
     folderName: string;
+    /** 見出しに出す、動いている SF-TOOLS の版 */
+    version: string;
     color: boolean;
     /** 次の見直しまで待つ（5 秒。プロセスの終わりを止めない） */
     tick: () => Promise<void>;
@@ -247,6 +249,7 @@ export async function runLauncher(args: readonly string[], box: Toolbox, deps: L
                 envBranches: envBranches(),
                 checking: checking || (wantCheckFor(git.head, key) && deps.startPrStatus !== null), // これから始める分も「確かめています」
                 refresh: fresh,
+                version: deps.version,
             },
             paint,
         );

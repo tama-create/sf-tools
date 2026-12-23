@@ -238,7 +238,7 @@ async function runPrMode(c: PromoteCtx, headNow: string): Promise<number | null>
         );
     }
     if (!isEnvBranch(pr.branch)) {
-        // 対象が空でも、sf-tools の版・ワークフローを変える PR は、前の段階の印を求める（R1 だけ。部品がないため R2 は要らない）
+        // 対象が空でも、SF-TOOLS の版・ワークフローを変える PR は、前の段階の印を求める（R1 だけ。部品がないため R2 は要らない）
         // ファイルがないときは、版・ワークフローを変える PR（--tooling か、差分に含まれる）に限り、「空」として扱う。ほかは、判断できない（2）
         const state = targetsState(pr.branch);
         const empty = state ?? true;
@@ -263,7 +263,7 @@ async function runPrMode(c: PromoteCtx, headNow: string): Promise<number | null>
             }
             log(
                 "INFO",
-                `対象は空ですが、sf-tools の版・ワークフローを変えています（${toolingFiles.slice(0, 3).join(", ")}${toolingFiles.length > 3 ? " ほか" : ""}）。前の段階の印を確かめます。`,
+                `対象は空ですが、SF-TOOLS の版・ワークフローを変えています（${toolingFiles.slice(0, 3).join(", ")}${toolingFiles.length > 3 ? " ほか" : ""}）。前の段階の印を確かめます。`,
             );
         }
         if (checkR1) {

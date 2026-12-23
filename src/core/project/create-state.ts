@@ -43,9 +43,9 @@ export type CreateDeps = EcaDeps & {
     home: string;
     /** 実行した場所（作業フォルダ）の絶対パス */
     cwd: string;
-    /** force-* の雛形（sf-tools の templates/） */
+    /** force-* の雛形（SF-TOOLS の templates/） */
     templatesDir: string;
-    /** .gitmessage の雛形（sf-tools の config/install/gitmessage） */
+    /** .gitmessage の雛形（SF-TOOLS の config/install/gitmessage） */
     gitmessageFile: string;
     doctor: Pick<DoctorDeps, "releaseTemplateDir" | "platform" | "isExecutable"> & HookInstallDeps;
     openBrowser: (url: string) => Promise<void>;

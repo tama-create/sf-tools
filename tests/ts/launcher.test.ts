@@ -81,7 +81,7 @@ test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブ
     const status = (next: string, pr = "") =>
         `HEAD=${HEAD}\nNEXT=${next}\nPR=${pr}\nSKIPPED=false\nTIERS=develop staging main\n`;
     let r = statusLines({ ...base, nextStatus: status("staging", "7") }, plain);
-    assert.equal(r.lines[0], "  >> LAUNCHER <<   JOB-1 @ dev ／ 変更 2 件");
+    assert.equal(r.lines[0], "  >> SF-TOOLS <<   JOB-1 @ dev ／ 変更 2 件");
     assert.equal(r.branchLine, "Branch: ✓ develop ⇒ ▸ staging (PR #7 発行中) ⇒ × main");
     assert.equal(r.wantCheck, false);
     r = statusLines({ ...base, nextStatus: status("none") }, plain);
@@ -97,10 +97,37 @@ test("見出し: 段階の並び・発行中の PR・全段階済み・環境ブ
         plain,
     );
     assert.deepEqual(r.lines, [
-        "  >> LAUNCHER <<   （ブランチの上にいません） ／ dev ／ Log: 止まっています。sft で取り始めます",
+        "  >> SF-TOOLS <<   （ブランチの上にいません） ／ dev ／ Log: 止まっています。sft で取り始めます",
     ]);
     r = statusLines({ ...base, nextStatus: `HEAD=${HEAD}\nNEXT=x\nSKIPPED=false\nTIERS=a a\n` }, plain);
     assert.match(r.branchLine, /Enter で確かめる/);
+});
+
+test("見出し: 名前の下に版を出す。右の列は、版の長さが変わってもそろう。続く行がなければ、版だけの行", () => {
+    const base = {
+        git: parseGitStatus(GIT),
+        org: "dev",
+        apexlog: null,
+        envBranches: ["main"],
+        checking: false,
+        nextStatus: null,
+        targetsEmpty: true,
+    };
+    const second = (version?: string) => statusLines({ ...base, version }, plain).lines[1] ?? "";
+    assert.equal(second("1.4.8").slice(0, 19), "     v1.4.8        ");
+    for (const v of ["1.4.8", "1.4.8-dev.1", "10.20.30-dev.9", undefined])
+        assert.equal(second(v).indexOf("Branch: "), v === "10.20.30-dev.9" ? 22 : 19, v);
+    // ログの警告があれば、その行に付ける（版は 1 回だけ）
+    const warned = statusLines({ ...base, version: "1.4.8", apexlog: "STATE=collecting\nWARNING=x\n" }, plain).lines;
+    assert.match(warned[1] ?? "", /^ {5}v1\.4\.8 {8}⚠ Log: x$/);
+    assert.equal(warned.filter((l) => l.includes("v1.4.8")).length, 1);
+    const detached = { ...base, git: { branch: "", head: "", changes: 0 }, version: "1.4.8" };
+    assert.deepEqual(statusLines(detached, plain).lines.slice(1), ["     v1.4.8"]);
+    // 色は、名前だけを目立たせ、版は薄くする
+    const colored = statusLines({ ...base, version: "1.4.8" }, makePaint(true)).lines;
+    const esc = String.fromCharCode(27);
+    assert.ok(colored[0]?.startsWith(`  ${esc}[1m>> SF-TOOLS <<${esc}[0m`));
+    assert.ok(colored[1]?.startsWith(`     ${esc}[2mv1.4.8${esc}[0m        Branch: `));
 });
 
 test("見出し: コミット前に対象を書いたら、同じ先端でも「対象なし」の古い結果は使わない", () => {
@@ -177,6 +204,7 @@ test("番号で動かし、結果を 1 行で出し、メニューに戻る。�
     const deps = {
         items: items(ran, { pr: 3 }),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick: never,
         startPrStatus: null,
@@ -201,6 +229,7 @@ test("実行前の確認（confirmBeforeRun）: Y・y のときだけ動かす�
     const deps = {
         items: items(ran),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick: never,
         startPrStatus: null,
@@ -218,6 +247,7 @@ test("実行前の確認（confirmBeforeRun）: Y・y のときだけ動かす�
         await runLauncher([], u.box, {
             items: items(ran2),
             folderName: "force-x",
+            version: "1.4.8",
             color: false,
             tick: never,
             startPrStatus: null,
@@ -236,7 +266,14 @@ test("描き直し: 端末なら、前のメニューの一番上までカーソ
         rows: () => rows,
         raw: (s: string) => rawOut.push(s),
     });
-    const base = { items: items([]), folderName: "force-x", color: false, tick: never, startPrStatus: null };
+    const base = {
+        items: items([]),
+        folderName: "force-x",
+        version: "1.4.8",
+        color: false,
+        tick: never,
+        startPrStatus: null,
+    };
     // メニュー 10 行 + Enter が出す改行 1 つ = 11 行戻る
     await runLauncher([], gitBox(["\r", "q"]).box, { ...base, screen: screen(120) });
     assert.deepEqual(rawOut, [`${ESC}[11A\r${ESC}[J`]);
@@ -274,6 +311,7 @@ test("描き直し: 端末の幅より長い行は、折り返した行数で戻
     await runLauncher([], t.box, {
         items: items([]).map((i, n) => (n === 0 ? { ...i, description: "a".repeat(90) } : i)),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick: never,
         startPrStatus: null,
@@ -304,6 +342,7 @@ test("裏の準備: 終わるまで、選んだ項目を動かさずに待ち、
     await runLauncher([], t.box, {
         items: items(ran),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick: never,
         startPrStatus: null,
@@ -321,7 +360,14 @@ test("表示の幅: 全角は 2、色の指定は数えない", () => {
 });
 
 test("入力の終わりで 0。引数・force-* の外は 1", async () => {
-    const deps = { items: items([]), folderName: "force-x", color: false, tick: never, startPrStatus: null };
+    const deps = {
+        items: items([]),
+        folderName: "force-x",
+        version: "1.4.8",
+        color: false,
+        tick: never,
+        startPrStatus: null,
+    };
     assert.equal(await runLauncher([], gitBox([]).box, deps), 0);
     assert.equal(await runLauncher(["1"], gitBox([]).box, deps), 1);
     assert.equal(await runLauncher([], gitBox([]).box, { ...deps, folderName: "x" }), 1);
@@ -361,6 +407,7 @@ test("裏の判定: 先端ごとに 1 回だけ頼み、終わったら、入力
     const code = await runLauncher([], t.box, {
         items: items([]),
         folderName: "force-x",
+        version: "1.4.8",
         color: false,
         tick,
         startPrStatus,
@@ -402,6 +449,7 @@ test("Enter だけ: メニューを描き直し、保存した結果があって
         const code = await runLauncher([], t.box, {
             items: items(log),
             folderName: "force-x",
+            version: "1.4.8",
             color: false,
             tick: () => never(),
             startPrStatus,
@@ -410,7 +458,7 @@ test("Enter だけ: メニューを描き直し、保存した結果があって
         assert.equal(started, 1);
         assert.deepEqual(log, []);
         const text = t.err.join("\n");
-        assert.equal(text.match(/>> LAUNCHER <</g)?.length, 2);
+        assert.equal(text.match(/>> SF-TOOLS <</g)?.length, 2);
         assert.match(text, /更新中/);
     }
 });

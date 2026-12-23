@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ログとリポジトリ構成 | sf-tools（sft）ドキュメント</title>
-<meta name="description" content="ログの場所と、force-* プロジェクト・sf-tools リポジトリのフォルダ構成。">
+<title>ログとリポジトリ構成 | SF-TOOLS（sft）ドキュメント</title>
+<meta name="description" content="ログの場所と、force-* プロジェクト・SF-TOOLS リポジトリのフォルダ構成。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-root="../">
@@ -49,7 +49,7 @@
 </ul>
 
 <h2 id="force">force-* プロジェクトの構成</h2>
-<p>雛形のファイルは、<code>sft project create</code> がコピーします。★ は、sf-tools 独自のもの（または、sf-tools 用に設定したもの）で、それ以外は、<code>sf project generate</code> が作る標準の構成と同じものです。☆ は、git の対象外で、それぞれのクローンで作られるものです。</p>
+<p>雛形のファイルは、<code>sft project create</code> がコピーします。★ は、SF-TOOLS 独自のもの（または、SF-TOOLS 用に設定したもの）で、それ以外は、<code>sf project generate</code> が作る標準の構成と同じものです。☆ は、git の対象外で、それぞれのクローンで作られるものです。</p>
 <pre><code>force-XXXX/
 ├── .forceignore
 ├── .gitattributes                       ★ 改行コードの設定
@@ -96,7 +96,7 @@
   <li>ほかのブランチのフォルダは、書き換えません。Apex のテストクラスなど、組織に出す部品は、今までどおり <code>force-app/</code> に置きます。</li>
 </ul>
 
-<h2 id="tools">sf-tools 本体の構成</h2>
+<h2 id="tools">SF-TOOLS 本体の構成</h2>
 <p>本体は TypeScript で、npm のパッケージ <code>@tama-create/sf-tools</code> として配ります。構成は、<a href="https://github.com/tama-create/sf-tools">GitHub のリポジトリ</a>の <code>doc/dev-reference.md</code> にあります。</p>
 
 </main>

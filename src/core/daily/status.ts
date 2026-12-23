@@ -23,6 +23,8 @@ import {
 /** `sft status --json` の中身（形の版 1。項目の追加はよいが、意味の変更・削除はしない） */
 export type Status = {
     v: 1;
+    /** 動いている SF-TOOLS の版（1.4.8 の形） */
+    version: string;
     /** ブランチの名前。ブランチの上にいない（detached）ときは空 */
     branch: string;
     /** 接続先の組織（`.sf/config.json` の target-org）。なければ空 */
@@ -47,6 +49,8 @@ export type Status = {
 
 /** buildStatus に渡す、読んだ内容（next-status 以降は、省略できる。省略すると、段階の行は出さない） */
 export type StatusSource = {
+    /** 動いている SF-TOOLS の版 */
+    version: string;
     gitStatus: string;
     sfConfig: string | null;
     apexStatus: string | null;
@@ -92,6 +96,7 @@ export function buildStatus(input: StatusSource): Status {
           : statusLines({ ...base, checking: true }, plain);
     return {
         v: 1,
+        version: cleanText(input.version),
         branch: cleanText(git.branch),
         org: targetOrg(input.sfConfig),
         changes: git.changes,

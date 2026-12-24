@@ -14,7 +14,7 @@
 <main id="doc" class="doc">
 
 <h1>📖 用語集</h1>
-<p class="lead">この文書に出てくる言葉をやさしく説明します。「これは何だろう？」と思ったら、ここを見てください。すべてを覚える必要はありません。</p>
+<p class="lead">「これは何だろう？」と思ったときに見るページです。覚える必要はありません。</p>
 
 <div class="box">
   <div class="title">この文書での言葉の使い方</div>
@@ -23,6 +23,22 @@
     <li><strong>リリース</strong>と<strong>デプロイ</strong>は、同じ意味です（変更を Salesforce の組織に反映すること）。コマンドの名前に合わせて、どちらも出てきます。</li>
   </ul>
 </div>
+
+<h2 id="picture">まず、絵で見る</h2>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🌿</span><span class="who">枝を作る</span><strong>ブランチ</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">💾</span><span class="who">記録する</span><strong>コミット</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">📤</span><span class="who">GitHub に送る</span><strong>プッシュ</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">🙋</span><span class="who">取り込みを頼む</span><strong>PR</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔀</span><span class="who">取り込む</span><strong>マージ</strong></div></div>
+  <figcaption>変更が進む順番です。</figcaption>
+</figure>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">📁</span><strong>プロジェクト</strong><small>force-XXXX</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">🐙</span><span class="who">GitHub の</span><strong>リポジトリ</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">💻</span><span class="who">手元の</span><strong>クローン</strong><small>コピーのこと</small></div></div>
+  <figcaption>同じものが、GitHub と手元にあります。</figcaption>
+</figure>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">🧪 dry-run</p><ul><li><span class="i">👀</span>できるか試すだけ</li><li><span class="i">☁️</span>組織は変わらない</li></ul></div>
+    <div class="phase p2"><p class="ph-title">🚀 リリース（デプロイ）</p><ul><li><span class="i">✍️</span>実際に反映する</li><li><span class="i">☁️</span>組織が変わる</li></ul></div>
+  </div>
+</figure>
 
 <h2 id="people">人と役割</h2>
 <table>
@@ -38,7 +54,7 @@
 <table>
   <thead><tr><th>言葉</th><th>意味</th></tr></thead>
   <tbody>
-    <tr><td><strong>プロジェクト</strong>（<code>force-XXXX</code>）</td><td>1 つの Salesforce 開発の単位です。GitHub 上のリポジトリ 1 つに対応します。名前は <code>force-</code> で始まり、<code>XXXX</code> の部分は管理者が決めます（例: <code>force-acme</code>）。<strong>管理者が、SF-TOOLS の雛形で先に作ります。</strong>開発者はそれができてから使い始めます</td></tr>
+    <tr><td><strong>プロジェクト</strong>（<code>force-XXXX</code>）</td><td>1 つの Salesforce 開発の単位です。GitHub 上のリポジトリ 1 つに対応します。<strong>本番の組織 1 つにつき、1 つ</strong>が基本です（<a href="../admin/setup.html#one-repo">理由</a>）。名前は <code>force-</code> で始まり、<code>XXXX</code> の部分は管理者が決めます（例: <code>force-acme</code>）。<strong>管理者が、SF-TOOLS の雛形で先に作ります。</strong>開発者はそれができてから使い始めます</td></tr>
     <tr><td><strong>ランチャー</strong>（<code>sft</code> が開くメニュー）</td><td>SF-TOOLS の毎日のコマンド（Check・Dryrun・Deploy・Push &amp; PR など）を、メニューの番号で選んで実行する画面です。番号を 1 文字押すだけで（Enter は不要）実行し、終わるとメニューに戻ります。プロジェクトのフォルダで <code>sft</code> と打つと開きます（<code>sft job</code> の最後にも開きます）。コマンドの名前を覚えなくても使えるので、開発者の方にはランチャーをおすすめします</td></tr>
     <tr><td><strong>リポジトリ</strong></td><td>ファイルと、その変更の履歴を、しまっておく場所です（GitHub 上にあります）</td></tr>
     <tr><td><strong>クローン</strong>（clone）</td><td>リポジトリを、自分のパソコンにコピーすることです。コピーしたものもクローンと呼びます</td></tr>

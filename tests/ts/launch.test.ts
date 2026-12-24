@@ -96,6 +96,28 @@ const facts = (partial: Partial<PinFacts> = {}): PinFacts => ({
     ...partial,
 });
 
+test("引数なしの sft だけが、版をそろえる前に main を取り込む。AI 操作・Actions・中の版の直接起動では、しない", async () => {
+    const p = makeProject("sync-main");
+    const calls = async (context: Partial<LaunchContext>) => {
+        const seen: string[] = [];
+        const box: Toolbox = {
+            ...fakeToolbox().box,
+            run: async (command, args) => {
+                seen.push([command, ...args].join(" "));
+                return result({ code: 1 });
+            },
+        };
+        const load = async () => 0;
+        await launch({ argv: [], selfEntry: globalEntry, cwd: p.deep, env: {}, box, load, ...context });
+        return seen.filter((c) => c.includes("symbolic-ref"));
+    };
+    const [once] = await calls({});
+    assert.match(once ?? "", /^git -C .*sync-main symbolic-ref --short HEAD$/);
+    assert.deepEqual(await calls({ argv: ["check"] }), []);
+    assert.deepEqual(await calls({ env: { SF_TOOLS_AI: "1" } }), []);
+    assert.deepEqual(await calls({ env: { GITHUB_ACTIONS: "true" } }), []);
+});
+
 test("判定: 固定がなければ自分・そろっていれば渡す・足りなければ入れる", () => {
     assert.deepEqual(decidePlan(null), { kind: "self" });
     assert.deepEqual(decidePlan(facts()), { kind: "delegate", folder: "p/sf-tools", entry: "p/entry.js" });
@@ -339,7 +361,7 @@ test("入れ直した回に、入った版の入口が自分でも、自分の�
     const made = makeProject("実体が外", { installed: "9.9.8" });
     const outside = join(base, "外の実体");
     copyFolder(made.inner, outside);
-    const c = context(made.deep, ["y"], {}, ["--version"], join(outside, "bin", "sft.js"));
+    const c = context(made.deep, ["y"], {}, ["check"], join(outside, "bin", "sft.js"));
     c.fake.box.run = async () => {
         rmSync(made.inner, { recursive: true, force: true, maxRetries: 5 });
         made.install("9.9.9");
@@ -426,7 +448,7 @@ test("sft mcp: 版が入っていなくても、質問しない（標準入力�
 
 test("人が使うときは、聞かずに npm ci で入れて、そろったら渡す。そろわなければ、渡さずに止まる", async () => {
     const made = makeProject("入れる", { installed: null });
-    const ok = context(made.deep);
+    const ok = context(made.deep, [], {}, ["check"]);
     ok.fake.box.run = async (command, args) => {
         assert.equal(command, "npm");
         assert.deepEqual(args.slice(0, 3), ["ci", "--prefix", made.tools]);
@@ -440,17 +462,28 @@ test("人が使うときは、聞かずに npm ci で入れて、そろったら
 
     for (const response of [result({ code: 1 }), result()]) {
         const broken = makeProject(`入らない-${response.code}`, { installed: null });
-        const c = context(broken.deep, ["y"]);
+        const c = context(broken.deep, ["y"], {}, ["check"]);
         c.fake.box.run = async () => response;
         assert.equal(await launch(c.value), 1);
         assert.deepEqual(c.loaded, []);
     }
 });
 
+test("版と使い方の表示では、固定した版が入っていなくても、npm ci を動かさない。知らせて、自分の版で表示する", async () => {
+    const made = makeProject("見るだけ", { installed: "9.0.0" });
+    for (const args of [["-v"], ["--version"], ["version"], ["-h"], ["--help"], ["check", "--help"]]) {
+        const c = context(made.deep, [], {}, args);
+        assert.equal(await launch(c.value), 0, args.join(" "));
+        assert.deepEqual(c.loaded, []);
+        assert.ok(!c.fake.calls.some((x) => JSON.stringify(x).includes('"ci"')), args.join(" "));
+        assert.match(c.fake.err.join("\n"), /使う版は 9\.9\.9 です（入っている版: 9\.0\.0）/);
+    }
+});
+
 test("npm ci の出力と、失敗の例外の文は、伏せ字にする。分かれて届いても漏れない", async () => {
     const token = `npm_${"a1".repeat(18)}`;
     const chatty = makeProject("出力", { installed: null });
-    const c = context(chatty.deep, ["y"]);
+    const c = context(chatty.deep, ["y"], {}, ["check"]);
     c.fake.box.run = async (_command, _args, options) => {
         options?.onChunk?.(`auth ${token.slice(0, 10)}`, "stdout");
         options?.onChunk?.("警告の行\n", "stderr");
@@ -462,7 +495,7 @@ test("npm ci の出力と、失敗の例外の文は、伏せ字にする。分�
     assert.ok(c.fake.err.includes("auth npm_***masked***"));
 
     const failing = makeProject("例外", { installed: null });
-    const thrown = context(failing.deep, ["y"]);
+    const thrown = context(failing.deep, ["y"], {}, ["check"]);
     thrown.fake.box.run = async () => {
         throw new Error(`起動できません: ${token}`);
     };

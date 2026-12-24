@@ -68,6 +68,7 @@ dist/core/daily/start.js
 dist/core/daily/status.js
 dist/core/daily/switch-org.js
 dist/core/daily/test-types.js
+dist/core/daily/work-branch-sync.js
 dist/core/log/log-auto.js
 dist/core/log/log-box.js
 dist/core/log/log-collector.js

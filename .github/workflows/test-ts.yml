@@ -1,9 +1,11 @@
 name: テスト（TypeScript 版）
 
 # sf-tools の検査（doc/design/architecture.md 8 章）。
-# 3 つの OS で、型の確認・書き方の検査・組み立て・テスト（静的な検査と公開物の検査を含む）を動かす。中身は npm run check と同じ。
+# Windows と Linux で、型の確認・書き方の検査・組み立て・テスト（静的な検査と公開物の検査を含む）を動かす。中身は npm run check と同じ。
 # 実際の GitHub / Salesforce には触れない（Secrets は使わない）。
 # このワークフローのジョブは、main の必須チェック（Ruleset protect-main）です。ジョブ名を変えるときは、Ruleset も合わせる。
+# macOS は、GitHub の実行機の空き待ちが長いので、自動では動かさない（2026-12-24）。main へ反映する前に、オーナーの Mac で npm run check を通す（CLAUDE.md 1.3.2）。
+# Mac を使えないときは、手動の実行（workflow_dispatch）で、3 つの OS を動かす
 # paths で絞らない（公開物の一覧は、templates/・config/ の変更でも変わるため）
 on:
   pull_request:
@@ -27,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     steps:
       - name: ソースコードを取得
         uses: actions/checkout@v7

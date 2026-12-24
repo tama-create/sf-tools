@@ -51,7 +51,7 @@
   - 本物: `git`（PATH の本物）、`node`、テスト対象の sft のコード。
   - 偽物（道具の箱）: `gh`・`sf`・`npm`・`curl`（Slack）・ブラウザ・`code`。
 - 偽物は、固定の応答だけでなく、**呼び出しの記録**（コマンド・引数・順序）と、**状態**（ログイン状態・デプロイ・ロックなど）を持てる形にする。異常系の多くは、状態を持つ偽物がないと再現できない。
-- **OS ごとの必須の確認項目**（CI の 3 OS が確認する）:
+- **OS ごとの必須の確認項目**（CI の Windows・Linux と、Mac の `npm run check` が確認する）:
   - Windows: `.cmd` の起動・パスの区切り・長いパス・`EPERM`・日本語のパス・LF（`core.autocrlf=false`）。
   - macOS: パスの違い・`TMPDIR` の末尾の `/`・実行権限。
   - Ubuntu（GitHub Actions）: 基準の環境。テストの実行環境であり、Linux クライアントを想定するものではない。
@@ -323,7 +323,7 @@
 
 ## 8. CI/CD
 
-- `test-ts.yml`（Windows・macOS・Linux。ジョブ名 `check`）が、型検査・lint・整形・ビルド・単体テストを動かす。`main` の Ruleset `protect-main` の必須チェックは、この 3 つ（`TypeScript（ubuntu-latest）` など）。
+- `test-ts.yml`（Windows・Linux。macOS は Mac の `npm run check`。ジョブ名 `check`）が、型検査・lint・整形・ビルド・単体テストを動かす。`main` の Ruleset `protect-main` の必須チェックは、Windows と Linux の 2 つ。
 - `e2e.yml` は、手動の起動（`workflow_dispatch`）と、月 1 回の定期の実行（毎月 2 日 03:00 日本時間。`main` に対して）。公開済みの sft の版（`sft_version`）を入れて、テスト用の組織に対して動かす。手動の実行は、安定版を公開する前だけ。
 - ワークフローの実機での確認（`wf-validate`・`wf-sequence`・`wf-release`・`wf-metasync`）は、e2e の中で、テスト用リポジトリの Actions を実際に動かして行う。
 

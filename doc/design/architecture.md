@@ -232,6 +232,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 - **一方通行の規則**: リリースの対象（deploy-target）が空の PR には、通常は R0〜R3 を確かめない。そのままでは、版の更新の PR が、develop を飛ばして main に入れられる。そこで、**SF-TOOLS の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**。wf-release の印だけを付ける手順（`mark_only`）が、組織へは出さずに印だけを付ける。
   - 対象に `sf-tools/config/` は含めない。`branches.txt` は「main のものが唯一のスイッチ」で、`add-tier`・`remove-tier` は main を変える PR を作る（`doc/design/tier-scaling-design.md`）。段階を外す・足す PR に、前の段階の印を求めると、手順が成り立たない。
 - 人が新しい版に気づく場所: ランチャーが「SF-TOOLS の新しい版があります（今 1.3.0 → 1.4.0）」と表示する（知らせるだけ）。npm に問い合わせるのは 1 日 1 回まで。
+- **作業中のブランチにも、管理者が変えた版を取り込む**（2026-12-24。`src/core/daily/work-branch-sync.ts`）。引数なしの `sft` の起動のとき、`main` の固定した版が今のブランチと違えば、`main` を取り込んでから中の版へ渡す。渡す側（全体の `sft`）で行うので、フォルダの中の版が古くても働く。ぶつかるときは何も変えずに続ける。
 - **全体の `sft`（プロジェクトの外で動く部分）も、管理者が上げた版にそろえる**（2026-12-24。`src/core/shared/self-update.ts`）。管理者が `sft project upgrade` を行えば、開発者は `sft` を打つだけで、中も外も新しくなるようにするため。
   - 動かすのは**中の版**（`sft` の起動と、`upgrade` の終わり）。全体の `sft` がどれだけ古くても、中の版が新しければ動く。
   - **聞かない**: 管理者が予行演習のうえで上げた版なので、管理者の承認とみなす。公開されたばかりの最新版ではなく、固定した版に合わせる。
@@ -450,7 +451,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 静的な検査 | `tsc`・Prettier・Biome・雛形とフックと文書に `npx sft` がない・`child_process` が `src/io/` の外にない・`src/core/` が `src/core/` の外を読み込まない・同期の起動がない | CI |
 | 公開物の検査 | `npm pack` の中のファイルの一覧が、`tests/ts/pack-files.txt` と**完全に一致**する（許したフォルダの中に紛れ込んだファイルも見つける）。`files` のフォルダの中で Git が追跡しているファイルが、すべて入る（npm が黙って外す `.gitignore` を見つける）。`README.md`（npm の画面に出る）のリンクが、すべて絶対の URL | CI |
 
-- CI（`test-ts.yml`）は、Windows・macOS・Linux で、push ごとに全件。
+- CI（`test-ts.yml`）は、Windows・Linux で、push ごとに全件。macOS は、`main` へ反映する前に、オーナーの Mac で全件（CLAUDE.md 1.3.2）。
 - 必須チェック（Ruleset）の名前は、ジョブ名（`check`）に合わせる（CLAUDE.md 1.3.2）。
 - 結合テスト・e2e の観点は `doc/design/integration-test-plan.md`。
 

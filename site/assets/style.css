@@ -237,6 +237,7 @@ figure.diagram figcaption { margin-top: .8rem; font-size: .85rem; color: var(--f
   background: var(--bg); line-height: 1.5; font-size: .9rem; text-align: center;
 }
 .diagram .node .who { display: block; font-size: .74rem; color: var(--fg-soft); margin-bottom: .1rem; }
+.diagram .node .pic { display: block; font-size: 1.9rem; line-height: 1.3; }
 .diagram .node strong { display: block; font-size: .95rem; }
 .diagram .node small { display: block; color: var(--fg-soft); font-size: .78rem; margin-top: .15rem; }
 .diagram .node.admin { border-color: var(--admin-line); background: var(--admin); }
@@ -286,6 +287,8 @@ figure.diagram figcaption { margin-top: .8rem; font-size: .85rem; color: var(--f
   content: "→"; position: absolute; left: calc(-1.4rem - 2px); width: 1.4rem; top: 50%; margin-top: -.75rem;
   text-align: center; font-size: 1.3rem; line-height: 1.5rem; color: var(--fg-soft);
 }
+.diagram .arrow.go { font-size: 1.1rem; }
+.diagram .arrow.stop { font-size: 1.8rem; }
 .diagram .arrow.labeled { display: flex; flex-direction: column; align-items: center; gap: .15rem; max-width: 7.5rem; }
 .diagram .arrow .lb { font-size: .7rem; line-height: 1.35; text-align: center; color: var(--fg-soft); }
 .diagram .down { text-align: center; color: var(--fg-soft); font-size: 1.3rem; line-height: 1.2; margin: -.3rem 0 .5rem; }

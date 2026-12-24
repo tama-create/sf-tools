@@ -20,15 +20,20 @@
   <div class="title">全体の流れ</div>
   <p>自分専用の組織で、実際に試したいときだけ、②のあとに「自分の組織に反映」を使います（<a href="#deploy">自分の組織で実際に反映する</a>）。共有の環境（本番など）への検証と反映は、手元のパソコンからはできません。PR を作ると GitHub 上で自動で検証され、PR をマージすると、自動で反映されます（GitHub Actions という、GitHub 上で自動で動く仕組みが行います）。</p>
 </div>
-<div class="box danger" id="own-org-only">
-  <div class="title">手元から検証・反映できるのは自分用の組織だけです</div>
-  <p>次の組織には、手元のパソコンから、dry-run（検証）も反映もできません。実行すると、確認の画面の前に止まります。</p>
-  <ul>
+<figure class="diagram" id="own-org-only">
+  <p class="lane-label">手元から反映できるのは、自分用の組織だけ</p>
+  <div class="flow"><div class="node dev"><span class="pic">💻</span><span class="who">あなた</span><strong>手元のパソコン</strong><small>ランチャーの 3・4</small></div><div class="arrow go">✅ →</div><div class="node ok"><span class="pic">🧪</span><span class="who">自分用</span><strong>Sandbox など</strong><small>検証も反映もできる</small></div></div>
+  <div class="flow"><div class="node dev"><span class="pic">💻</span><span class="who">あなた</span><strong>手元のパソコン</strong></div><div class="arrow stop">⛔</div><div class="node warn"><span class="pic">🏢</span><span class="who">みんなで使う</span><strong>develop・staging・本番</strong><small>手元からは止まる</small></div></div>
+  <div class="flow"><div class="node dev"><span class="pic">💻</span><span class="who">あなた</span><strong>PR を出す</strong><small>ランチャーの 5</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🤖</span><span class="who">自動</span><strong>GitHub</strong><small>検証して、マージで反映</small></div><div class="arrow go">✅ →</div><div class="node ok"><span class="pic">🏢</span><span class="who">みんなで使う</span><strong>develop・staging・本番</strong></div></div>
+  <figcaption>みんなで使う組織へは、必ず GitHub を通ります。SF-TOOLS で手元から本番に入れようとしても、止まります。</figcaption>
+</figure>
+<details><summary>どうやって見分けているか</summary>
+<ul>
     <li><strong>共有の環境の組織（本番・staging・develop）:</strong> どの名前で接続していても止まります。SF-TOOLS が、組織の ID を、管理者のセットアップで GitHub に登録された ID と比べて見分けます。エイリアス（組織に付けた短い呼び名）が <code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code> の組織も、同じように止まります。この 4 つは共有の環境のための予約名です。</li>
     <li><strong>本番の組織:</strong> GitHub に登録されていなくても、組織の種類を読み取って止めます。<strong>種類を確かめられなかった組織も、念のため止まります。</strong></li>
   </ul>
   <p>GitHub から ID を読めないとき（通信できない・<code>gh</code> にログインしていないなど）は、警告を出して、名前と種類だけで判定します。このあいだは、別の名前で接続した staging・develop の組織を見分けられません。警告が出たら、先へ進まず、<code>gh auth status</code> でログインを確かめてください。</p>
-</div>
+</details>
 <figure class="diagram">
   <div class="flow">
     <div class="node dev"><span class="who">① 書く</span><strong>ターゲットファイル</strong><small>何を反映・削除するか</small></div>
@@ -126,47 +131,66 @@
 </ul>
 
 <h2 id="change-org">Sandbox が変わっても、開発を続ける（SwitchOrg と Start）</h2>
-<p>どちらも、毎日使うものではありません。迷ったら、この表で選びます。</p>
-<table>
-  <thead><tr><th>こんなとき</th><th>押す番号</th></tr></thead>
-  <tbody>
-    <tr><td>Sandbox が最新化された・別の Sandbox や Developer Edition につなぎ替えたい</td><td><strong>6</strong> SwitchOrg</td></tr>
-    <tr><td>ログインの期限が切れた・VS Code を閉じてしまった・準備をやり直したい</td><td><strong>7</strong> Start</td></tr>
-  </tbody>
-</table>
-<p>どちらも、本番や、チームで共有している組織にはつなげません。</p>
-<h3 id="switch-org">別の Sandbox に切り替える（SwitchOrg）</h3>
-<p>会社によっては、Sandbox を定期的に最新化する決まりがあります。最新化すると、その Sandbox に反映していた作りかけのものは、消えてしまいます。それでも、自分の開発物は手元と Git に残っているので、つなぎ直して、もう一度反映すれば続けられます。</p>
+<div class="cards">
+  <div class="card"><h3>🔀 6 SwitchOrg</h3><p>Sandbox が最新化された・別の組織につなぎたい</p></div>
+  <div class="card"><h3>▶️ 7 Start</h3><p>ログインが切れた・VS Code を開き直したい</p></div>
+</div>
+<h3 id="switch-org">Sandbox が最新化されたら（SwitchOrg）</h3>
+<figure class="diagram">
+  <div class="flow">
+    <div class="node ok"><span class="pic">📦</span><span class="who">いつも</span><strong>Sandbox</strong><small>自分の開発物が入っている</small></div><div class="arrow">→</div>
+    <div class="node warn"><span class="pic">🫥</span><span class="who">最新化</span><strong>本番の写しに戻る</strong><small>入れたものは消える</small></div><div class="arrow">→</div>
+    <div class="node dev"><span class="pic">🔀</span><span class="who">6 を押す</span><strong>つなぎ直す</strong><small>ログインし直すだけ</small></div><div class="arrow">→</div>
+    <div class="node dev"><span class="pic">🚀</span><span class="who">4 を押す</span><strong>Deploy</strong><small>手元の開発物を入れ直す</small></div><div class="arrow">→</div>
+    <div class="node ok"><span class="pic">📦</span><span class="who">元どおり</span><strong>続きから開発</strong></div>
+  </div>
+  <figcaption>開発物は手元と Git にあるので、Sandbox が消えても続けられます。</figcaption>
+</figure>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">✅ 戻るもの</p><ul>
+      <li><span class="i">📄</span>手元にある、自分の開発物<br><small>（いまのブランチのターゲットファイルに書いたもの）</small></li></ul></div>
+    <div class="phase"><p class="ph-title">❌ 戻らないもの</p><ul>
+      <li><span class="i">🗃️</span>テスト用のデータ</li>
+      <li><span class="i">🖱️</span>画面で作って、まだ取り込んでいないもの</li></ul></div>
+  </div>
+  <figcaption>最新化の前に、<strong>1</strong> Pull で手元に取り込んでおくと安心です。</figcaption>
+</figure>
+<h4 id="parallel-org">作業を 2 つ並行しているとき</h4>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">🤝 1 つの Sandbox にまとめる<small>同じ名前（エイリアス）でつなぐ</small></p>
+      <div class="flow"><div class="node dev"><span class="pic">📁</span><strong>作業 A</strong><small>my-sandbox</small></div><div class="node dev"><span class="pic">📁</span><strong>作業 B</strong><small>my-sandbox</small></div></div>
+      <div class="down">↓　↓</div>
+      <div class="flow"><div class="node ok"><span class="pic">🧪</span><strong>Sandbox</strong><small>A も B も入る</small></div></div></div>
+    <div class="phase p2"><p class="ph-title">↔️ 別々の Sandbox で動かす<small>違う名前（エイリアス）でつなぐ</small></p>
+      <div class="flow"><div class="node dev"><span class="pic">📁</span><strong>作業 A</strong><small>sandbox-a</small></div><div class="node dev"><span class="pic">📁</span><strong>作業 B</strong><small>sandbox-b</small></div></div>
+      <div class="down">↓　　　　　↓</div>
+      <div class="flow"><div class="node ok"><span class="pic">🧪</span><strong>Sandbox A</strong></div><div class="node ok"><span class="pic">🧪</span><strong>Sandbox B</strong></div></div></div>
+  </div>
+</figure>
+<div class="box warn"><div class="title">A と B で同じ部品を直しているとき</div><p>あとから Deploy したほうで上書きされます。両方の修正を合わせるのは、Git でマージするときです。</p></div>
+<details><summary>1 つにまとめる手順を、くわしく</summary>
 <ol>
-  <li><strong>6</strong> SwitchOrg を押し、組織に付ける名前（エイリアス）を入れて、ログイン元を選び、ブラウザでログインします。最新化した Sandbox でも、別の Sandbox でもかまいません。ログインに失敗したときは、元の接続の設定に戻ります。</li>
-  <li><strong>4</strong> Deploy を押します。いまのブランチのターゲットファイルに書いた自分の開発物が、新しい Sandbox にまとめて入ります。</li>
-</ol>
-<p>つなぐ Sandbox がいつ変わっても、同じ作業を続けられます。</p>
-<h4 id="parallel-org">作業をいくつか並行しているとき</h4>
-<p>エイリアスは、パソコンの中で共通です。同じ名前を使っている作業フォルダは、接続先が一緒に変わります。</p>
-<table>
-  <thead><tr><th>したいこと</th><th>エイリアス</th></tr></thead>
-  <tbody>
-    <tr><td>2 つの作業を、同じ Sandbox にまとめる</td><td><strong>同じ名前</strong></td></tr>
-    <tr><td>2 つの作業を、別々の Sandbox で動かす</td><td><strong>違う名前</strong></td></tr>
-  </tbody>
-</table>
-<p>たとえば、作業フォルダ A と B が、どちらも <code>my-sandbox</code> という名前でつないでいて、その Sandbox が最新化されたときは、次のようにします。</p>
-<ol>
-  <li>A で SwitchOrg を押し、同じ名前 <code>my-sandbox</code> でログインし直します（B も、新しい接続になります）。</li>
+  <li>A で SwitchOrg を押し、<strong>前と同じ名前</strong>でログインし直します。B も一緒に、新しい接続になります。</li>
   <li>A で Deploy します。</li>
   <li>B のフォルダに移って、Deploy します。</li>
 </ol>
-<p>これで、2 つの作業が 1 つの Sandbox に入ります。ただし、<strong>A と B が同じ部品を直しているときは、あとから Deploy したほうで、部品が丸ごと上書きされます</strong>（中身は混ざりません。先に入れた側の修正は、手元と Git に残っています）。両方の修正を合わせるのは、Git でマージするときです。</p>
-<div class="box warn">
-  <div class="title">戻るのは、自分の開発物だけです</div>
-  <ul>
-    <li><strong>データは戻りません。</strong>Sandbox に入れたテスト用のレコードなどは、最新化で消えます。</li>
-    <li><strong>組織の画面で作って、まだ取り込んでいないものも戻りません。</strong>最新化の前に、<strong>1</strong> Pull で手元に取り込み、ターゲットファイルに書いてあるかを確かめてください。</li>
-  </ul>
-</div>
-<h3 id="start-again">いつもの組織につなぎ直して始める（Start）</h3>
-<p>前につないだ組織があれば、そのままつなぎます。つないだ記録は、日がたつと期限が切れることがあります。そのときは、どの組織につなぐかを改めて聞くので、選んでログインします。あとはいつもどおり、VS Code が開いて準備が整います。<code>sft</code> を打って始めるときと同じ動きです。</p>
+<p>名前（エイリアス）はパソコンの中で共通なので、同じ名前を使う作業フォルダは、接続先が一緒に変わります。ログインに失敗したときは、元の接続の設定に戻ります。本番や、チームで共有している組織にはつなげません。</p>
+</details>
+<h3 id="start-again">いつもの組織で、始め直す（Start）</h3>
+<figure class="diagram">
+  <div class="fan">
+    <div class="node dev"><span class="pic">▶️</span><span class="who">7 を押す</span><strong>まだつながる？</strong><small>自動で確かめる</small></div>
+    <div class="branches">
+      <div class="b"><span class="arrow">→</span><div class="node ok"><strong>つながる</strong><small>そのまま進む</small></div></div>
+      <div class="b"><span class="arrow">→</span><div class="node warn"><strong>期限が切れていた</strong><small>つなぐ組織を選んで、ログインし直す</small></div></div>
+    </div>
+    <span class="arrow">→</span>
+    <div class="node ok"><span class="pic">💙</span><span class="who">いつもどおり</span><strong>VS Code が開く</strong></div>
+  </div>
+  <figcaption><code>sft</code> を打って始めるときと同じ動きです。</figcaption>
+</figure>
 
 <h2 id="pull">組織で作ったものを取り込む</h2>
 <p>組織の画面（設定・フロービルダー・開発者コンソールなど）で作った Apex やフローは、ランチャーの <strong>1 Pull</strong>（<code>sft pull</code>）で手元のブランチに取り込めます。取り込んだものは、<code>deploy-target.txt</code> にも自動で足されます。</p>

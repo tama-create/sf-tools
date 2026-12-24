@@ -241,7 +241,7 @@ async function upgrade(
     if (!rollback) err("[INFO] 不具合があったときは、sft project upgrade --rollback で、前の版に一度で戻せます。");
     await refreshAdminBranch(box);
     await matchGlobal(version);
-    err("[INFO] 開発者のパソコンでは、main を取り込んだあと、次に sft を実行したときに、この版が自動で入ります。");
+    err("[INFO] 開発者のパソコンには、次に sft を実行したときに、この版が自動で入ります。");
     // 古い形のままだと、AI が SF-TOOLS の手順書を読めない（書き換えない）
     const stale = aiGuidanceMissing(box);
     if (stale.length > 0) {

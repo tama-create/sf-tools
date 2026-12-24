@@ -55,6 +55,7 @@
 | AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。設計は `doc/design/ai-operation-design.md`） |
 | 版の固定と引き継ぎ | `delegate.ts`・`io/pinned-project.ts`（`SFT_DELEGATED`） |
 | 版の知らせ | `new-version.ts`・`cli-update-notice.ts`（`SFT_NO_UPDATE_CHECK=1` で省く） |
+| 起動のとき、`main` の版が違えば、作業中のブランチに `main` を取り込む | `work-branch-sync.ts`（`launch.ts` が呼ぶ） |
 | パソコンの sft を、固定した版にそろえる | `self-update.ts`（`sft` の起動と `project upgrade` の終わり。`SFT_NO_SELF_UPDATE=1` で止める） |
 
 ## 4. 共有環境の保護（落とさないこと）

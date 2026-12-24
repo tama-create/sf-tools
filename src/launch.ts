@@ -4,6 +4,8 @@
  *   その前に、管理者専用の保守のコマンドは、どこで実行しても、管理者用のフォルダ（作業フォルダ/admin/force-XXXX）へ移る
  *   （場所の決め方は core/project/admin-place.ts。なければ、確かめてから作る: admin-folder-make.ts。中の版は、移った先のものになる）。
  *   変更するコマンドなら、移ったあと、フォルダを最新の main にそろえてから、版をそろえる（admin-folder-sync.ts）。
+ *   引数なしの sft なら、main の版が今のブランチと違うときに、main を取り込んでから、版をそろえる（core/daily/work-branch-sync.ts。
+ *   GitHub Actions・AI 操作・中の版を直接起動したときは、しない）。渡す側でするので、フォルダの中の版が古くても、全体の sft が新しければ、そろう。
  *
  * 全体の sft と中の版の受け渡しの約束（約束の版 1。凍結する: 4.7）
  *   - 中の版の入口 sf-tools/node_modules/\@tama-create/sf-tools/bin/sft.js を、同じプロセスで読み込む
@@ -17,6 +19,9 @@
  * GitHub Actions では聞かずに止まる。--events のときは、使ってよいコマンドかを先に判定し、出入りを JSON の行にして、最後に結果の行を出す
  * （events-protocol.md）。起動の失敗の文は、伏せ字を通して 1 行で出す。
  *
+ * 例外: 版と使い方の表示（-v・--version・version・-h・--help・<コマンド> --help）は、見るだけなので、人が使うときは、何も入れない。
+ * 固定した版が入っていなければ、その旨を知らせて、今動いている版で表示する。
+ *
  * 例外: sft project upgrade --rollback は、固定した版に渡さず、今動いている版で動く（固定した版が壊れていても、戻せるように）。
  *
  * 中の版を直接起動して版が違うとき（Actions・フックの呼び方）は、聞かず・入れずに止まる（Actions 以外では、sft を一度実行する案内を添える）。
@@ -26,10 +31,11 @@
  * @packageDocumentation
  */
 import { realpathSync } from "node:fs";
-import { isAbsolute, relative } from "node:path";
+import { dirname, isAbsolute, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { main } from "./cli.ts";
 import { commands } from "./commands/index.ts";
+import { syncWorkBranch } from "./core/daily/work-branch-sync.ts";
 import { makeAdminFolder } from "./core/project/admin-folder-make.ts";
 import { syncAdminFolder } from "./core/project/admin-folder-sync.ts";
 import { type AdminFolder, adminPlace, inAdmin, readsOnly } from "./core/project/admin-place.ts";
@@ -122,6 +128,13 @@ async function planAt(cwd: string): Promise<Plan> {
     } catch (error) {
         return { kind: "broken", reason: messageOf(error) };
     }
+}
+
+/** 版か使い方を見るだけの呼び方か */
+function showsOnly(argv: readonly string[]): boolean {
+    const [sub, next] = argv;
+    const help = (a: string | undefined) => a === "-h" || a === "--help";
+    return help(sub) || help(next) || sub === "-v" || sub === "--version" || sub === "version";
 }
 
 /** 固定した版を入れる。そろったら null、止まるときは終了コード */
@@ -235,7 +248,31 @@ async function start(context: LaunchContext, box: Toolbox): Promise<number> {
     if (argv[0] === "project" && argv[1] === "upgrade" && argv.includes("--rollback")) return main(argv, box);
 
     let plan = await planAt(context.cwd);
+    if (
+        argv.length === 0 &&
+        (plan.kind === "delegate" || plan.kind === "install") &&
+        context.env.GITHUB_ACTIONS !== "true" &&
+        context.env.SF_TOOLS_AI !== "1" &&
+        !isInside(plan.folder, context.selfEntry)
+    ) {
+        await syncWorkBranch(box, dirname(plan.folder));
+        plan = await planAt(context.cwd);
+    }
     let installedNow = false;
+    if (
+        plan.kind === "install" &&
+        showsOnly(argv) &&
+        !argv.includes("--ai") &&
+        context.env.GITHUB_ACTIONS !== "true" &&
+        context.env.SF_TOOLS_AI !== "1" &&
+        !isInside(plan.folder, context.selfEntry)
+    ) {
+        box.output.err(
+            `[INFO] このフォルダで使う版は ${plan.locked} です（入っている版: ${plan.installed ?? "なし"}）。次に sft を実行したときに入ります。`,
+        );
+        box.output.err(`[INFO] パソコンに入れた sft（${readVersion()}）で表示します。`);
+        return main(argv, box);
+    }
     if (plan.kind === "install") {
         const stopped = await install(plan, context, box);
         if (stopped !== null) return stopped;

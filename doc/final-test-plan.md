@@ -62,8 +62,9 @@ macOS は、単体テストを Mac の `npm run check` で、e2e のクライア
 
 ### 4.1 未確認のこと・注意
 
-- フックに記録する Node の場所が、Homebrew の版の入ったパス（`Cellar`）になる問題は、版を含まない場所（`<接頭辞>/bin/node`）に直して記録するようにした（`stableNodePath`。単体テストで確認。Homebrew の実機では、修正後は未確認）。nvm の場所は、版を外せないので、そのまま記録する（`sft` を起動すれば、フックは入れ直される）。
+- フックに記録する Node の場所が、Homebrew の版の入ったパス（`Cellar`）になる問題は、版を含まない場所（`<接頭辞>/bin/node`）に直して記録するようにした（`stableNodePath`。単体テストで確認。2026-12-24 に Mac の実機（Homebrew の Node 26.5.0）で、1.5.0 の `sft hook install` が `NODE_RECORDED='/opt/homebrew/bin/node'` を記録し、PATH に `node` がない環境でも pre-commit が成功することを確認した。Node を実際に更新したときの動きは、リンクの付け替えの模擬までで、未確認）。nvm の場所は、版を外せないので、そのまま記録する（`sft` を起動すれば、フックは入れ直される）。
 - npm 12 では、`--json` の出力の形が違う。CI は Node 24（npm 11）のため、この種の違いは、実機の Mac でしか出ない。
+- npm 12 では、`npm install -g` のとき、依存の `postinstall` が既定で止められる（`npm warn install-scripts`）。`sft` の `postinstall`（開発用の道具を先に入れておく）も止まるが、`sft` は入り、道具は `sft job` が必要なときに入れるので、実害はない（2026-12-24、Mac の実機・1.5.0）。
 - ランチャーの「最後の取得」に、開いた直後は、前回の時刻が出ることがある。
 - Java がない Mac では、起動時に警告が出る（VS Code の Apex の機能に必要。`sft` の動きには影響しない）。
 

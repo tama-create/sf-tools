@@ -362,6 +362,7 @@
 <p>ふだんは何もしなくて大丈夫です。<code>git</code> のコマンドを直接打っても、同じように動きます。</p>
 <figure class="diagram">
   <div class="flow"><div class="node dev"><span class="pic">💾</span><span class="who">あなた</span><strong>コミット</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔍</span><span class="who">pre-commit</span><strong>書き方を確かめる</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">📤</span><span class="who">あなた</span><strong>プッシュ</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🛡️</span><span class="who">pre-push</span><strong>守る・合わせる</strong><small>保護ブランチへの直接の送信を止め、main の最新を取り込む</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🐙</span><strong>GitHub へ</strong></div></div>
+  <figcaption>main から新しい変更を取り込んだときは、いったん止まります。もう一度プッシュすると通ります。</figcaption>
 </figure>
 <details><summary>フックが入らないプロジェクトもあります</summary>
 <p>すでに独自のフックがあるときや、<code>core.hooksPath</code> を設定しているときは、<code>sft</code> は入れ替えずに警告だけを出します。この場合、下のチェックは動きません。使うときは、<code>sft hook install</code> を実行します（独自のフックは上書きされます）。</p>

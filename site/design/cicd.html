@@ -19,7 +19,7 @@
 <figure class="diagram">
   <div class="flow"><div class="node dev"><span class="pic">💻</span><span class="who">手元</span><strong>作る</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🧪</span><strong>develop</strong><small>開発の組織で確かめる</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🎬</span><strong>staging</strong><small>本番の前のリハーサル</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🏢</span><strong>main</strong><small>本番</small></div></div>
   <div class="down">⤴<small>本番で直接変えたものは、定期的に Git へ戻る（平日 1 日 4 回が目安）</small></div>
-  <figcaption>段ごとに自動の検査が入ります。確かめないまま、本番に出ることを防ぎます。</figcaption>
+  <figcaption>段ごとに自動の検査が入ります。Git へ戻るのは、対象に選んだ種類だけです。確かめないまま、本番に出ることを防ぎます。</figcaption>
 </figure>
 <details><summary>このページについて</summary>
 <p class="lead">SF-TOOLS は、変更を 1 段ずつ確かめながら、本番に届ける仕組みを、自動で動かします。このページでは、その<strong>全体像と、なぜこの作りなのか</strong>を説明します。コマンドの使い方は、<a href="../reference/commands.html">コマンド一覧</a>にあります。このページは考え方の説明です。いまの正確な動きは、コマンドや運用のページ（元はコードの冒頭コメント）に従ってください。</p>
@@ -154,6 +154,7 @@
 <h3 id="prepush">手元での、プッシュの前のチェック</h3>
 <figure class="diagram">
   <div class="flow"><div class="node dev"><span class="pic">📤</span><strong>git push</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🛡️</span><span class="who">自動</span><strong>保護ブランチなら止める</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔍</span><span class="who">自動</span><strong>書き方を確かめる</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔄</span><span class="who">自動</span><strong>main の最新を取り込む</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🐙</span><strong>GitHub へ</strong></div></div>
+  <figcaption>main から新しい変更を取り込んだときは、いったん止まります。もう一度プッシュすると通ります。</figcaption>
 </figure>
 <details><summary>チェックの内容を、くわしく</summary>
 <p><code>git push</code> のとき、pre-push フック（プッシュの直前に、自動で動くチェック）が、次のことを行います。</p>
@@ -199,7 +200,7 @@
 <figure class="diagram">
   <div class="tiles">
     <div class="node auto"><span class="pic">🔍</span><span class="who">PR を出すと</span><strong>検証</strong><small>wf-validate</small></div>
-    <div class="node auto"><span class="pic">🪜</span><span class="who">PR を出すと</span><strong>順序の確認</strong><small>wf-sequence</small></div>
+    <div class="node auto"><span class="pic">🪜</span><span class="who">main・staging への PR</span><strong>順序の確認</strong><small>wf-sequence</small></div>
     <div class="node ok"><span class="pic">🚀</span><span class="who">マージすると</span><strong>リリース</strong><small>wf-release</small></div>
     <div class="node auto"><span class="pic">🔄</span><span class="who">定期的に</span><strong>本番から取り込み</strong><small>wf-metasync</small></div>
   </div>

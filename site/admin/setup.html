@@ -29,7 +29,7 @@
 
 <figure class="diagram">
   <div class="tiles">
-    <div class="node warn"><span class="pic">🔐</span><strong>管理者専用</strong><small>オーナー本人か、組織の管理者だけ</small></div>
+    <div class="node warn"><span class="pic">🔐</span><strong>管理者専用</strong><small>リポジトリのオーナー本人か、GitHub の組織の管理者だけ</small></div>
     <div class="node dev"><span class="pic">⏱️</span><strong>30〜60 分</strong><small>ブラウザの作業と待ち時間を含む</small></div>
     <div class="node ok"><span class="pic">🔁</span><strong>途中で止めても大丈夫</strong><small>もう一度実行すれば、続きから</small></div>
     <div class="node dev"><span class="pic">🪟</span><strong>Windows Terminal か VS Code で</strong><small>Git Bash の窓は使わない</small></div>
@@ -301,7 +301,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <h3 id="in-rules">最初のコミットと、保護のルール（自動）</h3>
 <figure class="diagram">
   <div class="tiles">
-    <div class="node auto"><span class="pic">🚫</span><span class="who">main・staging</span><strong>消せない・書き換えられない</strong><small>ブランチの削除と強制プッシュを禁止</small></div>
+    <div class="node auto"><span class="pic">🚫</span><span class="who">main・staging</span><strong>消せない・履歴を書き換えられない</strong><small>ブランチの削除と強制プッシュを禁止</small></div>
     <div class="node auto"><span class="pic">🔍</span><span class="who">main・staging</span><strong>検査が通るまでマージできない</strong><small>デプロイ検証・順序チェック</small></div>
     <div class="node warn"><span class="pic">💡</span><span class="who">無料プランの非公開リポジトリ</span><strong>保護は付かない</strong><small><a href="#team-plan">GitHub Team にする</a></small></div>
   </div>
@@ -484,7 +484,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 </figure>
 <ol class="steps">
   <li><p><strong>GitHub で、開発者に、リポジトリの権限を付けます。</strong>リポジトリ（<code>オーナー/force-XXXX</code>）の Settings → Collaborators and teams で、開発者を追加します。ブランチを作って、変更を送って、PR を出すので、<strong>書き込みの権限（Write）</strong>が必要です。リポジトリが非公開のときは、権限がないと、リポジトリが見つからないと表示されます。</p></li>
-  <li><p><strong>Slack の共有チャンネルに、開発者が参加していることを確かめます。</strong>リリースや検証の結果は、そのチャンネルに届きます（<a href="#in-slack">Slack の通知</a>）。</p></li>
+  <li><p><strong>Slack の共有チャンネルに、開発者が参加していることを確かめます。</strong>リリースの結果などは、そのチャンネルに届きます（PR の検証の結果は、PR のコメントに出ます）（<a href="#in-slack">Slack の通知</a>）。</p></li>
   <li><p><strong>開発者に、自分用の Salesforce 組織があることを確かめます。</strong>開発者は、自分専用の組織（Sandbox・Developer Edition など）に接続して作業します。共有の環境（本番・staging・develop）には、GitHub を通して反映されるので、開発者が、共有の環境の認証情報を持つ必要は、ありません。</p></li>
   <li><p><strong>開発者に、次の 3 つを知らせます。</strong>オーナーとリポジトリの名前（<code>force-XXXX</code>）、<a href="../guide/install.html">前提条件とインストール</a>のページ、「ツールを入れたら、<code>sft job</code> から始める（ホームの <code>sft-work</code> に作られる）」こと。作業を始めると、<strong>ランチャー</strong>（毎日のコマンドを、メニューの番号で選んで実行する画面）が自動で開きます。開発者には、ランチャーで進めることを勧めてください（<a href="../guide/daily.html#launcher">ランチャーの使い方</a>）。</p></li>
 </ol>
@@ -544,7 +544,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 </details>
 <p>ステップ 9（動作の確認）は、Phase ではなく、<code>sft project verify</code> と同じ処理を呼ぶ最後のステップです。</p>
 <ul>
-  <li><code>sft project create</code> は、<code>force-*</code> フォルダの<strong>外</strong>で実行します。ほかの <code>sft project</code>（<code>add-tier</code>・<code>remove-tier</code>・<code>reconnect</code>・<code>status</code>・<code>verify</code>）は、<code>force-*</code> フォルダの<strong>中</strong>で実行します（<a href="maintenance.html">構成の変更と診断</a>）。</li>
+  <li><code>sft project</code> のコマンドは、どこで実行しても構いません。例外は <code>update-workflows</code> だけです（<a href="maintenance.html#where">実行する場所</a>）。</li>
   <li>Salesforce へのログイン、PAT の作成、Slack の設定などは、あなたの操作が必要です。</li>
 </ul>
 

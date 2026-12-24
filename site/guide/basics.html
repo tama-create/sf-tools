@@ -85,7 +85,7 @@ sft dryrun --help</code></pre>
 <pre><code>sft job                                  # 作業フォルダの下のクローンから、プロジェクトが決まる（複数なら、番号で選ぶ）
 sft job --project acme                   # プロジェクトを指定する（force-acme）
 sft job --project acme --owner my-org    # オーナー（GitHub の組織名・アカウント名）も指定する</code></pre>
-<p>ジョブ名（ブランチの名前になります）を入力して、確認に答えるだけで、次のことが自動で進みます。</p>
+<p>ジョブ名（ブランチの名前になります）を入力して、確認に答えると、次のように進みます。</p>
 <figure class="diagram">
   <div class="flow">
     <div class="node dev"><span class="who">💻 あなた</span><strong>sft job</strong><small>ジョブ名を入力して、確認する</small></div>
@@ -98,7 +98,7 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
     <div class="arrow">→</div>
     <div class="node ok"><span class="who">✅ できあがり</span><strong>ランチャーが開く</strong><small>番号を押して進める</small></div>
   </div>
-  <figcaption>入力するのは、ジョブ名と確認だけです（初めてのときは組織へのログインもあります）。点線の箱は自動で進みます。</figcaption>
+  <figcaption>入力するのは、ジョブ名と確認、組織の呼び名です。続けて、ブラウザで組織にログインします（新しい作業を始めるたびに行います）。点線の箱は自動で進みます。</figcaption>
 </figure>
 <figure class="photo"><img src="../assets/setup/job-start.png" alt="C ドライブの直下で sft job を実行し、作業フォルダが sft-work になって、ジョブ名を聞かれている画面" loading="lazy"><figcaption>どこで実行しても、作業場所はホームの <code>sft-work</code> になります（この画面は <code>C:\</code> で実行した例。名前は例に置き換えています）</figcaption></figure>
 <details><summary>裏で行っていることを、順番にくわしく</summary>
@@ -122,7 +122,7 @@ sft job --project acme --owner my-org    # オーナー（GitHub の組織名・
 <h3 id="first-run">初めて実行したときに聞かれること</h3>
 <figure class="diagram">
   <div class="flow"><div class="node dev"><span class="pic">🏢</span><span class="who">① 選ぶ</span><strong>プロジェクト</strong><small>管理者に聞いた名前</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">🏷️</span><span class="who">② 決める</span><strong>作業の名前</strong><small>例: JOB-20261024</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📛</span><span class="who">③ 決める</span><strong>組織の呼び名</strong><small>例: myorg</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">🔑</span><span class="who">④ ブラウザで</span><strong>ログイン</strong><small>自分用の組織だけ</small></div></div>
-  <figcaption>聞かれるのは、この 4 つです。④ のログイン元は、Sandbox なら Enter だけで選べます。</figcaption>
+  <figcaption>①は、2 回目からは自動で決まります（プロジェクトが 1 つのとき）。②〜④は、新しい作業のたびに行います。④ のログイン先は、Sandbox なら Enter だけで選べます。</figcaption>
 </figure>
 <details><summary>聞かれることと答え方を、くわしく</summary>
 <p>初めての <code>sft job</code> では、次のことを順番に聞かれます。画面の案内に沿って、答えてください。</p>

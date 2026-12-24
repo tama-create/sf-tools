@@ -19,7 +19,7 @@
 <figure class="diagram">
   <div class="tiles">
     <div class="node auto"><span class="pic">🔍</span><span class="who">PR を出すと</span><strong><a href="#wf-validate">検証</a></strong><small>wf-validate</small></div>
-    <div class="node auto"><span class="pic">🪜</span><span class="who">PR を出すと</span><strong><a href="#wf-sequence">順序の確認</a></strong><small>wf-sequence</small></div>
+    <div class="node auto"><span class="pic">🪜</span><span class="who">main・staging への PR</span><strong><a href="#wf-sequence">順序の確認</a></strong><small>wf-sequence</small></div>
     <div class="node ok"><span class="pic">🚀</span><span class="who">マージすると</span><strong><a href="#wf-release">リリース</a></strong><small>wf-release</small></div>
     <div class="node auto"><span class="pic">🔄</span><span class="who">平日 1 日 4 回が目安</span><strong><a href="#wf-metasync">本番から取り込み</a></strong><small>wf-metasync</small></div>
   </div>
@@ -201,10 +201,10 @@
 <h3 id="wf-metasync">wf-metasync（メタ同期）</h3>
 <figure class="diagram">
   <div class="flow"><div class="node admin"><span class="pic">☁️</span><span class="who">main の組織</span><strong>最新の状態</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔄</span><span class="who">平日 9・12・15・18 時ごろ</span><strong>取り込む</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🌿</span><strong>main ブランチ</strong></div></div>
-  <figcaption>組織の内容が正です。組織で消したものは、main からも消えます（多すぎるときは、消さずに知らせます）。</figcaption>
+  <figcaption>組織の内容が正です。組織で消したものは、main からも消えます（多すぎるときは、消さずに残し、ジョブを失敗として表示します）。</figcaption>
 </figure>
 <div class="box warn">
-  <div class="title">失敗しても、Slack には届きません</div>
+  <div class="title">失敗しても、ふつうは Slack に届きません</div>
   <p>Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」で、ときどき確かめてください。</p>
 </div>
 <details><summary>取り込みを、くわしく（削除の守り・通知）</summary>

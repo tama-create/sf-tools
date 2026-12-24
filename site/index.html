@@ -213,7 +213,7 @@
 <details><summary>考え方を、もう少しくわしく</summary>
 <p>Salesforce の組織は、そのままでは Git で管理されていません。変更の履歴が残らず、誰が、いつ、何を変えたかをあとから追いにくい状態です。</p>
 <p>SF-TOOLS は、<strong>ソースコードを Git で管理する普通の開発の流れ</strong>（手元で開発 → commit・push → PR → マージ）の中で、<strong>検証から本番へのリリースまでを自動でつなげます</strong>。共有の環境へのリリースは、組織に向けてコマンドを打つのではなく、<strong>マージの結果として起きます</strong>。自分用の組織には手元から試せます。</p>
-<p>変更セットでリリースするやり方とは別のアプローチでです。</p>
+<p>変更セットでリリースするやり方とは別のアプローチです。</p>
 <p>技術的には、npm で配る <code>sft</code> というコマンドです。内部では Salesforce CLI（<code>sf</code>）を使っています。CLI は使いこなすのが難しいため、SF-TOOLS が包んで日々の作業を「<strong>番号を選ぶだけ</strong>」にしました。共有の環境への検証とリリースは、GitHub Actions（GitHub 上の自動処理）が受け持ちます。</p>
 </details>
 
@@ -358,7 +358,7 @@
     <pre><code>npm install -g @tama-create/sf-tools</code></pre>
   </li>
   <li>
-    <p><code>sft job</code> で、新しい作業を始めます。作業の名前（例: <code>JOB-20261025</code>）を入れると、残りは自動で進みます（<a href="guide/basics.html">くわしく</a>）。</p>
+    <p><code>sft job</code> で、新しい作業を始めます。作業の名前（例: <code>JOB-20261025</code>）を入れて、自分用の組織にログインすると、残りは自動で進みます（<a href="guide/basics.html">くわしく</a>）。</p>
     <pre><code>sft job</code></pre>
   </li>
   <li>

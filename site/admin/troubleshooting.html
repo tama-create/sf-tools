@@ -14,11 +14,11 @@
 <main id="doc" class="doc">
 
 <h1>🩺 トラブルシューティング</h1>
-<p class="lead">うまく動かないときの、原因と直し方です。落ち着いて、当てはまるものを探してください。ほとんどは、原因を直して、もう一度実行すれば元に戻ります。前半は管理者の方（セットアップ・ワークフロー）、後半は開発者の方（毎日の作業）向けです。</p>
+<p class="lead">うまく動かないときの、原因と直し方です。落ち着いて、当てはまるものを探してください。多くのコマンドは、原因を直して、もう一度実行すれば続けられます。前半は管理者の方（セットアップ・ワークフロー）、後半は開発者の方（毎日の作業）向けです。</p>
 
 <figure class="diagram">
   <div class="flow"><div class="node dev"><span class="pic">🔎</span><span class="who">①</span><strong>画面を読む</strong><small>直し方が書いてあることが多い</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📄</span><span class="who">②</span><strong>ログを見る</strong><small>sf-tools/logs/</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📋</span><span class="who">③</span><strong>症状から探す</strong><small>下の表</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">💬</span><span class="who">④ それでも分からない</span><strong>質問する</strong><small>遠慮なくどうぞ</small></div></div>
-  <figcaption>たいていは ③ までで解決します。<strong>どうしても分からないときは、<a href="https://github.com/tama-create/sf-tools/issues/new/choose">質問していただいて構いません</a>。</strong></figcaption>
+  <figcaption>まず ③ まで試してみてください。<strong>どうしても分からないときは、<a href="https://github.com/tama-create/sf-tools/issues/new/choose">質問していただいて構いません</a>。</strong></figcaption>
 </figure>
 <details><summary>①〜③ を、くわしく</summary>
 <ul>
@@ -187,7 +187,7 @@
 <h3 id="one-way">一方通行の決まりで止められた</h3>
 <figure class="diagram">
   <div class="flow"><div class="node warn"><span class="pic">⛔</span><strong>止まった</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">⌨️</span><strong>sft pr</strong><small>次に出す先を教えてくれる</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔁</span><strong>そこから出し直す</strong></div></div>
-  <figcaption>多くは、前の段階に出したあとで変更したのが原因です。develop からやり直せば直ります。</figcaption>
+  <figcaption>前の段階に出したあとで変更したときや、段階を飛ばしたときに止まります。止まった先の組織は、変わっていません。</figcaption>
 </figure>
 <details><summary>表示ごとの、原因と直し方</summary>
 <p>リリースは、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、同じコミットのまま上げる決まりです（<a href="workflows.html#one-way">一方通行の決まり</a>）。破った PR は、次のところで止まります。理由は、PR のコメント・Actions のログ・Slack に、<code>[R1]</code> などの印つきで出ます。</p>
@@ -231,7 +231,7 @@
 <h3 id="release-skip">マージしたのに、組織にリリースされない</h3>
 <figure class="diagram">
   <div class="tiles">
-    <div class="node warn"><span class="pic">📄</span><span class="who">いちばん多い</span><strong>ターゲットファイルが空</strong><small>出すものを書く</small></div>
+    <div class="node warn"><span class="pic">📄</span><strong>ターゲットファイルが空</strong><small>出すものを書く</small></div>
     <div class="node warn"><span class="pic">⛔</span><strong>順番を飛ばしていた</strong><small>Slack に「止めました」</small></div>
     <div class="node warn"><span class="pic">🌿</span><strong>別のブランチへのマージ</strong><small>main・staging・develop だけ</small></div>
   </div>
@@ -263,7 +263,7 @@
 </details>
 
 <h3 id="clone-token">ワークフローの「自動化ツール（sft）を入れる」で失敗する</h3>
-<p>固定した版を、入れられていません。多くは、版のファイルを手で書き換えて、食い違ったためです。<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で書き換えます。</p>
+<p>固定した版を、入れられていません。版のファイルを手で書き換えて、食い違ったときなどに起きます。<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で書き換えます。</p>
 <details><summary>くわしく</summary>
 <p>ワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci --prefix sf-tools</code> で入れます。<code>sf-tools/package.json</code> と <code>package-lock.json</code> がそろってコミットされているか、版が npm に公開されているかを確かめてください。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で書き換えます（手で書き換えると、ロックと食い違います）。</p>
 </details>

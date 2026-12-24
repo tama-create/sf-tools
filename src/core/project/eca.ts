@@ -6,6 +6,7 @@
  *   3. ユーザー名 → 組織の種類（本番と、種類を判定できない組織は main にしかつながない。アプリを作る前に確かめる）→ プロファイル名
  *   4. メタデータ（5 ファイルと sfdx-project.json）を一時フォルダに作り、sf project deploy start でアプリを作る
  *      deploy の前に、アプリ名（作る・上書きする）・組織・ユーザー・段階・リポジトリを表示して確認する（いいえは 1 で止める。
+ *      組織に、別のリポジトリ用のアプリ（SF_TOOLS_ で始まる、別の名前）があれば、警告も出す。止めない。一覧を読めないときは出さない。
  *      AI 操作は、この前の入口で拒否される）
  *   5. sf project retrieve start でコンシューマー鍵を取る（値は画面・ログに出さない）。一時フォルダを消し、一時エイリアスを外す
  *      （3〜5 の失敗でも、一時エイリアスと一時フォルダは、外して・消してから止める）
@@ -177,8 +178,8 @@ const envInt = (box: Toolbox, name: string, def: number, min: number) => {
     return /^[0-9]+$/.test(v) && Number(v) >= min ? Number(v) : def;
 };
 
-/** 組織に、同じ名前の外部クライアントアプリがあるか。確かめられなければ null */
-async function ecaExists(box: Toolbox, app: string, org: string): Promise<boolean | null> {
+/** 組織にある、外部クライアントアプリの名前の一覧。確かめられなければ null */
+async function ecaNames(box: Toolbox, org: string): Promise<string[] | null> {
     const r = await box
         .run("sf", [
             "org",
@@ -195,7 +196,7 @@ async function ecaExists(box: Toolbox, app: string, org: string): Promise<boolea
     try {
         const result = (JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))) as { result?: unknown }).result;
         const list = result === undefined || result === null ? [] : Array.isArray(result) ? result : [result];
-        return list.some((x) => (x as { fullName?: unknown }).fullName === app);
+        return list.map((x) => String((x as { fullName?: unknown }).fullName ?? ""));
     } catch {
         return null;
     }
@@ -306,16 +307,25 @@ export async function registerJwtSecretEca(
             box.files.writeText(`${work}/${f.path}`, f.text);
         }
         // 反映の前に、どの組織に何をするかを示して確認する（同じ名前のアプリがあれば、上書きになる）
-        const exists = await ecaExists(box, app, tmpAlias);
+        const names = await ecaNames(box, tmpAlias);
         const action =
-            exists === false
-                ? "作成します"
-                : exists
+            names === null
+                ? "作成します（すでにあるかを確かめられません。あれば上書きします）"
+                : names.includes(app)
                   ? "上書きします"
-                  : "作成します（すでにあるかを確かめられません。あれば上書きします）";
+                  : "作成します";
         err(`[WARNING]   次の組織に、外部クライアントアプリ（${app}）を${action}。`);
         err(`[WARNING]     組織: ${info?.name || "（名前不明）"}${info ? `（組織 ID ${info.id}）` : ""}`);
         err(`[WARNING]     接続ユーザー: ${username} / 段階: ${o.tier} / 対象のリポジトリ: ${o.repo}`);
+        // 同じ組織に 2 つのリポジトリをつなぐと、取り込みの中身が重なり、別々に出したものを気づかず上書きする。止めずに、確認の直前で知らせる
+        const others = (names ?? []).filter((n) => n.startsWith("SF_TOOLS_") && n !== app);
+        if (others.length > 0) {
+            err(`[WARNING]   この組織には、別のリポジトリをつないだ跡があります: ${others.join("・")}`);
+            err(
+                "[WARNING]     リポジトリは、組織 1 つにつき 1 つをおすすめします（別々に出すと、気づかず上書きすることがあります）。",
+            );
+            err("[WARNING]     もう使っていないリポジトリのものなら、このまま進めて構いません。");
+        }
         if ((await ask("", "  ▶ このまま反映してよろしいですか？")) !== "yes") throw new EcaStop(1, "中断しました。");
         err("[INFO]   接続用のアプリを、組織に登録しています（数分かかることがあります）...");
         const dep = await box

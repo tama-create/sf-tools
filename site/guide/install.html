@@ -178,7 +178,7 @@ $LASTEXITCODE</code></pre>
   <div class="title">この 2 つのフォルダは削除しないでください</div>
   <p><code>~/.sf</code> と <code>~/.sfdx</code> には、組織のログイン情報が入っています。入れ替えてもこのログイン情報は残ります。VS Code を使っている場合は、入れ替えたあとに、VS Code を再起動してください。</p>
 </div>
-<p><strong>更新するとき:</strong> 自動では更新しません（<a href="#auto-update">更新のしかた</a>）。</p>
+<p><strong>更新するとき:</strong> Salesforce CLI は、自動では更新しません。ときどき <code>sft update-cli</code> を実行してください（<a href="#auto-update">更新のしかた</a>）。</p>
 <p><strong>Mac:</strong> 同じく、npm 版をおすすめします。ほかの方法（pkg や Homebrew など）で入れた場合も、上の確認で終了コード 0 になれば、そのまま使えます。</p>
 
 <h2 id="install">sft を入れる</h2>
@@ -198,21 +198,32 @@ $LASTEXITCODE</code></pre>
 </details>
 
 <h3 id="auto-update">更新のしかた</h3>
-<p><strong>勝手には更新しません</strong>。作業の途中で動きが変わらないためです。</p>
+<p><strong>開発者は、何もしなくて大丈夫です。</strong>管理者が版を上げると、次に <code>sft</code> を打ったときに、自動で新しくなります。</p>
 <figure class="diagram">
-  <div class="tiles c3">
-<div class="node admin"><span class="pic">📌</span><span class="who">管理者</span><strong>プロジェクトの版</strong><small>sft project upgrade</small></div><div class="node dev"><span class="pic">💻</span><span class="who">各自</span><strong>パソコンの sft</strong><small>npm install -g …</small></div><div class="node dev"><span class="pic">🧰</span><span class="who">各自</span><strong>npm・sf・Git</strong><small>sft update-cli</small></div>
+  <div class="flow"><div class="node admin"><span class="pic">⬆️</span><span class="who">管理者</span><strong>sft project upgrade</strong><small>予行演習をしてから上げる</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">⌨️</span><span class="who">開発者</span><strong>いつもどおり sft</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">✨</span><span class="who">自動</span><strong>新しい版になる</strong><small>プロジェクトの中も、パソコンの sft も</small></div></div>
+  <figcaption>そろえるのは、管理者が決めた版です。公開されたばかりの版が、勝手に入ることはありません。</figcaption>
+</figure>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node ok"><span class="pic">✨</span><strong>SF-TOOLS</strong><small>自動。上の図のとおり</small></div>
+    <div class="node dev"><span class="pic">🧰</span><span class="who">各自</span><strong>npm・Salesforce CLI・Git</strong><small>ときどき sft update-cli</small></div>
   </div>
 </figure>
-<details><summary>くわしい更新の方法と、起動のたびに確かめること</summary>
+<details><summary>くわしい更新の決まりと、起動のたびに確かめること</summary>
 <table>
   <thead><tr><th>もの</th><th>更新する人と方法</th></tr></thead>
   <tbody>
-    <tr><td>プロジェクトが固定した SF-TOOLS の版</td><td>管理者が <code>sft project upgrade</code> で上げます（予行演習のあと、PR を作って各段階にマージするところまで行います）</td></tr>
-    <tr><td>パソコンに入れた <code>sft</code></td><td>各自が、入れるときと同じ <code>npm install -g</code> を実行します</td></tr>
-    <tr><td>npm・Salesforce CLI・Git（Windows のみ）</td><td>各自が <code>sft update-cli</code> を実行します。失敗したものは最後に一覧で出ます</td></tr>
+    <tr><td>プロジェクトが固定した SF-TOOLS の版</td><td>管理者が <code>sft project upgrade</code> で上げます（予行演習のあと、PR を作って各段階にマージするところまで行います）。開発者のパソコンには、<code>main</code> を取り込んだあと、次に <code>sft</code> を打ったときに入ります（<code>sft push</code> が、送るたびに <code>main</code> を取り込みます）</td></tr>
+    <tr><td>パソコンに入れた <code>sft</code>（<code>sft job</code> でクローンするまでや、<code>sft project create</code> など、プロジェクトの外で動く部分）</td><td><code>sft</code> を打ったとき、プロジェクトの版より古ければ、自動で同じ版にします。管理者のパソコンは、<code>sft project upgrade</code> の終わりにも、そろえます</td></tr>
+    <tr><td>npm・Salesforce CLI・Git（Windows のみ）</td><td>各自が <code>sft update-cli</code> を実行します。失敗したものは最後に一覧で出ます（パソコンに入れた <code>sft</code> も、公開中の最新の安定版にします）</td></tr>
   </tbody>
 </table>
+<ul>
+  <li>パソコンの <code>sft</code> は、古くはしません。1 台で複数のプロジェクトを使っているときは、いちばん新しい版になります。試験版（<code>1.5.0-dev.1</code> のような版）は、自動では入りません。</li>
+  <li>新しくなるときだけ、起動が数秒長くなります。権限や通信の都合で入れられないとき（受け取りは 1 分まで待ちます）は、手で入れるコマンドを出して、そのまま続けます。</li>
+  <li>会社でツールの配布を管理しているなど、自動で入れたくないときは、環境変数 <code>SFT_NO_SELF_UPDATE=1</code> を設定します。</li>
+  <li>新しいプロジェクトを作る前は、<code>npm install -g @tama-create/sf-tools@latest</code> で最新にしておきます（実行した版が、そのままプロジェクトに固定されるためです）。</li>
+</ul>
 <p>新しい版（SF-TOOLS・Salesforce CLI）があると、<code>sft</code> の起動のときに 1 行で知らせます（問い合わせは 24 時間に 1 回まで。環境変数 <code>SFT_NO_UPDATE_CHECK=1</code> で省けます）。</p>
 <p><code>sft</code> を起動するたびに、手元の準備（<code>sft doctor</code>）が次を確かめます。<code>sf</code>・Java の確認と部品の準備は、ランチャーの裏で続くので、メニューは待たずに出ます（終わる前に項目を選ぶと、終わるまで待ちます）。</p>
 <ul>

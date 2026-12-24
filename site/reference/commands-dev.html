@@ -76,7 +76,8 @@
 <p>開発環境を起動します（作業の再開）。<code>force-*</code> フォルダの中で実行します。</p>
 <ol>
   <li>プロジェクトが固定した版の <code>sft</code> に引き継ぎます。固定した版が入っていなければ、聞かずに <code>npm ci --prefix sf-tools --ignore-scripts</code> で入れます（AI と Actions では止まります）。固定の書き方が壊れているときは、動かさずに止まります。</li>
-  <li>新しい版（SF-TOOLS・Salesforce CLI）があれば、1 行で知らせます（自動では更新しません。<code>SFT_NO_UPDATE_CHECK=1</code> で省略）。</li>
+  <li>新しい版（SF-TOOLS・Salesforce CLI）があれば、1 行で知らせます（知らせるだけです。<code>SFT_NO_UPDATE_CHECK=1</code> で省略）。</li>
+  <li>パソコンに入れた <code>sft</code> が、プロジェクトの版より古ければ、同じ版にします（聞きません。入れられなければ、警告を出して続けます。<code>SFT_NO_SELF_UPDATE=1</code> で止められます。<a href="../guide/install.html#auto-update">更新のしかた</a>）。</li>
   <li>組織に接続済みならログインを省きます。未接続・認証が切れているときは、エイリアスとログイン先を聞いて、ブラウザでログインします（環境変数 <code>SF_INIT_LOGIN_URL_START</code> でログイン先を指定できます）。つなげるのは、<strong>自分用の組織だけ</strong>です。ログインしたあとで組織の種類と ID を確かめ、本番の組織・共有環境の組織・種類を確認できない組織なら、接続を取り消して止まります（このログインで増えた認証も消します。前からあった認証は消しません）。すでに本番や共有環境につながっていたときは、ログインし直しになります。</li>
   <li>接続の設定を書き、VS Code を開きます。AI 向けの案内の行がプロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> になければ警告します（書き換えません）。</li>
   <li><code>sft doctor</code>（手元の準備）を動かします。時間のかかる分（<code>sf</code>・Java の確認と部品の準備）は、ランチャーの裏で動きます。</li>

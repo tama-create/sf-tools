@@ -165,7 +165,7 @@ sft job
 | 開発者 | `sft doctor` | 手元の準備と確認（起動のときにも自動で動きます） |
 | 開発者 | `sft version` | 版の表示 |
 | 開発者 | `sft hook` | 検証のフック（pre-commit・pre-push）を入れる・pre-push を外す |
-| 開発者 | `sft update-cli` | npm・Salesforce CLI・Git（Windows）を最新にする |
+| 開発者 | `sft update-cli` | npm・Salesforce CLI・SF-TOOLS・Git（Windows）を最新にする |
 | 管理者 | 🔑 `sft project create` | 新しいプロジェクトを作る |
 | 管理者 | 🔑 `sft project status` / `verify` / `reconnect` | 診断と接続先の一覧 / 実際の組織で動作を確かめる / 接続先の付け替え |
 | 管理者 | 🔑 `sft project add-tier` / `remove-tier` | 段階（staging・develop）を増やす・外す |

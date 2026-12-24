@@ -19,7 +19,7 @@
  *   5. デバッグログの自動の取り始め（log-session.ts の beginLog。答えがなければ聞く。取るなら、ランチャーの裏で取り続ける）
  *   6. ランチャーを開く。中で組織を切り替えたら、デバッグログを新しい組織に移す（前の組織は leave、新しい組織で取り始め）。
  *      閉じたら、デバッグログの後始末（leave）。終了コードは、ランチャーによらず 0（中断・ログインの失敗は 1）
- * 版は固定: sft 自身の更新と、CLI の自動の更新はしない（更新は人が sft update-cli で行う: architecture.md 1.2 の 4・2.4）。更新の「知らせ」だけは、src/commands/start.ts が起動時に出す。
+ * 版は固定: CLI の自動の更新はしない（更新は人が sft update-cli で行う: architecture.md 1.2 の 4・2.4）。更新の「知らせ」と、パソコンの sft を固定した版にそろえることは、src/commands/start.ts が、この起動の前に行う。
  *   WSL の wslview の補い（WSL は force-* の対象外: CLAUDE.md 1.7）。
  * sf の確認は、doctor が毎回確かめる（Java は 24 時間省く）
  *

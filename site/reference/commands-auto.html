@@ -38,10 +38,11 @@
 </ol>
 
 <h2 id="sf-update-cli"><code>sft update-cli</code></h2>
-<p>npm・Salesforce CLI・Git（Windows のみ）を最新にします。<strong>自動では動きません。</strong></p>
+<p>npm・Salesforce CLI・SF-TOOLS・Git（Windows のみ）を最新にします。<strong>自動では動きません。</strong></p>
 <ul>
   <li>どれかが失敗しても続け、最後に、更新できなかったものを一覧します（終了コードは 0。不明なオプションだけは 1）。ただし、npm の最新版が今の Node に合わず入れられないときは、一覧に入りません。</li>
   <li>最新の npm が今の Node に合わないときは、Node の更新を案内するだけです。</li>
+  <li>SF-TOOLS は、パソコンに入れた <code>sft</code> を、公開中の最新の安定版にします。プロジェクトに固定した版は変えません（上げるのは、管理者の <code>sft project upgrade</code>）。ふだんは、プロジェクトの版に自動でそろうので、打つ必要はありません（<a href="../guide/install.html#auto-update">更新のしかた</a>）。</li>
   <li><code>sf</code> の入れ替えが前回の途中で切れた跡があれば、更新せずに直し方を知らせます。</li>
   <li>実行中は <code>~/.sf-tools-upgrade.lock</code> を置きます（デバッグログの取得は、終わるまで待ちます）。</li>
 </ul>

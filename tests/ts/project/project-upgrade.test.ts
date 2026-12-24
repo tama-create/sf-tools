@@ -369,3 +369,14 @@ test("upgrade: 開いたままの PR の失敗した検査は、1 回だけ動�
     assert.equal(still.done("gh", "run rerun").length, 1);
     assert.match(still.err.join("\n"), /wf-sequence\.yml が失敗しました/);
 });
+
+test("上げ終わったら、このパソコンの sft も同じ版にそろえる。すべて済みのときも。失敗・中止・--check では動かさない", async () => {
+    const matched: string[] = [];
+    const match = async (v: string) => void matched.push(v);
+    assert.equal(await runProjectUpgrade([NEW], setup().box, always("yes"), match), 0);
+    assert.deepEqual(matched, [NEW]);
+    matched.length = 0;
+    assert.equal(await runProjectUpgrade([NEW], setup().box, answers(["yes", "yes", "no"]), match), 1);
+    assert.equal((await runProjectUpgrade(["--check"], setup().box, always("yes"), match).catch(() => 2)) >= 0, true);
+    assert.deepEqual(matched, []);
+});

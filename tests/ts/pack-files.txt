@@ -124,6 +124,7 @@ dist/core/shared/org.js
 dist/core/shared/origin.js
 dist/core/shared/package-xml.js
 dist/core/shared/scoped-box.js
+dist/core/shared/self-update.js
 dist/core/shared/toolbox.js
 dist/core/shared/update-cli.js
 dist/core/shared/windows-shim.js
@@ -147,6 +148,7 @@ dist/io/pull-deps.js
 dist/io/push-refs.js
 dist/io/resolve.js
 dist/io/run.js
+dist/io/self-update-deps.js
 dist/io/shared-tools.js
 dist/io/switch-org-deps.js
 dist/io/temp-dir.js

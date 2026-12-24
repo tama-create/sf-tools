@@ -10,6 +10,9 @@ type W = {
     sfLs?: string | null;
     sfNew?: string;
     sf?: boolean;
+    /** npm に公開中の SF-TOOLS の版 */
+    sftNew?: string;
+    sftInstall?: number;
 };
 
 function respond(w: W) {
@@ -25,6 +28,8 @@ function respond(w: W) {
                 ? result({ code: 1 })
                 : result({ stdout: `/g\n└── @salesforce/cli@${w.sfLs ?? "2.1.0"}\n` });
         if (a === "npm view @salesforce/cli version") return result({ stdout: `${w.sfNew ?? "2.1.0"}\n` });
+        if (a === "npm view @tama-create/sf-tools version") return result({ stdout: `${w.sftNew ?? "1.4.9"}\n` });
+        if (a.startsWith("npm install -g @tama-create/sf-tools@")) return result({ code: w.sftInstall ?? 0 });
         if (a === "sf --version") {
             if (w.sf === false) throw new Error("ENOENT");
             return result();
@@ -42,6 +47,7 @@ function setup(w: W, lock: "ok" | "busy" | "unwritable" = "ok", platform = "linu
         releaseLock: () => void released++,
         dirWritable: () => true,
         sfBrokenMark: "/h/.sf-tools-sf-broken",
+        home: "/h",
         platform,
     };
     return { t, deps, released: () => released };
@@ -121,4 +127,30 @@ test("跡がなければ印を消す。Windows では Git を更新する", asyn
 test("不明なオプションは 1", async () => {
     const s = setup({});
     assert.equal(await runUpdateCli(["--x"], s.t.box, s.deps), 1);
+});
+
+const SFT_PKG = "/g/lib/node_modules/@tama-create/sf-tools/package.json";
+
+test("SF-TOOLS: 公開中の安定版より古ければ入れ替える。同じ・新しい・npm で入れていないなら、そのまま", async () => {
+    const old = setup({ sftNew: "1.5.0" });
+    old.t.files.set(SFT_PKG, JSON.stringify({ version: "1.4.9" }));
+    await runUpdateCli([], old.t.box, old.deps);
+    const calls = old.t.calls.map((c) => c.args.join(" "));
+    assert.ok(calls.includes("cache add @tama-create/sf-tools@1.5.0"));
+    assert.ok(calls.some((a) => a.startsWith("install -g @tama-create/sf-tools@1.5.0 --ignore-scripts")));
+    for (const version of ["1.5.0", "1.6.0-dev.1", null]) {
+        const s = setup({ sftNew: "1.5.0" });
+        if (version !== null) s.t.files.set(SFT_PKG, JSON.stringify({ version }));
+        await runUpdateCli([], s.t.box, s.deps);
+        assert.ok(!s.t.calls.some((c) => c.args.join(" ").startsWith("install -g @tama-create")), String(version));
+        assert.match(s.t.err.join("\n"), /すべてのアップデートが完了しました/);
+    }
+});
+
+test("SF-TOOLS: 入れ替えに失敗しても続け、一覧に出す", async () => {
+    const s = setup({ sftNew: "1.5.0", sftInstall: 1 }, "ok", "win32");
+    s.t.files.set(SFT_PKG, JSON.stringify({ version: "1.4.9" }));
+    assert.equal(await runUpdateCli([], s.t.box, s.deps), 0);
+    assert.ok(ran(s.t, "git update-git-for-windows --yes"), "続きの Git も動かす");
+    assert.match(s.t.err.join("\n"), /更新できなかったものがあります: SF-TOOLS/);
 });

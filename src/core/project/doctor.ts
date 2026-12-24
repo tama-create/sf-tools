@@ -12,7 +12,7 @@
  *      （条件は src/io/shared-tools.ts。新しいクローンで、依存が雛形のままのとき）。つなげなければ npm install
  * sft（引数なし）の起動では、フックと release/ だけを先に済ませ（runDoctorQuick）、sf・Java の確認と 5 は、ランチャーの裏で並べて動かす（runDoctorSlow）。
  * 不明なオプションは、終了コード 1（-v・--verbose は受け付けるだけ）。
- * 版は固定: sft 自身の更新・CLI の自動の更新はしない（architecture.md 2.4.1）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
+ * 版は固定: ここでは、sft 自身も CLI も更新しない（architecture.md 1.2 の 4。パソコンの sft を固定した版にそろえるのは、src/commands/start.ts）。環境変数: SF_TOOLS_SKIP_JAVA_CHECK=1（Java の確認を省く）・SF_TOOLS_JAVA_MIN_MAJOR（Java の最低の版。既定 17）。
  *
  * @packageDocumentation
  */

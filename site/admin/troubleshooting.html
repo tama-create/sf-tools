@@ -46,7 +46,7 @@
     <tr><td>Dryrun・Deploy が、実行の前に断られる</td><td><a href="#dev-refused">手元から実行できない組織</a></td></tr>
     <tr><td>VS Code の Apex 拡張に「telemetry handler is null」と出る・起動のときに Java の警告が出る</td><td><a href="#dev-java">Java が古い（17 未満）</a></td></tr>
     <tr><td><code>sft project create</code> が、最初の確認で、「Java が…」「Salesforce の拡張機能が入っていません」と出て止まる</td><td><a href="#dev-java">Java</a>・<a href="#dev-vscode-ext">拡張機能</a></td></tr>
-    <tr><td><code>sft update-cli</code> が Salesforce CLI を更新できないと出る</td><td><a href="#dev-npm-perm">npm の入れ先に書き込めない</a></td></tr>
+    <tr><td>「このパソコンの sft を新しくできませんでした」・<code>sft update-cli</code> が Salesforce CLI を更新できないと出る</td><td><a href="#dev-npm-perm">npm の入れ先に書き込めない</a></td></tr>
     <tr><td>「npm の最新版は、今の Node では入れられません」と出る</td><td><a href="#dev-npm-node">npm が、Node に合わない</a></td></tr>
     <tr><td><code>sf</code> を入れ直したのに古いまま・プロジェクトの中に <code>%APPDATA%</code> というフォルダができた</td><td><a href="#dev-sf-path"><code>sf</code> の場所がおかしい</a></td></tr>
     <tr><td>デバッグログ（<code>sft log</code>）が「別の環境で…」と出て、動かない・取り始めない</td><td><a href="#dev-log-runtime">ほかの場所がログを扱っている</a></td></tr>
@@ -391,8 +391,9 @@
 <pre><code>code --install-extension salesforce.salesforcedx-vscode</code></pre>
 <p>別の VS Code（Insiders など）に入れていて、この確認を省くときは、環境変数 <code>SF_TOOLS_SKIP_VSCODE_CHECK=1</code> を設定します。</p>
 
-<h3 id="dev-npm-perm"><code>sft update-cli</code> が Salesforce CLI を更新できない</h3>
-<p>npm の入れ先（<code>npm config get prefix</code>）が、<code>C:\Program Files\nodejs</code> のように、書き込みに管理者権限が要る場所になっていることがあります。入れ先を、自分のフォルダに変えると、管理者権限なしで更新できます（最初の 1 回だけ。手順は、<a href="../guide/install.html#npm-prefix">npm の入れ先を、自分のフォルダにする</a>）。</p>
+<h3 id="dev-npm-perm"><code>sft</code> や Salesforce CLI を、新しくできない</h3>
+<p>「このパソコンの sft を新しくできませんでした」と出ても、<strong>作業はそのまま続けられます</strong>（プロジェクトの中では、固定した版が動くためです）。通信が切れているだけなら、翌日の <code>sft</code> で、もう一度試します。</p>
+<p>「npm の置き場所に書き込めません」と出るときや、<code>sft update-cli</code> が Salesforce CLI を更新できないときは、npm の入れ先（<code>npm config get prefix</code>）が、<code>C:\Program Files\nodejs</code> のように、書き込みに管理者権限が要る場所になっていることがあります。入れ先を、自分のフォルダに変えると、管理者権限なしで更新できます（最初の 1 回だけ。手順は、<a href="../guide/install.html#npm-prefix">npm の入れ先を、自分のフォルダにする</a>）。</p>
 
 <h3 id="dev-npm-node">「npm の最新版は、今の Node では入れられません」と出る</h3>
 <p>失敗ではなく、案内です。npm は Node に付いてきて、最新の npm は、Node が新しくないと入らないことがあります。そのときは、npm は今の版のままにして、更新しません。SF-TOOLS は、npm の最低の版を決めていないので、<strong>そのままでも動きます</strong>。</p>

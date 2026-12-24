@@ -122,7 +122,7 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
   <figcaption>段階は、1 つずつ、順番にしか足せません（staging を飛ばして develop は足せません）。</figcaption>
 </figure>
 <figure class="diagram">
-  <div class="flow"><div class="node admin"><span class="pic">🔐</span><span class="who">あなた</span><strong>足す組織にログイン</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">📝</span><span class="who">自動</span><strong>ブランチと PR を作る</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔀</span><span class="who">あなた</span><strong>PR をマージ</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">✅</span><strong>段階が増える</strong></div></div>
+  <div class="flow"><div class="node admin"><span class="pic">🔐</span><span class="who">あなた</span><strong>足す組織にログイン</strong><small>確認に Y で答える</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">📝</span><span class="who">自動</span><strong>ブランチと PR を作る</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔀</span><span class="who">あなた</span><strong>PR をマージ</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">✅</span><strong>段階が増える</strong></div></div>
 </figure>
 <details><summary>手順を、くわしく</summary>
 <p>実行すると、次の順に進みます。</p>
@@ -130,7 +130,7 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
   <li><strong>管理者向けの警告と確認</strong>が出ます。gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「続けますか？」（Y/N/q）と聞かれます。<code>GITHUB_ACTIONS=true</code> でも、省略しません。</li>
   <li><strong>足せるかを確かめます。</strong>GitHub の最新の <code>main</code> の <code>branches.txt</code>（段階の一覧のファイル）を読んで、すでにある段階を、もう一度足そうとしていないか、<code>develop</code> を足すときに <code>staging</code> があるかを確かめます（手元のファイルではなく、GitHub の <code>main</code> で確かめます）。</li>
   <li>足す段階と、対象のリポジトリを表示して、「続行しますか？」（Y/N/q）と聞かれます。</li>
-  <li><strong>足す段階の組織に接続して、認証情報を登録します。</strong>ログイン先を選んで、ブラウザでログインします（<a href="#org-login">ログイン先の選び方</a>）。<code>staging</code> なら <code>STG</code>、<code>develop</code> なら <code>DEV</code> の名前で、Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を登録します。</li>
+  <li><strong>足す段階の組織に接続して、認証情報を登録します。</strong>ログイン先を選んで、ブラウザでログインし（<a href="#org-login">ログイン先の選び方</a>）、「このまま反映してよろしいですか？」に <code>Y</code> で答えます。<code>staging</code> なら <code>STG</code>、<code>develop</code> なら <code>DEV</code> の名前で、Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を登録します。</li>
   <li>GitHub に、新しいブランチ（<code>staging</code> または <code>develop</code>）を作ります（すでにあれば、作りません）。</li>
   <li>作業用のブランチ（<code>system-add-tier-段階-日時</code>）を作り、<code>branches.txt</code> に段階を足して、コミットとプッシュをします。</li>
   <li><code>main</code> に向けて、PR を作ります（<code>main</code> には直接プッシュしません）。</li>
@@ -230,7 +230,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 <h2 id="reconnect">接続先を付け替える（<code>reconnect</code>）</h2>
 <pre><code>sft project reconnect &lt;段階&gt;      # 段階: main / staging / develop</code></pre>
 <figure class="diagram">
-  <div class="flow"><div class="node admin"><span class="pic">👀</span><strong>いまの接続を見る</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔐</span><span class="who">あなた</span><strong>新しい組織にログイン</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🧪</span><span class="who">自動</span><strong>接続を試す</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🐙</span><span class="who">自動</span><strong>登録を書き換える</strong></div></div>
+  <div class="flow"><div class="node admin"><span class="pic">👀</span><strong>いまの接続を見る</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔐</span><span class="who">あなた</span><strong>新しい組織にログイン</strong><small>確認に Y で答える</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🧪</span><span class="who">自動</span><strong>接続を試す</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🐙</span><span class="who">自動</span><strong>登録を書き換える</strong></div></div>
   <figcaption>「お試しの Sandbox から本番へ」「組織を作り直した」ときに使います。前の組織に残るアプリは、自動では消えません。</figcaption>
 </figure>
 <details><summary>手順を、くわしく</summary>
@@ -238,7 +238,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 <ol>
   <li>管理者向けの警告が出て、gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「続けますか？」（Y/N/q）と聞かれます。</li>
   <li>いまの接続（ログイン先・組織の種類・ユーザー・組織名・組織の ID）を表示して、「付け替えますか？」（Y/N/q）と聞かれます（<code>N</code> / <code>q</code> で中止）。</li>
-  <li>ログイン先を選んで、ブラウザで、新しい組織にログインします。組織の種類を確かめて、外部クライアントアプリを作り、接続をテストします。</li>
+  <li>ログイン先を選んで、ブラウザで、新しい組織にログインします。組織の種類を確かめたあと、「このまま反映してよろしいですか？」に <code>Y</code> で答えると、外部クライアントアプリを作り、接続をテストします。</li>
   <li>Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を、新しい組織の値に更新します。</li>
   <li>接続し直す前の組織と新しい組織が違うときは、前の組織に、sft が作った外部クライアントアプリ（<code>SF_TOOLS_</code> で始まる名前）が残っていることと、削除する場所（外部クライアントアプリ マネージャ）を表示します。<strong>自動では削除しません。</strong>前の組織の ID が記録されていなかったときは、確かめるよう案内が出ます。</li>
 </ol>

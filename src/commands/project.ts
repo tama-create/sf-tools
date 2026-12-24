@@ -21,7 +21,9 @@ import { runUpdateSecret } from "../core/project/update-secret.ts";
 import { runUpdateWorkflows } from "../core/project/update-workflows.ts";
 import { createAsk } from "../core/shared/ai-answers.ts";
 import type { Command } from "../core/shared/command.ts";
+import { matchGlobalSft } from "../core/shared/self-update.ts";
 import { realCreateDeps } from "../io/create-deps.ts";
+import { realSelfUpdateDeps } from "../io/self-update-deps.ts";
 import { realUpdateSecretDeps } from "../io/update-secret-deps.ts";
 import { enterWorkRoot } from "../io/work-root.ts";
 import { askYesNo } from "../ui/confirm.ts";
@@ -134,7 +136,8 @@ export const projectCommand: Command = {
             const deps = { ...realUpdateSecretDeps(box), templateDir };
             return (sub === "add-tier" ? runProjectAddTier : runProjectRemoveTier)(rest, box, deps, ask);
         }
-        if (sub === "upgrade") return runProjectUpgrade(rest, box, ask);
+        if (sub === "upgrade")
+            return runProjectUpgrade(rest, box, ask, (v) => matchGlobalSft(box, realSelfUpdateDeps(box), v));
         return runUpdateWorkflows(rest, box, { templateDir }, ask);
     },
 };

@@ -3,7 +3,8 @@
  * 手元の準備のうち時間のかかる分（sf・Java の確認・LWC の部品）は、ランチャーの裏で動かし、メニューを先に出す。
  * デバッグログを自動で取るなら、ランチャーの裏（同じプロセスの中）で取り続け、閉じたら後始末する（src/core/log/log-session.ts）。
  * 後始末の前にその旨を出し、すべて済んでから「終了しました」と出す。
- * 起動の前に、新しい版（SF-TOOLS・Salesforce CLI）の知らせを 1 行ずつ出す（自動では更新しない。SFT_NO_UPDATE_CHECK=1 で省く）。
+ * 起動の前に、新しい版（SF-TOOLS・Salesforce CLI）の知らせを 1 行ずつ出す（知らせるだけ。SFT_NO_UPDATE_CHECK=1 で省く）。
+ * パソコンに入れた sft が、プロジェクトに固定した版より古ければ、固定した版にそろえる（聞かない。src/core/shared/self-update.ts）。
  * サブコマンドの表の 1 行ではなく、入口（src/cli.ts）と sft job（クローンのあと）から呼ぶ
  *
  * @packageDocumentation
@@ -17,10 +18,12 @@ import { runDoctorQuick, runDoctorSlow } from "../core/project/doctor.ts";
 import { cliUpdateNotice } from "../core/shared/cli-update-notice.ts";
 import type { Command } from "../core/shared/command.ts";
 import { newVersionNotice } from "../core/shared/new-version.ts";
+import { matchGlobalSft } from "../core/shared/self-update.ts";
 import type { Toolbox } from "../core/shared/toolbox.ts";
 import { realDoctorDeps } from "../io/doctor-deps.ts";
 import { realSessionDeps } from "../io/log-deps.ts";
 import { readVersion } from "../io/package-version.ts";
+import { realSelfUpdateDeps } from "../io/self-update-deps.ts";
 import { loginPrompts } from "../ui/prompt.ts";
 import { openLauncher, startEarlyCheck } from "./launcher.ts";
 
@@ -53,6 +56,8 @@ export async function openStart(box: Toolbox, commands: readonly Command[]): Pro
     if (waited?.[0]) box.output.err(`[INFO] ${waited[0]}`);
     if (waited?.[1]) box.output.err(`[INFO] ${waited[1]}`);
     try {
+        // この版は、管理者がプロジェクトに固定した版。パソコンの sft も、ここにそろえる
+        await matchGlobalSft(box, realSelfUpdateDeps(box), readVersion());
         return await startMain(box, commands, doctor);
     } finally {
         abort.abort();

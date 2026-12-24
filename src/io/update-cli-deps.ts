@@ -85,6 +85,7 @@ export function realUpdateCliDeps(box: Toolbox): UpdateCliDeps {
             return true;
         },
         sfBrokenMark: box.env("SF_TOOLS_SF_BROKEN_MARK") || join(homedir(), ".sf-tools-sf-broken"),
+        home: homedir(),
         platform: process.platform,
     };
 }

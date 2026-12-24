@@ -19,7 +19,7 @@
 1. **言語は TypeScript だけ。** シェルスクリプトは使わない（git のフックは、TypeScript を呼ぶ数行だけ: 5.7。GitHub Actions の yml の中の処理も、`sft ci` に置く: 4.6）
 2. **コマンドでも打てて、ランチャーでもまとめて使える。** ランチャーは、コマンドを並べた画面にすぎない（3.1）
 3. **実機で踏んで直した知恵**（Windows の癖・`sft metasync` の削除の守り・一方通行のリリースなど）は、テストと設計書を仕様として、守り続ける
-4. **Salesforce CLI などの自動の更新はしない。** 更新は `sft update-cli` を人が単独で動かし、何が更新されたかを見る。ランチャーは「更新があります」を表示するだけ（4.3）
+4. **Salesforce CLI などの自動の更新はしない。** 更新は `sft update-cli` を人が単独で動かし、何が更新されたかを見る。ランチャーは「更新があります」を表示するだけ（4.3）。例外は、パソコンに入れた `sft` だけ: 管理者が決めた版（force-* に固定した版）に、自動でそろえる（4.3）
 
 ### 1.3 変えないこと（大原則）
 
@@ -198,7 +198,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 |---|---|
 | force-* の中 | **`sf-tools/package.json` と `sf-tools/package-lock.json`（SF-TOOLS 専用。Git に入れる）**に、版を固定して書く。入れるのは `npm ci --prefix sf-tools`。force-* の `package.json`（LWC の jest・eslint・prettier など）とは分ける |
 | 管理者の保守（`sft project`） | どこからでも打てる。全体の `sft` が、管理者用のフォルダ（`~/sft-work/admin/force-XXXX`）へ移り、最新の `main` にそろえてから（`admin-folder-sync.ts`。読み取りだけなら省く）、その中の版に処理を渡す（決め方の正本は `src/core/project/admin-place.ts`。どのプロジェクトか決められないフォルダがあれば、自動では移らない）。なければ、GitHub の権限で管理者かを確かめ、聞いてから作る（`admin-folder-make.ts`）。開発者の作業フォルダでは、変更を動かさない |
-| 毎日の起動 | どこからでも `sft`（全体に入れた `sft`: `npm install -g @tama-create/sf-tools`）。カレントが force-* なら、その中の版に処理を渡す（下記） |
+| 毎日の起動 | どこからでも `sft`（全体に入れた `sft`: `npm install -g @tama-create/sf-tools`）。カレントが force-* なら、その中の版に処理を渡す（下記）。全体の `sft` が古ければ、固定した版にそろえる（4.3） |
 | 新しいプロジェクトを作る（管理者） | 全体に、決まった版を入れてから `sft project create`。作った force-* には、同じ版を固定する |
 | GitHub Actions | `npm ci --prefix sf-tools` のあと、入れた場所の `bin/sft.js` を `node` で直接呼ぶ（4.6）。`git clone` も `npx` もしない |
 
@@ -210,7 +210,7 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
 1. 今いる場所から、**Git の作業ツリーの一番上まで**で、`sf-tools/package.json` の依存に SF-TOOLS があるフォルダを探す。それより上の固定は使わない（上の階層に置かれたプログラムを、確認なしで動かさないため）。一番上は git に聞く（`git rev-parse --show-toplevel`。`.git` という名前があるだけでは信じない）。git の中でなければ固定なし。**git に聞けない・ほかの理由で失敗する・返った一番上が今の場所の上にないときは止まる**。git の指定の環境変数（`GIT_DIR`・`GIT_WORK_TREE`・`GIT_COMMON_DIR`・`GIT_CEILING_DIRECTORIES`）は、消して聞く。場所は、ジャンクションやリンクをたどった実際の場所で比べる。固定は、`dependencies`（か `devDependencies`）に `1.2.3` の形で書き、`package-lock.json` の版が同じで、入手元（`resolved`）が npm の公式の置き場のその版の包み（完全一致）で、`integrity` があること。入っているパッケージの名前も確かめる。**どれか 1 つでも違えば、自分の版で動かずに止まる**。
 2. 固定した版が入っていない・違う・npm が入れ終えていない（`node_modules/.package-lock.json` にない）ときは、事実を出して、`npm ci --prefix sf-tools --ignore-scripts` を動かす（人が使うときは、聞かずに入れる。入るのは npm の公式の置き場のこのパッケージの版だけ。AI と Actions のときは止まる。`sft mcp` は、標準入力が通信路なので、聞かずに止まる）。**中の版を直接起動して違うとき（Actions・フックの呼び方: 4.6・5.7）は、聞かず・入れずに止まる**（入れ直しても、読み込み済みの古いコードが動き続けるため）。どの呼び方でも、入れ直した回に、入った版の入口が動いている自分と同じなら、動かさずに止まる。
 3. そろったら、**同じプロセスの中で**、入っている版の入口を `import(pathToFileURL(...))` で読み込んで渡す（Windows で Node を 2 回起こさない。`C:\` のパスは、そのままでは `import()` に渡せないため、file URL にする）。
-4. **force-* の中で、固定した版と違う版のまま動くことはない（例外は、戻すための `sft project upgrade --rollback` だけ。4.3）。** 全体の `sft` が自分で動くのは、固定のない場所（`project create`・`--help`・`--version`）だけ。
+4. **force-* の中で、固定した版と違う版のまま動くことはない（例外は、戻すための `sft project upgrade --rollback` だけ。4.3）。** 全体の `sft` が自分で動くのは、固定のない場所（`project create`・`job` のクローンまで・`update-cli`・`--help`・`--version`）だけ。
 5. 全体の `sft` と、中の版との受け渡しの約束（入口の名前・引数の形）は、凍結する（4.7）。
 
 **Windows**: npm が `sft.cmd` と `sft.ps1` を作るので、PowerShell・コマンドプロンプト・Git Bash のどれからでも打てる。ただし、Windows の既定の実行ポリシー（Restricted）では、`sft.ps1` が「スクリプトの実行が無効」で止まる。文書サイトに、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` の案内と、`sft.cmd` で呼ぶ案内を書く。
@@ -231,7 +231,13 @@ dist/            ← ビルドの結果（公開用。Git には入れない）
   - 下の段階だけが別の版で止まっているときは、その版の作業ブランチから新しい作業ブランチを作る（main から作ると、ぶつかる）。
 - **一方通行の規則**: リリースの対象（deploy-target）が空の PR には、通常は R0〜R3 を確かめない。そのままでは、版の更新の PR が、develop を飛ばして main に入れられる。そこで、**SF-TOOLS の版（`sf-tools/package.json`・ロックファイル）と `.github/workflows/` を変えた PR には、対象が空でも、前の段階を通った印を求める**。wf-release の印だけを付ける手順（`mark_only`）が、組織へは出さずに印だけを付ける。
   - 対象に `sf-tools/config/` は含めない。`branches.txt` は「main のものが唯一のスイッチ」で、`add-tier`・`remove-tier` は main を変える PR を作る（`doc/design/tier-scaling-design.md`）。段階を外す・足す PR に、前の段階の印を求めると、手順が成り立たない。
-- 人が新しい版に気づく場所: ランチャーが「SF-TOOLS の新しい版があります（今 1.3.0 → 1.4.0）」と表示する（自動では入れ替えない）。npm に問い合わせるのは 1 日 1 回まで。
+- 人が新しい版に気づく場所: ランチャーが「SF-TOOLS の新しい版があります（今 1.3.0 → 1.4.0）」と表示する（知らせるだけ）。npm に問い合わせるのは 1 日 1 回まで。
+- **全体の `sft`（プロジェクトの外で動く部分）も、管理者が上げた版にそろえる**（2026-12-24。`src/core/shared/self-update.ts`）。管理者が `sft project upgrade` を行えば、開発者は `sft` を打つだけで、中も外も新しくなるようにするため。
+  - 動かすのは**中の版**（`sft` の起動と、`upgrade` の終わり）。全体の `sft` がどれだけ古くても、中の版が新しければ動く。
+  - **聞かない**: 管理者が予行演習のうえで上げた版なので、管理者の承認とみなす。公開されたばかりの最新版ではなく、固定した版に合わせる。
+  - **古くしない・試験版は入れない**: 全体の `sft` は 1 台に 1 つなので、いちばん新しい版が残る。`--rollback` でも戻らない（中は戻る。外の部分は、新しい版でも動く: 4.7 の約束）。
+  - **止めない**: 権限・通信で入れられないときは、直し方を出して続ける。同じ版は 1 日試さない。`SFT_NO_SELF_UPDATE=1` で止められる（会社がツールの配布を管理しているとき）。
+  - **安全**: 先に受け取ってから入れ替える（途中で切れて `sft` がなくならないように）。npm はホームフォルダで動かす（リポジトリの `.npmrc` の置き場の指定を使わないため）。`npm link` のものは触らない。`sft update-cli` と同じロックを使う。
 - Dependabot は使わない（2.3）。
 - 既知の制限: ワークフローは雛形をそのまま写す。廃止したワークフローの削除と、`sf-tools/config` の追加分の更新は、`upgrade` では行わない（形を変える移し方が要るときに作る: 4.7）。
 

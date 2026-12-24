@@ -22,7 +22,8 @@
  *   5. 「develop → staging → main を上げますか？」（y で残りの段階を続けて上げ、n で中止する。--rollback は聞かない）→ 下の段階から順に: PR（開いていれば使う）→ 検査（wf-validate、staging・main は
  *      wf-sequence も）の成功を待つ → マージ（検査したコミットが先端のときだけ）→ wf-release の成功を待つ。失敗したら、そこで止める。
  *      開いていた PR の検査が失敗していれば、1 回だけ動かし直す。実行が始まってもいないとき（Actions の無料枠・支払い）は、そう表示する（4 も）
- *   6. 版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）
+ *   6. 版上げの作業ブランチ（どれかの段階に取り込まれたもの）を消し、admin ブランチの上なら main を取り込む（早送りだけ）。
+ *      最後に、このパソコンの全体の sft が古ければ、同じ版にそろえる（matchGlobal。shared/self-update.ts。--rollback では、古くしない）
  * CLAUDE.md・AGENTS.md の「sf-tools の案内」の行が古い形（\~/sf-tools を指す）なら、警告と置き換えの手順を出す（書き換えない。判定は shared/ai-guide.ts）
  * 引数: [<版>]（例 1.4.0-dev.6。省くと最新の安定版）／ --rollback ／ --check は、固定している版・公開されている版・段階と作業ブランチの版を表示するだけ（変更なし。<版> を一緒に指定しても使わない）
  * 終了コード: 0 = 完了 / 1 = 止めた・失敗 / 2 = --check で札を取れない / 20 = AI 操作の確認待ち
@@ -79,7 +80,12 @@ async function latestStable(box: Toolbox): Promise<string> {
     throw new Stop(1, "公開中の安定版を確かめられません。版を指定して実行してください（sft project upgrade <版>）。");
 }
 
-async function upgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise<number> {
+async function upgrade(
+    args: readonly string[],
+    box: Toolbox,
+    ask: Ask,
+    matchGlobal: (version: string) => Promise<void>,
+): Promise<number> {
     const { files, output } = box;
     const err = (l: string) => output.err(l);
     let version = "";
@@ -172,6 +178,7 @@ async function upgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise
         err(`[SUCCESS] すべての段階（${tiers.join("・")}）が、${version} です。`);
         await removeWorkBranches(box, g, tiers);
         await refreshAdminBranch(box);
+        await matchGlobal(version);
         return 0;
     }
 
@@ -233,7 +240,8 @@ async function upgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise
     err(`[SUCCESS] ${tiers.join(" → ")} のすべてが、${version} になりました。`);
     if (!rollback) err("[INFO] 不具合があったときは、sft project upgrade --rollback で、前の版に一度で戻せます。");
     await refreshAdminBranch(box);
-    err("[INFO] 各パソコンでは、main を取り込んだあと、次に sft を実行したときに、この版が自動で入ります。");
+    await matchGlobal(version);
+    err("[INFO] 開発者のパソコンでは、main を取り込んだあと、次に sft を実行したときに、この版が自動で入ります。");
     // 古い形のままだと、AI が SF-TOOLS の手順書を読めない（書き換えない）
     const stale = aiGuidanceMissing(box);
     if (stale.length > 0) {
@@ -575,10 +583,18 @@ async function stage(
     err(`[SUCCESS] ${tier}: ${version} に${verb}ました。`);
 }
 
-/** sft project upgrade の本体。force-* に固定した SF-TOOLS の版を上げる。終了コードを返す */
-export async function runProjectUpgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise<number> {
+/**
+ * sft project upgrade の本体。force-* に固定した SF-TOOLS の版を上げる。終了コードを返す。
+ * matchGlobal は、上げ終わったあとに、このパソコンの全体の sft を同じ版にそろえる部品（省くと、何もしない）
+ */
+export async function runProjectUpgrade(
+    args: readonly string[],
+    box: Toolbox,
+    ask: Ask,
+    matchGlobal: (version: string) => Promise<void> = async () => {},
+): Promise<number> {
     try {
-        return await upgrade(args, box, ask);
+        return await upgrade(args, box, ask, matchGlobal);
     } catch (e) {
         if (!(e instanceof Stop)) throw e;
         if (e.message !== "") box.output.err(`[ERROR] ${e.message}`);

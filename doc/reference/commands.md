@@ -37,7 +37,7 @@
 | `sft release` | ターゲットファイルから、組織へ検証（既定）またはリリースする | 自動 | GitHub Actions・人 |  |
 | `sft status` | いまの状況（ブランチ・組織・変更の数・デバッグログ）を、JSON で出す（読み取りだけ） | 自動 | 人・AI |  |
 | `sft switch-org` | 接続する組織を切り替える（接続設定を消して、ログインからやり直す。失敗して新しい接続設定が書かれていなければ、元に戻す） | 開発者 | 人 | SwitchOrg（接続組織を切り替える） |
-| `sft update-cli` | npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する） | 開発者 | 人 |  |
+| `sft update-cli` | npm・Salesforce CLI・SF-TOOLS（パソコンに入れた sft）・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する） | 開発者 | 人 |  |
 | `sft version` | 版を表示する（公開されている版・プロジェクトで使われている版も） | 開発者 | 人・AI・GitHub Actions |  |
 
 ## 3. コマンドごと
@@ -400,7 +400,7 @@ sft の毎日の操作を、MCP（AI エージェントとの連携）の道具�
 
 ### 3.20 `sft update-cli`
 
-npm・Salesforce CLI・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する）
+npm・Salesforce CLI・SF-TOOLS（パソコンに入れた sft）・Git（Windows のみ）を最新にする（失敗しても続け、最後に一覧する）
 
 **オプション**
 

@@ -12,7 +12,7 @@ const orgJson = (id: string, sandbox: boolean, type = "Enterprise Edition") =>
         result: { records: [{ Id: id, Name: "Acme", IsSandbox: sandbox, OrganizationType: type }] },
     });
 
-type W = { oldId?: string; newId?: string; sandbox?: boolean; jwt?: number; user?: string };
+type W = { oldId?: string; newId?: string; sandbox?: boolean; jwt?: number; user?: string; apps?: string[] | null };
 
 function setup(w: W, env: Record<string, string> = {}) {
     const respond = (c: Call) => {
@@ -34,6 +34,10 @@ function setup(w: W, env: Record<string, string> = {}) {
                 return result({ stdout: JSON.stringify({ result: { username: "admin@acme.com" } }) });
             if (a.includes("FROM Organization"))
                 return result({ stdout: orgJson(w.newId ?? "00DNEW", w.sandbox ?? true) });
+            if (a.startsWith("org list metadata"))
+                return w.apps === null
+                    ? result({ code: 1 })
+                    : result({ stdout: JSON.stringify({ result: (w.apps ?? []).map((fullName) => ({ fullName })) }) });
             if (a.includes("Profile.Name"))
                 return result({
                     stdout: JSON.stringify({ result: { records: [{ Profile: { Name: "システム管理者" } }] } }),
@@ -92,6 +96,25 @@ test("ecaMetadata: 証明書の BEGIN・END を除き、XML の特別な文字�
     assert.match(files[1]?.text ?? "", /<contactEmail>a&amp;b@x.com<\/contactEmail>/);
     assert.match(files[2]?.text ?? "", /<certificate>AAA\nBBB<\/certificate>/);
     assert.match(files[4]?.text ?? "", /<commaSeparatedProfile>Sys&lt;Admin&gt;<\/commaSeparatedProfile>/);
+});
+
+test("同じ組織に、別のリポジトリのアプリがあれば、確認の直前で知らせる（止めない）。自分のもの・sft 以外・読めないときは出さない", async () => {
+    const run = async (apps: string[] | null) => {
+        const s = setup({ apps });
+        const seen: string[] = [];
+        const ask: Ask = async (_name, q) => {
+            seen.push(q, ...s.t.err.slice(-3));
+            return "yes";
+        };
+        assert.equal(await runProjectReconnect(["staging"], s.t.box, s.deps, ask), 0);
+        return { text: s.t.err.join("\n"), seen: seen.join("\n") };
+    };
+    const two = await run(["SF_TOOLS_force_shop", "SF_TOOLS_force_other", "My_App"]);
+    assert.match(two.text, /別のリポジトリをつないだ跡があります: SF_TOOLS_force_other\n/);
+    assert.match(two.text, /上書きします/);
+    assert.match(two.seen, /組織 1 つにつき 1 つ/, "確認のすぐ前に出す");
+    for (const apps of [["SF_TOOLS_force_shop", "My_App"], [], null])
+        assert.doesNotMatch((await run(apps)).text, /別のリポジトリ/);
 });
 
 test("main を付け替える: アプリを作り、鍵を標準入力で登録し、古い組織のアプリを知らせる", async () => {

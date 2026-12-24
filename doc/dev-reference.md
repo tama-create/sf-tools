@@ -36,7 +36,7 @@
 | `project add-tier`・`remove-tier` / `upgrade` | `project-tier.ts` / `project-upgrade.ts` |
 | `project update-secret` / `update-workflows` | `update-secret.ts` / `update-workflows.ts` |
 | `admin test-types` | `test-types.ts`（部品は `lib/typecheck.js`） |
-| `update-cli` | `update-cli.ts` |
+| `update-cli` | `update-cli.ts`（全体の sft の入れ替えは `self-update.ts`） |
 | `status` / `menu` / `mcp` / `version` | `shared/launcher-status.ts`・`commands/status.ts` / `commands/menu.ts` / `shared/mcp.ts`・`io/mcp-server.ts` / `commands/version.ts` |
 | `ci <手順>`（ワークフロー専用） | `ci-*.ts`・`promote-check.ts`・`promote.ts` |
 
@@ -55,6 +55,7 @@
 | AI 操作 | `SF_TOOLS_AI=1`・`SF_TOOLS_ANSWERS`（`ai-answers.ts`。設計は `doc/design/ai-operation-design.md`） |
 | 版の固定と引き継ぎ | `delegate.ts`・`io/pinned-project.ts`（`SFT_DELEGATED`） |
 | 版の知らせ | `new-version.ts`・`cli-update-notice.ts`（`SFT_NO_UPDATE_CHECK=1` で省く） |
+| パソコンの sft を、固定した版にそろえる | `self-update.ts`（`sft` の起動と `project upgrade` の終わり。`SFT_NO_SELF_UPDATE=1` で止める） |
 
 ## 4. 共有環境の保護（落とさないこと）
 
@@ -124,7 +125,7 @@ node tools/docs-stamp.ts --list
     └── .git/hooks/               ← pre-commit・pre-push（node で `sft hook run` を呼ぶ数行）
 ```
 
-ホームの下: `~/.sf-jwt/<リポジトリ名>/`（JWT の鍵と証明書）・`~/.sf-tools-upgrade.lock`（`update-cli` の排他）。
+ホームの下: `~/.sf-jwt/<リポジトリ名>/`（JWT の鍵と証明書）・`~/.sf-tools-upgrade.lock`（`update-cli` と、全体の sft の入れ替えの排他）・`~/.sft-self-update-failed`（入れ替えに失敗した記録）。
 
 ## 9. 開発・リリース
 

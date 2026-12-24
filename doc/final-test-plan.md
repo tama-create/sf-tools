@@ -72,7 +72,8 @@ macOS は、単体テストを Mac の `npm run check` で、e2e のクライア
 
 - 拡張機能: Windows と macOS で、サイドバー（状況・項目）・項目を押して画面で実行・実行前の確認・確認の質問・SwitchOrg のダイアログ・実行中は他の項目が押せないこと・中止。VS Code の最低版（1.101）と、最新版の 2 つで確かめる。
 - MCP: Claude Code（`claude mcp add`）と VS Code の Copilot の両方で、読むだけの道具が動き、書き込みの道具が確認待ち（終了コード 20）で止まり、拡張機能が通知し、人が押したときだけ画面で実行されること（`doc/design/d20-human-confirmation.md`）。
-- **未確認**: macOS での VS Code の Copilot からの MCP（`mcpServerDefinitionProvider`）・Windows の最低版（1.101）・公開した版（`next`・`latest`）の Windows での再確認。
+- 2026-12-24 に Mac の実機（VS Code 1.150・1.5.0）で、Copilot（Agent モード）から MCP を確かめた: `SF-TOOLS（sft）` に接続し、`sft_status` が許可の確認のあとで動き、`sft_push` が確認待ちで止まって依頼の記録が書かれ、push はされなかった。`sft_deploy` は、組織のログインが切れていたため（`expired access/refresh token`）、組織の種類を確認できず、安全側で拒否された（確認待ちまでは進んでいない）。
+- **未確認**: Windows の最低版（1.101）・公開した版（`next`・`latest`）の Windows での再確認。
 
 ## 6. 公開の直前の確認（チェックリスト）
 

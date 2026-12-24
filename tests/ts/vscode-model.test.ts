@@ -32,6 +32,7 @@ import {
     parseStatus,
     pendingText,
     projectFolders,
+    shortPath,
     statusLines,
     validateOrgForm,
     visibleItems,
@@ -496,6 +497,8 @@ test("複数のフォルダを開いているとき、SF-TOOLS のプロジェ�
         projectFolders(["a"], (f) => has.has(f)),
         [],
     );
+    assert.equal(shortPath("C:\\work\\JOB-1\\force-acme"), "JOB-1/force-acme");
+    assert.equal(shortPath("/work/JOB-2/force-acme/"), "JOB-2/force-acme");
     const pkg = JSON.parse(readFileSync(new URL("../../vscode/package.json", import.meta.url), "utf8"));
     assert.deepEqual(pkg.activationEvents, [`workspaceContains:${PROJECT_RELATIVE}`]);
 });
@@ -503,6 +506,10 @@ test("複数のフォルダを開いているとき、SF-TOOLS のプロジェ�
 test("拡張機能は、最初のフォルダを直に使わない・実行の引数を、実行中の印より先に作る", () => {
     const src = readFileSync(new URL("../../vscode/src/extension.ts", import.meta.url), "utf8");
     assert.equal(src.split("workspaceFolders?.[0]").length - 1, 1, "projectRoot の中だけ");
+    assert.match(
+        src,
+        /onDidChangeWorkspaceFolders\(\(\) => \{\s*watch\(\);\s*mcpChanged\.fire\(\);\s*void provider\.load\(\);/,
+    );
     const run = src.slice(src.indexOf("function runWithEvents("));
     assert.ok(run.indexOf("eventsArgs(") < run.indexOf("activeRun = name"));
 });

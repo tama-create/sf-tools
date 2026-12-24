@@ -54,6 +54,7 @@ import {
     pendingText,
     projectFolders,
     type Stage,
+    shortPath,
     statusLines,
     visibleItems,
 } from "./menu-model";
@@ -157,7 +158,8 @@ class MenuProvider {
     private compose(statusOut: string | null): { nodes: Node[]; wantCheck: boolean } {
         const nodes: Node[] = [];
         // プロジェクトを複数開いているときは、どれを動かすのかを、いちばん上に出す（取り違えて Deploy しないように）
-        if (projects().length > 1) nodes.push({ kind: "note", text: `対象のフォルダ: ${projectRoot()?.name ?? ""}` });
+        if (projects().length > 1)
+            nodes.push({ kind: "note", text: `対象のフォルダ: ${shortPath(projectRoot()?.uri.fsPath ?? "")}` });
         const status = statusOut === null ? null : parseStatus(statusOut);
         if (status === null || "error" in status)
             nodes.push({
@@ -631,8 +633,12 @@ export function activate(context: vscode.ExtensionContext): void {
     );
     // AI エージェント（VS Code の Copilot など）から、sft の道具を呼べるようにする（sft mcp。設計: doc/design/mcp-design.md）。
     // 固定された sft があるときだけ登録する。起動してよいかは、VS Code が利用者に聞く。書き込みの道具は、確認で止まり、答えは AI に渡らない
+    const mcpChanged = new vscode.EventEmitter<void>();
     context.subscriptions.push(
+        mcpChanged,
         vscode.lm.registerMcpServerDefinitionProvider("sftools.mcp", {
+            // 対象のフォルダが変わったら、登録し直してもらう（画面と AI とで、別のプロジェクトを動かさないように）
+            onDidChangeMcpServerDefinitions: mcpChanged.event,
             provideMcpServerDefinitions: () => {
                 const sft = pinnedSft();
                 const root = projectRoot()?.uri;
@@ -677,11 +683,12 @@ export function activate(context: vscode.ExtensionContext): void {
         });
     };
     watch();
-    // フォルダを足した・外したとき: 対象が変わることがあるので、見張りと表示をやり直す
+    // フォルダを足した・外したとき: 対象が変わることがあるので、見張り・MCP の登録・表示をやり直す
     context.subscriptions.push(
         { dispose: stopWatching },
         vscode.workspace.onDidChangeWorkspaceFolders(() => {
             watch();
+            mcpChanged.fire();
             void provider.load();
         }),
     );

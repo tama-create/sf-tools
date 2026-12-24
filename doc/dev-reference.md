@@ -63,7 +63,7 @@
 - 別の名前で接続した共有の組織も止めるため、組織 ID を GitHub の Variable `SF_ORG_ID_*` と比べる（`org.ts` の `isSharedOrg`・`orgLocalReleaseCheck`。読めなければ、警告して、名前と種類だけで判定する）。`admin test-types` も同じ。
 - `deploy` も同じ拒否をする（確認の質問より**前**）。`log` で拒否するのは、主に `log pull`・`log start` と自動の取得（`stop`・`status`・`summarize`・`auto` は同じではない）。
 - 一方通行のリリースの規則の定義は `doc/design/one-way-promotion-design.md`（判定は `promote.ts`。実際の動きはコードが正）。
-- 管理者向けのコマンドは、警告と確認（Y/N/q）を出してから進む（`CLAUDE.md` 2.4）。ただし、読み取りだけの `project status` と `update-workflows --check` は、警告も確認もない。
+- 管理者向けのコマンドは、診断や調査より先に、警告と確認（Y/N/q）を出してから進む（`CLAUDE.md` 2.4。`src/core/project/admin-gate.ts`。順番は `tests/ts/project/admin-gate.test.ts` が確かめる）。ただし、読み取りだけの `project status` と `update-workflows --check` は、警告も確認もない。
 
 ## 5. テスト
 

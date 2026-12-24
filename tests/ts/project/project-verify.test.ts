@@ -27,7 +27,7 @@ type World = {
     sequenceFails?: boolean; // 順序チェックが、再実行しても失敗する
 };
 
-function setup(w: World, answers: (Answer | "need")[] = ["yes"], env: Record<string, string> = {}) {
+function setup(w: World, answers: (Answer | "need")[] = ["yes", "yes"], env: Record<string, string> = {}) {
     const runs = new Map<number, Run>();
     const prs = new Map<string, { branch: string; base: string }>();
     let nextId = 100;
@@ -244,10 +244,21 @@ test("止める: 環境の NG・マージの失敗（残った段階の案内）
     assert.match(s.err.join("\n"), /レビュー承認を必須にしていると/);
     assert.match(s.err.join("\n"), /検証を、途中で止めました/);
 
-    s = setup({ branches: ["main"], vars: VARS, files: new Set() }, ["no"]);
-    assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 1);
-    s = setup({ branches: ["main"], vars: VARS, files: new Set() }, ["need"]);
-    assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), 20);
+    // 1 つ目は始めの確認、2 つ目は実行の確認
+    for (const [answers, code] of [
+        [["no"], 1],
+        [["need"], 20],
+        [["yes", "no"], 1],
+        [["yes", "need"], 20],
+    ] as [(Answer | "need")[], number][]) {
+        s = setup({ branches: ["main"], vars: VARS, files: new Set() }, answers);
+        assert.equal(await runProjectVerify([], s.box, s.deps, s.ask), code);
+        assert.equal(s.created.length, 0);
+    }
+    // sft project create のメニューから（warned）: 警告は出し済みなので、実行の確認だけ
+    s = setup({ branches: ["main"], vars: VARS, files: new Set() }, ["yes"]);
+    assert.equal(await runProjectVerify(["--no-metasync"], s.box, { ...s.deps, warned: true }, s.ask), 0);
+    assert.doesNotMatch(s.err.join("\n"), /このコマンドは管理者専用です/);
     s = setup({ branches: ["main"], vars: VARS, files: new Set() }, []);
     assert.equal(await runProjectVerify(["--no-metasync"], s.box, { ...s.deps, confirmed: true }, s.ask), 0);
 

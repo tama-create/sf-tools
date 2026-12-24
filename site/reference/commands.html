@@ -78,17 +78,17 @@
 <p>git のフックから動く <code>sft hook run</code> も、ここに入ります。VS Code の拡張機能は、画面の項目を読むために <code>sft menu --json</code>（項目の表）と <code>sft status --json</code>（ブランチ・接続先の組織・変更の数・デバッグログの状態と詳細・ブランチの段階の行）を使います。どちらも読み取りだけで、何も変えません（通信もしません。ブランチの段階の行は、ランチャーが裏で判定して書いた結果の読み取りです。<code>sft status --json --after-check</code> は、その判定のあとの読み直しで、まだ使える結果がなければ、理由を出します）。<a href="commands-auto.html">自動実行コマンド</a>に説明があります。</p>
 
 <h2 id="admin">管理者専用コマンドの安全ガード</h2>
-<p>🔑 のついたコマンドは<strong>管理者専用</strong>です。実行すると、最初に「このコマンドは管理者専用です」という赤い枠の警告が表示されて、続けてよいかを聞かれます（どのコマンドも同じ形です。何も変えない <code>status</code>・<code>--check</code>・<code>--plan</code> では出ません）。警告は、必ず確認とセットで、表示だけで先へ進むことはありません。まちがえて実行したときは、<code>N</code> か <code>q</code> で、止められます（Enter で進む確認でも、<code>N</code> / <code>q</code> で止まります）。</p>
+<p>🔑 のついたコマンドは<strong>管理者専用</strong>です。実行すると、最初に「このコマンドは管理者専用です」という赤い枠の警告が表示されて、続けてよいかを聞かれます（どのコマンドも同じ形です。何も変えない <code>status</code>・<code>--check</code>・<code>--plan</code> では出ません）。診断や調査をしてから変更するコマンド（<code>add-tier</code>・<code>remove-tier</code>・<code>reconnect</code>・<code>verify</code>・<code>upgrade</code>・手で動かす <code>metasync</code>）は、警告と、gh のユーザーの確認を、調べるより先に行います。管理者でなければ、質問も出さずに、そこで止まります。警告は、必ず確認とセットで、表示だけで先へ進むことはありません。まちがえて実行したときは、<code>N</code> か <code>q</code> で、止められます（Enter で進む確認でも、<code>N</code> / <code>q</code> で止まります）。</p>
 <table>
   <thead><tr><th>コマンド</th><th>確認</th><th>GitHub Actions 上</th><th>gh のユーザーの確認</th></tr></thead>
   <tbody>
     <tr><td><code>sft project create</code></td><td>開始画面で Enter（<code>--resume</code> / <code>--only</code> は Y/N/q）</td><td>省略しない</td><td>する</td></tr>
-    <tr><td><code>sft project add-tier</code> / <code>remove-tier</code></td><td>内容を表示してから Y/N/q</td><td>省略しない</td><td>する</td></tr>
-    <tr><td><code>sft project reconnect</code></td><td>いまの接続を表示してから Y/N/q</td><td>省略しない</td><td>する</td></tr>
-    <tr><td><code>sft project verify</code></td><td>実行内容を表示してから Y/N/q（Enter だけでは進みません。<code>--plan</code> は表示だけ）</td><td>実行を拒否する</td><td>する</td></tr>
+    <tr><td><code>sft project add-tier</code> / <code>remove-tier</code></td><td>始めの警告で Y/N/q と、内容を表示してから Y/N/q</td><td>省略しない</td><td>する</td></tr>
+    <tr><td><code>sft project reconnect</code></td><td>始めの警告で Y/N/q と、いまの接続を表示してから Y/N/q</td><td>省略しない</td><td>する</td></tr>
+    <tr><td><code>sft project verify</code></td><td>始めの警告で Y/N/q と、実行内容を表示してから Y/N/q（Enter だけでは進みません。<code>--plan</code> は表示だけ）</td><td>実行を拒否する</td><td>する</td></tr>
     <tr><td><code>sft project update-secret</code></td><td>Y/N/q</td><td>警告・確認を省いて実行する</td><td>する</td></tr>
     <tr><td><code>sft project update-workflows</code></td><td>Y/N/q と、上書きの直前の確認（<code>--check</code> は確認なし）</td><td>省略しない</td><td>しない</td></tr>
-    <tr><td><code>sft project upgrade</code></td><td>Y/N/q（予行演習の前と後の 2 回。<code>--rollback</code> は 1 回。<code>--check</code> は確認なし）</td><td>省略しない</td><td>する（<code>--check</code> は除く）</td></tr>
+    <tr><td><code>sft project upgrade</code></td><td>始めの警告で Y/N/q と、予行演習の前と後の Y/N/q（合わせて 3 回。<code>--rollback</code> は、始めと、戻す前の 2 回。<code>--check</code> は確認なし）</td><td>省略しない</td><td>する（<code>--check</code> は除く）</td></tr>
     <tr><td><code>sft admin test-types</code></td><td>Y/N/q（<code>-y</code> で省略。警告は表示）</td><td>実行を拒否する（<code>--list</code>・<code>--coverage</code> は除く）</td><td>しない</td></tr>
     <tr><td><code>sft metasync</code></td><td>Y/N/q（プッシュの前にも、計画を表示して確認）</td><td>警告・確認を省いて実行する</td><td>する（GitHub Actions 上は除く）</td></tr>
   </tbody>

@@ -43,15 +43,15 @@ export async function runMetasync(args: readonly string[], box: Toolbox, deps: M
     const c = createContext(box, deps, isRealGithubActions(box));
     try {
         c.log("HEADER", "メタデータ同期（Salesforce -> Git）を開始します (sft metasync)");
+        parseArgs(c, args);
+        await confirmAdmin(c);
         const version = await box.run("sf", ["--version"]).catch(() => null);
         if (version === null || version.code !== 0)
             throw new Stop(EXIT.failure, "sf（Salesforce CLI）を動かせません。npm 版の sf が必要です。");
-        parseArgs(c, args);
 
         await resolveTargetOrg(c);
         await readOriginalBranch(c);
         const types = readTypes(c);
-        await confirmAdmin(c);
         // 公開リポジトリでは実行しない（取得の前。切り替えなし）
         await checkVisibility(c);
         await switchToMainAndUpdate(c);

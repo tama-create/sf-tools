@@ -8,11 +8,12 @@
  *   --with-objects（--components と）: オブジェクト系も含め、削除を 2 段階（段階 2 = 項目・オブジェクト）にする
  *   --validate-only（--components と。--cleanup とは不可）: PR を出して wf-validate の成功を確かめ、マージせずに閉じる（組織に何も反映しない）
  * 流れ:
- *   0. GitHub Actions の上・force-* でない・origin が GitHub でない・gh の認証ユーザーがオーナー（組織なら有効な管理者）でなければ止める。
+ *   0. GitHub Actions の上・force-* でない・origin が GitHub でなければ止める。始めの確認（admin-gate.ts: 警告 → gh の認証ユーザーが管理者か →
+ *      「続けますか？」）を、診断より先に通す。--plan（何も変えない）と、sft project create から呼ばれたとき（警告は出し済み）は、管理者かだけを確かめる。
  *      段階はリモートのブランチから（main は必須。staging があれば staging、develop と staging の両方があれば develop も。develop → staging → main）
  *   1. 診断（diag.ts の runDiag。不足があれば止める）。--cleanup 以外は、検証用と同じパスのファイルが、どれかの段階にあれば止める
  *   2. 実行内容の表示（段階ごとの組織の名前・種類・接続ユーザー。本番・種類を判定できない組織は、そう書く）。--plan はここで 0
- *   3. 管理者向けの警告と確認（本番を含むときは、文面で明示する）。呼び出し元が確認済み（deps.confirmed）なら省く（sft project create から呼ばれたとき）
+ *   3. 実行の確認「検証を始めますか？」（本番を含むときは、文面で明示する）。呼び出し元が確認済み（deps.confirmed）なら省く
  *   3b. 環境の確認（--cleanup 以外）: ~/sf-tools/logs/*.log と ./sf-tools/logs/*.log に Token・認証 URL がない・
  *      wf-metasync を手動で 1 回動かして成功する（JWT ログインと sft の取得のステップも。--no-metasync で省く）。NG があれば止める
  *   4. リリース（--cleanup 以外）: main の先頭から verify-hello-HHMMSS（--components は verify-comp-HHMMSS）を作り（ファイル・リリース対象・
@@ -29,13 +30,13 @@
  * @packageDocumentation
  */
 
-import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { runDiag, tierSuffix } from "../shared/diag.ts";
 import { stripTermCodes } from "../shared/log-format.ts";
 import { hasSecret, maskSecrets } from "../shared/mask.ts";
 import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { adminGate } from "./admin-gate.ts";
 import { orgKindLabel } from "./project-status.ts";
 import { ghOwnerProblem } from "./update-secret.ts";
 import { EMPTY_TARGET, HELLO_SET, VerifyGh, type VerifySet } from "./verify-gh.ts";
@@ -45,7 +46,9 @@ import { labelsFileIsOurs, SAMPLE_LABELS_PATH, sampleSet } from "./verify-sample
 export type ProjectVerifyDeps = {
     /** セットアップの診断（✗ の数）。省くと diag.ts の runDiag */
     diag?: (box: Toolbox, repo: string, tiers: readonly string[]) => Promise<number>;
-    /** 呼び出し元（sft project create）で実行の確認が済んでいる。環境変数では渡せない */
+    /** 呼び出し元（sft project create）で、管理者向けの警告と確認が済んでいる（実行の確認は出す）。環境変数では渡せない */
+    warned?: boolean;
+    /** 呼び出し元（sft project create）で、実行の確認まで済んでいる。環境変数では渡せない */
     confirmed?: boolean;
 };
 
@@ -409,16 +412,31 @@ function parseFlags(args: readonly string[]): Flags {
 /** 検証の対象（リポジトリ・段階・サンプルに labels を含めるか） */
 type Target = { repo: string; g: VerifyGh; tiers: string[]; labels: boolean };
 
-/** 0. 実行できる場所か確かめ、リポジトリ・段階を決める。--components は、サンプルを develop の組織だけに入れる（本番・staging には入れない） */
-async function resolveTarget(box: Toolbox, f: Flags): Promise<Target> {
+/** 始めの警告に書く、すること */
+function doing(f: Flags): string {
+    if (f.validateOnly) return "サンプルを、検証します（反映はしません）";
+    if (f.cleanup) return f.components ? "サンプルを、削除します" : "Hello World を、削除します";
+    return f.components ? "サンプルを、リリースして、削除します" : "Hello World を、リリースして、削除します";
+}
+
+/**
+ * 0. 実行できる場所か・管理者かを確かめ、リポジトリ・段階を決める。gate は、始めの警告と確認を出すか。
+ * --components は、サンプルを develop の組織だけに入れる（本番・staging には入れない）
+ */
+async function resolveTarget(box: Toolbox, f: Flags, ask: Ask, gate: boolean): Promise<Target> {
     if (box.env("GITHUB_ACTIONS") === "true") throw new Stop(1, "GitHub Actions 上では、実行できません。");
     const origin = await projectHere(box);
     if (origin.kind !== "ok") throw new Stop(1, origin.reason);
     const repo = `${origin.owner}/${origin.repo}`;
     const out = (l: string) => box.output.err(l);
     out(`=== リポジトリの検証（${repo}） ===`);
-    const owner = await ghOwnerProblem(box, origin.owner);
-    if (owner !== null) throw new Stop(1, owner);
+    if (gate) {
+        const stopped = await adminGate(box, ask, ["実際のリポジトリと組織を使います", doing(f)], repo);
+        if (stopped !== null) throw new Stop(stopped.code, stopped.message);
+    } else {
+        const owner = await ghOwnerProblem(box, origin.owner);
+        if (owner !== null) throw new Stop(1, owner);
+    }
     const g = new VerifyGh(box, repo);
     const list = await g.branches();
     if (list === null) throw new Stop(1, "ブランチの一覧を取得できません。");
@@ -559,16 +577,11 @@ async function showPlan(r: Run, f: Flags, t: Target): Promise<boolean> {
     return needProd;
 }
 
-/** 3. 管理者向けの警告と確認（本番を含むときは、文面で明示する。sft project create から呼ばれたとき（deps.confirmed）は、二重に聞かない） */
+/** 3. 実行の確認（本番を含むときは、文面で明示する。sft project create で答え済み（deps.confirmed）なら、呼ばない） */
 async function confirmStart(r: Run, f: Flags, repo: string, needProd: boolean, ask: Ask): Promise<void> {
-    const out = (l: string) => err(r, l);
-    const doing = f.validateOnly
-        ? "サンプルを、検証します（反映はしません）"
-        : f.components
-          ? "サンプルを、リリースして、削除します"
-          : "Hello World を、リリースして、削除します";
-    adminWarning(r.box, ["実際のリポジトリと組織を使います", doing]);
-    if (needProd) out(`  本番（または、種類を判定できない）組織に、${f.what} を、リリースして、削除します。`);
+    err(r, "");
+    if (needProd)
+        err(r, `[WARNING] 本番（または、種類を判定できない）組織に、${f.what} を、リリースして、削除します。`);
     const a = await ask("", `${needProd ? "本番の組織を含みます。" : ""}${repo} の検証を始めますか？`);
     if (a === "need") throw new Stop(20, "");
     if (a !== "yes") throw new Stop(1, "中断しました。");
@@ -725,7 +738,7 @@ function report(r: Run, f: Flags, repo: string): number {
 
 async function verify(args: readonly string[], box: Toolbox, deps: ProjectVerifyDeps, ask: Ask): Promise<number> {
     const f = parseFlags(args);
-    const t = await resolveTarget(box, f);
+    const t = await resolveTarget(box, f, ask, !f.plan && deps.warned !== true && deps.confirmed !== true);
     const set = f.components ? sampleSet({ objects: f.objects, flow: f.flow, labels: t.labels }) : HELLO_SET;
     const r: Run = {
         box,

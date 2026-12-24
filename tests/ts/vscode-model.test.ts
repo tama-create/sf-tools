@@ -1,5 +1,6 @@
 // vscode/src/menu-model.ts のテスト（VS Code に依存しない部分: sft menu の出力の読み取り・項目の選び方・端末に打つ命令）
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { commands } from "../../src/commands/index.ts";
 import { menuItems } from "../../src/commands/menu.ts";
@@ -23,12 +24,15 @@ import {
     orgFormHtml,
     PENDING_RELATIVE,
     PENDING_TTL_MS,
+    PROJECT_RELATIVE,
     parseEventLine,
     parseMenu,
     parsePending,
     parseProcessList,
     parseStatus,
     pendingText,
+    projectFolders,
+    shortPath,
     statusLines,
     validateOrgForm,
     visibleItems,
@@ -481,4 +485,31 @@ test("sft status の段階: 形の合う行だけを読み、並びがあれば�
     assert.equal(full.stageNote, "（更新中…）");
     assert.ok(!statusLines(full).some((l) => l.includes("develop")));
     assert.equal(statusLines(read(undefined)).at(-1), "リリースの段階: ▸ develop");
+});
+
+test("複数のフォルダを開いているとき、SF-TOOLS のプロジェクトだけを、並びのまま選ぶ。目印は、起動の条件と同じファイル", () => {
+    const has = new Set(["b", "c"]);
+    assert.deepEqual(
+        projectFolders(["a", "b", "c"], (f) => has.has(f)),
+        ["b", "c"],
+    );
+    assert.deepEqual(
+        projectFolders(["a"], (f) => has.has(f)),
+        [],
+    );
+    assert.equal(shortPath("C:\\work\\JOB-1\\force-acme"), "JOB-1/force-acme");
+    assert.equal(shortPath("/work/JOB-2/force-acme/"), "JOB-2/force-acme");
+    const pkg = JSON.parse(readFileSync(new URL("../../vscode/package.json", import.meta.url), "utf8"));
+    assert.deepEqual(pkg.activationEvents, [`workspaceContains:${PROJECT_RELATIVE}`]);
+});
+
+test("拡張機能は、最初のフォルダを直に使わない・実行の引数を、実行中の印より先に作る", () => {
+    const src = readFileSync(new URL("../../vscode/src/extension.ts", import.meta.url), "utf8");
+    assert.equal(src.split("workspaceFolders?.[0]").length - 1, 1, "projectRoot の中だけ");
+    assert.match(
+        src,
+        /onDidChangeWorkspaceFolders\(\(\) => \{\s*watch\(\);\s*mcpChanged\.fire\(\);\s*void provider\.load\(\);/,
+    );
+    const run = src.slice(src.indexOf("function runWithEvents("));
+    assert.ok(run.indexOf("eventsArgs(") < run.indexOf("activeRun = name"));
 });

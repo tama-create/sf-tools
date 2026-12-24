@@ -1,13 +1,14 @@
 /**
  * sft project add-tier <staging|develop>・remove-tier <staging|develop> [--purge-secrets]: 段階を増やす・外す（管理者向け。
  * 設計は doc/design/tier-scaling-design.md）。
- * 共通: 確かめは、書き換える版（origin/main の sf-tools/config/branches.txt）で行う（作業ツリー（admin など）の版は食い違うことがある）。
+ * 共通: 引数・force-*・origin を手元で確かめたら、始めの確認（admin-gate.ts: 警告 → gh の認証ユーザーが管理者か → 「続けますか？」。Actions の
+ * 上でも省かない）を、GitHub を調べる前に通す。確かめは、書き換える版（origin/main の sf-tools/config/branches.txt）で行う（作業ツリー（admin など）の版は食い違うことがある）。
  * main へは直接 push しない（作業用ブランチ system-<add|remove>-tier-<段階>-<YYYYMMDDHHMMSS> を origin/main から作り、PR にする）。
  * 成功したら、実行前のブランチ（管理者用のクローンでは admin。detached HEAD から始めたときは main）に戻る。途中で失敗すると、作業中の
  * ブランチに残る。残ったもの（ブランチ・組織のアプリ・Secrets）は、自動では戻さない。
  * add-tier の流れ:
- *   1. force-*・origin・段階（staging / develop）・origin/main を取得・branches.txt にまだない・develop は staging が先
- *   2. 管理者向けの警告 → gh の認証ユーザー → 「続行しますか？」（Actions の上でも省かない）→ 未コミットの変更があれば止める
+ *   1. 段階（staging / develop）・始めの確認・origin/main を取得・branches.txt にまだない・develop は staging が先
+ *   2. 実行の確認「続行しますか？」→ 未コミットの変更があれば止める
  *   3. 接続情報（SF_CONSUMER_KEY_<接尾辞>・SF_USERNAME_<接尾辞>・SF_INSTANCE_URL_<接尾辞>）が 3 つとも残っていれば（remove-tier で外した段階）、
  *      残っている情報を表示して「つなぎ直さずに、段階だけ戻しますか？」。はいなら接続を飛ばす。それ以外は、鍵と証明書を確かめて
  *      registerJwtSecretEca（eca.ts）でつなぐ
@@ -15,25 +16,24 @@
  *      手元の同じ名前のブランチは、git checkout -B で作り直す）
  *   5. 作業用ブランチで branches.txt の末尾に段階を足し、commit・push --no-verify・gh pr create --base main。実行前のブランチに戻る
  * remove-tier の流れ（段階を外す PR を作るだけ。ブランチ・Secrets / Variables・Ruleset・組織の中のものは変えない）:
- *   1. force-*・origin・段階・origin/main の branches.txt にある・staging は develop が先に外れている
+ *   1. 段階・始めの確認・origin/main の branches.txt にある・staging は develop が先に外れている
  *   2. origin/main の workflow が段階の切り替えに対応しているか（tierSwitchWfProblems）。していなければ止める
  *   3. 影響の表示（読み取りのみ）: a. 段階にだけある変更 b. 段階をマージ先にする PR c. 接続情報の名前 d. 段階を対象にする Ruleset
- *   4. 警告 → gh の認証ユーザー → 確認 → 未コミットの確認 → 作業用ブランチで行を消し、PR にする → 実行前のブランチに戻る
- * remove-tier --purge-secrets（PR のマージ後）: origin/main にまだ行があれば止める。決まった名前の接続情報のうち、あるものを表示 →
- *   警告 → gh の認証ユーザー → 確認 → 1 つずつ消す（失敗が 1 つでもあれば 1。もう一度実行すると残りだけ消す）
+ *   4. 実行の確認「続行しますか？」→ 未コミットの確認 → 作業用ブランチで行を消し、PR にする → 実行前のブランチに戻る
+ * remove-tier --purge-secrets（PR のマージ後）: 始めの確認 → origin/main にまだ行があれば止める。決まった名前の接続情報のうち、あるものを表示 →
+ *   実行の確認「消しますか？」→ 1 つずつ消す（失敗が 1 つでもあれば 1。もう一度実行すると残りだけ消す）
  * 終了コード: 0 = OK / 1 = 止めた・purge の一部の失敗 / 20 = AI 操作の確認待ち
  *
  * @packageDocumentation
  */
 
-import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
+import { adminGate } from "./admin-gate.ts";
 import { linkedKeyPath } from "./create-state.ts";
 import { type EcaDeps, EcaStop, registerJwtSecretEca } from "./eca.ts";
 import { tierSwitchWfProblems } from "./project-status.ts";
-import { ghOwnerProblem } from "./update-secret.ts";
 
 /** 段階の増減が使う部品（ECA の部品に、ホーム・雛形の場所を足したもの） */
 export type TierDeps = EcaDeps & { home: string; templateDir: string };
@@ -81,7 +81,6 @@ type Ctx = {
     deps: TierDeps;
     ask: Ask;
     repo: string;
-    owner: string;
     repoName: string;
     t: Tier;
     main: string;
@@ -103,11 +102,6 @@ async function confirm(ask: Ask, question: string): Promise<void> {
     if (a !== "yes") throw new Stop(1, "中断しました。");
 }
 
-async function ownerCheck(c: Ctx): Promise<void> {
-    const p = await ghOwnerProblem(c.box, c.owner);
-    if (p !== null) throw new Stop(1, p);
-}
-
 async function clean(box: Toolbox): Promise<void> {
     const r = await run(box, "git", ["status", "--porcelain"]);
     if (!r.ok)
@@ -116,12 +110,15 @@ async function clean(box: Toolbox): Promise<void> {
         throw new Stop(1, "未コミットの変更があります。コミットまたは退避してから、実行してください。");
 }
 
+/** 引数・場所を手元で確かめ、始めの警告と確認を通してから、origin/main の段階の一覧を読む。allowed は使えるオプション、details は警告に書くこと */
 async function prepare(
     args: readonly string[],
     box: Toolbox,
     deps: TierDeps,
     ask: Ask,
     cmd: string,
+    allowed: readonly string[],
+    details: (t: Tier, flags: readonly string[]) => string[],
 ): Promise<[Ctx, string[]]> {
     const rest = args.filter((a) => a !== "-v" && a !== "--verbose");
     const name = rest.find((a) => !a.startsWith("-"));
@@ -129,18 +126,19 @@ async function prepare(
     const t = name === "staging" || name === "develop" ? TIERS[name] : undefined;
     if (t === undefined || rest.filter((a) => !a.startsWith("-")).length !== 1)
         throw new Stop(1, `${cmd} には staging または develop を指定してください。`);
+    const bad = flags.find((f) => !allowed.includes(f));
+    if (bad !== undefined) throw new Stop(1, `不明なオプションです: ${bad}`);
     const origin = await projectHere(box);
     if (origin.kind !== "ok") throw new Stop(1, origin.reason);
+    const repo = `${origin.owner}/${origin.repo}`;
+    const stopped = await adminGate(box, ask, details(t, flags), repo);
+    if (stopped !== null) throw new Stop(stopped.code, stopped.message);
     await must(box, "git", ["fetch", "origin", "main"], "origin/main の取得に失敗しました。");
     const shown = await box
         .run("git", ["show", `origin/main:${BRANCHES_REL}`], { env: { MSYS_NO_PATHCONV: "1" } })
         .catch(() => null);
     if (shown === null || shown.code !== 0) throw new Stop(1, `origin/main の ${BRANCHES_REL} を読めません。`);
-    const repo = `${origin.owner}/${origin.repo}`;
-    return [
-        { box, deps, ask, repo, owner: origin.owner, repoName: origin.repo, t, main: trimText(shown.stdout) },
-        flags,
-    ];
+    return [{ box, deps, ask, repo, repoName: origin.repo, t, main: trimText(shown.stdout) }, flags];
 }
 
 async function names(c: Ctx, kind: "secret" | "variable"): Promise<string[] | null> {
@@ -196,8 +194,10 @@ async function originalBranch(c: Ctx): Promise<string> {
 
 async function addTier(args: readonly string[], box: Toolbox, deps: TierDeps, ask: Ask): Promise<number> {
     const err = (l: string) => box.output.err(l);
-    const [c, flags] = await prepare(args, box, deps, ask, "add-tier");
-    if (flags.length > 0) throw new Stop(1, `不明なオプションです: ${flags[0]}`);
+    const [c] = await prepare(args, box, deps, ask, "add-tier", [], (t) => [
+        `段階 ${t.tier}（ブランチ）と、Salesforce 組織への接続を`,
+        "追加します。Secrets / Variables が書き換わります",
+    ]);
     const { t } = c;
     err(`[HEADER] tier 追加: ${t.tier}`);
     if (tierTextHasLine(c.main, t.tier))
@@ -209,14 +209,9 @@ async function addTier(args: readonly string[], box: Toolbox, deps: TierDeps, as
         );
     err(`[INFO]   対象リポジトリ: ${c.repo}`);
     err(`[INFO]   追加 tier     : ${t.tier}（${t.label}）`);
-    adminWarning(box, [
-        "段階（ブランチ）と、Salesforce 組織への接続を",
-        "追加します。Secrets / Variables が書き換わります",
-    ]);
     err(
         "[WARNING] 途中で失敗しても、Salesforce 側に作った外部クライアントアプリと、登録した Secrets / Variables と、作成したブランチは、自動では、元に戻しません。",
     );
-    await ownerCheck(c);
     await confirm(ask, "  続行しますか？");
     await clean(box);
 
@@ -346,13 +341,11 @@ async function purgeSecrets(c: Ctx): Promise<number> {
         err(`[SUCCESS] ${t.tier} の接続情報（Secrets / Variables）は、ありません。消すものはありません。`);
         return 0;
     }
-    adminWarning(box, [`${t.tier} の接続情報を消します。この段階の`, "組織に、CI からつながらなくなります"]);
     err(`[INFO] 消す Secrets  : ${ts.join(" ") || "（なし）"}`);
     err(`[INFO] 消す Variables: ${tv.join(" ") || "（なし）"}`);
     err(
         `[WARNING] Secret の値は、消すと戻せません（戻すときは sft project add-tier ${t.tier} で、新しくつなぎ直します）。`,
     );
-    await ownerCheck(c);
     await confirm(c.ask, "  消しますか？");
     let failed = 0;
     for (const [kind, label, list] of [
@@ -377,9 +370,11 @@ async function purgeSecrets(c: Ctx): Promise<number> {
 
 async function removeTier(args: readonly string[], box: Toolbox, deps: TierDeps, ask: Ask): Promise<number> {
     const err = (l: string) => box.output.err(l);
-    const [c, flags] = await prepare(args, box, deps, ask, "remove-tier");
-    const bad = flags.find((f) => f !== "--purge-secrets");
-    if (bad !== undefined) throw new Stop(1, `不明なオプションです: ${bad}`);
+    const [c, flags] = await prepare(args, box, deps, ask, "remove-tier", ["--purge-secrets"], (t, f) =>
+        f.length > 0
+            ? [`${t.tier} の接続情報を消します。この段階の`, "組織に、CI からつながらなくなります"]
+            : [`段階 ${t.tier} を外す PR を作ります`, "（マージすると、リリース・検証が止まります）"],
+    );
     const purge = flags.includes("--purge-secrets");
     const { t } = c;
     err(`[HEADER] 段階を外す: ${t.tier}${purge ? "（接続情報を消す: --purge-secrets）" : ""}`);
@@ -474,11 +469,9 @@ async function removeTier(args: readonly string[], box: Toolbox, deps: TierDeps,
         if (hit.length > 0) err(`[INFO]      残します。段階が無効のあいだは、${t.tier} への PR を出さないでください。`);
     }
 
-    adminWarning(box, [`段階 ${t.tier} を外す PR を作ります`, "（マージすると、リリース・検証が止まります）"]);
     err(
         "[INFO] 変えるのは、branches.txt の PR だけです。ブランチ・Secrets / Variables・Ruleset・Salesforce 組織は、変えません。",
     );
-    await ownerCheck(c);
     await confirm(ask, "  続行しますか？");
     await clean(box);
 

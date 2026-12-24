@@ -1,14 +1,16 @@
 /**
  * sft project upgrade [<版>]: force-* に固定した SF-TOOLS の版を、予行演習をしてから、全段階まで一気に上げる（管理者向け。architecture.md 4.3）。
  * sft project upgrade --rollback: 全段階を、前の版に一度で戻す（予行演習はしない。固定した版が壊れていても動くように、全体の sft で動く: launch.ts）。
- *   1. 確かめ（force-*・版の形・その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了。
+ *   0. 引数・force-*・固定した版の形を手元だけで確かめ、始めの確認（admin-gate.ts: 警告 → gh の認証ユーザーがオーナーか組織の管理者か →
+ *      「続けますか？」。Actions の上でも省かない）を、npm・GitHub を調べる前に通す
+ *   1. 確かめ（その版が npm にあるか・origin/main の段階の一覧・各段階が固定している版）。全段階がその版なら、何もせず終了。
  *      --rollback の戻し先は、段階の版がそろっていれば、main で最後に版を変える前の版（Git の履歴）。そろっていないときは、
  *      下の段階だけが上がって止まっていれば main の版、戻しが途中で止まっていれば（main の前の版なら）その版。どちらでもなければ、版の指定を求める。
  *      版の作業ブランチが残っていて、その版の段階があり、ブランチの PR がマージ済みなら、最後の wf-release の成功を確かめる。
  *      成功していない・実行がない・読めないときは、何もせず止める
  *      <版> を省くと、npm の公開中の最新の安定版（latest）にする。試験版（-dev.N）は、版を指定したときだけ。この指定なしでは、版を下げない
  *      （全段階が安定版以上なら「上げる版はありません」で終了。新しい段階と古い段階が混ざっていれば、版の指定を求めて止める）
- *   2. 警告と確認（Actions の上でも省かない）→ gh の認証ユーザーがオーナーか組織の管理者か
+ *   2. 段階ごとの版の変わり方を表示して、実行の確認（「予行演習を始めますか？」。--rollback は「戻しますか？」）
  *   3. 作業ブランチ system-upgrade-sft-<版> を用意する（origin にあれば、そのまま使う = 続きから）。origin/main から作り（下の段階だけが別の版で
  *      止まっているときは、その版の作業ブランチから）、package.json の版を書き換え、ロックを作り直し、新しい版を入れて（npm ci）、ワークフローを
  *      **その版の雛形**で上書きし、commit・push（--no-verify）。追跡しているファイルに未コミットの変更があれば、作る前に止める。
@@ -28,14 +30,13 @@
  * @packageDocumentation
  */
 
-import { adminWarning } from "../shared/admin-warning.ts";
 import type { Ask } from "../shared/ai-answers.ts";
 import { AI_GUIDE_TEMPLATES, aiGuidanceMissing } from "../shared/ai-guide.ts";
 import { type Tier, tierList } from "../shared/branches.ts";
 import { isNewer, npmJson } from "../shared/new-version.ts";
 import { projectHere } from "../shared/origin.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
-import { ghOwnerProblem } from "./update-secret.ts";
+import { adminGate } from "./admin-gate.ts";
 import { EMPTY_TARGET, HELLO_SET, VerifyGh, verifyTiming } from "./verify-gh.ts";
 import { projectVersions, publishedVersions, versionHistory } from "./version-report.ts";
 
@@ -120,6 +121,18 @@ async function upgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise
         return 0;
     }
     const repo = `${origin.owner}/${origin.repo}`;
+    const stopped = await adminGate(
+        box,
+        ask,
+        [
+            rollback
+                ? "SF-TOOLS の版を、前の版に戻します"
+                : `SF-TOOLS の版を、${version === "" ? "公開中の最新の安定版" : version} にします`,
+            "CI/CD（リリース・検証）の動作が変わります",
+        ],
+        repo,
+    );
+    if (stopped !== null) throw new Stop(stopped.code, stopped.message);
     await git(box, ["fetch", "--prune", "origin"], "origin の取得に失敗しました。");
     const list = tierList(await show(box, "origin/main", "sf-tools/config/branches.txt"), { strict: true });
     if (!list.ok) throw new Stop(1, list.error);
@@ -165,11 +178,9 @@ async function upgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise
     // 版を下げるとき（--rollback を含む）は、「下げ」と言う
     const word = (from: string) => (isNewer(from, version) ? "下げ" : "上げ");
     const verb = word(todo.map((t) => pinned.get(t) ?? "").find((v) => isNewer(v, version)) ?? "");
-    adminWarning(box, [
-        rollback ? `SF-TOOLS の版を、${version} に戻します` : `SF-TOOLS の版を、${version} に${verb}ます`,
-        "CI/CD（リリース・検証）の動作が変わります",
-    ]);
     for (const l of [
+        "",
+        `  SF-TOOLS の版を、${version} に${rollback ? "戻し" : verb}ます`,
         `  リポジトリ: ${repo}`,
         ...tiers.map(
             (t) =>
@@ -187,8 +198,6 @@ async function upgrade(args: readonly string[], box: Toolbox, ask: Ask): Promise
     ])
         err(l);
     await confirm(ask, rollback ? "戻しますか？" : "予行演習を始めますか？");
-    const owner = await ghOwnerProblem(box, origin.owner);
-    if (owner !== null) throw new Stop(1, owner);
 
     // 前に途中でやめた作業ブランチは、main が進んでいたら、作り直す（古い中身を、検査済みとして続けない）
     let reuse = await known(work);

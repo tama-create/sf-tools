@@ -4,6 +4,7 @@
  * 動かしているあいだは、ほかの項目（動かしている項目も）を押せない。通知の「キャンセル」で中断できる（SwitchOrg はブラウザのログインだけを止め、
  * 元の接続設定は sft が戻す。ほかは sft とその下の処理を止める。Windows では強制終了になるので、.git/index.lock が残ることがある。
  * Deploy は中断しても、組織の側の反映が続くことがある）。
+ * 複数のフォルダを開いているときは、最初の SF-TOOLS のプロジェクトを動かす（プロジェクトが 2 つ以上あれば、対象の名前を「状況」の先頭に出す）。
  * 信頼されていないワークスペースでは動かない（package.json の untrustedWorkspaces）。
  * sft の MCP サーバーを VS Code に自動で登録し（VS Code 1.101 以上）、AI が MCP で求めた確認待ちの依頼は、通知して人に聞く（「画面で実行」）。
  *
@@ -12,7 +13,7 @@
  *   2. 組織・ブランチの表示は、古い保存の情報を使わない（読み直すたびに、今のフォルダから `sft status --json` で読む。確かめている間は「確かめています」だけを出す）
  *   3. 利用状況を、外へ送らない（テレメトリなし）
  *   4. 部品を、勝手に入れたり更新したりしない（固定された sft がなければ、知らせるだけ）
- *   読み直すのは、開いたとき・操作（端末・「画面で実行」）が終わったとき・手動（サイドバーの更新ボタン）だけ。
+ *   読み直すのは、開いたとき・操作（端末・「画面で実行」）が終わったとき・フォルダを足した・外したとき・手動（サイドバーの更新ボタン）だけ。
  *   ただし、デバッグログの取得役の状態ファイル（logs/apex/.status）が変わったときは、状況の行だけを静かに読み直す
  *   （「確かめています」は出さず、項目も判定も動かさない。開いた直後の「準備中」が、取得中に変わるため）。
  *   次の PR 先（ブランチの段階）の判定（sft pr --status）は、使える結果がないときだけ、読み直しの中で 1 回動かす（結果は sf-tools/logs/ に書かれる。追跡されるファイルは書き換えない。ランチャーと同じ）。窓に戻ったときには読み直さない（表示が古くても、sft deploy は実行時に、実際に接続している組織を確かめて聞く）
@@ -43,6 +44,7 @@ import {
     numberedOptions,
     PENDING_RELATIVE,
     PINNED_SFT,
+    PROJECT_RELATIVE,
     type ProcessInfo,
     parseEventLine,
     parseMenu,
@@ -50,7 +52,9 @@ import {
     parseProcessList,
     parseStatus,
     pendingText,
+    projectFolders,
     type Stage,
+    shortPath,
     statusLines,
     visibleItems,
 } from "./menu-model";
@@ -70,9 +74,16 @@ const STAGE_ICONS: Record<Stage["state"], readonly [string, string]> = {
     wait: ["circle-outline", ""],
 };
 
-/** 固定された sft の場所（プロジェクトの最初のフォルダの中）。なければ null */
+/** 開いているフォルダのうち、SF-TOOLS のプロジェクト（決め方は menu-model.ts の projectFolders） */
+const projects = () =>
+    projectFolders(vscode.workspace.workspaceFolders ?? [], (f) => existsSync(join(f.uri.fsPath, PROJECT_RELATIVE)));
+
+/** 動かす対象のフォルダ。複数のフォルダを開いているときは、最初の SF-TOOLS のプロジェクト（1 つもなければ、最初のフォルダ） */
+const projectRoot = (): vscode.WorkspaceFolder | undefined => projects()[0] ?? vscode.workspace.workspaceFolders?.[0];
+
+/** 固定された sft の場所（対象のフォルダの中）。なければ null */
 function pinnedSft(): string | null {
-    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const root = projectRoot()?.uri.fsPath;
     if (!root) return null;
     const path = join(root, PINNED_SFT);
     return existsSync(path) ? path : null;
@@ -146,6 +157,9 @@ class MenuProvider {
     /** 状況の出力から、状況のパネルの行を作る */
     private compose(statusOut: string | null): { nodes: Node[]; wantCheck: boolean } {
         const nodes: Node[] = [];
+        // プロジェクトを複数開いているときは、どれを動かすのかを、いちばん上に出す（取り違えて Deploy しないように）
+        if (projects().length > 1)
+            nodes.push({ kind: "note", text: `対象のフォルダ: ${shortPath(projectRoot()?.uri.fsPath ?? "")}` });
         const status = statusOut === null ? null : parseStatus(statusOut);
         if (status === null || "error" in status)
             nodes.push({
@@ -167,7 +181,7 @@ class MenuProvider {
         this.commandNodes = [];
         this.changed.fire();
         const sft = pinnedSft();
-        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        const root = projectRoot()?.uri.fsPath;
         if (sft === null || root === undefined) {
             this.statusNodes = [
                 {
@@ -209,7 +223,7 @@ class MenuProvider {
      */
     async refreshStatus(): Promise<void> {
         const sft = pinnedSft();
-        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        const root = projectRoot()?.uri.fsPath;
         if (sft === null || root === undefined || this.menuNodes.length === 0) return; // まだ読み込んでいない
         const gen = this.generation;
         const out = await readOnly(sft, root, "status");
@@ -326,6 +340,15 @@ function runWithEvents(
         onDone?.();
         return;
     }
+    // 引数は、実行中の印を付ける前に作る（使えない名前で例外になっても、「実行中」のまま固まらないように）
+    let args: string[];
+    try {
+        args = eventsArgs(sft, name, extra);
+    } catch (e) {
+        void vscode.window.showErrorMessage(`実行できません: ${e instanceof Error ? e.message : String(e)}`);
+        onDone?.();
+        return;
+    }
     activeRun = name;
     onBusyChange(name);
     const release = () => {
@@ -337,7 +360,7 @@ function runWithEvents(
     channel.appendLine(`--- sft ${name} ---`);
     const env = userEnv();
     if (presetAnswer !== undefined) delete env.SF_INIT_LOGIN_URL_START; // 入力画面で選んだログイン元を使う
-    const child = spawn("node", eventsArgs(sft, name, extra), { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn("node", args, { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] });
     // 実行中は、通知に最後の知らせを出し続け、「キャンセル」で中断できるようにする（ブラウザのログイン待ちなどで、先へ進まないとき用）
     let report: (text: string) => void = () => {};
     let endProgress: () => void = () => {};
@@ -505,7 +528,7 @@ async function cancelRun(rootPid: number | undefined, name: string, channel: vsc
 const shownPending = new Set<string>();
 
 async function checkPending(context: vscode.ExtensionContext, channel: vscode.OutputChannel): Promise<void> {
-    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const root = projectRoot()?.uri.fsPath;
     const sft = pinnedSft();
     if (root === undefined || sft === null) return;
     let text = "";
@@ -574,7 +597,7 @@ async function confirmRun(label: string, description: string): Promise<boolean> 
 }
 
 export function activate(context: vscode.ExtensionContext): void {
-    const channel = vscode.window.createOutputChannel("sf-tools");
+    const channel = vscode.window.createOutputChannel("SF-TOOLS");
     const provider = new MenuProvider();
     onBusyChange = (name) => {
         provider.setBusy(name);
@@ -588,7 +611,7 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand("sftools.refresh", () => provider.load()),
         vscode.commands.registerCommand("sftools.run", async (name: unknown) => {
             const sft = pinnedSft();
-            const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            const root = projectRoot()?.uri.fsPath;
             if (sft === null || root === undefined || typeof name !== "string") return;
             // 動かしているあいだは、ほかの項目（動かしている項目も）を押しても動かさない
             if (activeRun !== null) {
@@ -610,11 +633,15 @@ export function activate(context: vscode.ExtensionContext): void {
     );
     // AI エージェント（VS Code の Copilot など）から、sft の道具を呼べるようにする（sft mcp。設計: doc/design/mcp-design.md）。
     // 固定された sft があるときだけ登録する。起動してよいかは、VS Code が利用者に聞く。書き込みの道具は、確認で止まり、答えは AI に渡らない
+    const mcpChanged = new vscode.EventEmitter<void>();
     context.subscriptions.push(
+        mcpChanged,
         vscode.lm.registerMcpServerDefinitionProvider("sftools.mcp", {
+            // 対象のフォルダが変わったら、登録し直してもらう（画面と AI とで、別のプロジェクトを動かさないように）
+            onDidChangeMcpServerDefinitions: mcpChanged.event,
             provideMcpServerDefinitions: () => {
                 const sft = pinnedSft();
-                const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+                const root = projectRoot()?.uri;
                 if (sft === null || root === undefined) return [];
                 const server = new vscode.McpStdioServerDefinition("SF-TOOLS（sft）", "node", mcpArgs(sft), {});
                 server.cwd = root;
@@ -623,15 +650,24 @@ export function activate(context: vscode.ExtensionContext): void {
         }),
     );
     // AI の確認待ちの依頼を見て、人に通知する（ファイルの変化と、開いたとき）
-    const root = vscode.workspace.workspaceFolders?.[0];
-    if (root !== undefined) {
+    let watching: vscode.Disposable[] = [];
+    const stopWatching = () => {
+        for (const d of watching) d.dispose();
+        watching = [];
+    };
+    const watch = () => {
+        stopWatching();
+        const root = projectRoot();
+        if (root === undefined) return;
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, PENDING_RELATIVE));
         let pendingTimer: ReturnType<typeof setTimeout> | undefined;
         const pendingSoon = () => {
             if (pendingTimer !== undefined) clearTimeout(pendingTimer);
             pendingTimer = setTimeout(() => void checkPending(context, channel), 500); // 書き終わってから読む
         };
-        context.subscriptions.push(watcher, watcher.onDidCreate(pendingSoon), watcher.onDidChange(pendingSoon));
+        watching.push(watcher, watcher.onDidCreate(pendingSoon), watcher.onDidChange(pendingSoon), {
+            dispose: () => pendingTimer !== undefined && clearTimeout(pendingTimer),
+        });
         void checkPending(context, channel);
         // デバッグログの取得役の状態ファイルが変わったら、状況の行だけを静かに読み直す（開いた直後の「準備中」が、取得中に変わるため）
         const logWatcher = vscode.workspace.createFileSystemWatcher(
@@ -642,11 +678,21 @@ export function activate(context: vscode.ExtensionContext): void {
             if (timer !== undefined) clearTimeout(timer);
             timer = setTimeout(() => void provider.refreshStatus(), 1500); // 続けて書かれても、1 回にまとめる
         };
-        context.subscriptions.push(logWatcher, logWatcher.onDidCreate(soon), logWatcher.onDidChange(soon), {
+        watching.push(logWatcher, logWatcher.onDidCreate(soon), logWatcher.onDidChange(soon), {
             dispose: () => timer !== undefined && clearTimeout(timer),
         });
-    }
-    // 読み直すのは、開いたとき（下の load）・操作が終わったとき・手動（更新ボタン）だけ。窓に戻ったときには読み直さない
+    };
+    watch();
+    // フォルダを足した・外したとき: 対象が変わることがあるので、見張り・MCP の登録・表示をやり直す
+    context.subscriptions.push(
+        { dispose: stopWatching },
+        vscode.workspace.onDidChangeWorkspaceFolders(() => {
+            watch();
+            mcpChanged.fire();
+            void provider.load();
+        }),
+    );
+    // 読み直すのは、開いたとき（下の load）・操作が終わったとき・フォルダを足した・外したとき・手動（更新ボタン）だけ。窓に戻ったときには読み直さない
     context.subscriptions.push(
         // 端末で動かした操作（sft <名前>）が終わったら、必ず読み直す（組織・ブランチ・変更の件数が変わるため）
         vscode.window.onDidCloseTerminal((t) => {

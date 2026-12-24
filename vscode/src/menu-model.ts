@@ -25,6 +25,21 @@ export type MenuItem = {
 /** 固定された版の sft の、プロジェクトからの相対の場所 */
 export const PINNED_SFT = "sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js";
 
+/** SF-TOOLS のプロジェクトの目印（package.json の activationEvents と同じファイル） */
+export const PROJECT_RELATIVE = "sf-tools/package.json";
+
+/** 開いているフォルダのうち、SF-TOOLS のプロジェクトだけを、並びのまま返す（isProject は、目印のファイルがあるか） */
+export const projectFolders = <T>(folders: readonly T[], isProject: (folder: T) => boolean): T[] =>
+    folders.filter((f) => isProject(f));
+
+/** 場所の終わりの 2 つ（例 `JOB-1/force-acme`）。作業ごとのクローンは、フォルダの名前が同じなので、すぐ上のフォルダも添える */
+export const shortPath = (path: string): string =>
+    path
+        .split(/[\\/]/)
+        .filter((s) => s !== "")
+        .slice(-2)
+        .join("/");
+
 /** `sft menu --json` の出力を読む。形が違えば、理由つきで null */
 export function parseMenu(stdout: string): { items: MenuItem[] } | { error: string } {
     let data: unknown;

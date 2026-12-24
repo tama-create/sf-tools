@@ -1,7 +1,7 @@
 # VS Code の拡張機能
 
 > 設計の正本は `doc/design/architecture.md` 6.5・6.6。本書は、実装の構成と、試し方、未確認のこと。実装の正本は `vscode/src/` の冒頭コメント。
-> **状態:** 実装済み・Marketplace には未公開（`.vsix` で入れる）。
+> **状態:** 実装済み。Marketplace で公開中（`tama-create.sf-tools-vscode`）。
 
 ---
 
@@ -34,11 +34,12 @@
 
 ## 4. 配布
 
-VS Code の Marketplace と、.vsix のファイル（拡張機能の入れ方が制限された会社向け）。公開は、最後に行う。公開者のアカウントは、公開の直前に作る。
+VS Code の Marketplace と、.vsix のファイル（拡張機能の入れ方が制限された会社向け）。公開は、その回の明示の指示を受けてから行う（npm の公開とは別）。
 
 - 版は npm の `@tama-create/sf-tools` に合わせる（`vscode/package.json` の `version`）。ライセンスはリポジトリと同じ Unlicense（`vscode/LICENSE`）。
 - .vsix の作り方: `npm run vscode:build` のあと、`cd vscode && npx @vscode/vsce package --no-dependencies`（含まれるのは、`out/`・`media/`・`package.json`・`README.md`・`LICENSE` だけ）。
-- Marketplace に出すには、公開者（publisher。`vscode/package.json` の `publisher`＝`tama-create`）の登録と、その公開者への権限をもつトークンが要る。作成は TAMAさんが行う。
+- 出し方: 管理画面（<https://marketplace.visualstudio.com/manage/publishers/tama-create>）で、拡張機能の「⋮」→「Update」→ `.vsix` を選んで「Upload」。公開者（`vscode/package.json` の `publisher`＝`tama-create`）のアカウントでのサインインが要る（TAMAさんが行う）。Microsoft の検査が済むまで、一覧には前の版が出る。
+- 出すのは、npm の安定版と同じコミットの中身（`git diff <安定版の gitHead> -- vscode` が空）。
 
 ## 5. 試し方
 

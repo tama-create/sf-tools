@@ -645,7 +645,7 @@ async function afterLock(ctx: CreateCtx, a: Args, fullStart: boolean, root: Tool
                         await runProjectStatus([], repo);
                         return 0;
                     }
-                    return runProjectVerify([], repo, {}, ctx.ask);
+                    return runProjectVerify([], repo, { warned: true }, ctx.ask);
                 }
                 if (k !== "3") return 0;
             }

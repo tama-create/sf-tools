@@ -195,7 +195,7 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
     restore.add(`sft の版（${version}）と、版上げの作業ブランチ`, async () => {
         // 戻す先の版のコードは、1 回で 1 段階だけのことがある。全段階が戻るまで、繰り返す
         for (let i = 0; i <= tiers.length && !(await allAt(version)); i++)
-            await project("sft-upgrade-restore", [version], "Y\nY\n");
+            await project("sft-upgrade-restore", [version], "Y\nY\nY\n"); // 古い版は質問が 1 つ少ない（余った行は読まれない）
         if (!(await allAt(version))) {
             showTail(s, "sft-upgrade-restore");
             return false; // 作業ブランチは、手で続けられるように残す
@@ -210,8 +210,8 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
     await chk.chk("--check に、固定している版が出た", () =>
         output("sft-upgrade-check").includes(`固定している版: ${version}`),
     );
-    // 版の指定なし: 公開中の安定版が新しければ確認が出る（n で中断）。そうでなければ、何もせず終了
-    await project("sft-upgrade-noversion", [], "n\n");
+    // 版の指定なし: 始めの確認に Y。公開中の安定版が新しければ、もう一度確認が出る（n で中断）。そうでなければ、何もせず終了
+    await project("sft-upgrade-noversion", [], "Y\nn\n");
     await chk.chk("版を省いた実行は、安定版を案内するか、上げる版がないと表示した", () =>
         /上げる版はありません|すべての段階|最新の安定版 .+ にします/.test(output("sft-upgrade-noversion")),
     );
@@ -220,7 +220,7 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
     if (
         !(await chk.chk(
             `sft project upgrade ${other} が成功した（予行演習のあと、全段階）`,
-            async () => (await project("sft-upgrade", [other], "Y\nY\n")) === 0,
+            async () => (await project("sft-upgrade", [other], "Y\nY\nY\n")) === 0,
         ))
     ) {
         showTail(s, "sft-upgrade");
@@ -233,7 +233,7 @@ export async function upgradeProject(s: ScnEnv): Promise<string | null> {
     if (
         !(await chk.chk(
             "sft project upgrade --rollback が成功した",
-            async () => (await project("sft-rollback", ["--rollback"], "Y\n")) === 0,
+            async () => (await project("sft-rollback", ["--rollback"], "Y\nY\n")) === 0,
         ))
     ) {
         showTail(s, "sft-rollback");

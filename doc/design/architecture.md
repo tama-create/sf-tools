@@ -333,6 +333,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 ### 5.6 管理者向けの警告
 
 - 赤い枠の警告と、確認（N と q で中断）を、必ず組で出す。枠と文面は `src/core/shared/admin-warning.ts` の 1 か所で決め、どのコマンドも同じにする。
+- 診断や調査をしてから変更するコマンドは、調べるより先に、始めの確認（`src/core/project/admin-gate.ts`: 警告 → gh の認証ユーザーが管理者か → 「続けますか？」）を通す。管理者でない人を、時間と通信を使う前に止めるため。することを見せてから聞く確認は、これとは別に出す。
 - だれのためのコマンドか（開発者・管理者・自動）は、`Command` の `audience` で決める。`--help`・README・コマンド一覧は、この分類で並べる。
 - `sft ci` でも省略しないコマンド: `project create`・`add-tier`・`remove-tier`・`reconnect`・`update-workflows`・`upgrade`。`admin test-types` と `project verify` は、GitHub Actions の上では動かさない。
 - `admin test-types` の安全ガード（予約名・本番・共有の組織（組織 ID）を拒む・`SfToolsE2eMin` を含むものだけを作って消す）を、緩めない。

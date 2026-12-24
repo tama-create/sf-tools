@@ -138,6 +138,7 @@ test("upgrade: 予行演習が全段階で成功したら、確認して develop
     assert.deepEqual(t.bases(), ["develop", "staging", "main"]);
     assert.equal(t.done("gh", "pr merge").length, 3);
     assert.deepEqual(asked, [
+        "me/force-shop で、続けますか？",
         "予行演習を始めますか？",
         "develop → staging → main を上げますか？（途中の段階で止める指定はできません。n: ここで中止します）",
     ]);
@@ -154,7 +155,8 @@ test("upgrade: 予行演習の失敗・確認の拒否では、どの段階も�
     assert.equal(bad.done("gh", "pr close").length, 3);
     assert.match(bad.err.join("\n"), /予行演習が失敗しました/);
     const no = setup();
-    assert.equal(await runProjectUpgrade([NEW], no.box, answers(["yes", "no"])), 1);
+    assert.equal(await runProjectUpgrade([NEW], no.box, answers(["yes", "yes", "no"])), 1);
+    assert.equal(no.rehearsals().length, 3);
     assert.equal(no.done("gh", "pr merge").length, 0);
 });
 
@@ -176,7 +178,7 @@ test("upgrade: --rollback は、予行演習をせず、全段階を前の版に
     const t = setup({ pins: { main: NEW, staging: NEW, develop: NEW }, mainHistory: [[OLD, NEW]] });
     const asked: string[] = [];
     assert.equal(await runProjectUpgrade(["--rollback"], t.box, answers([], asked)), 0);
-    assert.deepEqual(asked, ["戻しますか？"]);
+    assert.deepEqual(asked, ["me/force-shop で、続けますか？", "戻しますか？"]);
     assert.deepEqual(t.rehearsals(), []);
     assert.deepEqual(t.bases(), ["develop", "staging", "main"]);
     assert.equal(t.done("git", `checkout -B system-upgrade-sft-${OLD} origin/main`).length, 1);
@@ -203,7 +205,9 @@ test("upgrade: npm にない版・確認の拒否・確認待ち・未コミッ�
         [{ dirty: true }, "yes", 1],
     ] as const) {
         const t = setup(w);
-        assert.equal(await runProjectUpgrade([NEW], t.box, always(answer)), code);
+        // 始めの確認は通して、実行の確認で答える
+        const ask: Ask = async (_name, q) => (q.includes("続けますか") ? "yes" : answer);
+        assert.equal(await runProjectUpgrade([NEW], t.box, ask), code);
         assert.equal(t.done("git", "checkout").length, 0);
         assert.equal(t.done("gh", "pr create").length, 0);
     }
@@ -234,7 +238,7 @@ test("upgrade: 全段階がその版なら何もしない。古い版に下げ�
     assert.equal(await runProjectUpgrade([NEW], same.box, always("yes")), 0);
     assert.equal(same.done("gh", "pr create").length, 0);
     const down = setup();
-    assert.equal(await runProjectUpgrade(["1.3.0"], down.box, always("no")), 1);
+    assert.equal(await runProjectUpgrade(["1.3.0"], down.box, answers(["yes", "no"])), 1);
     assert.match(down.err.join("\n"), /古い版に下げる段階があります/);
 });
 

@@ -125,6 +125,33 @@
   <li><code>sft job</code>（新しい作業を始める）はメニューにありません。今の作業とは別の、新しいジョブフォルダを作るコマンドのためです（<a href="basics.html#job">基本の使い方</a>）。</li>
 </ul>
 
+<h2 id="change-org">Sandbox が変わっても、開発を続ける（SwitchOrg と Start）</h2>
+<p>どちらも、毎日使うものではありません。迷ったら、この表で選びます。</p>
+<table>
+  <thead><tr><th>こんなとき</th><th>押す番号</th></tr></thead>
+  <tbody>
+    <tr><td>Sandbox が最新化された・別の Sandbox や Developer Edition につなぎ替えたい</td><td><strong>6</strong> SwitchOrg</td></tr>
+    <tr><td>ログインの期限が切れた・VS Code を閉じてしまった・準備をやり直したい</td><td><strong>7</strong> Start</td></tr>
+  </tbody>
+</table>
+<p>どちらも、本番や、チームで共有している組織にはつなげません。</p>
+<h3 id="switch-org">別の Sandbox に切り替える（SwitchOrg）</h3>
+<p>会社によっては、「Sandbox は 1 週間ごとに最新化する」といった決まりがあります。最新化すると、その Sandbox に反映していた作りかけのものは、消えてしまいます。それでも、自分の開発物は手元と Git に残っているので、つなぎ直して、もう一度反映すれば続けられます。</p>
+<ol>
+  <li><strong>6</strong> SwitchOrg を押し、組織に付ける名前（エイリアス）を入れて、ログイン元を選び、ブラウザでログインします。最新化した Sandbox でも、別の Sandbox でもかまいません。ログインに失敗したときは、元の接続の設定に戻ります。</li>
+  <li><strong>4</strong> Deploy を押します。ターゲットファイルに書いた自分の開発物が、新しい Sandbox にまとめて入ります。</li>
+</ol>
+<p>つなぐ Sandbox がいつ変わっても、同じ作業を続けられます。変わるのは、いま開いている作業フォルダの接続先だけです。</p>
+<div class="box warn">
+  <div class="title">戻るのは、自分の開発物だけです</div>
+  <ul>
+    <li><strong>データは戻りません。</strong>Sandbox に入れたテスト用のレコードなどは、最新化で消えます。</li>
+    <li><strong>組織の画面で作って、まだ取り込んでいないものも戻りません。</strong>最新化の前に、<strong>1</strong> Pull で手元に取り込み、ターゲットファイルに書いてあるかを確かめてください。</li>
+  </ul>
+</div>
+<h3 id="start-again">いつもの組織につなぎ直して始める（Start）</h3>
+<p>前につないだ組織があれば、そのままつなぎます。つないだ記録は、日がたつと期限が切れることがあります。そのときは、どの組織につなぐかを改めて聞くので、選んでログインします。あとはいつもどおり、VS Code が開いて準備が整います。<code>sft</code> を打って始めるときと同じ動きです。</p>
+
 <h2 id="pull">組織で作ったものを取り込む</h2>
 <p>組織の画面（設定・フロービルダー・開発者コンソールなど）で作った Apex やフローは、ランチャーの <strong>1 Pull</strong>（<code>sft pull</code>）で手元のブランチに取り込めます。取り込んだものは、<code>deploy-target.txt</code> にも自動で足されます。</p>
 <ul>

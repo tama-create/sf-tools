@@ -197,7 +197,7 @@ sft pr --create --title 題名 --body-file 本文のファイル</code></pre>
 <p>主なオプションは、<code>--pr 番号</code>（確かめる PR）・<code>--only sequence|stack</code>（確かめる決まりを絞る）・<code>--json</code>（結果を JSON で出す）・<code>--plan</code>（手元のブランチの、次に出してよい段階を計算する）です。<code>--tooling</code> は、PR の対象が空でも、版・ワークフローだけを変える PR として、前の段階の印を求めます（マージ後に印だけを付けるとき用です）。<code>--quick</code> は <code>--plan</code> と一緒にだけ使えます。同じブランチの前のリリースの部品の確認（R2）と、直近 60 秒以内の取得を省きます。</p>
 
 <h2 id="sf-switch-org"><code>sft switch-org</code></h2>
-<p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗して、新しい接続設定が書かれていなければ、元の設定に戻します。本番・共有環境の組織には、つなげません（ログインしても取り消して、元の設定に戻します）。</p>
+<p>接続する組織を切り替えます。手元の接続の設定を退避してから消し、ログインからやり直します。失敗して、新しい接続設定が書かれていなければ、元の設定に戻します。本番・共有環境の組織には、つなげません（ログインしても取り消して、元の設定に戻します）。使いどころと手順は、<a href="../guide/daily.html#change-org">Sandbox が変わっても、開発を続ける</a>にあります。</p>
 
 <h2 id="sf-log"><code>sft log</code></h2>
 <pre><code>sft log pull      [-o ALIAS] [--max N] [--since 分]

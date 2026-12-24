@@ -67,6 +67,25 @@
 </table>
 </details>
 
+<h3 id="one-repo">リポジトリは、本番の組織 1 つにつき 1 つ</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">⭕ おすすめ</p>  <div class="flow"><div class="node dev"><span class="pic">📁</span><strong>force-acme</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🏢</span><strong>本番の組織</strong></div></div>
+<ul><li><span class="i">👥</span>開発者が何人いても、作業がいくつあっても、リポジトリは 1 つ</li><li><span class="i">🌿</span>作業は、ブランチ（<code>sft job</code>）で分ける</li></ul></div>
+    <div class="phase p2"><p class="ph-title">⚠️ おすすめしない</p>  <div class="flow"><div class="node dev"><span class="pic">📁📁</span><strong>2 つのリポジトリ</strong></div><div class="arrow">→</div><div class="node warn"><span class="pic">🏢</span><strong>同じ本番の組織</strong></div></div>
+<ul><li><span class="i">🔁</span>どちらの main にも、同じ組織の中身が入る</li><li><span class="i">💥</span>相手の変更に気づかず、上書きすることがある</li></ul></div>
+  </div>
+  <figcaption>本番の組織を 2 つ以上お使いのときは、組織ごとにリポジトリを分けます。</figcaption>
+</figure>
+<details><summary>同じ組織に 2 つ作ると困る理由</summary>
+<ul>
+  <li>本番からの取り込み（<code>wf-metasync</code>）は、<code>metadata.txt</code> に書いた種類を、組織からまるごと取り込みます。誰がどのリポジトリで作ったかでは分けないので、どちらのリポジトリにも、相手の部品が入ります。</li>
+  <li>順序の確認や、ぶつかり（コンフリクト）の検出は、1 つのリポジトリの中だけで働きます。別のリポジトリから同じ部品を出すと、あとから出したほうで上書きされます。</li>
+  <li>部門やチームで分けたいときも、リポジトリは 1 つにして、ジョブ（ブランチ）と、PR のレビューで分けるのがおすすめです。</li>
+  <li>2 つ目を作ることは、止めていません。試しに作るときは、本番ではなく、Developer Edition などの別の組織につないでください。</li>
+</ul>
+</details>
+
 <h3 id="team-plan">ブランチ保護を使うなら、GitHub Team にする（任意）</h3>
 <figure class="diagram">
   <div class="compare">

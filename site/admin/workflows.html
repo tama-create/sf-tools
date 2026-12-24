@@ -14,11 +14,19 @@
 <main id="doc" class="doc">
 
 <h1>⚙️ ワークフローの更新（sft project update-workflows）</h1>
-<p class="lead">ワークフローは、GitHub の上で自動で動く処理です（検証・リリース・同期など。GitHub Actions という仕組みで動きます）。このページでは、<code>sft project create</code> が作る 4 つのワークフローが、いつ・何をするのかと、作成済みのプロジェクトのワークフローを、固定した版の SF-TOOLS の雛形に合わせて更新する <code>sft project update-workflows</code> の使い方を説明します。</p>
+<p class="lead">ワークフローは、GitHub の上で自動で動く処理です。<code>sft project create</code> が、4 つ作ります。</p>
 
-<div class="box">
-  <div class="title">このページの要点</div>
-  <ul>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node auto"><span class="pic">🔍</span><span class="who">PR を出すと</span><strong><a href="#wf-validate">検証</a></strong><small>wf-validate</small></div>
+    <div class="node auto"><span class="pic">🪜</span><span class="who">PR を出すと</span><strong><a href="#wf-sequence">順序の確認</a></strong><small>wf-sequence</small></div>
+    <div class="node ok"><span class="pic">🚀</span><span class="who">マージすると</span><strong><a href="#wf-release">リリース</a></strong><small>wf-release</small></div>
+    <div class="node auto"><span class="pic">🔄</span><span class="who">平日 1 日 4 回が目安</span><strong><a href="#wf-metasync">本番から取り込み</a></strong><small>wf-metasync</small></div>
+  </div>
+  <figcaption>ふだん、あなたが触る必要はありません。直すときは、<a href="#sync">雛形に合わせて更新する</a>を使います。</figcaption>
+</figure>
+<details><summary>このページの要点</summary>
+<ul>
     <li>ワークフローは、<code>sft project create</code> が作る <strong>4 つ</strong>（validate・sequence・release・metasync）です。</li>
     <li>リリースは<strong>一方通行</strong>です。<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<strong>同じコミットのまま</strong>上げます。前の段階に出していないコミットは、次の段階へ出せません（<a href="#one-way">一方通行の決まり</a>）。</li>
     <li><code>main</code> / <code>staging</code> への PR は、2 つのチェック（<code>デプロイ検証</code>・<code>順序チェック</code>）が通らないと、マージできません（ブランチ保護が効いているとき）。</li>
@@ -26,7 +34,7 @@
     <li><strong>ワークフローのファイル自体</strong>の修正も、<code>sft project upgrade</code> で版を上げると、一緒に入ります。版を変えずに雛形との違いだけを直すときは、<code>sft project update-workflows</code>（管理者専用）を使います。</li>
     <li><code>sft project update-workflows --check</code> は、差分があるかを調べるだけです（何も変更しません）。</li>
   </ul>
-</div>
+</details>
 
 <h2 id="list">自動で作られるワークフロー</h2>
 <figure class="diagram">
@@ -46,6 +54,7 @@
   </div>
   <figcaption>点線の箱は、自動で動きます。<code>wf-sequence</code>（マージ順序の確認）は、<code>main</code> / <code>staging</code> への PR のときに、検証と同時に動きます。</figcaption>
 </figure>
+<details><summary>4 つの一覧（いつ動くか・手動で動かせるか）</summary>
 <p><code>sft project create</code> は、プロジェクトの <code>.github/workflows/</code> に、次の 4 つを作ります（雛形は、SF-TOOLS のパッケージの <code>templates/.github/workflows/</code>）。GitHub の Actions の画面には、2 列目の名前で表示されます。</p>
 <table>
   <thead><tr><th>ファイル</th><th>画面での名前</th><th>いつ動くか</th><th>手動の実行</th></tr></thead>
@@ -62,8 +71,14 @@
   <li><code>wf-propagate.yml</code>（<code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ自動で伝える）は、使いません（<a href="#no-propagate">下りの伝播はしない</a>）。プロジェクトに残っていれば、<code>sft project update-workflows --remove wf-propagate.yml</code> で消します。</li>
   <li>コンフリクト（同じ場所を、別々に変更した衝突）のある PR では、<code>wf-validate</code> と <code>wf-sequence</code> は動きません（GitHub が、マージした結果を作れないためです）。コンフリクトを解消すると、動きます。</li>
 </ul>
+</details>
 
 <h3 id="required-checks">マージの前の必須チェック</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">📝</span><span class="who">main・staging への</span><strong>PR</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔍</span><strong>デプロイ検証</strong><small>反映できるか</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🪜</span><strong>順序チェック</strong><small>順番どおりか</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔀</span><span class="who">両方 ✓ なら</span><strong>マージできる</strong></div></div>
+  <figcaption>どちらかが ✗ だと、マージのボタンが押せません（ブランチ保護が効いているとき）。</figcaption>
+</figure>
+<details><summary>失敗する条件と、ブランチ保護がないとき</summary>
 <p>必須チェックとは、「これが成功しないと、PR をマージできない」と、ブランチ保護（GitHub の Ruleset）に登録したチェックです。<code>sft project create</code> は、<code>main</code> と <code>staging</code> のブランチ保護（<code>protect-main</code> / <code>protect-staging</code>）に、次の 2 つを登録します。</p>
 <table>
   <thead><tr><th>必須チェックの名前</th><th>どのワークフローのジョブか</th><th>失敗するとき</th></tr></thead>
@@ -78,12 +93,17 @@
   <li><code>develop</code> などへの PR には、ブランチ保護がないため、検証が失敗しても、マージは止まりません（結果の表示だけです）。</li>
   <li>ブランチ保護が作れなかったプロジェクト（無料プランの非公開リポジトリなど）では、どのチェックが失敗しても、マージは止まりません。また、リポジトリの Admin（管理者の権限を持つ人）は、ブランチ保護を迂回できます。<strong>その場合でも、一方通行の決まりを破った PR は、マージのあとの <code>wf-release</code> が、組織へ出しません</strong>（<a href="#one-way">最後の守り</a>）。</li>
 </ul>
+</details>
 <div class="box warn">
   <div class="title">ジョブの名前を、変えないでください</div>
-  <p>ワークフローのジョブの名前（<code>name:</code>）を手で変えると、必須チェックが永久に満たされず、PR をマージできなくなります。<code>wf-release</code> のジョブ「<code>リリース実行</code>」は、必須チェックと<strong>重ならない名前</strong>にしてあります（同じ名前だと、先の段階の PR で付いた成功が、次の段階の PR の必須チェックを、満たしてしまう恐れがあるためです）。</p>
+  <p>変えると、PR をマージできなくなります。<code>wf-release</code> のジョブ「<code>リリース実行</code>」は、必須チェックと<strong>重ならない名前</strong>にしてあります（同じ名前だと、先の段階の PR で付いた成功が、次の段階の PR の必須チェックを、満たしてしまう恐れがあるためです）。</p>
 </div>
 
 <h3 id="wf-validate">wf-validate（デプロイ前検証）</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">📝</span><strong>PR を出す</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🧪</span><span class="who">マージ先の組織で</span><strong>反映できるか試す</strong><small>組織は変わらない</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">💬</span><span class="who">PR に</span><strong>結果がコメントされる</strong><small>✅ か ❌</small></div></div>
+</figure>
+<details><summary>検証を、くわしく</summary>
 <p>PR を作るたび・更新するたびに、<code>sft release</code> を、検証のモード（dry-run。組織には反映しない）で実行し、結果を PR にコメントします。</p>
 <ul>
   <li>検証の前に、一方通行の決まりの「積み重ね」（<a href="#one-way">R2</a>）を確かめます。破っていれば、dry-run をせずに失敗し、抜けた部品を、ログと PR のコメントに出します。</li>
@@ -93,8 +113,17 @@
   <li>PR へのコメントは、毎回、新しく追加します。見出しは「✅ 検証成功」「❌ 検証失敗（終了コード）」、途中の手順で止まった・取り消された・時間切れになったときは「⚠️ 検証が実行されませんでした」です。長いログは、末尾の 3000 文字だけを載せます。</li>
   <li>Slack には通知しません。</li>
 </ul>
+</details>
 
 <h3 id="wf-sequence">wf-sequence（マージ順序チェック）</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">⭕ 通る</p><ul><li><span class="i">🪜</span>前の段階に出した、同じコミット</li></ul></div>
+    <div class="phase p2"><p class="ph-title">⛔ 止まる</p><ul><li><span class="i">🏃</span>段階を飛ばした</li><li><span class="i">✏️</span>前の段階に出したあとで、変更した</li><li><span class="i">🌿</span>環境ブランチから直接出した</li></ul></div>
+  </div>
+  <figcaption>緊急の修正も、例外にしません。</figcaption>
+</figure>
+<details><summary>順序の確認を、くわしく</summary>
 <p><code>main</code> / <code>staging</code> への PR で、一方通行の決まりの「順序」（<a href="#one-way">R1</a>）と「環境ブランチ」（R3）を確かめます。段階の並びは、<code>main</code> ブランチの <code>sf-tools/config/branches.txt</code> で決まります（PR の中身ではなく、常に <code>main</code> から読みます）。</p>
 <table>
   <thead><tr><th>PR の状態</th><th>チェック</th><th>知らせ方</th></tr></thead>
@@ -109,8 +138,14 @@
   <li>開発者が <code>sft push</code> / <code>sft pr</code> の案内を使う限り、順序は守られます。このチェックは、GitHub の画面で直接 PR を作ったときの備えです。仕組みの詳細は、<a href="../reference/commands-dev.html#sf-pr"><code>sft pr</code> の説明</a>にあります。</li>
   <li>Salesforce の組織には、接続しません。</li>
 </ul>
+</details>
 
 <h3 id="wf-release">wf-release（デプロイ）</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🔀</span><strong>マージ</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🛡️</span><span class="who">最後の守り</span><strong>もう一度、決まりを確かめる</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🚀</span><span class="who">マージ先の組織へ</span><strong>リリース</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🏷️</span><span class="who">コミットに</span><strong>リリースの印</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">💬</span><strong>Slack に通知</strong></div></div>
+  <figcaption>失敗したリリースは、GitHub の画面の「Re-run jobs」でやり直します。</figcaption>
+</figure>
+<details><summary>リリースを、くわしく</summary>
 <p>PR を <code>main</code> / <code>staging</code> / <code>develop</code> にマージすると、マージ先に対応する組織へ、<code>sft release --release</code> でリリースし（組織に反映し）、結果を Slack に通知します。</p>
 <ul>
   <li>ジョブは <code>リリース実行</code> の 1 つです。はじめの手順で、ターゲットファイルに中身があるかを調べます。中身がなければ、リリースせず、Slack にも通知しません。マージせずに閉じた PR では、ジョブ自体が動きません。中身がなくても、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PR では、組織へは何も出さずに、リリースの印だけを付けます（次の段階へ進めるためです）。</li>
@@ -122,8 +157,15 @@
   <li><code>wf-metasync</code> のプッシュ（PR を通さないプッシュ）では、動きません。<code>staging</code> / <code>develop</code> の組織にリリースするのは、その段階への PR をマージしたときだけです。</li>
   <li>手動の実行（Run workflow）は、できません（<code>workflow_dispatch</code> は定義していません）。失敗したリリースは、その実行の画面の「Re-run jobs」でやり直します（同じ PR・同じコミットなので、一方通行の決まりも同じく確かめます）。</li>
 </ul>
+</details>
 
 <h3 id="one-way">一方通行の決まり（develop → staging → main）</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🧪</span><strong>develop</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">🎬</span><strong>staging</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🏢</span><strong>main（本番）</strong></div></div>
+  <div class="down">⤴<small>問題が出たら、手元で直して、develop からやり直す</small></div>
+  <figcaption><strong>同じコミットのまま</strong>上げます。飛ばすことも、途中で直すこともできません。</figcaption>
+</figure>
+<details><summary>4 つの決まり（R0〜R3）を、くわしく</summary>
 <p>開発したものは、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、<strong>同じコミットのまま</strong>上げます。<code>staging</code> で問題が出たら、<code>staging</code> では直さず、開発の環境で直して、<code>develop</code> から出し直します。この決まりは、ワークフローが仕組みとして強制します（判定の本体は、SF-TOOLS の中の 1 か所です。設計: <code>doc/design/one-way-promotion-design.md</code>）。</p>
 <table>
   <thead><tr><th>決まり</th><th>内容</th><th>確かめる場所</th></tr></thead>
@@ -139,15 +181,33 @@
   <li>リリースの印（<code>sf-tools/released-&lt;段階&gt;</code>）は、<code>wf-release</code> が付けたもの（<code>github-actions[bot]</code>・このリポジトリの <code>wf-release.yml</code> の成功した実行・同じコミット）だけを信じます。人が付けた印・ほかのワークフローの印は、無視します。</li>
   <li><code>develop</code> に出したあとで変更して push すると、先端のコミットが変わるので、<code>develop</code> から出し直しになります（<code>sft pr</code> が、次の出し先を <code>develop</code> と案内します）。</li>
 </ul>
+</details>
 
 <h3 id="no-propagate">下りの伝播はしない</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p2"><p class="ph-title">✋ しないこと</p><ul><li><span class="i">🤖</span>サーバーが、全員のブランチを勝手に書き換える</li></ul></div>
+    <div class="phase p1"><p class="ph-title">🔄 かわりに</p><ul><li><span class="i">💻</span>開発者が <code>sft push</code> するたびに、main の最新を取り込む</li></ul></div>
+  </div>
+</figure>
+<details><summary>伝えない理由</summary>
 <p><code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ、サーバーで自動で伝えることは、しません（<code>wf-propagate</code> も、同期の伝播も、ありません）。</p>
 <ul>
   <li><code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が、push のたびに、開発のブランチへ取り込みます。サーバーで全員のブランチへ一斉にマージしないのは、作業中の手元と食い違い、コンフリクトを解けないためです。</li>
   <li>環境のブランチ（<code>develop</code>・<code>staging</code>）は、PR で上がってくる開発のブランチだけで更新されます。<code>main</code> とずれてかまいません（組織と中身の一致は、上りの PR の一方通行の決まりで守ります）。</li>
 </ul>
+</details>
 
 <h3 id="wf-metasync">wf-metasync（メタ同期）</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">☁️</span><span class="who">main の組織</span><strong>最新の状態</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔄</span><span class="who">平日 9・12・15・18 時ごろ</span><strong>取り込む</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🌿</span><strong>main ブランチ</strong></div></div>
+  <figcaption>組織の内容が正です。組織で消したものは、main からも消えます（多すぎるときは、消さずに知らせます）。</figcaption>
+</figure>
+<div class="box warn">
+  <div class="title">失敗しても、Slack には届きません</div>
+  <p>Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」で、ときどき確かめてください。</p>
+</div>
+<details><summary>取り込みを、くわしく（削除の守り・通知）</summary>
 <p><code>main</code> の組織（<code>prod</code> の名前で接続した組織。本番とは限りません）から、最新のメタデータを取得し、<code>main</code> の「同期の対象のフォルダ」を、取得した内容と同じにして（追加・変更・<strong>削除</strong>）、変更があれば、コミットしてプッシュします（Salesforce の組織の内容を正とします）。処理の中身は <a href="../reference/commands-auto.html#sf-metasync"><code>sft metasync</code></a> です。</p>
 <ul>
   <li>取り込むのは <code>main</code> だけです。<code>staging</code> / <code>develop</code> のブランチへは、伝えません（<a href="#no-propagate">下りの伝播はしない</a>。開発のブランチが、<code>sft push</code> で <code>main</code> を取り込みます）。</li>
@@ -160,10 +220,15 @@
   <li>公開リポジトリでは、常に取得せずに止まります（組織の設定が公開されないようにするためです）。</li>
   <li>定期の実行と手動の実行が重なっても、1 つずつ動きます（待っている実行は、新しい実行に置き換えられます）。手元で実行した <code>sft metasync</code> と重なってプッシュが拒まれたときは、失敗するので、もう一度実行してください。</li>
 </ul>
+</details>
 
 <h3 id="metasync-time">取り込みの時刻をきちんと守りたいとき</h3>
-<p><code>wf-metasync</code> は、平日の 9 時・12 時・15 時・18 時に動くように設定していますが、<strong>この時刻どおりに動くとは限りません</strong>。GitHub の定期実行は、混み具合によって、数時間遅れたり、その回が動かなかったりします。時刻は、目安だと考えてください。</p>
-<p>ふつうは、このままで構いません。「毎朝、始業の前に必ず」のように、時刻の正確さが要るときは、<strong>起動の合図だけを、GitHub の外から送ります</strong>。取り込みの処理は、GitHub Actions のままです。</p>
+<p><strong>ふつうは、このままで構いません。</strong>時刻は目安で、GitHub の混み具合により、数時間遅れたり、その回が動かなかったりします。</p>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">⏰</span><span class="who">GitHub の外から</span><strong>起動の合図を送る</strong><small>パソコンやサーバー</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔄</span><span class="who">GitHub Actions</span><strong>取り込む</strong><small>中身は同じ</small></div></div>
+  <figcaption>時刻の正確さが要るときだけ、合図を外から送ります。</figcaption>
+</figure>
+
 <table>
   <thead><tr><th>方法</th><th>よいところ</th><th>気をつけること</th></tr></thead>
   <tbody>
@@ -172,14 +237,16 @@
     <tr><td>Linux サーバーの cron・Cloudflare Workers など</td><td>夜中でも動く</td><td>GitHub の Token を、外に預けることになる</td></tr>
   </tbody>
 </table>
-<h4>コマンドで動かす</h4>
+<details><summary>コマンドで動かす</summary>
 <p>リポジトリに書き込める権限のあるアカウントで、<code>gh</code> にログインしておきます。</p>
 <pre><code>gh workflow run wf-metasync.yml --ref main -R オーナー/force-XXXX</code></pre>
-<h4>Windows のタスクスケジューラに登録する</h4>
+</details>
+<details><summary>Windows のタスクスケジューラに登録する</summary>
 <p>平日の 9 時に動かす例です。PowerShell で 1 回実行すると、登録されます。登録した本人が Windows にログインしているあいだだけ動きます。</p>
 <pre><code>schtasks /Create /TN "sft-metasync-force-XXXX" /SC WEEKLY /D "MON,TUE,WED,THU,FRI" /ST 09:00 /TR "gh workflow run wf-metasync.yml --ref main -R オーナー/force-XXXX"</code></pre>
 <p>やめるときは、<code>schtasks /Delete /TN "sft-metasync-force-XXXX"</code> を実行します。</p>
-<h4>Mac で登録する</h4>
+</details>
+<details><summary>Mac で登録する</summary>
 <p>いつも起きている Mac なら、cron が簡単です。<code>crontab -e</code> を実行して、次の 1 行を書きます。眠っていて過ぎた回は、動きません。<code>gh</code> は、場所まで書きます（<code>which gh</code> で分かります）。</p>
 <pre><code>0 9 * * 1-5 /opt/homebrew/bin/gh workflow run wf-metasync.yml --ref main -R オーナー/force-XXXX</code></pre>
 <p>眠ることのある Mac なら、launchd を使うと、過ぎた回が、起きたときに動きます。次の内容を <code>~/Library/LaunchAgents/sft-metasync-force-XXXX.plist</code> に保存します。</p>
@@ -200,7 +267,8 @@
   &lt;/array&gt;
 &lt;/dict&gt;&lt;/plist&gt;</code></pre>
 <p>保存したら、<code>launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sft-metasync-force-XXXX.plist</code> で登録します。やめるときは、<code>launchctl bootout gui/$(id -u)/sft-metasync-force-XXXX</code> を実行します。</p>
-<h4>サーバーや Cloudflare Workers から動かす</h4>
+</details>
+<details><summary>サーバーや Cloudflare Workers から動かす</summary>
 <p>定期実行から、GitHub の API を呼びます。Linux なら、次のコマンドをスクリプトにして、cron に登録します。</p>
 <pre><code>curl -fsS -X POST \
   -H "Authorization: Bearer $GITHUB_TOKEN" \
@@ -214,6 +282,8 @@
     <li>Actions の権限だけでも、失敗したリリースのやり直し（Re-run jobs）など、ほかのワークフローの操作ができます。スクリプトに直接書かず、サーバーや Cloudflare の、秘密の値を置く場所に入れてください。</li>
   </ul>
 </div>
+</details>
+<details><summary>どの方法でも同じこと・確かめた範囲</summary>
 <p>どの方法でも、次の点は同じです。</p>
 <ul>
   <li>手動の起動と同じ扱いになるので、毎回、全件を取得します（9 時の回と同じ）。回数を増やすほど、Actions の時間を使います。</li>
@@ -221,9 +291,11 @@
   <li>ワークフローのファイルの時刻を手で書き換えても、<code>sft project upgrade</code> で、雛形の時刻に戻ります。</li>
 </ul>
 <p>確かめた範囲: <code>gh</code> のコマンドでの起動は、GitHub で動くことを確かめています。タスクスケジューラ・cron・launchd・Cloudflare Workers への登録は、<strong>まだ確かめていません</strong>。はじめは、予定の時刻のあとに、Actions の画面で動いたかを見てください。</p>
+</details>
 
 <h3 id="secrets">Secrets と Variables</h3>
 <p>ワークフローは、GitHub に登録した Secret（隠しておく値）と Variable（見えてもよい値）を使います。登録は <code>sft project create</code> が行い、あとからの登録し直しは、<a href="secrets.html">秘密の情報の管理</a>のページで説明しています。</p>
+<details><summary>使うものの一覧</summary>
 <table>
   <thead><tr><th>使うもの</th><th>使うワークフロー</th><th>用途</th></tr></thead>
   <tbody>
@@ -233,16 +305,25 @@
   </tbody>
 </table>
 <p>PR へのコメント（validate・sequence）・一方通行の確認（PR・コミットの状態・Actions の実行を読む）・リリースの印を付けること（release）には、GitHub が自動で用意する Token を使うので、登録は要りません。</p>
+</details>
 
 <h2 id="sync">雛形に合わせて更新する（<code>sft project update-workflows</code>）</h2>
 <pre><code>sft project update-workflows            # 雛形との差分を表示し、確認のうえ、上書きする
 sft project update-workflows --check    # 差分があるかだけを調べる（何も変更しない）
 sft project update-workflows --remove wf-old.yml   # 雛形から廃止されたワークフローを削除する</code></pre>
-<p><code>sft project create</code> で作成済みの <code>force-*</code> に、あとから、ワークフローの修正（不具合の修正・安全対策など）を反映するコマンドです。SF-TOOLS の雛形と、プロジェクトのワークフローを比べて、違いを表示します。確認のうえで、雛形の内容に上書きします。</p>
+<p>プロジェクトのワークフローを、SF-TOOLS の雛形と同じ内容にします。違いを見せて、確認してから書き換えます。</p>
 
 <h3 id="when">いつ必要になるか</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">⬆️ 版を上げるとき</p><ul><li><span class="i">✅</span><code>sft project upgrade</code> だけでよい</li><li><span class="i">🔄</span>ワークフローも一緒に新しくなる</li></ul></div>
+    <div class="phase p2"><p class="ph-title">🔧 手で書き換えてしまったとき</p><ul><li><span class="i">↩️</span><code>sft project update-workflows</code> で、雛形に戻す</li></ul></div>
+  </div>
+</figure>
+<details><summary>くわしく</summary>
 <p>4 つのワークフローは、<code>sf-tools/package.json</code> に固定した版の SF-TOOLS を入れて、<code>sft</code> を呼びます。リリースや同期の処理の中身は、<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で版を上げたときに新しくなります。</p>
 <p><code>sft project upgrade</code> は、新しい版の雛形でワークフローを上書きするので、版を上げるときに、このコマンドは要りません。<code>sft project update-workflows</code> は、版を変えずに、ワークフローを雛形に戻す・合わせるときに使います（手で書き換えてしまったときなど）。違いがあるかは、<code>sft project update-workflows --check</code> で調べられます。比べる相手は、いま動いている版（プロジェクトの中では、固定した版）の雛形です。</p>
+</details>
 
 <div class="box admin">
   <div class="title">管理者専用</div>
@@ -264,6 +345,7 @@ sft project update-workflows --remove wf-old.yml   # 雛形から廃止された
   </div>
   <figcaption>ワークフローの更新も、通常の変更と同じように、PR を通して反映します。</figcaption>
 </figure>
+<details><summary>5 つの手順を、くわしく</summary>
 <ol class="steps">
   <li><p><code>sft job</code> で、ジョブ名 <code>system-日付</code>（例: <code>system-20261006</code>）の作業用ブランチを作ります。ブランチは、GitHub の最新の <code>main</code> から作られます。ワークフローの更新の PR だと、名前で分かります。</p></li>
   <li><p>そのフォルダで <code>sft project update-workflows</code> を実行し、差分を確認して Y を答えます。</p></li>
@@ -271,8 +353,11 @@ sft project update-workflows --remove wf-old.yml   # 雛形から廃止された
   <li><p><code>sft push</code> で、コミットしてプッシュします（ワークフローのファイルをプッシュするには、<code>workflow</code> の権限（スコープ）のある GitHub の認証が必要です）。</p></li>
   <li><p>PR を出して、マージします。<code>develop</code> / <code>staging</code> がある構成では、通常の変更と同じ順序（<code>develop</code> → <code>staging</code> → <code>main</code>）で、PR を出します（次の PR 先は、<code>sft pr</code> が案内します）。ワークフローのファイルだけの変更は、組織へのリリースはありませんが、順序の確認と、リリースの印は付きます（段階を飛ばせません）。</p></li>
 </ol>
+</details>
 
 <h3 id="behavior">動作</h3>
+<p>作業用のブランチの上で実行します。自動でコミットや送信はしません。</p>
+<details><summary>決まりの一覧</summary>
 <ul>
   <li><code>force-*</code> フォルダの中で、作業用のブランチの上でしか、実行できません。環境ブランチ（<code>sf-tools/config/branches.txt</code> のブランチ。<code>main</code> / <code>staging</code> / <code>develop</code> など）の上や、ブランチの上にいないとき（detached HEAD）は、中断します。</li>
   <li>比べるとき、改行コード（CRLF / LF）だけの違いは、差分とみなしません。雛形にあってプロジェクトにないファイルは「新規」、内容が違うファイルは差分を表示します。</li>
@@ -285,6 +370,8 @@ sft project update-workflows --remove wf-old.yml   # 雛形から廃止された
   <li><code>GITHUB_ACTIONS=true</code> の環境でも、警告と確認は省略しません。</li>
   <li>ログは <code>sf-tools/logs/project-update-workflows.log</code> です（実行のたびに作り直します）。</li>
 </ul>
+</details>
+
 <div class="box warn">
   <div class="title">ブランチ保護（Ruleset）は、変更しません</div>
   <p><code>sft project update-workflows</code> が書き換えるのは、<code>.github/workflows/</code> のファイルだけです。雛形で、必須チェックになっているジョブの名前が変わったときは、ブランチ保護の必須チェックも、合わせて直す必要があります。食い違いは、<a href="maintenance.html#status"><code>sft project status</code></a> が見つけます（直し方は、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>）。</p>

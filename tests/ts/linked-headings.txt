@@ -12,7 +12,7 @@ admin/setup.html#invite | 開発者を迎える（セットアップが終わっ
 admin/setup.html#prepare | 始める前に、用意するもの
 admin/setup.html#review-required | PR のレビュー承認を必須にする（おすすめ）
 admin/setup.html#team-plan | ブランチ保護を使うなら、GitHub Team にする（任意）
-admin/troubleshooting.html#report | 直らないとき・不具合を連絡するとき（ログの渡し方）
+admin/troubleshooting.html#report | 直らないとき（質問する・不具合を知らせる）
 admin/verify.html | ✅ 動作の確認（sft project verify）
 admin/workflows.html#list | 自動で作られるワークフロー
 admin/workflows.html#metasync-time | 取り込みの時刻をきちんと守りたいとき

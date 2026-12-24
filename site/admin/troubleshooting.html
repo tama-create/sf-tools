@@ -14,17 +14,20 @@
 <main id="doc" class="doc">
 
 <h1>🩺 トラブルシューティング</h1>
-<p class="lead">うまく動かないときの、原因と直し方です。落ち着いて、当てはまるものを探してください。ほとんどは、原因を直して、もう一度実行すれば元に戻ります。前半は管理者の方（セットアップ・ワークフロー）、後半は開発者の方（毎日の作業）向けです。</p>
+<p class="lead">うまく動かないときの、原因と直し方です。落ち着いて、当てはまるものを探してください。多くのコマンドは、原因を直して、もう一度実行すれば続けられます。前半は管理者の方（セットアップ・ワークフロー）、後半は開発者の方（毎日の作業）向けです。</p>
 
-<div class="box">
-  <div class="title">最初に試すこと</div>
-  <ul>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🔎</span><span class="who">①</span><strong>画面を読む</strong><small>直し方が書いてあることが多い</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📄</span><span class="who">②</span><strong>ログを見る</strong><small>sf-tools/logs/</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📋</span><span class="who">③</span><strong>症状から探す</strong><small>下の表</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">💬</span><span class="who">④ それでも分からない</span><strong>質問する</strong><small>遠慮なくどうぞ</small></div></div>
+  <figcaption>まず ③ まで試してみてください。<strong>どうしても分からないときは、<a href="https://github.com/tama-create/sf-tools/issues/new/choose">質問していただいて構いません</a>。</strong></figcaption>
+</figure>
+<details><summary>①〜③ を、くわしく</summary>
+<ul>
     <li>エラーの文章を、最後まで読んでみてください。直し方が、書いてあることが多いです。</li>
     <li>ログは、<code>force-*</code> フォルダの中の <code>sf-tools/logs/</code> に残っています（例: <code>push.log</code>・<code>project-verify.log</code>。セットアップは <code>admin/logs/project-create.log</code>。くわしくは<a href="../reference/structure.html#logs">ログとリポジトリ構成</a>）。</li>
     <li>管理者は、<a href="maintenance.html#status"><code>sft project status</code></a> で、足りないものを調べられます（組織や設定は変更しません）。</li>
     <li>GitHub のワークフローの失敗は、リポジトリの <strong>Actions</strong> の画面で、失敗したステップ（手順）の名前とログを見ます。下の見出しは、そのステップの名前でも探せます。</li>
   </ul>
-</div>
+</details>
 
 <h2 id="index">症状から探す</h2>
 <table>
@@ -48,13 +51,17 @@
     <tr><td><code>sf</code> を入れ直したのに古いまま・プロジェクトの中に <code>%APPDATA%</code> というフォルダができた</td><td><a href="#dev-sf-path"><code>sf</code> の場所がおかしい</a></td></tr>
     <tr><td>デバッグログ（<code>sft log</code>）が「別の環境で…」と出て、動かない・取り始めない</td><td><a href="#dev-log-runtime">ほかの場所がログを扱っている</a></td></tr>
     <tr><td><code>sft log</code> が「手元の状態のロックを取れませんでした」「取得のロックを取れませんでした」と出る</td><td><a href="#dev-log-lock">残ったロック</a></td></tr>
-    <tr><td>どれにも当てはまらない・直らない（不具合だと思う）</td><td><a href="#report">ログの渡し方</a></td></tr>
+    <tr><td>どれにも当てはまらない・直らない</td><td><a href="#report">質問する・不具合を知らせる</a></td></tr>
   </tbody>
 </table>
 
 <h2 id="admin">管理者の方へ（セットアップや自動処理で困ったとき）</h2>
 
 <h3 id="init"><code>sft project create</code> が途中で止まった・中断したい</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">📄</span><span class="who">ログを見る</span><strong>project-create.log</strong><small>~/sft-work/admin/logs/</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">🩺</span><span class="who">足りないものを知る</span><strong>sft project status</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">🔧</span><strong>原因を直す</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔁</span><strong>もう一度 sft project create</strong><small>続きから進む</small></div></div>
+</figure>
+<details><summary>中断・「すでに実行中です」など、くわしく</summary>
 <p>まず、ログを見ます。</p>
 <pre><code>~/sft-work/admin/logs/project-create.log</code></pre>
 <p>「どこで間違えたか分からない」ときは、<code>sft project status</code> を実行します。リポジトリ・ブランチ・ワークフロー・Secrets・Variables・ブランチ保護が、そろっているかを、✓（できている）と ✗（足りない。直し方も表示）で教えてくれます（組織や設定は変更しません。<a href="maintenance.html#status">診断の説明</a>）。</p>
@@ -65,8 +72,18 @@
   <li><strong>完了済みのプロジェクトで、<code>--resume</code> / <code>--only</code> が断られる:</strong> 完了済みのプロジェクトでは、使えません。オプションなしで <code>sft project create</code> を実行して、メニューから選ぶか、<a href="maintenance.html#reconnect"><code>sft project reconnect</code></a> / <a href="maintenance.html#add-tier"><code>add-tier</code></a> を使います。</li>
   <li><strong>実行の場所が違う:</strong> 最初のセットアップ（<code>sft project create</code>）は、どこで実行しても作業フォルダ（<code>~/sft-work</code>）で動きます。<code>sft project status</code> などの保守も、どこで実行しても、管理者用のフォルダで動きます（<a href="maintenance.html#where">実行する場所</a>）。</li>
 </ul>
+</details>
 
 <h3 id="required-checks"><code>main</code> / <code>staging</code> への PR が、マージできない（必須のチェックが「待機中」のまま）</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p2"><p class="ph-title">❌ マージできない名前</p><div class="term">validate / デプロイ検証</div><ul><li><span class="i">🏷️</span>ワークフロー名が付いている</li></ul></div>
+    <div class="phase p1"><p class="ph-title">✅ 正しい名前</p><div class="term">デプロイ検証
+順序チェック</div><ul><li><span class="i">🏷️</span>ジョブ名だけ。この 2 つだけ</li></ul></div>
+  </div>
+  <figcaption>ブランチ保護に登録した名前が違うのが原因です。<strong>sft project status</strong> で分かり、GitHub の <strong>Settings → Rules → Rulesets</strong> で直します。</figcaption>
+</figure>
+<details><summary>確かめ方と、直し方の手順</summary>
 <p>PR の画面で、「Expected — Waiting for status to be reported」のような表示のまま、マージのボタンが押せないときの原因です。ブランチ保護（Ruleset）の<strong>必須チェックの名前が、ワークフローの実際のチェック名と合っていない</strong>ためです。名前が合わないと、条件は、永久に満たされません。</p>
 <p>必須チェックの名前を <code>validate / デプロイ検証</code> のように、ワークフロー名つきで登録していると、PR をマージできなくなります。正しい名前は、<strong>ジョブ名だけ</strong>の <code>デプロイ検証</code>・<code>順序チェック</code> です（<code>sft project create</code> は、この 2 つで登録します）。以前の版で作ったプロジェクトには <code>対象ファイル確認</code> も登録されています。版を上げるとこの名前のジョブはなくなるので、ルールから外してください。この問題は、ブランチ保護が実際に効くリポジトリ（有料プラン、または公開リポジトリ）で起こります。管理者（リポジトリの Admin ロール）は、ブランチ保護を迂回できるので、マージできます。</p>
 <p>確かめ方と直し方は、次のとおりです。</p>
@@ -76,8 +93,13 @@
   <li><p>「Require status checks to pass」の一覧を、<code>デプロイ検証</code>・<code>順序チェック</code> の <strong>2 つだけ</strong>にします（ワークフロー名は付けません）。保存します。</p></li>
 </ol>
 <p>新しく作るプロジェクトは、最初から、正しい名前で登録されます。<a href="workflows.html#sync"><code>sft project update-workflows</code></a> はワークフローのファイルだけを書き換え、ブランチ保護は変えないので、この直し方は、手で行う必要があります。必須チェックの仕組みは、<a href="workflows.html#required-checks">ワークフローのページ</a>にあります。</p>
+</details>
 
 <h3 id="pat"><code>wf-metasync</code> が失敗する（<code>PAT_TOKEN</code>）</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node warn"><span class="pic">🔑</span><strong>Token が切れた・権限が足りない</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">🆕</span><span class="who">オーナーのアカウントで</span><strong>新しい Token を作る</strong><small><a href="secrets.html#other">手順</a></small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🐙</span><strong>PAT_TOKEN に登録し直す</strong></div></div>
+</figure>
+<details><summary>原因の見分け方と、登録し直すときの決まり</summary>
 <p><code>wf-metasync</code>（[metasync] メタ同期）は、Secret <code>PAT_TOKEN</code>（GitHub の Token）を使って、リポジトリを取得し、<code>main</code> へプッシュします。失敗したステップで、原因を見分けます。</p>
 <table>
   <thead><tr><th>失敗したところ</th><th>主な原因</th></tr></thead>
@@ -88,6 +110,7 @@
   </tbody>
 </table>
 <p>どの場合も、リポジトリのオーナー（組織の場合は、その組織の管理者）のアカウントで、新しい Token（Classic。<code>repo</code>・<code>workflow</code>）を発行し、リポジトリの Secrets の <code>PAT_TOKEN</code> を登録し直してください（手順は<a href="secrets.html#other">そのほかの情報の登録し直し</a>）。<code>sft project create</code> は、登録のときに、Token の有効性・権限・持ち主が Admin であることを確かめますが、そのあとで Token を無効にしたり、期限が切れたり、持ち主の権限が変わったりすると、この状態になります。<code>sft project update-secret</code> では、<code>PAT_TOKEN</code> は更新できません。</p>
+</details>
 <div class="box warn">
   <div class="title">この失敗は、Slack に通知されません</div>
   <p><code>wf-metasync</code> は、成功も失敗も、ふつうは通知しません（秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときは、通知します）。Actions の画面か、<a href="maintenance.html#status"><code>sft project status</code></a> の「直近の実行」で、ときどき確かめてください。</p>
@@ -95,6 +118,11 @@
 <p>手元で <code>sft metasync</code> を実行した時刻と重なって、<code>wf-metasync</code> のプッシュが拒まれることもあります。このときは、Actions の画面から、もう一度実行してください。</p>
 
 <h3 id="metasync-hold"><code>wf-metasync</code> が、削除の保留で失敗する</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node warn"><span class="pic">🛡️</span><span class="who">まとめて消えそう</span><strong>消さずに保留</strong><small>ファイルは残っている</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">👀</span><span class="who">管理者のフォルダで</span><strong>一覧を見る</strong><small>sft metasync --dry-run</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🙋</span><span class="who">消してよければ</span><strong>手元で実行</strong><small>sft metasync --allow-mass-delete</small></div></div>
+  <figcaption>壊れたのではなく、守りが働いた表示です。追加と変更は、取り込み済みです。取得に問題があったときは、先に原因を直します。</figcaption>
+</figure>
+<details><summary>保留の理由と、直し方を、くわしく</summary>
 <p>ログに「除外の設定（.gitignore など）にかかるため、コミットに入らないファイル」と出ているときも、同じ終了コード 3 で失敗します。挙がったファイルを Git に入れるなら <code>.gitignore</code> を直し、入れないなら <code>.forceignore</code> で取得の対象から外してください。</p>
 <p><code>wf-metasync</code> は、組織で削除されたものを、<code>main</code> からも消します。ただし、次のときは、<strong>削除だけを保留</strong>にして（ファイルは残します）、追加・変更があれば同期を済ませたうえで、ジョブを失敗（終了コード 3）として表示します。</p>
 <table>
@@ -120,15 +148,30 @@
   <li><code>metadata.txt</code> や除外の設定を直すときは、PR で <code>main</code> に入れてから、もう一度実行してください（<code>admin</code> の中で直しただけでは、反映されません）。除外の設定を直した場合は、手元に残ったファイルを消してから実行します。</li>
 </ol>
 <p>組織で削除されたのに <code>main</code> に残っているファイルがあると、<strong>初回は、たまっていた古いファイルが一度に削除の対象になります</strong>。上の手順で、1 回確かめてください。</p>
+</details>
 
 <h3 id="metasync-secret"><code>wf-metasync</code> が、秘密の疑いで止まる（終了コード 4）・公開範囲で止まる（終了コード 5）</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p2"><p class="ph-title">4️⃣ 終了コード 4</p><ul><li><span class="i">🔑</span>秘密らしいものが見つかった</li><li><span class="i">🗑️</span>本物なら、組織から取り除く</li><li><span class="i">📝</span>違うなら、許可の一覧に足す</li></ul></div>
+    <div class="phase p3"><p class="ph-title">5️⃣ 終了コード 5</p><ul><li><span class="i">🌐</span>リポジトリが公開になっている（または、確かめられない）</li><li><span class="i">🔒</span>非公開にする</li></ul></div>
+  </div>
+  <figcaption>どちらも、何も取り込まずに止まっています。</figcaption>
+</figure>
+<details><summary>直し方を、くわしく</summary>
 <ul>
   <li><strong>終了コード 4:</strong> 秘密の検査が <code>on</code> で、疑いがあるときや、検査そのものが失敗したときに、何もコミット・push せずに止まります。ログに、規則とパスが出ます（値は出ません）。本物なら、組織から取り除いてください（すでにコミットされていた場合は、リポジトリの履歴も確かめ、その秘密を無効にします）。誤検知なら、<code>sf-tools/config/metasync-secret-allow.txt</code> に「規則 パス [キー]」を足して、<code>main</code> に入れます。</li>
   <li><strong>終了コード 5:</strong> リポジトリが公開になっている、または、公開かどうかを確かめられないため、取得せずに止まります。リポジトリを非公開にするか、<code>gh</code> のログインと通信を確かめてください。</li>
   <li><strong>手元で <code>sft metasync</code> を実行するとき:</strong> GitHub の Variable は使われません。手元でも既定は <code>on</code> で、疑いがあれば止まります。Variable を <code>shadow</code> / <code>off</code> にしているプロジェクトで同じ動きにするときは、環境変数 <code>SF_METASYNC_SECRET_SCAN</code> を設定してから実行してください。</li>
 </ul>
+</details>
 
 <h3 id="metasync-org">手元の <code>sft metasync</code> が、接続先の組織を決められずに止まる</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🔎</span><span class="who">組織の ID で</span><strong>main の組織を探す</strong><small>名前では決めない</small></div><div class="arrow">→</div><div class="node warn"><span class="pic">🛑</span><span class="who">見つからない</span><strong>何も変えずに止まる</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔐</span><span class="who">その組織に</span><strong>ログインする</strong><small>sf org login web</small></div></div>
+  <figcaption>別の組織で main を書き換えないための守りです。</figcaption>
+</figure>
+<details><summary>表示ごとの、意味と直し方</summary>
 <p>手元で <code>sft metasync</code> を実行すると、接続先の組織（<code>main</code> の組織）は、<strong>エイリアスの名前ではなく、組織の ID で決まります</strong>。<code>sft project create</code> が GitHub の Variable <code>SF_ORG_ID_PROD</code> に記録した、1 番目の組織の ID と、この PC の <code>sf</code> にログイン済みの組織の ID を突き合わせて、一致した組織を使います。名前（<code>prod</code> など）は、何でもかまいません。別のプロジェクトの組織で、<code>main</code> を書き換えてしまう取り違えを防ぐためです。次のどれかのときは、何も変えずに止まります（推測して、別の組織には進みません）。</p>
 <table>
   <thead><tr><th>表示</th><th>意味と対処</th></tr></thead>
@@ -139,8 +182,14 @@
   </tbody>
 </table>
 <p>GitHub Actions の <code>wf-metasync</code> は、この仕組みを使いません（ワークフローが、JWT で、<code>main</code> の組織にログインします）。</p>
+</details>
 
 <h3 id="one-way">一方通行の決まりで止められた</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node warn"><span class="pic">⛔</span><strong>止まった</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">⌨️</span><strong>sft pr</strong><small>次に出す先を教えてくれる</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔁</span><strong>そこから出し直す</strong></div></div>
+  <figcaption>前の段階に出したあとで変更したときや、段階を飛ばしたときに止まります。止まった先の組織は、変わっていません。</figcaption>
+</figure>
+<details><summary>表示ごとの、原因と直し方</summary>
 <p>リリースは、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、同じコミットのまま上げる決まりです（<a href="workflows.html#one-way">一方通行の決まり</a>）。破った PR は、次のところで止まります。理由は、PR のコメント・Actions のログ・Slack に、<code>[R1]</code> などの印つきで出ます。</p>
 <table>
   <thead><tr><th>表示</th><th>原因と直し方</th></tr></thead>
@@ -153,8 +202,17 @@
   </tbody>
 </table>
 <p>リリースの印を付けるのに失敗したとき（<code>wf-release</code> の「リリースの印を付ける」が失敗）は、組織には出ていますが、印がないので、次の段階の PR が <code>[R1]</code> で止まります。その <code>wf-release</code> の実行を「Re-run jobs」でやり直すと、印が付きます（同じものを、もう一度出します。Salesforce のデプロイは、全部成功するか、何もしないかなので、途中まで出ることはありません）。</p>
+</details>
 
 <h3 id="wf-missing"><code>wf-validate</code> / <code>wf-sequence</code> が動かない・失敗する</h3>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node warn"><span class="pic">📁</span><strong>ワークフローのファイルがない</strong><small>sft project update-workflows で戻す</small></div>
+    <div class="node warn"><span class="pic">💥</span><strong>PR がぶつかっている</strong><small>解消すると動く</small></div>
+    <div class="node warn"><span class="pic">💬</span><span class="who">❌ 検証失敗</span><strong>PR のコメントを読む</strong><small>どのファイルの、どの問題か</small></div>
+  </div>
+</figure>
+<details><summary>動かないとき・失敗するときに、確かめること</summary>
 <p>動かないときは、次を確かめてください。</p>
 <ul>
   <li>ワークフローのファイルが、<code>.github/workflows/</code> の中にあるか。ないときは、<a href="workflows.html#sync"><code>sft project update-workflows</code></a> で、最新の雛形から作り直せます。</li>
@@ -168,16 +226,31 @@
   <li><strong>「❌ 検証失敗」:</strong> dry-run の検証そのものが失敗しています。コメントのログに、原因（どのファイルの、どの問題か）が出ます。開発者が、ターゲットファイルか変更の内容を直して、プッシュし直します。</li>
   <li><strong><code>順序チェック</code> が失敗する:</strong> 前の段階に出していないコミットを出しているか、環境ブランチ（<code>main</code> / <code>staging</code> / <code>develop</code> など）から、直接 PR を出しています（<a href="#one-way">一方通行の決まりで止められた</a>）。</li>
 </ul>
+</details>
 
 <h3 id="release-skip">マージしたのに、組織にリリースされない</h3>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node warn"><span class="pic">📄</span><strong>ターゲットファイルが空</strong><small>出すものを書く</small></div>
+    <div class="node warn"><span class="pic">⛔</span><strong>順番を飛ばしていた</strong><small>Slack に「止めました」</small></div>
+    <div class="node warn"><span class="pic">🌿</span><strong>別のブランチへのマージ</strong><small>main・staging・develop だけ</small></div>
+  </div>
+</figure>
+<details><summary>くわしく</summary>
 <ul>
   <li>ターゲットファイル（<code>deploy-target.txt</code>・<code>remove-target.txt</code>）に中身がないと、<code>wf-release</code> はリリースの手順を飛ばします。Slack にも通知されません（版・ワークフローの PR は、印だけを付けます。組織へは出しません）。</li>
   <li><code>wf-metasync</code> が <code>main</code> へ取り込んだ変更は、PR のマージではないので、リリースされません。その段階にリリースするには、その段階への PR を出して、マージします。</li>
   <li>一方通行の決まりを破った PR は、マージしても、<code>wf-release</code> が組織へ出しません（Slack に「リリースを止めました」）。<a href="#one-way">一方通行の決まりで止められた</a>を見てください。</li>
   <li><code>main</code> / <code>staging</code> / <code>develop</code> 以外のブランチへのマージでは、リリースは行われません。</li>
 </ul>
+</details>
 
 <h3 id="sync-wf"><code>sft project update-workflows</code> が止まる</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🆕</span><strong>sft job</strong><small>名前は system-日付</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📂</span><span class="who">できたフォルダの中で</span><strong>sft project update-workflows</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">✅</span><strong>動く</strong></div></div>
+  <figcaption>このコマンドだけは、作業用のブランチの上で実行します。</figcaption>
+</figure>
+<details><summary>表示ごとの、原因と直し方</summary>
 <table>
   <thead><tr><th>表示</th><th>原因と直し方</th></tr></thead>
   <tbody>
@@ -187,14 +260,25 @@
   </tbody>
 </table>
 <p>更新したワークフローのプッシュが拒まれるときは、GitHub の認証に <code>workflow</code> の権限（スコープ）があるかを確かめてください。ワークフローのファイルをプッシュするには、この権限が必要です。</p>
+</details>
 
 <h3 id="clone-token">ワークフローの「自動化ツール（sft）を入れる」で失敗する</h3>
+<p>固定した版を、入れられていません。版のファイルを手で書き換えて、食い違ったときなどに起きます。<a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で書き換えます。</p>
+<details><summary>くわしく</summary>
 <p>ワークフローは、<code>sf-tools/package-lock.json</code> に固定した版を <code>npm ci --prefix sf-tools</code> で入れます。<code>sf-tools/package.json</code> と <code>package-lock.json</code> がそろってコミットされているか、版が npm に公開されているかを確かめてください。版は <a href="maintenance.html#upgrade"><code>sft project upgrade</code></a> で書き換えます（手で書き換えると、ロックと食い違います）。</p>
+</details>
 
 <h2 id="dev">開発者の方へ（毎日の作業で困ったとき）</h2>
-<p>毎日の作業は、ランチャー（<code>sft job</code> や <code>sft</code> で開くメニュー）から行うのがおすすめです。メニューの番号は、1 Pull・2 Check・3 Dryrun・4 Deploy・5 Push &amp; PR です（6 SwitchOrg もあります。VS Code のターミナル以外では、7 Start も出ます）。</p>
 
 <h3 id="dev-job"><code>sft job</code> が動かない</h3>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node warn"><span class="pic">🔍</span><span class="who">リポジトリが見つからない</span><strong>管理者に聞く</strong><small>まだない・名前違い・権限なし</small></div>
+    <div class="node warn"><span class="pic">🐙</span><span class="who">GitHub CLI が未認証</span><strong>gh auth login</strong><small>してから、もう一度</small></div>
+    <div class="node ok"><span class="pic">🔁</span><span class="who">途中で失敗した</span><strong>同じ名前で、もう一度</strong><small>続きから進む</small></div>
+  </div>
+</figure>
+<details><summary>表示ごとに、くわしく</summary>
 <ul>
   <li><strong>作る場所:</strong> <code>sft job</code> は、どこで実行しても、作業フォルダ（ホームの <code>sft-work</code>）に作ります。「作業フォルダに移れません」と出たら、表示された場所に、同じ名前のファイルがないか・書き込めるかを確かめてください。ホームのパスが原因で使えないときは、環境変数 <code>SFT_WORK_DIR</code> で、別の場所を指定できます。</li>
   <li><strong>リポジトリが見つからない:</strong> プロジェクトのリポジトリ（<code>force-XXXX</code>）は、管理者が先に作ります。まだ作られていない・オーナーや XXXX の名前が違う・自分のアカウントに読み書きの権限がない、のどれかです。管理者に確かめてください（リポジトリができるまでは、始められません）。</li>
@@ -202,8 +286,19 @@
   <li><strong>「GitHub CLI が未認証」で止まる:</strong> <code>gh auth login</code> でログインしてから、もう一度実行してください。</li>
   <li><strong>中断したい:</strong> 入力の画面で <code>q</code> を入力してください。</li>
 </ul>
+</details>
 
 <h3 id="dev-push"><code>sft push</code>（ランチャーの 5 Push &amp; PR）が止まる</h3>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node warn"><span class="pic">🌿</span><strong>main などの上にいる</strong><small>sft job のブランチに移る</small></div>
+    <div class="node warn"><span class="pic">💥</span><strong>main とぶつかった</strong><small>手元は元のまま。管理者に相談</small></div>
+    <div class="node warn"><span class="pic">🌐</span><strong>GitHub につながらない</strong><small>通信を確かめる</small></div>
+    <div class="node warn"><span class="pic">📄</span><strong>書き方のエラー</strong><small>画面に出た行を直す</small></div>
+  </div>
+  <figcaption>コミットする前に止めているので、変更はなくなりません。</figcaption>
+</figure>
+<details><summary>止まる理由を、くわしく</summary>
 <p>次のときに、コミットする前に止まります。変更が、手元に半端に残らないようにするための仕組みです。</p>
 <ul>
   <li><strong>ブランチの上にいない（detached HEAD）・保護ブランチ（<code>main</code> など）の上にいる:</strong> <code>sft job</code> で作った、作業用のブランチに移ってから、もう一度実行してください。</li>
@@ -212,8 +307,14 @@
   <li><strong>ターゲットファイルのエラー:</strong> どの行が、なぜエラーかが、画面に出ます。直して、もう一度実行します（書き方は<a href="../reference/target-files.html">ターゲットファイルの書き方</a>）。</li>
 </ul>
 <p>コミットメッセージを空のまま閉じると、コミットもプッシュもせずに終わります。コミットのあとでプッシュだけ失敗したときは、もう一度 <code>sft push</code> を実行すると、プッシュだけを行います。</p>
+</details>
 
 <h3 id="dev-prepush"><code>git push</code> が止められる</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node auto"><span class="pic">🔄</span><span class="who">「取り込みました…中止しました」</span><strong>main の新しい変更が入った</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">📤</span><strong>もう一度プッシュ</strong><small>今度は通る</small></div></div>
+  <figcaption>これは故障ではありません。ほかの理由は、下にあります。</figcaption>
+</figure>
+<details><summary>止まる理由を、くわしく</summary>
 <p>プッシュのときに、自動のチェック（pre-push フック）が動きます。次のときは、プッシュを止めます。</p>
 <ul>
   <li><code>main</code> / <code>staging</code> / <code>develop</code>（保護ブランチ）の上にいるとき、ブランチの上にいないとき、保護ブランチへプッシュしようとしたとき（<code>git push origin feature:main</code> など）。作業用のブランチに移って、PR（取り込みの依頼）を出して、反映してください（<code>sft pr</code> が、出し先を案内します）。</li>
@@ -223,11 +324,20 @@
 </ul>
 <p>「リモートの変更を、現在のブランチに取り込みました（早送りを含む）。このプッシュには、取り込みが含まれないため、中止しました。」と表示されたときは、故障ではありません。<code>main</code> などの新しい変更を取り込んだので、<strong>もう一度プッシュ</strong>してください（<code>sft push</code> をもう一度実行するか、<code>git push</code>）。今度は通ります。</p>
 <p>この仕組みを、避けて通る方法は、案内していません。どうしても必要なときは、管理者に相談してください。</p>
+</details>
 
 <h3 id="dev-dryrun">dry-run（<code>sft dryrun</code>。ランチャーの 3 Dryrun）が失敗する</h3>
 <p>画面に、エラーの内容が出ています。多くは、ターゲットファイルの書き方や、変更の内容が原因です。直して、もう一度実行してください。書き方は、<a href="../reference/target-files.html">ターゲットファイルの書き方</a>にあります。実行の前に断られるときは、次の見出しを見てください。</p>
 
 <h3 id="dev-refused">Dryrun・Deploy が、実行の前に断られる（手元から実行できない組織）</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">⭕ 手元から使える</p><ul><li><span class="i">🧪</span>自分専用の組織（個人の Sandbox・Developer Edition・Scratch Org）</li></ul></div>
+    <div class="phase p2"><p class="ph-title">⛔ 止まる</p><ul><li><span class="i">🏢</span>本番</li><li><span class="i">👥</span>みんなで使う staging・develop</li><li><span class="i">❓</span>種類を確かめられない組織（ログイン切れなど）</li></ul></div>
+  </div>
+  <figcaption>自分用の組織に切り替えるには、ランチャーの 6 SwitchOrg を使います。</figcaption>
+</figure>
+<details><summary>表示ごとの理由を、くわしく</summary>
 <p><code>sft dryrun</code>（3 Dryrun）・<code>sft deploy</code>（4 Deploy）・<code>sft release</code> は、手元のパソコンからは、<strong>自分専用の組織</strong>（個人用の Sandbox・Developer Edition・Scratch Org）にだけ使えます。次の組織には、検証（dry-run）も含めて、実行できません。</p>
 <table>
   <thead><tr><th>表示</th><th>理由</th></tr></thead>
@@ -242,11 +352,17 @@
 <p>「[WARNING] 共有の組織（本番・staging・develop）かどうかを、GitHub の設定から確認できませんでした」と出たときは、組織の名前と種類だけで判定して、先へ進んでいます。<code>gh auth status</code> で、GitHub へのログインと通信を確かめてください。</p>
 <p>共有の段階の組織へは、変更を GitHub に送り、PR を作って、レビューを通し、マージします。そうすると、ワークフローが反映します。自分用の組織に切り替えるには、<code>sft switch-org</code>（ランチャーでは、6 SwitchOrg）を使います。</p>
 <p><code>sft deploy</code> は、このほか、保護ブランチ（<code>main</code> など）の上や、ブランチの上にいないときも、断ります。作業用のブランチで実行してください。</p>
+</details>
 
 <h3 id="dev-sf"><code>sf</code> は成功しているのに、失敗と表示される</h3>
 <p>Salesforce CLI が、公式インストーラー版のときに起こります。npm 版に入れ替えると、直ります（<a href="../guide/install.html#npm">Salesforce CLI は npm 版を使う</a>）。</p>
 
 <h3 id="dev-java">VS Code の Apex 拡張にエラーが出る・起動のときに Java の警告が出る</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">☕</span><strong>Java 17 以上を入れる</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">📍</span><strong>JAVA_HOME を設定する</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔁</span><strong>VS Code とターミナルを開き直す</strong></div></div>
+  <figcaption>Java が古いのが原因のことが多いです。</figcaption>
+</figure>
+<details><summary>直し方の手順を、くわしく</summary>
 <p>VS Code の「出力」パネルの「Apex 言語サーバ」に <code>telemetry handler is null</code> と出て、Apex の補完や定義ジャンプが働かないときは、<strong>Java のバージョンが古い</strong>ことが多いです。Apex 拡張（Salesforce Extension Pack）の言語サーバーは、<strong>Java 17 以上</strong>が必要です（拡張 68.6.1 で確認。Java 11 では、起動の途中で失敗します。画面に出るエラーは、本当の原因（<code>UnsupportedClassVersionError</code>）を隠しています）。</p>
 <p><code>sft</code> の起動のときの準備（<code>sft doctor</code>）は、Java のバージョンを確かめ、次のときに警告を表示します（警告だけで、作業は止まりません）。管理者が使う <code>sft project create</code> は、同じ確認を最初の確認（Phase 1）で行い、<strong>足りないと、止まります</strong>（Salesforce の拡張機能が入っていない場合も、同じです。下の「拡張機能がないと止まるとき」）。</p>
 <ul>
@@ -269,6 +385,7 @@
 </ol>
 <p><strong>注意:</strong> Windows では、<code>PATH</code> の先頭に、古い Java（システム側）が残っていることがあり、<code>java -version</code> は、古い版のままかもしれません。sft と Apex 拡張は、<code>JAVA_HOME</code> を先に見るので、動作には影響しません。</p>
 <p><strong>VS Code の設定で Java を指定しているとき:</strong> VS Code の設定 <code>salesforcedx-vscode-apex.java.home</code> で Java を指していると、<code>sft</code> は、その設定を読めないため、システムの Java が古いままなら、警告が出ます。上の方法で <code>JAVA_HOME</code> を設定するのが、いちばん分かりやすい解決です。設定を残したままで、確認だけを省くときは、環境変数 <code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> を設定します。なお、下限のバージョンは、環境変数 <code>SF_TOOLS_JAVA_MIN_MAJOR</code>（既定 17）で変えられます。</p>
+</details>
 <h4 id="dev-vscode-ext">拡張機能がないと止まるとき（<code>sft project create</code>）</h4>
 <p>管理者が使う <code>sft project create</code> は、最初の確認で、VS Code に Salesforce の拡張機能（Salesforce Extension Pack。ID <code>salesforce.salesforcedx-vscode</code>）が入っているかを確かめ、なければ止まります。案内に出るコマンドで、入れてください（入れたあと、VS Code を開き直します）。自動では入れません。</p>
 <pre><code>code --install-extension salesforce.salesforcedx-vscode</code></pre>
@@ -283,11 +400,14 @@
 <pre><code>winget upgrade --id OpenJS.NodeJS.LTS</code></pre>
 
 <h3 id="dev-sf-path"><code>sf</code> を入れ直したのに古いまま・プロジェクトの中に <code>%APPDATA%</code> というフォルダができた</h3>
+<p>古い <code>sf</code> が残っているか、入れ先の書き方を間違えています。まず <code>where.exe sf</code>（Mac は <code>which -a sf</code>）で場所を確かめます。</p>
+<details><summary>2 つの原因と、直し方</summary>
 <p>原因は、2 つあります。</p>
 <ul>
   <li><strong>古い <code>sf</code> が、先に見つかっている。</strong><code>where.exe sf</code>（Mac は <code>which -a sf</code>）で場所を確かめます。自分のフォルダ以外（<code>C:\Program Files\nodejs</code> や <code>C:\sf</code> など）にもあるときは、古い方を消します（<a href="../guide/install.html#npm-switch">入れ替え</a>）。</li>
   <li><strong>Git Bash で <code>npm config set prefix "%APPDATA%\npm"</code> と書いてしまった。</strong>Git Bash では、<code>%APPDATA%</code> が展開されず、「いま居るフォルダの下の <code>%APPDATA%</code> という名前のフォルダ」に、<code>sf</code> が入ります。入れ先を、実際のパス（<code>C:\Users\（ユーザー名）\AppData\Roaming\npm</code>）で設定し直して、<code>sf</code> を入れ直します。できてしまったフォルダは、プロジェクトの中で、<code>git status</code> に <code>%APPDATA%/</code> と出ます。<strong>コミットしないで</strong>ください。内容を確かめてから、削除します。</li>
 </ul>
+</details>
 
 <h3 id="dev-log-runtime">デバッグログが「別の環境で…」と出る</h3>
 <p>デバッグログ（<code>logs/apex/</code>）は、<strong>同時には 1 つの場所だけ</strong>が扱います。WSL など別の環境から同じプロジェクトのログを扱っていると、この表示になります。扱っている側のランチャーを終えてください。ウィンドウを × で閉じた・PC が止まったときは、<strong>30 分</strong>待つと始められます。いまの状態は <code>sft log status</code> で確かめられます。</p>
@@ -298,10 +418,25 @@
 <h3 id="crlf">CRLF の警告が出る</h3>
 <p>Windows と、ほかの環境の、改行コード（行の終わりの印）の違いを知らせる、Git の警告です。動作には影響しないので、そのままで大丈夫です。</p>
 
-<h2 id="report">直らないとき・不具合を連絡するとき（ログの渡し方）</h2>
-<p>SF-TOOLS は、失敗したことを、<strong>開発者へ自動で知らせたり、送ったりはしません</strong>。あなたのプロジェクトの情報が、勝手に外へ出ないようにするためです。直らないときや、不具合だと思うときは、<strong>ログを、あなたが確かめてから、管理者（または SF-TOOLS の担当者）へ渡して</strong>ください。ログがあれば、担当者が、同じ版の SF-TOOLS と近い環境を用意して、同じ失敗を再現して調べられます。</p>
-
-<h3 id="report-what">渡すもの</h3>
+<h2 id="report">直らないとき（質問する・不具合を知らせる）</h2>
+<p>まずはログを見て、原因を探してみてください。<strong>どうしても分からないときは、遠慮なく質問してください。</strong></p>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">📄</span><span class="who">①</span><strong>ログを用意する</strong><small>sf-tools/logs/</small></div><div class="arrow">→</div><div class="node warn"><span class="pic">🧹</span><span class="who">②</span><strong>見せてはいけないものを消す</strong><small>組織名・ユーザー名・Token</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">💬</span><span class="who">③</span><strong>GitHub に書く</strong><small>質問・不具合・要望</small></div></div>
+  <figcaption>GitHub のアカウントが必要です。会社の中で解決できそうなら、先に管理者に聞くのが早道です。</figcaption>
+</figure>
+<p>👉 <a href="https://github.com/tama-create/sf-tools/issues/new/choose"><strong>質問・不具合を書く</strong></a></p>
+<div class="box danger">
+  <div class="title">書いた内容は、だれでも読めます</div>
+  <p>貼る前に、必ず中身を確かめてください。Token や秘密鍵が漏れた、などの<strong>セキュリティの問題は、ここに書かず</strong>、<a href="https://github.com/tama-create/sf-tools/blob/main/SECURITY.md">SECURITY.md</a> の方法で知らせてください。</p>
+</div>
+<h3 id="report-what">一緒に書いてほしいこと</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">✍️ 書く</p><ul><li><span class="i">🎯</span>何をしようとしたか</li><li><span class="i">💥</span>画面に出たメッセージ</li><li><span class="i">📄</span>そのコマンドのログ</li><li><span class="i">🔢</span>版（<code>sft --version</code>）</li></ul></div>
+    <div class="phase "><p class="ph-title">🚫 書かない</p><ul><li><span class="i">🏢</span>組織やお客さまの名前</li><li><span class="i">👤</span>ユーザー名・メールアドレス</li><li><span class="i">🔑</span>Token・パスワード・秘密鍵</li></ul></div>
+  </div>
+</figure>
+<details><summary>版の調べ方と、ログの場所</summary>
 <ul>
   <li><strong>失敗したコマンドの名前と、何をしようとしていたか</strong>（例: 「<code>sft push</code> で Push しようとして、止まった」）。</li>
   <li><strong>画面に出たメッセージ</strong>（そのまま貼ってください）。</li>
@@ -314,14 +449,21 @@ git --version
 sf --version</code></pre>
 <p><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code> が失敗したときは、そのログの末尾の <code>[ENV]</code> の行にも版が残ります。</p>
 <p><code>sft --version</code> は、<code>force-*</code> の中で実行すると、プロジェクトが固定した版を表示します。</p>
-
-<h3 id="report-check">渡す前に確かめること</h3>
+</details>
+<h3 id="report-check">貼る前に、ログを確かめる</h3>
+<p>Token は自動で伏せ字になりますが、<strong>すべてではありません</strong>。必ず、ログを開いて確かめてください。</p>
+<details><summary>検索して確かめる文字と、見つけたときの直し方</summary>
 <p>ログには、実行したコマンド、フォルダやファイルの名前、組織のユーザー名などが含まれることがあります。<strong>渡す前に、ログを開いて、見せてよい内容かを確かめて</strong>ください。</p>
 <ul>
   <li>知っている形の Token・認証 URL は、自動で伏せ字になります。ただし、<strong>知らない形の秘密は伏せられません</strong>。念のため、<code>ghp_</code>・<code>github_pat_</code>・<code>xoxb-</code>・<code>BEGIN PRIVATE KEY</code>・パスワードのような文字が入っていないかを、検索して確かめます。</li>
   <li>入っていたら、その部分を消して（<code>***</code> などに置き換えて）から渡します。もし秘密が出てしまっていたら、<a href="secrets.html#leak">漏れたときの手順</a>で、その秘密を無効にして作り直してください。</li>
   <li>見せたくない情報（顧客名など）が入っていたら、その行も消して構いません。消したことを、一言添えてください。</li>
 </ul>
+</details>
+<div class="box">
+  <div class="title">自動で送ることはありません</div>
+  <p>SF-TOOLS は、失敗したことを、作った人へ自動で送りません。あなたのプロジェクトの情報が、知らないうちに外へ出ないようにするためです。</p>
+</div>
 
 </main>
 <aside id="toc"></aside>

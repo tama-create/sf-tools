@@ -14,14 +14,27 @@
 <main id="doc" class="doc">
 
 <h1>🔧 構成の変更と診断</h1>
-<p class="lead">セットアップが済んだあとの、管理者のメンテナンスです。段階（ブランチの階層）を足す・外す、接続先の組織を付け替える、SF-TOOLS の版を上げる、いまの状態を診断する、の順に説明します。</p>
+<p class="lead">セットアップが済んだあとの、管理者の保守です。やりたいことから選んでください。</p>
 
-<div class="box">
-  <div class="title">まず困ったら、診断から</div>
-  <p>「どこで間違えたか分からない」というときは、<a href="#status"><code>sft project status</code></a> から始めてください。組織や設定は変更せずに、足りないものと、直し方を教えてくれます。</p>
-</div>
+<figure class="diagram">
+  <div class="tiles c3">
+    <div class="node ok"><span class="pic">🩺</span><span class="who">困ったら、まずここ</span><strong><a href="#status">診断する</a></strong><small>何も変えない</small></div>
+    <div class="node dev"><span class="pic">➕</span><strong><a href="#add-tier">段階を足す</a></strong></div>
+    <div class="node dev"><span class="pic">➖</span><strong><a href="#remove-tier">段階を外す</a></strong></div>
+    <div class="node dev"><span class="pic">🔀</span><strong><a href="#reconnect">接続先を付け替える</a></strong></div>
+    <div class="node dev"><span class="pic">⬆️</span><strong><a href="#upgrade">版を上げる</a></strong></div>
+    <div class="node warn"><span class="pic">⏪</span><strong><a href="#rollback">前の版に戻す</a></strong></div>
+  </div>
+  <figcaption>診断は、組織や設定を変えずに、足りないものと直し方を教えてくれます。</figcaption>
+</figure>
 
 <h2 id="where">実行する場所</h2>
+<p><strong>どこで打っても構いません。</strong></p>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">⌨️</span><span class="who">どこでも</span><strong>コマンドを打つ</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">📂</span><span class="who">自動</span><strong>管理者用のフォルダへ移る</strong><small>~/sft-work/admin/…</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔄</span><span class="who">自動</span><strong>最新の main を取り込む</strong><small>変更するコマンドのときだけ</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">▶️</span><strong>動く</strong></div></div>
+  <figcaption>例外は update-workflows だけです。sft job で作った作業フォルダの中で実行します。</figcaption>
+</figure>
+<details><summary>プロジェクトが複数あるとき・フォルダがないときなど</summary>
 <p><strong>どこで実行しても構いません。</strong>管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）へ、自動で移って動きます。どのプロジェクトで動くかは、始めに表示します。変更するコマンドは、始めに、このフォルダへ最新の <code>main</code> を取り込みます。</p>
 <pre><code>[INFO] 管理者用のフォルダで実行します: オーナー/force-XXXX（…/sft-work/admin/force-XXXX）</code></pre>
 <ul>
@@ -33,9 +46,9 @@
   <li><strong>管理者でない人が実行したとき:</strong> フォルダも作らず、何も変えずに止まります。管理者かどうかは、フォルダがあるかではなく、<strong>GitHub の権限</strong>（リポジトリのオーナー本人か、その組織の管理者か）で決めます（読み取りだけの <code>status</code> などと、<code>update-workflows</code> は、確かめません）。</li>
   <li><strong>例外は <code>update-workflows</code> です。</strong>変更を PR にするので、<code>sft job</code> で作った作業フォルダの中で実行します（<a href="workflows.html#sync">雛形に合わせて更新する</a>）。</li>
 </ul>
+</details>
 
 <h2 id="which">どのコマンドを使うか</h2>
-<p>管理者のメンテナンスのコマンドを、「やりたいこと」から探せます。</p>
 <table>
   <thead><tr><th>やりたいこと</th><th>コマンド</th><th>説明</th></tr></thead>
   <tbody>
@@ -50,24 +63,36 @@
   </tbody>
 </table>
 
-<div class="box">
-  <div class="title">どの branches.txt を見るか</div>
-  <p>コマンドによって、見る版が違います。作業の前に、<code>main</code> の最新を手元に取り込んでください。</p>
+<details><summary>どの branches.txt を見るか</summary>
+<p>コマンドによって、見る版が違います。作業の前に、<code>main</code> の最新を手元に取り込んでください。</p>
   <ul>
     <li><strong>GitHub の <code>main</code>（<code>origin/main</code>）:</strong> <code>add-tier</code>・<code>remove-tier</code>（<code>--purge-secrets</code> を含む）・<code>status</code> の「段階の切り替え」・ワークフロー</li>
     <li><strong>手元のファイル:</strong> <code>status</code> の診断の対象・<code>reconnect</code>・<code>update-secret</code></li>
     <li><strong>GitHub のブランチがあるか:</strong> <code>verify</code></li>
   </ul>
-</div>
+</details>
 
 <h2 id="org">Salesforce 組織の接続の考え方</h2>
-<p>段階（main / staging / develop）と、組織の種類は、<strong>結びつけていません</strong>。どの段階にも、Sandbox・Developer Edition などを、自由につなげられます（<code>main</code> に Sandbox や Developer Edition をつないでも構いません）。ただし、本番の組織だけは、次のルールがあります。</p>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">⭕ つなげる</p><ul><li><span class="i">🧪</span>Sandbox・Developer Edition → どの段階にも</li><li><span class="i">🏢</span>本番 → main</li></ul></div>
+    <div class="phase p2"><p class="ph-title">⛔ 止まる</p><ul><li><span class="i">🏢</span>本番 → staging・develop</li><li><span class="i">❓</span>種類が分からない組織 → staging・develop</li></ul></div>
+  </div>
+</figure>
 <div class="box warn">
   <div class="title">本番の組織は、main にだけつなげます</div>
-  <p>staging や develop に、本番の組織をつなごうとすると、ログインのあとで組織の種類を確かめて、そこで止まります（外部クライアントアプリを作る前に止まります）。種類を判定できない組織も、同じように、<code>main</code> 以外にはつなげません。本番を、うっかり、開発用の段階につなげないための仕組みです。最初のセットアップ・段階の追加・付け替えの、どれでも同じです。</p>
+  <p>うっかり、本番を開発用の段階につなげないための仕組みです。ログインのあとで種類を確かめ、違えば、組織に何か作る前に止まります。</p>
 </div>
 
 <h3 id="org-login">ログイン先の選び方</h3>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node dev"><span class="pic">1️⃣</span><span class="who">login.salesforce.com</span><strong>本番・Developer Edition</strong></div>
+    <div class="node ok"><span class="pic">2️⃣</span><span class="who">test.salesforce.com</span><strong>Sandbox</strong><small>おすすめ（Enter だけで選ばれる）</small></div>
+    <div class="node dev"><span class="pic">3️⃣</span><span class="who">URL を入力</span><strong>My Domain</strong><small>https://会社名.my.…</small></div>
+  </div>
+</figure>
+<details><summary>3 つの選び方と、ログインのあとのこと</summary>
 <p>段階ごとに、ログイン先を、次の 3 つから選びます（Enter だけなら 2 番です。<code>q</code> で中断）。組織の種類ではなく、ログインする URL で選びます。</p>
 <ol>
   <li><code>https://login.salesforce.com</code> — 本番・Developer Edition・Trial など（<code>main</code> 以外の段階では、「Developer Edition・Trial など（※ Salesforce の本番は、main のみ）」と表示されます）</li>
@@ -76,6 +101,7 @@
 </ol>
 <p>選んだあと、ブラウザで Salesforce にログインします（システム管理者のユーザーで。約 2 分で時間切れになります）。ログインすると、組織の ID・名前・種類（本番 / Sandbox / Developer Edition / Trial）を、<strong>組織から読み取ります</strong>。読み取った内容は、GitHub の Variable（<code>SF_ORG_*</code>）に保存され、<a href="#status"><code>status</code></a> で見られます。</p>
 <p>そのあとの、外部クライアントアプリの自動作成・接続のテスト（最大 約 10 分くり返します）・GitHub への登録は、最初のセットアップと同じです（<a href="setup.html#in-sf">Salesforce の接続</a>）。</p>
+</details>
 
 <h2 id="add-tier">段階を足す（<code>add-tier</code>）</h2>
 <p>セットアップのあとで、<code>main</code> だけの構成から、<code>staging</code>・<code>develop</code> へ、段階を足せます。</p>
@@ -95,37 +121,49 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
   </div>
   <figcaption>段階は、1 つずつ、順番にしか足せません（staging を飛ばして develop は足せません）。</figcaption>
 </figure>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">🔐</span><span class="who">あなた</span><strong>足す組織にログイン</strong><small>確認に Y で答える</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">📝</span><span class="who">自動</span><strong>ブランチと PR を作る</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔀</span><span class="who">あなた</span><strong>PR をマージ</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">✅</span><strong>段階が増える</strong></div></div>
+</figure>
+<details><summary>手順を、くわしく</summary>
 <p>実行すると、次の順に進みます。</p>
 <ol>
   <li><strong>管理者向けの警告と確認</strong>が出ます。gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「続けますか？」（Y/N/q）と聞かれます。<code>GITHUB_ACTIONS=true</code> でも、省略しません。</li>
   <li><strong>足せるかを確かめます。</strong>GitHub の最新の <code>main</code> の <code>branches.txt</code>（段階の一覧のファイル）を読んで、すでにある段階を、もう一度足そうとしていないか、<code>develop</code> を足すときに <code>staging</code> があるかを確かめます（手元のファイルではなく、GitHub の <code>main</code> で確かめます）。</li>
   <li>足す段階と、対象のリポジトリを表示して、「続行しますか？」（Y/N/q）と聞かれます。</li>
-  <li><strong>足す段階の組織に接続して、認証情報を登録します。</strong>ログイン先を選んで、ブラウザでログインします（<a href="#org-login">ログイン先の選び方</a>）。<code>staging</code> なら <code>STG</code>、<code>develop</code> なら <code>DEV</code> の名前で、Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を登録します。</li>
+  <li><strong>足す段階の組織に接続して、認証情報を登録します。</strong>ログイン先を選んで、ブラウザでログインし（<a href="#org-login">ログイン先の選び方</a>）、「このまま反映してよろしいですか？」に <code>Y</code> で答えます。<code>staging</code> なら <code>STG</code>、<code>develop</code> なら <code>DEV</code> の名前で、Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を登録します。</li>
   <li>GitHub に、新しいブランチ（<code>staging</code> または <code>develop</code>）を作ります（すでにあれば、作りません）。</li>
   <li>作業用のブランチ（<code>system-add-tier-段階-日時</code>）を作り、<code>branches.txt</code> に段階を足して、コミットとプッシュをします。</li>
   <li><code>main</code> に向けて、PR を作ります（<code>main</code> には直接プッシュしません）。</li>
   <li>実行する前のブランチ（管理者用のクローンでは <code>admin</code>）に戻ります。</li>
 </ol>
+</details>
 <div class="box next">
   <div class="title">PR をマージすると、段階として有効になります</div>
   <p>作られた PR を、GitHub でマージしてください。マージするまでは、段階として使われません。<strong>マージする前に、もう一度 <code>add-tier</code> を実行すると、PR が 2 本できます</strong>（GitHub の <code>main</code> には、まだ段階が入っていないため、重複として止まりません）。<code>staging</code> のブランチ保護（<code>protect-staging</code>）は、最初のセットアップで作ってあるので、足す必要はありません。</p>
 </div>
+<details><summary>うまくいかなかったとき・細かい決まり</summary>
 <ul>
   <li><code>staging</code> を飛ばして、<code>main</code> から <code>develop</code> を足すことは、できません（エラーになります）。すでに足してある段階を、もう一度足すこともできません。</li>
   <li>最初のセットアップとは、順序が逆です。段階を足すときは、<strong>先に Salesforce に接続して、成功してから、ブランチと PR を作ります</strong>。接続に失敗したときに、GitHub 側を、変更しないためです。ただし、外部クライアントアプリは、接続のテストの前に組織に作るので、失敗しても組織に残ります（自動では消えません）。</li>
   <li>接続のテストに失敗したときに、テストを飛ばして登録する（<code>Y</code>）と答えると、認証情報は登録されます。</li>
   <li>接続のあと（ブランチ・PR を作る途中）で失敗したときは、そこまでに作ったブランチが残り、<code>admin</code> に戻らないことがあります（自動では元に戻しません）。もう一度 <code>add-tier</code> を実行すると、GitHub に段階のブランチがあれば作らずに進み、新しい作業用のブランチで PR を作ります（Salesforce への接続も、もう一度行います。前の実行で PR まで作れていたときは、PR が 2 本になります）。ただし、作業ツリーに未コミットの変更が残っていると、止まります。</li>
 </ul>
-<div class="box warn">
-  <div class="title">実行する前に</div>
-  <ul>
+</details>
+
+<p>JWT の鍵が必要なので、<strong><code>sft project create</code> を実行したパソコン</strong>で行います。</p>
+<details><summary>実行する前に確かめること</summary>
+<ul>
     <li>未コミットの変更があると、エラーで止まります。先にコミットするか、取り除いてください。</li>
     <li>JWT の鍵（<code>~/.sf-jwt/force-XXXX/server.key</code> と <code>server.crt</code>）が、この PC に必要です。<code>sft project create</code> を実行した PC で行ってください。</li>
     <li>新しいブランチ（<code>staging</code> / <code>develop</code> と、<code>branches.txt</code> を更新する作業用のブランチ）は、リモートの最新の <code>main</code>（<code>origin/main</code>）から作ります。手元の <code>main</code> が古くても、古い内容からは派生しません（手元の <code>main</code> は、更新しません）。</li>
   </ul>
-</div>
+</details>
 
 <h3 id="re-add">外した段階を戻すとき</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node auto"><span class="pic">🔎</span><span class="who">自動</span><strong>接続情報が残っているか</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🙋</span><span class="who">「つなぎ直さずに戻しますか？」</span><strong>Y</strong><small>ログインを省ける</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔀</span><strong>PR をマージして、元どおり</strong></div></div>
+</figure>
+<details><summary>戻すときの決まりを、くわしく</summary>
 <p><code>remove-tier</code> で外した段階を、もう一度 <code>add-tier</code> で足すときは、GitHub に接続情報（<code>SF_CONSUMER_KEY_*</code>・<code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>）が残っていれば、残っている情報（組織名・ユーザー名・ログイン先・確かめた日時）を表示して、「つなぎ直さずに、段階だけ戻しますか？」と聞きます。</p>
 <ul>
   <li><strong>Y</strong>：ブラウザでのログインと、外部クライアントアプリの作成を省いて、<code>branches.txt</code> に行を戻す PR だけを作ります。</li>
@@ -133,20 +171,34 @@ sft project add-tier develop    # main + staging → main + staging + develop</c
   <li>残っている接続情報が、今も使えるか（組織のアプリが消されていないか・ユーザーが無効になっていないか）は、ここでは確かめられません（Secret の値は読めないため）。PR をマージしたあとの、最初の検証・リリースで分かります。</li>
   <li>残っていたブランチが <code>main</code> より遅れているときは、遅れている本数を表示します。<code>main</code> の変更は、環境のブランチへ伝播しません（<a href="workflows.html#no-propagate">下りの伝播はしない</a>）。開発のブランチは <code>sft push</code> で <code>main</code> を取り込むので、その段階へ開発のブランチの PR をマージすると、追いつきます。</li>
 </ul>
+</details>
 
 <h2 id="remove-tier">段階を外す（<code>remove-tier</code>）</h2>
 <pre><code>sft project remove-tier develop                    # main + staging + develop → main + staging
 sft project remove-tier staging                    # main + staging → main のみ（develop を先に外す）
 sft project remove-tier develop --purge-secrets    # 外したあと（PR のマージ後）に、接続情報を消す（任意）</code></pre>
-<p>段階を外すと、その段階への<strong>リリース・PR の検証が止まります</strong>（一方通行の決まりでも、外した段階は、前の段階として数えません）。組織を別の用途に回したいとき（検証環境の組織を、開発用に使うなど）や、段階を減らして運用を軽くしたいときに使います。最初に作った構成に関係なく、1〜3 段階の間で、いつでも減らしたり戻したりできます（戻すときは <a href="#re-add"><code>add-tier</code></a>）。</p>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p2"><p class="ph-title">🛑 止まるもの</p><ul><li><span class="i">🚀</span>その段階へのリリース</li><li><span class="i">🔍</span>その段階への PR の検証</li></ul></div>
+    <div class="phase p1"><p class="ph-title">📦 残るもの（いつでも戻せる）</p><ul><li><span class="i">🌿</span>ブランチ</li><li><span class="i">🔐</span>接続情報</li><li><span class="i">☁️</span>組織の中のもの</li></ul></div>
+  </div>
+  <figcaption>組織を別の用途に回したいときや、段階を減らして軽くしたいときに使います。</figcaption>
+</figure>
 
 <h3 id="remove-tier-how">しくみ</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">⌨️</span><strong>remove-tier</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">📝</span><span class="who">自動</span><strong>PR を作る</strong><small>branches.txt の 1 行を消すだけ</small></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔀</span><span class="who">あなた</span><strong>マージ</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🛑</span><strong>その段階が止まる</strong></div></div>
+</figure>
+<details><summary>しくみを、くわしく</summary>
+<p>段階を外すと、その段階への<strong>リリース・PR の検証が止まります</strong>（一方通行の決まりでも、外した段階は、前の段階として数えません）。組織を別の用途に回したいとき（検証環境の組織を、開発用に使うなど）や、段階を減らして運用を軽くしたいときに使います。最初に作った構成に関係なく、1〜3 段階の間で、いつでも減らしたり戻したりできます（戻すときは <a href="#re-add"><code>add-tier</code></a>）。</p>
+
 <ul>
   <li>段階の有効・無効は、GitHub の <code>main</code> の <code>sf-tools/config/branches.txt</code> だけで決まります。ワークフロー（<code>wf-release</code>・<code>wf-validate</code>・<code>wf-sequence</code>）は、毎回これを読み、表にない段階には、ブランチや接続情報が残っていても、何もしません。</li>
   <li><code>remove-tier</code> がするのは、<code>branches.txt</code> から、その段階の行を消す PR を作ることだけです。PR をマージした時点で、止まります。</li>
   <li><strong>ブランチ・Secrets / Variables・Ruleset・Salesforce 組織の中のものは、変えません。</strong>PR を閉じれば、何も変わっていない状態に戻ります。残しておけば、戻すときに、つなぎ直さずに済みます。</li>
   <li>develop には staging が必要です。staging を外すときは、先に develop を外してください。<code>main</code> は外せません。</li>
 </ul>
+</details>
 
 <h3 id="remove-tier-before">実行する前に</h3>
 <div class="box warn">
@@ -155,6 +207,8 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 </div>
 
 <h3 id="remove-tier-flow">流れ</h3>
+<p>影響（<code>main</code> にない変更・開いている PR など）を見せてから、続けるかを聞きます。最後に、できた PR を GitHub でマージします。</p>
+<details><summary>5 つの手順を、くわしく</summary>
 <ol class="steps">
   <li><p>管理者向けの警告が出て、gh にログインしているユーザーが管理者かを確かめてから、「続けますか？」と聞かれます。</p></li>
   <li><p>影響を表示します（読み取りのみ）：その段階にだけあって <code>main</code> にない変更・その段階をマージ先にする、開いている PR・その段階の接続情報の名前（値は出しません）・その段階を対象にする Ruleset。ブランチは消さないので、<code>main</code> にない変更も失われません（ただし、リリースされなくなります）。</p></li>
@@ -162,17 +216,29 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
   <li><p>作業用のブランチ（<code>system-remove-tier-段階-日時</code>）で、<code>branches.txt</code> から、その段階の行だけを消し、PR を作ります。</p></li>
   <li><p>作られた PR を、GitHub でマージしてください。マージした時点で、その段階へのリリース・PR の検証が止まります。</p></li>
 </ol>
+</details>
 
 <h3 id="purge-secrets">接続情報を消す（<code>--purge-secrets</code>。任意）</h3>
+<div class="box warn">
+  <div class="title">消した Secret は、元に戻せません</div>
+  <p>ふつうは要りません。その組織に、もうつながらないようにしたいときだけ、PR をマージしたあとに実行します。</p>
+</div>
+<details><summary>消えるものと、決まり</summary>
 <p>組織を別の用途に回すなど、CI から、その組織につながらないようにしたいときだけ、PR をマージしたあとに実行します。消すのは、その段階の決まった名前（<code>SF_CONSUMER_KEY_*</code>・<code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code>）だけです。<code>branches.txt</code> に、まだその段階の行があるとき（PR がまだマージされていないとき）は、止まります。Secret の値は、消すと戻せません（戻すときは、<code>add-tier</code> で新しくつなぎ直します）。一部を消せなかったときは、もう一度実行すると、残っているものだけを消します。</p>
+</details>
 
 <h2 id="reconnect">接続先を付け替える（<code>reconnect</code>）</h2>
 <pre><code>sft project reconnect &lt;段階&gt;      # 段階: main / staging / develop</code></pre>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">👀</span><strong>いまの接続を見る</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔐</span><span class="who">あなた</span><strong>新しい組織にログイン</strong><small>確認に Y で答える</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🧪</span><span class="who">自動</span><strong>接続を試す</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🐙</span><span class="who">自動</span><strong>登録を書き換える</strong></div></div>
+  <figcaption>「お試しの Sandbox から本番へ」「組織を作り直した」ときに使います。前の組織に残るアプリは、自動では消えません。</figcaption>
+</figure>
+<details><summary>手順を、くわしく</summary>
 <p>1 つの段階について、接続先の Salesforce 組織を、別の組織に付け替えます（「お試しで Sandbox につないだが、本番につなぎたい」「組織を作り直した」ときなど）。最初のセットアップと同じ画面の流れで、外部クライアントアプリの自動作成まで行います。ログイン先の選び方と、本番は main にだけつなげるというルールは、<a href="#org">組織の接続の考え方</a>のとおりです。段階は増やしません（増やすときは <code>add-tier</code>）。鍵やユーザー名の部分的な更新は、<a href="secrets.html#update"><code>sft project update-secret</code></a> で行います。</p>
 <ol>
   <li>管理者向けの警告が出て、gh にログインしているユーザーが、オーナー本人か、その組織の管理者かを確かめてから、「続けますか？」（Y/N/q）と聞かれます。</li>
   <li>いまの接続（ログイン先・組織の種類・ユーザー・組織名・組織の ID）を表示して、「付け替えますか？」（Y/N/q）と聞かれます（<code>N</code> / <code>q</code> で中止）。</li>
-  <li>ログイン先を選んで、ブラウザで、新しい組織にログインします。組織の種類を確かめて、外部クライアントアプリを作り、接続をテストします。</li>
+  <li>ログイン先を選んで、ブラウザで、新しい組織にログインします。組織の種類を確かめたあと、「このまま反映してよろしいですか？」に <code>Y</code> で答えると、外部クライアントアプリを作り、接続をテストします。</li>
   <li>Secret <code>SF_CONSUMER_KEY_*</code> と、Variable <code>SF_USERNAME_*</code>・<code>SF_INSTANCE_URL_*</code>・<code>SF_ORG_*</code> を、新しい組織の値に更新します。</li>
   <li>接続し直す前の組織と新しい組織が違うときは、前の組織に、sft が作った外部クライアントアプリ（<code>SF_TOOLS_</code> で始まる名前）が残っていることと、削除する場所（外部クライアントアプリ マネージャ）を表示します。<strong>自動では削除しません。</strong>前の組織の ID が記録されていなかったときは、確かめるよう案内が出ます。</li>
 </ol>
@@ -180,8 +246,11 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
   <li>段階は、<code>main</code>（<code>prod</code> も <code>main</code> として受け付けます）・<code>staging</code>・<code>develop</code> のいずれかです。<code>staging</code> と <code>develop</code> は、<code>branches.txt</code> にその段階があるときだけ指定できます。</li>
   <li>JWT の鍵と証明書（<code>~/.sf-jwt/force-XXXX/</code> の <code>server.key</code> と <code>server.crt</code>）が、この PC に必要です。</li>
 </ul>
+</details>
+
 <div class="box warn">
   <div class="title">途中で止まったとき</div>
+  <p><strong>もう一度 <code>reconnect</code> を実行して、最後まで終わらせてください。</strong>途中のままだと、新旧の組織の値が混ざっていることがあります。</p>
   <ul>
     <li>外部クライアントアプリは、接続のテストの前に、新しい組織に作ります。そのあとで止まると、新しい組織にアプリが残ります（自動では消えません）。</li>
     <li>接続のテストに失敗しても、テストを飛ばして登録する（<code>Y</code>）と答えると、登録されます。</li>
@@ -190,24 +259,22 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
 </div>
 
 <h2 id="upgrade">SF-TOOLS の版を上げる（<code>upgrade</code>）</h2>
-<p>プロジェクトは、使う SF-TOOLS の版を <code>sf-tools/package.json</code> と <code>package-lock.json</code> に固定しています。手元も GitHub Actions も、この版で動きます。上げるときは、次のコマンドを使います（<a href="#where">どこで実行しても構いません</a>）。</p>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">⌨️</span><strong>sft project upgrade</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🧪</span><span class="who">自動</span><strong>予行演習</strong><small>組織は変わらない</small></div><div class="arrow">→</div><div class="node admin"><span class="pic">🙋</span><strong>上げますか？</strong><small>Y を押す</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">⬆️</span><span class="who">自動</span><strong>全段階が上がる</strong><small>develop → staging → main</small></div></div>
+  <figcaption>予行演習で 1 つでも失敗したら、何も上げずに止まります。</figcaption>
+</figure>
 <pre><code>sft project upgrade               # 公開中の最新の安定版に上げる（予行演習のあと、全段階を続けて上げる）
 sft project upgrade 版            # 版を指定して上げる。例: sft project upgrade 1.4.0
 sft project upgrade --rollback    # 全段階を、前の版に一度で戻す
 sft project upgrade --check       # いまの版の一覧を表示（変更なし）</code></pre>
+<details><summary>版の決まり方</summary>
 <ul>
   <li>版を省くと、公開中の最新の安定版にします。版を調べて打つ必要はありません。今の版のほうが新しいときは「上げる版はありません」と表示し、下げません。</li>
   <li>試験版（<code>1.4.0-dev.6</code> のような版）にするときは、版を指定します。</li>
 </ul>
+</details>
+
 <h3 id="upgrade-flow">上げるときの流れ</h3>
-<ol>
-  <li>管理者向けの警告が出て、gh にログインしているユーザーが管理者かを確かめてから、「続けますか？」と聞きます。</li>
-  <li>各段階がいまどの版かを表示して、「予行演習を始めますか？」と聞きます。</li>
-  <li><code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
-  <li><strong>予行演習:</strong> 段階ごとに、確認用の Apex を足した一時的な PR を作り、新しい版で<strong>検証だけ</strong>を動かします。組織は何も変わりません。PR とブランチは、自動で閉じて消します。1 つでも失敗したら、何も上げずに止まります。</li>
-  <li>すべて成功したら、「develop → staging → main を上げますか？」と聞きます。<code>Y</code> を押すと、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、PR・検査・マージ・リリースを続けて行います（途中の段階で止める指定はできません）。<code>N</code> を押すと、どの段階にもマージせずに中止します。</li>
-  <li>終わると、作業ブランチを消します。管理者用のフォルダ（<code>admin</code> ブランチ）にも、<code>main</code> を取り込みます。</li>
-</ol>
 <p>成功すると、次のように表示します（3 段階の場合。一部を省いています）。</p>
 <pre><code>  予行演習を始めますか？ [Y/N/q]: y
 [INFO] 予行演習 develop: ✓ 成功
@@ -220,6 +287,21 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
 [SUCCESS] main: 1.4.0 に上げました。
 [SUCCESS] develop → staging → main のすべてが、1.4.0 になりました。
 [INFO] 不具合があったときは、sft project upgrade --rollback で、前の版に一度で戻せます。</code></pre>
+<details><summary>6 つの手順を、くわしく</summary>
+<ol>
+  <li>管理者向けの警告が出て、gh にログインしているユーザーが管理者かを確かめてから、「続けますか？」と聞きます。</li>
+  <li>各段階がいまどの版かを表示して、「予行演習を始めますか？」と聞きます。</li>
+  <li><code>main</code> から作業ブランチ（<code>system-upgrade-sft-版</code>）を作り、版とワークフローを新しい版に書き換えて、GitHub に送ります。</li>
+  <li><strong>予行演習:</strong> 段階ごとに、確認用の Apex を足した一時的な PR を作り、新しい版で<strong>検証だけ</strong>を動かします。組織は何も変わりません。PR とブランチは、自動で閉じて消します。1 つでも失敗したら、何も上げずに止まります。</li>
+  <li>すべて成功したら、「develop → staging → main を上げますか？」と聞きます。<code>Y</code> を押すと、<code>develop</code> → <code>staging</code> → <code>main</code> の順に、PR・検査・マージ・リリースを続けて行います（途中の段階で止める指定はできません）。<code>N</code> を押すと、どの段階にもマージせずに中止します。</li>
+  <li>終わると、作業ブランチを消します。管理者用のフォルダ（<code>admin</code> ブランチ）にも、<code>main</code> を取り込みます。</li>
+</ol>
+</details>
+<figure class="diagram">
+  <div class="flow"><div class="node warn"><span class="pic">🛑</span><strong>途中で失敗した</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔧</span><strong>原因を直す</strong></div><div class="arrow">→</div><div class="node admin"><span class="pic">🔁</span><span class="who">同じコマンドを</span><strong>もう一度</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">▶️</span><strong>続きから進む</strong></div></div>
+  <figcaption>どれかの段階が上がったあとでやめるときは、--rollback で戻します。</figcaption>
+</figure>
+<details><summary>うまくいかないとき・細かい決まり</summary>
 <ul>
   <li>途中で失敗したら、そこで止まります。原因を直して同じコマンドをもう一度実行すると、続きから進みます。どれかの段階が上がったあとでやめるときは、<code>--rollback</code> で戻します（予行演習で失敗したときは、何も上がっていないので、戻す必要はありません）。</li>
   <li>開いたままの PR の検査が前回失敗していたときは、同じコマンドが 1 回だけ動かし直します。</li>
@@ -231,17 +313,30 @@ sft project upgrade --check       # いまの版の一覧を表示（変更な�
   <li>開発者のパソコンは、<code>main</code> の内容を取り込んだあと、次に <code>sft</code> を打ったときに、新しい版が自動で入ります。開発者の操作は要りません。</li>
   <li>プロジェクトの <code>CLAUDE.md</code>・<code>AGENTS.md</code> にある「sf-tools の案内」の行が、パソコンの中の場所を指す形だと、<code>upgrade</code> が警告します。固定した版の中の <code>templates/CLAUDE.md</code>・<code>templates/AGENTS.md</code> の中身で、「ここから sf-tools の案内」から「ここまで sf-tools の案内」までの行を置き換えてください。<code>upgrade</code> は、これらのファイルを書き換えません。</li>
 </ul>
+</details>
+
 <h3 id="rollback">前の版に戻す（<code>--rollback</code>）</h3>
 <pre><code>sft project upgrade --rollback</code></pre>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">⏪ 戻る</p><ul><li><span class="i">🧰</span>SF-TOOLS の版（全段階を一度に）</li></ul></div>
+    <div class="phase p2"><p class="ph-title">⛔ 戻らない</p><ul><li><span class="i">☁️</span>組織にリリースした内容</li></ul></div>
+  </div>
+  <figcaption>急ぐとき用なので、予行演習はしません。</figcaption>
+</figure>
+<details><summary>戻し先の決まりを、くわしく</summary>
 <ul>
   <li>全段階を、前の版に一度で戻します。急ぐときのためのものなので、予行演習はしません。</li>
   <li>戻し先は、段階の版がそろっているときは、<code>main</code> で最後に版を変える前の版です。途中で止まってそろっていないときは、下の段階だけが上がっていれば <code>main</code> の版、戻しが途中で止まっていれば、その続きです。どちらとも決められないときは、版の指定を求めて止まります。</li>
   <li>固定した版が壊れていても動くように、このコマンドだけは、パソコンに入っている全体の <code>sft</code> で動きます。うまく動かないときは、<code>npm install -g @tama-create/sf-tools@latest</code> で入れ直してから実行します。</li>
   <li><strong>戻るのはツールの版だけです。</strong>組織にリリースした内容は、戻りません。</li>
 </ul>
+</details>
+
 <h3 id="versions">いまの版と、版の履歴を確かめる</h3>
 <pre><code>sft --version              # いまの版の一覧
 sft --version --history    # いつ・どの段階を・どの版に・だれが変えたか</code></pre>
+<details><summary>表示の例</summary>
 <p><code>force-*</code> の中で実行すると、次のように表示します（<code>sft project upgrade --check</code> でも一覧が見られます）。</p>
 <pre><code>1.4.0
 [INFO] このパソコンの全体の sft: 1.3.0（このフォルダでは、固定した版 1.4.0 が動きます）
@@ -253,11 +348,11 @@ sft --version --history    # いつ・どの段階を・どの版に・だれが
 2026-12-19 17:40  staging  1.3.0 → 1.4.0  実行: admin-user
 2026-12-19 17:38  develop  1.3.0 → 1.4.0  実行: admin-user</code></pre>
 <p>開発者は、自分の作業ブランチが固定している版を使います。開発者のパソコンから、版などの情報を集めることはしません。</p>
+</details>
 
 <h2 id="status">セットアップを診断する（<code>status</code>）</h2>
 <pre><code>sft project status</code></pre>
-<p><span class="badge safe">🔍 読み取りのみ</span> 組織や設定は変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、<code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
-<p>調べる段階は、<code>main</code> と、<code>branches.txt</code> にある <code>staging</code> / <code>develop</code> です。項目ごとに、次の記号で示します。</p>
+<p><span class="badge safe">🔍 読み取りのみ</span> 組織や設定は変えません。安心して、いつでも実行できます。</p>
 <table>
   <thead><tr><th>記号</th><th>意味</th><th>不足に数えるか</th></tr></thead>
   <tbody>
@@ -268,6 +363,17 @@ sft --version --history    # いつ・どの段階を・どの版に・だれが
   </tbody>
 </table>
 <h3 id="status-items">調べる項目</h3>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node dev"><span class="pic">🐙</span><strong>リポジトリ</strong><small>ブランチとワークフロー</small></div>
+    <div class="node dev"><span class="pic">🔐</span><strong>認証情報</strong><small>そろっているか</small></div>
+    <div class="node dev"><span class="pic">🛡️</span><strong>ブランチ保護</strong><small>検査の名前が合うか</small></div>
+    <div class="node dev"><span class="pic">⏱️</span><strong>直近の実行</strong><small>成功しているか</small></div>
+  </div>
+</figure>
+<details><summary>項目ごとに、くわしく</summary>
+<p><span class="badge safe">🔍 読み取りのみ</span> 組織や設定は変更せずに、いまの状態を調べます。「どこで間違えたか分からない」ときの、最初の手がかりです。管理者向けの警告と確認は、出ません。セットアップが済んだプロジェクトで、<code>sft project create</code> を実行して「[1] いまの Salesforce の接続を見る」を選んでも、同じ表示になります。</p>
+<p>調べる段階は、<code>main</code> と、<code>branches.txt</code> にある <code>staging</code> / <code>develop</code> です。項目ごとに、次の記号で示します。</p>
 <table>
   <thead><tr><th>項目</th><th>調べること</th></tr></thead>
   <tbody>
@@ -279,7 +385,11 @@ sft --version --history    # いつ・どの段階を・どの版に・だれが
   </tbody>
 </table>
 <p>最後に、「不足はありません」か「不足が N 件あります」と表示します。</p>
+</details>
+
 <h3 id="status-orgs">段階ごとの接続先</h3>
+<p>段階ごとに、どの組織につながっているかが出ます。同じ組織が 2 つの段階にあると警告、本番が <code>main</code> 以外にあるとエラーになります。</p>
+<details><summary>表示の意味と、注意</summary>
 <ul>
   <li>段階ごとに、ログイン先（URL）・組織の種類・接続ユーザー・組織名・組織の ID・最後に確かめた日時を表示します。接続の情報がない段階は「（未接続）」と表示します。</li>
   <li>同じ組織が、複数の段階につながっているときは、警告が出ます（段階を進めても、同じ組織にリリースすることになり、段階で確かめる意味がなくなります）。</li>
@@ -287,7 +397,11 @@ sft --version --history    # いつ・どの段階を・どの版に・だれが
   <li>表示する接続先は、GitHub に保存された値です（いま実際にログインして確かめた値ではありません）。保存されていないものは、組織が「未確認」、種類が「種類を判定できません」と表示されます。</li>
   <li>Salesforce 側（外部クライアントアプリ・JWT 接続）は、ログインが必要なので、調べません。直近の <code>wf-metasync</code> や <code>wf-release</code> が成功していれば、接続はできています。</li>
 </ul>
+</details>
+
 <h3 id="status-tiers">段階の切り替え</h3>
+<p>いま有効な段階と、外した段階の残りものを知らせます。</p>
+<details><summary>表示する内容と、終了コード</summary>
 <p>GitHub の <code>main</code> の <code>branches.txt</code> を読んで、次を表示します。</p>
 <ul>
   <li>有効な段階。段階の名前（<code>main</code> / <code>staging</code> / <code>develop</code>）でない行は、警告を出して無視します。<code>develop</code> があって <code>staging</code> がないときは、エラーになります（<code>develop</code> は段階として無効になります）。</li>
@@ -295,6 +409,7 @@ sft --version --history    # いつ・どの段階を・どの版に・だれが
   <li>GitHub の <code>main</code> のワークフローが、段階の切り替えに対応していなければ、警告します（行を消しても、止まりません）。</li>
 </ul>
 <p>足りないもの（✗）がある、本番の組織が <code>main</code> 以外につながっている、または、<code>staging</code> のない <code>develop</code> があると、終了コードは 1 になります（スクリプトから、問題を見つけられるようにするためです）。</p>
+</details>
 
 </main>
 <aside id="toc"></aside>

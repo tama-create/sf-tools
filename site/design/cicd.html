@@ -14,6 +14,14 @@
 <main id="doc" class="doc">
 
 <h1>🧭 CI/CD の仕組み（設計の考え方）</h1>
+<p class="lead">変更を 1 段ずつ確かめながら、本番に届けます。その全体像と、<strong>なぜこの作りなのか</strong>のページです。</p>
+
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">💻</span><span class="who">手元</span><strong>作る</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🧪</span><strong>develop</strong><small>開発の組織で確かめる</small></div><div class="arrow">→</div><div class="node auto"><span class="pic">🎬</span><strong>staging</strong><small>本番の前のリハーサル</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">🏢</span><strong>main</strong><small>本番</small></div></div>
+  <div class="down">⤴<small>本番で直接変えたものは、定期的に Git へ戻る（平日 1 日 4 回が目安）</small></div>
+  <figcaption>段ごとに自動の検査が入ります。Git へ戻るのは、対象に選んだ種類だけです。確かめないまま、本番に出ることを防ぎます。</figcaption>
+</figure>
+<details><summary>このページについて</summary>
 <p class="lead">SF-TOOLS は、変更を 1 段ずつ確かめながら、本番に届ける仕組みを、自動で動かします。このページでは、その<strong>全体像と、なぜこの作りなのか</strong>を説明します。コマンドの使い方は、<a href="../reference/commands.html">コマンド一覧</a>にあります。このページは考え方の説明です。いまの正確な動きは、コマンドや運用のページ（元はコードの冒頭コメント）に従ってください。</p>
 
 <div class="box">
@@ -21,19 +29,31 @@
   <p>変更は、開発用 → 検証用 → 本番の順に、1 段ずつ進みます。各段で、自動のチェックが入るので、確かめないまま、本番に出ることを防げます。本番の組織で直接加えられた変更は、定期的に Git の <code>main</code> に取り込まれます（平日に 1 日 4 回が目安です。<a href="../admin/workflows.html#metasync-time">遅れることがあります</a>）。</p>
   <p>（CI/CD は、変更の確認と反映を自動で行う仕組みのことです。）</p>
 </div>
+</details>
 
 <h2 id="position">SF-TOOLS の位置づけ</h2>
+<p>Git を中心にして開発したいチームのための、選択肢の 1 つです。比べた図は<a href="../index.html#position">トップページ</a>にあります。</p>
+<details><summary>変更セットや DevOps Center との関係</summary>
 <p>SF-TOOLS は、<strong>ソースコードを Git で管理する普通の開発の流れ</strong>（手元で開発 → commit・push → PR → マージ）の中で、<strong>検証から本番へのリリースまでを自動でつなげる道具</strong>です。共有の環境へのリリースは、組織に向けてコマンドを打つのではなく、<strong>マージの結果として起きます</strong>（<a href="#release">リリースの流れ</a>）。自分用の組織には、手元から試せます（<a href="#local">手元での検証と、共有の環境の保護</a>）。</p>
 <p>Salesforce には、変更セットや DevOps Center など、リリースのための仕組みが標準で用意されています。SF-TOOLS は、それらとは別のアプローチで、Git と GitHub を中心に置きます。どちらが正しいということではなく、Git を中心にして開発したいチームのための選択肢です。比べた図は、<a href="../index.html#position">トップページ</a>にあります。</p>
+</details>
 
 <h2 id="pillars">設計の 3 つの柱</h2>
+<figure class="diagram">
+  <div class="tiles c3">
+    <div class="node ok"><span class="pic">🏢</span><span class="who">柱 1</span><strong>本番が正</strong><small>本番の変更は、Git に取り込む</small></div>
+    <div class="node dev"><span class="pic">🌟</span><span class="who">柱 2</span><strong>作業ブランチから 1 本ずつ</strong><small>環境どうしは、つながない</small></div>
+    <div class="node auto"><span class="pic">📦</span><span class="who">柱 3</span><strong>プロジェクトの中で完結</strong><small>版を固定して、急に変わらない</small></div>
+  </div>
+</figure>
+<details><summary>3 つの柱を、くわしく</summary>
 <p>Salesforce のメタデータは、変更した部分だけを、差分として扱えます。この特性を活かして、Git（変更の履歴）と各組織（本番・ステージング・開発）の内容を、いつもそろえます。</p>
 <ol class="steps">
   <li><p><strong>本番が正（原本）</strong> — 本番の組織を、いつも「原本」として扱います。本番で起きた変更は、平日に 1 日 4 回を目安に、自動で見つけて Git の <code>main</code> に取り込みます。開発のブランチは、push のときに <code>main</code> を取り込みます（取り込むのは、<code>sf-tools/config/metadata.txt</code> に書いた種類だけです）。</p></li>
   <li><p><strong>作業用のブランチから、各環境へ、1 本ずつ届ける</strong>（スター型のプロモート） — 作業用のブランチから、各環境へ向けて、<strong>それぞれ別に PR</strong>（取り込みの依頼）を出します。環境のブランチどうしを、直接つなぐことは、禁止です。</p></li>
   <li><p><strong>自己完結型のワークフロー</strong> — 自動で動く処理（ワークフロー）の定義（いつ・何を動かすか）を、各プロジェクト（<code>force-*</code>）の中に含めます。雛形は SF-TOOLS が持っていて、プロジェクトを作るときに、コピーします。処理の中身（<code>sft</code>）は、プロジェクトに固定した版を、ワークフローが npm から入れて使います（<a href="#workflows">ワークフローの全体像</a>）。</p></li>
 </ol>
-
+</details>
 <figure class="diagram">
   <p class="lane-label">本番の変更が、Git に取り込まれる流れ（本番が正）</p>
   <div class="flow">
@@ -47,6 +67,15 @@
 </figure>
 
 <h2 id="branches">環境とブランチ</h2>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">3 階層（標準）</p><div class="term">develop → staging → main</div></div>
+    <div class="phase p2"><p class="ph-title">2 階層</p><div class="term">staging → main</div></div>
+    <div class="phase p3"><p class="ph-title">1 階層</p><div class="term">main</div></div>
+  </div>
+  <figcaption>プロジェクトごとに選べて、あとからいつでも変えられます。</figcaption>
+</figure>
+<details><summary>段階の決まりと、組織の対応</summary>
 <p>ブランチの階層は、<code>sf-tools/config/branches.txt</code> で、<strong>プロジェクトごとに</strong>決めます。管理者が、セットアップ（<code>sft project create</code>）のときに、3 つのパターンから選びます。</p>
 <table>
   <thead><tr><th>パターン</th><th>ブランチ</th><th>使いどころ</th></tr></thead>
@@ -70,13 +99,18 @@
 </table>
 <p>作業用のブランチは、開発者が <code>sft job</code> で、GitHub 上の <code>main</code> の最新から、ジョブ名と同じ名前で作ります。エイリアス（組織に付ける短い呼び名）の <code>prod</code> / <code>staging</code> / <code>develop</code> / <code>main</code> は、共有の環境のための<strong>予約名</strong>です。手元のパソコンからは、共有の環境の組織へ、検証もリリースもできません。別の名前で接続していても、組織の ID で見分けて止めます（<a href="#local">手元での検証と、共有の環境の保護</a>）。</p>
 <p>段階は、あとから足せます（<a href="../admin/maintenance.html#add-tier">構成の変更と診断</a>）。</p>
+</details>
 
 <h3 id="admin-first">プロジェクトの作成（管理者が先）</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">🔑</span><span class="who">管理者</span><strong>sft project create</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">📣</span><strong>「できました」</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">💻</span><span class="who">開発者</span><strong>sft job</strong></div></div>
+</figure>
+<details><summary>くわしく</summary>
 <p>プロジェクト（<code>force-XXXX</code>）は、<strong>管理者が先に</strong> <code>sft project create</code> で作ります。リポジトリ・ワークフロー・ブランチ・ブランチ保護・GitHub に登録する情報（Secrets / Variables）・組織への接続・最初のメタデータの同期まで、まとめて用意します（<a href="../admin/setup.html">最初のセットアップ</a>）。</p>
 <p>開発者は、管理者から「できました」の連絡を受けてから、<code>sft job</code> で作業を始めます。リポジトリがまだないと、<code>sft job</code> は止まります。</p>
+</details>
 
 <h2 id="release">リリースの流れ（スター型のプロモート）</h2>
-<p>すべてのリリースは、作業用のブランチを起点にして、各ターゲットのブランチへ、<strong>個別に PR</strong> を出して行います。</p>
 <figure class="diagram">
   <div class="fan">
     <div class="node dev"><span class="who">作業層</span><strong>JOB-xxx</strong><small>作業用のブランチ（各自の Sandbox などで開発）</small></div>
@@ -88,13 +122,21 @@
   </div>
   <figcaption>1 つの作業用のブランチから、各環境へ、<strong>別々に</strong> PR を出します。環境ブランチどうしは、直接マージしません。</figcaption>
 </figure>
+<details><summary>出すものの決め方と、環境どうしをつながない理由</summary>
 <p>リリースする対象は、作業用のブランチにコミットした、<code>sf-tools/release/&lt;ブランチ名&gt;/</code> のターゲットファイルに書いたものだけです。<code>deploy-target.txt</code> に追加・更新するもの、<code>remove-target.txt</code> に削除するものを書きます（<a href="../reference/target-files.html">ターゲットファイルの書き方</a>）。同じターゲットファイルが、各環境への PR で使われます。同じブランチから、同じ環境へ、続きの変更をもう一度出しても構いません（すでに消したものは、検証・リリースのときに、組織にないものとして自動で外れます）。</p>
-<div class="box">
-  <div class="title">なぜ、環境ブランチどうしを、直接マージしないのか</div>
+
   <p>環境ブランチの間でマージすると、意図しない変更が混ざるおそれがあります。必ず作業用のブランチを経由させることで、「各環境に、何がデプロイされたか」を、はっきり追えます。</p>
-</div>
+</details>
 
 <h3 id="order">マージの順序（一方通行）</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">⭕ 進める</p><ul><li><span class="i">🪜</span>develop → staging → main の順</li><li><span class="i">📌</span>同じコミットのまま</li></ul></div>
+    <div class="phase p2"><p class="ph-title">⛔ 止まる</p><ul><li><span class="i">🏃</span>段階を飛ばす</li><li><span class="i">✏️</span>途中で直して、そのまま上げる</li><li><span class="i">🚑</span>急ぎでも、例外なし</li></ul></div>
+  </div>
+  <figcaption>おすすめではなく、仕組みで止めます。問題が出たら、手元で直して、develop から出し直します。</figcaption>
+</figure>
+<details><summary>決まりと、止まる仕組みを、くわしく</summary>
 <p>開発したものは、<code>branches.txt</code> の逆順（下位 → 上位）に、<strong>同じコミットのまま</strong>上げます。3 階層なら <code>develop → staging → main</code> の順です。<code>staging</code> で問題が出たら、<code>staging</code> では直さず、開発の環境で直して、<code>develop</code> から出し直します。これは、おすすめではなく、<strong>仕組みで強制する決まり</strong>です（設計: <code>doc/design/one-way-promotion-design.md</code>）。</p>
 <ul>
   <li><strong>開発者が <code>sft pr</code> を使う限り、順序は守られます</strong>（<a href="../reference/commands-dev.html#sf-pr">sft pr の説明</a>）。<code>sft pr</code> は、今のコミットがどの段階まで出たかを確かめて、次の出し先を案内します。</li>
@@ -105,12 +147,16 @@
   <li>緊急の修正（Hotfix）も、例外にしません。</li>
 </ul>
 <p>実際にマージを止めるのは、ブランチ保護（GitHub の Ruleset。<code>main</code> と <code>staging</code> に設定）の<strong>必須チェック</strong>です。「これが成功しないと、PR をマージできない」チェックのことで、<code>デプロイ検証</code>・<code>順序チェック</code> の 2 つを登録します。無料プランの非公開リポジトリなどで、ブランチ保護を設定できなかったとき・リポジトリの管理者がブランチ保護を越えたときは、マージは止まりません。<strong>そのときも、マージのあとの <code>wf-release</code> が、同じ決まりを確かめ直し、破っていれば組織へ出しません</strong>（最後の守り。Slack に「リリースを止めました」）。</p>
-<div class="box">
-  <div class="title">下りの伝播はしません</div>
+
   <p><code>main</code> の変更を、<code>staging</code>・<code>develop</code> のブランチへ、サーバーで自動で伝えることは、しません（<code>wf-propagate</code> も、同期の伝播も、ありません）。<code>main</code> の最新は、開発者のパソコンで、<code>sft push</code> が、push のたびに、開発のブランチへ取り込みます。環境のブランチは、PR で上がってくる開発のブランチだけで更新され、<code>main</code> とずれてかまいません。</p>
-</div>
+</details>
 
 <h3 id="prepush">手元での、プッシュの前のチェック</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">📤</span><strong>git push</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🛡️</span><span class="who">自動</span><strong>保護ブランチなら止める</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔍</span><span class="who">自動</span><strong>書き方を確かめる</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔄</span><span class="who">自動</span><strong>main の最新を取り込む</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🐙</span><strong>GitHub へ</strong></div></div>
+  <figcaption>main から新しい変更を取り込んだときは、いったん止まります。もう一度プッシュすると通ります。</figcaption>
+</figure>
+<details><summary>チェックの内容を、くわしく</summary>
 <p><code>git push</code> のとき、pre-push フック（プッシュの直前に、自動で動くチェック）が、次のことを行います。</p>
 <ol>
   <li>環境ブランチ（<code>branches.txt</code> のブランチ。保護ブランチとも呼びます）の上からのプッシュと、環境ブランチへのプッシュ（<code>git push origin feature:main</code> や、削除も）を止めます。ブランチの上にいないとき（detached HEAD）も止めます。</li>
@@ -118,16 +164,29 @@
   <li>リモートの最新の作業用のブランチと <code>main</code>（自動で更新された、本番の状態）に、まだ取り込んでいない変更があれば、自動でマージして取り込みます。取り込んだときは、<strong>そのプッシュは中止します</strong>（取り込んだ変更が、そのプッシュに含まれないためです）。もう一度プッシュすると、通ります。</li>
 </ol>
 <p>フックは、<code>sft</code> の起動の準備が、自動で入れます。<code>sft push</code>・<code>sft pr</code> も、環境ブランチの上では動きません。</p>
+</details>
 
 <h3 id="local">手元での検証と、共有の環境の保護</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">💻 → 🧪 自分用の組織</p><ul><li><span class="i">⭕</span>試す・反映する</li></ul></div>
+    <div class="phase p2"><p class="ph-title">💻 → 🏢 共有の環境・本番</p><ul><li><span class="i">⛔</span>試すことも、反映もできない</li><li><span class="i">🔀</span>PR をマージすると、自動で反映</li></ul></div>
+  </div>
+</figure>
+<details><summary>手元でできること</summary>
 <ul>
   <li><strong>ランチャーの 2 Check</strong>（<code>sft check</code>）: ターゲットファイルの書き方・パス・メタデータの種類（リリース・削除できるか）を確かめます。</li>
   <li><strong>ランチャーの 3 Dryrun</strong>（<code>sft dryrun</code>）: 接続中の組織で、「反映できるか」だけを確かめます（組織には反映しません）。</li>
   <li><strong>ランチャーの 4 Deploy</strong>（<code>sft deploy</code>）: 自分用の組織（個人の Sandbox・Developer Edition など）に、実際に反映します（確認の Y/N があります）。</li>
 </ul>
+</details>
+
 <div class="box danger">
   <div class="title">手元からは、共有の環境と本番の組織に、検証も反映もできません</div>
-  <p>共有の環境の組織（本番・staging・develop）には、dry-run も含めて、手元のパソコンからは実行できません。反映は、GitHub にコミットし、PR のレビューを通して、GitHub 上のワークフロー（<code>wf-release</code>）だけで行います。誤操作を防ぐためです（共有の環境の接続の情報は GitHub にあり、手元にはありません）。</p>
+  <p>誤操作を防ぐためです。別の名前で接続していても、組織の ID で見分けて止めます。</p>
+</div>
+<details><summary>止める組織と、見分けられないとき</summary>
+<p>共有の環境の組織（本番・staging・develop）には、dry-run も含めて、手元のパソコンからは実行できません。反映は、GitHub にコミットし、PR のレビューを通して、GitHub 上のワークフロー（<code>wf-release</code>）だけで行います。誤操作を防ぐためです（共有の環境の接続の情報は GitHub にあり、手元にはありません）。</p>
   <p>止めるのは、次の組織です。</p>
   <ul>
     <li>組織の ID が、GitHub の Variable（<code>SF_ORG_ID_*</code>）に登録された共有の組織と同じ（接続した名前は問いません）</li>
@@ -135,9 +194,19 @@
     <li>組織の種類が本番、または種類を確かめられない</li>
   </ul>
   <p>GitHub から ID を読めないときは、警告を出して、名前と種類だけで判定します。通信できない場所でも開発を続けられるようにするためです。このあいだは、別の名前で接続した staging・develop の組織を見分けられません。警告が出たら、先へ進まず、<code>gh auth status</code> でログインを確かめてください。</p>
-</div>
+</details>
 
 <h2 id="workflows">ワークフローの全体像</h2>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node auto"><span class="pic">🔍</span><span class="who">PR を出すと</span><strong>検証</strong><small>wf-validate</small></div>
+    <div class="node auto"><span class="pic">🪜</span><span class="who">main・staging への PR</span><strong>順序の確認</strong><small>wf-sequence</small></div>
+    <div class="node ok"><span class="pic">🚀</span><span class="who">マージすると</span><strong>リリース</strong><small>wf-release</small></div>
+    <div class="node auto"><span class="pic">🔄</span><span class="who">定期的に</span><strong>本番から取り込み</strong><small>wf-metasync</small></div>
+  </div>
+  <figcaption>動きの説明は、<a href="../admin/workflows.html">ワークフローのページ</a>にあります。</figcaption>
+</figure>
+<details><summary>置き場所・版の固定・止める条件</summary>
 <p>ワークフローの定義は、各プロジェクトの <code>.github/workflows/</code> に含まれます。雛形は SF-TOOLS のパッケージが持ち、<code>sft project create</code> がコピーします。</p>
 <pre><code>sf-tools（雛形の正本）                       force-* リポジトリ
 templates/.github/workflows/  ─ create →       .github/workflows/
@@ -158,8 +227,11 @@ templates/.github/workflows/  ─ create →       .github/workflows/
 </table>
 <p>ターゲットファイルに、反映も削除も 1 つも書いていない PR は、検証・順序の確認・リリースの本体を飛ばします（必須チェックとしては、成功として扱います。ただし、環境ブランチからの PR の順序の確認は、飛ばしません）。版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PR は、対象が空でも順序を確かめ、マージのあとに、組織へは出さずにリリースの印だけを付けます。</p>
 <p>いつ動くか、どんな順に何をするかは、ワークフローのページにあります（<a href="../admin/workflows.html#list">一覧</a>・<a href="../admin/workflows.html#wf-validate">wf-validate</a>・<a href="../admin/workflows.html#wf-sequence">wf-sequence</a>・<a href="../admin/workflows.html#wf-release">wf-release</a>・<a href="../admin/workflows.html#wf-metasync">wf-metasync</a>）。</p>
+</details>
 
 <h3 id="slack">Slack の通知</h3>
+<p>リリースの成功と失敗、順番を外れた PR を、Slack に知らせます。検証の結果は、PR のコメントに出ます。</p>
+<details><summary>通知の一覧</summary>
 <table>
   <thead><tr><th>できごと</th><th>通知の内容</th></tr></thead>
   <tbody>
@@ -168,8 +240,11 @@ templates/.github/workflows/  ─ create →       .github/workflows/
   </tbody>
 </table>
 <p><code>wf-validate</code> の結果は、Slack ではなく、PR のコメントで知らせます。<code>wf-metasync</code> は、秘密の疑い・公開リポジトリ・除外の設定でコミットに入らないファイルがあるときだけ、Slack に通知します（ほかの失敗は、Actions の画面で、失敗として表示されます）。</p>
+</details>
 
 <h2 id="decisions">設計上の判断</h2>
+<p>「なぜこうしたのか」を、1 つずつ残しています。気になったときに開いてください。</p>
+<details><summary>判断と理由の一覧</summary>
 <table>
   <thead><tr><th>判断</th><th>理由</th></tr></thead>
   <tbody>
@@ -187,6 +262,7 @@ templates/.github/workflows/  ─ create →       .github/workflows/
     <tr><td><code>sft pr</code> で、次の PR 先を自動で判定する</td><td>マージ順序の間違いを防ぐ（ワークフローと同じ決まりで計算する）。そのまま PR を作れる</td></tr>
   </tbody>
 </table>
+</details>
 
 </main>
 <aside id="toc"></aside>

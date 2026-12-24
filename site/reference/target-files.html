@@ -24,13 +24,14 @@
   </ul>
 </div>
 
-<table>
-  <thead><tr><th>ファイル</th><th>役割</th></tr></thead>
-  <tbody>
-    <tr><td><code>deploy-target.txt</code></td><td>デプロイするメタデータを列挙する</td></tr>
-    <tr><td><code>remove-target.txt</code></td><td>削除するメタデータを列挙する</td></tr>
-  </tbody>
-</table>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node ok"><span class="pic">➕</span><span class="who">反映するもの</span><strong>deploy-target.txt</strong></div>
+    <div class="node warn"><span class="pic">➖</span><span class="who">削除するもの</span><strong>remove-target.txt</strong></div>
+  </div>
+  <div class="flow"><div class="node dev"><span class="pic">📝</span><strong>並べて書く</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">🔍</span><span class="who">ランチャー [2]</span><strong>Check</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🧪</span><span class="who">ランチャー [3]</span><strong>Dryrun</strong></div></div>
+</figure>
+
 <h2 id="folder">ファイルの置き場所</h2>
 <ul>
   <li>フォルダ <code>sf-tools/release/&lt;ブランチ名&gt;/</code> と、2 つのファイルの雛形は、<code>sft</code> の起動の準備（<code>sft doctor</code>）が、作業用のブランチで用意します（<code>main</code> ブランチでは作りません）。</li>

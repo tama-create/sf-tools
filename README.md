@@ -114,7 +114,7 @@ AI でコードを作る開発でも、手元で作って、Git で管理し、G
 | **macOS**（GitHub Actions の `macos-latest`・実機） | 手元のパソコン | ✅ 手元側の操作を、自動の通し検証（`macos-latest`）で確認しました。実機では、起動・毎日の操作・VS Code 拡張を確認しました（2026-12-13。通し検証は、実機では実行していません） |
 | **Linux**（GitHub Actions のサーバー） | 自動で動く部分（人は触りません）: 変更の検証・リリース・メタデータの同期 | ✅ 実際の Salesforce に対して、検証・リリース・同期が成功することを確認しました |
 
-- 自動テストは、変更のたびに、Windows・macOS・Linux の 3 つで実行しています。
+- 自動テストは、変更を反映する前に、Windows・macOS・Linux の 3 つで実行しています。
 - 組織での確認は、**Developer Edition**（開発者向けの無料の組織）で行いました。Sandbox や Enterprise などのエディション、特定の製品を前提にした確認はしていません。
 - プロジェクト（`force-*`）で使うのは、Windows と macOS です。**WSL と、手元の Linux は対象外**です。
 - メタデータの種類ごとの確認の表（`config/metadata-capability.txt`）は、Developer Edition（API 64.0）で確かめた結果です。表で「できない（ng）」の種類は、`sft check` がエラーにします。表にない種類は止めません。

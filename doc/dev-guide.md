@@ -12,7 +12,7 @@
 | 手順 | 内容 |
 |---|---|
 | 1. 修正 | `development` で直し、冒頭コメントと本体のコメントを見直す。手元で `npm run check`（型検査・整形・lint・ビルド・テスト）を通す |
-| 2. mm | `development` へ commit・push。GitHub Actions（`test-ts.yml`）が Windows・macOS・Linux で検査する。赤なら直す |
+| 2. mm | `development` へ commit・push。GitHub Actions（`test-ts.yml`）が Windows・Linux で検査する。macOS は、rr の前に Mac で `npm run check` を通す。赤なら直す |
 | 3. rr | CI が緑なら、`development` → `main` の PR を作ってマージする（手順は `CLAUDE.md` 1.3.2）。e2e は動かさない |
 | 4. 安定版の公開 | 公開の前だけ e2e を動かす（要否と手順は `CLAUDE.md` 1.3.3） |
 

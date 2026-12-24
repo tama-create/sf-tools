@@ -451,7 +451,7 @@ develop・staging・main は、それぞれのブランチの版で動く。版�
 | 静的な検査 | `tsc`・Prettier・Biome・雛形とフックと文書に `npx sft` がない・`child_process` が `src/io/` の外にない・`src/core/` が `src/core/` の外を読み込まない・同期の起動がない | CI |
 | 公開物の検査 | `npm pack` の中のファイルの一覧が、`tests/ts/pack-files.txt` と**完全に一致**する（許したフォルダの中に紛れ込んだファイルも見つける）。`files` のフォルダの中で Git が追跡しているファイルが、すべて入る（npm が黙って外す `.gitignore` を見つける）。`README.md`（npm の画面に出る）のリンクが、すべて絶対の URL | CI |
 
-- CI（`test-ts.yml`）は、Windows・macOS・Linux で、push ごとに全件。
+- CI（`test-ts.yml`）は、Windows・Linux で、push ごとに全件。macOS は、`main` へ反映する前に、オーナーの Mac で全件（CLAUDE.md 1.3.2）。
 - 必須チェック（Ruleset）の名前は、ジョブ名（`check`）に合わせる（CLAUDE.md 1.3.2）。
 - 結合テスト・e2e の観点は `doc/design/integration-test-plan.md`。
 

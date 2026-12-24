@@ -169,7 +169,7 @@
 
 ## 8. テスト
 
-CI は Windows・macOS・Linux で全件を動かす（OS ごとに書き分けない）。
+CI は Windows・Linux で全件を動かし、macOS は `main` へ反映する前に Mac で全件を動かす（OS ごとに書き分けない）。
 
 - 答えの受け取り（`tests/ts/daily/deploy.test.ts` ほか、各コマンドのテスト）: AI の印なしは、人に聞く／AI の印あり: 名前の答えを使う・ほかの名前の答えは使わない・答えがなければ 20 と確認待ちの行（入力を読まない）・同じ名前の 2 回目は止まる・名前のない質問は止まる・秘密の入力は答えがあっても止まる・形の違う `SF_TOOLS_ANSWERS`（値が y/n 以外・同じ名前が 2 つ・名前の形）は中断
 - `sft deploy`・`sft release`: 答えなし → 反映の前に 20 で止まり、デプロイを呼ばない／`deploy.force=y` → 反映する／**共有の組織（予約名）と本番は、`SF_TOOLS_AI=1`・`deploy.force=y` があっても拒否**

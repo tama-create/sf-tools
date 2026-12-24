@@ -10,7 +10,7 @@
 
 | 項目 | 確かめる場所 |
 |---|---|
-| 単体テスト・型・lint・整形・組み立て | CI（`test-ts.yml`。Windows・macOS・Linux）と、手元の `npm run check` |
+| 単体テスト・型・lint・整形・組み立て | CI（`test-ts.yml`。Windows・Linux）と、手元（Windows・Mac）の `npm run check` |
 | 実際の GitHub・Salesforce での通し | Actions の `e2e.yml`（3 章） |
 | macOS の実機 | 4 章 |
 | VS Code 拡張機能・MCP | 5 章 |
@@ -52,7 +52,7 @@ e2e は、テスト用の組織の Actions の無料枠（月 2,000 分）を使
 
 ## 4. macOS の実機確認
 
-CI の macOS は、単体テスト（`test-ts.yml`）と、e2e のクライアント側（`e2e.yml`）を確かめている。実機では、次を確かめる（配布物のこれらに関わる部分を変えたとき）。
+macOS は、単体テストを Mac の `npm run check` で、e2e のクライアント側を `e2e.yml` で確かめている。実機では、次を確かめる（配布物のこれらに関わる部分を変えたとき）。
 
 1. `git pull` のあと `npm ci`・`npm run check`。
 2. 固定した版の入ったプロジェクトで、`sft`（起動の準備 → ランチャー）・`sft status`・`sft check`・`sft dryrun`。

@@ -16,15 +16,18 @@
 <h1>🩺 トラブルシューティング</h1>
 <p class="lead">うまく動かないときの、原因と直し方です。落ち着いて、当てはまるものを探してください。ほとんどは、原因を直して、もう一度実行すれば元に戻ります。前半は管理者の方（セットアップ・ワークフロー）、後半は開発者の方（毎日の作業）向けです。</p>
 
-<div class="box">
-  <div class="title">最初に試すこと</div>
-  <ul>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🔎</span><span class="who">①</span><strong>画面を読む</strong><small>直し方が書いてあることが多い</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📄</span><span class="who">②</span><strong>ログを見る</strong><small>sf-tools/logs/</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">📋</span><span class="who">③</span><strong>症状から探す</strong><small>下の表</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">💬</span><span class="who">④ それでも分からない</span><strong>質問する</strong><small>遠慮なくどうぞ</small></div></div>
+  <figcaption>たいていは ③ までで解決します。<strong>どうしても分からないときは、<a href="https://github.com/tama-create/sf-tools/issues/new/choose">質問していただいて構いません</a>。</strong></figcaption>
+</figure>
+<details><summary>①〜③ を、くわしく</summary>
+<ul>
     <li>エラーの文章を、最後まで読んでみてください。直し方が、書いてあることが多いです。</li>
     <li>ログは、<code>force-*</code> フォルダの中の <code>sf-tools/logs/</code> に残っています（例: <code>push.log</code>・<code>project-verify.log</code>。セットアップは <code>admin/logs/project-create.log</code>。くわしくは<a href="../reference/structure.html#logs">ログとリポジトリ構成</a>）。</li>
     <li>管理者は、<a href="maintenance.html#status"><code>sft project status</code></a> で、足りないものを調べられます（組織や設定は変更しません）。</li>
     <li>GitHub のワークフローの失敗は、リポジトリの <strong>Actions</strong> の画面で、失敗したステップ（手順）の名前とログを見ます。下の見出しは、そのステップの名前でも探せます。</li>
   </ul>
-</div>
+</details>
 
 <h2 id="index">症状から探す</h2>
 <table>
@@ -48,7 +51,7 @@
     <tr><td><code>sf</code> を入れ直したのに古いまま・プロジェクトの中に <code>%APPDATA%</code> というフォルダができた</td><td><a href="#dev-sf-path"><code>sf</code> の場所がおかしい</a></td></tr>
     <tr><td>デバッグログ（<code>sft log</code>）が「別の環境で…」と出て、動かない・取り始めない</td><td><a href="#dev-log-runtime">ほかの場所がログを扱っている</a></td></tr>
     <tr><td><code>sft log</code> が「手元の状態のロックを取れませんでした」「取得のロックを取れませんでした」と出る</td><td><a href="#dev-log-lock">残ったロック</a></td></tr>
-    <tr><td>どれにも当てはまらない・直らない（不具合だと思う）</td><td><a href="#report">ログの渡し方</a></td></tr>
+    <tr><td>どれにも当てはまらない・直らない</td><td><a href="#report">質問する・不具合を知らせる</a></td></tr>
   </tbody>
 </table>
 
@@ -298,10 +301,25 @@
 <h3 id="crlf">CRLF の警告が出る</h3>
 <p>Windows と、ほかの環境の、改行コード（行の終わりの印）の違いを知らせる、Git の警告です。動作には影響しないので、そのままで大丈夫です。</p>
 
-<h2 id="report">直らないとき・不具合を連絡するとき（ログの渡し方）</h2>
-<p>SF-TOOLS は、失敗したことを、<strong>開発者へ自動で知らせたり、送ったりはしません</strong>。あなたのプロジェクトの情報が、勝手に外へ出ないようにするためです。直らないときや、不具合だと思うときは、<strong>ログを、あなたが確かめてから、管理者（または SF-TOOLS の担当者）へ渡して</strong>ください。ログがあれば、担当者が、同じ版の SF-TOOLS と近い環境を用意して、同じ失敗を再現して調べられます。</p>
-
-<h3 id="report-what">渡すもの</h3>
+<h2 id="report">直らないとき（質問する・不具合を知らせる）</h2>
+<p>まずはログを見て、原因を探してみてください。<strong>どうしても分からないときは、遠慮なく質問してください。</strong></p>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">📄</span><span class="who">①</span><strong>ログを用意する</strong><small>sf-tools/logs/</small></div><div class="arrow">→</div><div class="node warn"><span class="pic">🧹</span><span class="who">②</span><strong>見せてはいけないものを消す</strong><small>組織名・ユーザー名・Token</small></div><div class="arrow">→</div><div class="node ok"><span class="pic">💬</span><span class="who">③</span><strong>GitHub に書く</strong><small>質問・不具合・要望</small></div></div>
+  <figcaption>GitHub のアカウントが必要です。会社の中で解決できそうなら、先に管理者に聞くのが早道です。</figcaption>
+</figure>
+<p>👉 <a href="https://github.com/tama-create/sf-tools/issues/new/choose"><strong>質問・不具合を書く</strong></a></p>
+<div class="box danger">
+  <div class="title">書いた内容は、だれでも読めます</div>
+  <p>貼る前に、必ず中身を確かめてください。Token や秘密鍵が漏れた、などの<strong>セキュリティの問題は、ここに書かず</strong>、<a href="https://github.com/tama-create/sf-tools/blob/main/SECURITY.md">SECURITY.md</a> の方法で知らせてください。</p>
+</div>
+<h3 id="report-what">一緒に書いてほしいこと</h3>
+<figure class="diagram">
+  <div class="compare">
+    <div class="phase p1"><p class="ph-title">✍️ 書く</p><ul><li><span class="i">🎯</span>何をしようとしたか</li><li><span class="i">💥</span>画面に出たメッセージ</li><li><span class="i">📄</span>そのコマンドのログ</li><li><span class="i">🔢</span>版（<code>sft --version</code>）</li></ul></div>
+    <div class="phase "><p class="ph-title">🚫 書かない</p><ul><li><span class="i">🏢</span>組織やお客さまの名前</li><li><span class="i">👤</span>ユーザー名・メールアドレス</li><li><span class="i">🔑</span>Token・パスワード・秘密鍵</li></ul></div>
+  </div>
+</figure>
+<details><summary>版の調べ方と、ログの場所</summary>
 <ul>
   <li><strong>失敗したコマンドの名前と、何をしようとしていたか</strong>（例: 「<code>sft push</code> で Push しようとして、止まった」）。</li>
   <li><strong>画面に出たメッセージ</strong>（そのまま貼ってください）。</li>
@@ -314,14 +332,21 @@ git --version
 sf --version</code></pre>
 <p><code>check</code>・<code>dryrun</code>・<code>deploy</code>・<code>release</code>・<code>push</code>・<code>pr</code> が失敗したときは、そのログの末尾の <code>[ENV]</code> の行にも版が残ります。</p>
 <p><code>sft --version</code> は、<code>force-*</code> の中で実行すると、プロジェクトが固定した版を表示します。</p>
-
-<h3 id="report-check">渡す前に確かめること</h3>
+</details>
+<h3 id="report-check">貼る前に、ログを確かめる</h3>
+<p>Token は自動で伏せ字になりますが、<strong>すべてではありません</strong>。必ず、ログを開いて確かめてください。</p>
+<details><summary>検索して確かめる文字と、見つけたときの直し方</summary>
 <p>ログには、実行したコマンド、フォルダやファイルの名前、組織のユーザー名などが含まれることがあります。<strong>渡す前に、ログを開いて、見せてよい内容かを確かめて</strong>ください。</p>
 <ul>
   <li>知っている形の Token・認証 URL は、自動で伏せ字になります。ただし、<strong>知らない形の秘密は伏せられません</strong>。念のため、<code>ghp_</code>・<code>github_pat_</code>・<code>xoxb-</code>・<code>BEGIN PRIVATE KEY</code>・パスワードのような文字が入っていないかを、検索して確かめます。</li>
   <li>入っていたら、その部分を消して（<code>***</code> などに置き換えて）から渡します。もし秘密が出てしまっていたら、<a href="secrets.html#leak">漏れたときの手順</a>で、その秘密を無効にして作り直してください。</li>
   <li>見せたくない情報（顧客名など）が入っていたら、その行も消して構いません。消したことを、一言添えてください。</li>
 </ul>
+</details>
+<div class="box">
+  <div class="title">自動で送ることはありません</div>
+  <p>SF-TOOLS は、失敗したことを、作った人へ自動で送りません。あなたのプロジェクトの情報が、知らないうちに外へ出ないようにするためです。</p>
+</div>
 
 </main>
 <aside id="toc"></aside>

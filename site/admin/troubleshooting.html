@@ -45,7 +45,7 @@
     <tr><td><code>sft push</code>・<code>git push</code> が止まる</td><td><a href="#dev-push">sft push</a>・<a href="#dev-prepush">git push</a></td></tr>
     <tr><td>Dryrun・Deploy が、実行の前に断られる</td><td><a href="#dev-refused">手元から実行できない組織</a></td></tr>
     <tr><td>VS Code の Apex 拡張に「telemetry handler is null」と出る・起動のときに Java の警告が出る</td><td><a href="#dev-java">Java が古い（17 未満）</a></td></tr>
-    <tr><td><code>sft project create</code> が、最初の確認で、「Java が…」「Salesforce の拡張機能が入っていません」と出て止まる</td><td><a href="#dev-java">Java</a>・<a href="#dev-java">拡張機能</a></td></tr>
+    <tr><td><code>sft project create</code> が、最初の確認で、「Java が…」「Salesforce の拡張機能が入っていません」と出て止まる</td><td><a href="#dev-java">Java</a>・<a href="#dev-vscode-ext">拡張機能</a></td></tr>
     <tr><td><code>sft update-cli</code> が Salesforce CLI を更新できないと出る</td><td><a href="#dev-npm-perm">npm の入れ先に書き込めない</a></td></tr>
     <tr><td>「npm の最新版は、今の Node では入れられません」と出る</td><td><a href="#dev-npm-node">npm が、Node に合わない</a></td></tr>
     <tr><td><code>sf</code> を入れ直したのに古いまま・プロジェクトの中に <code>%APPDATA%</code> というフォルダができた</td><td><a href="#dev-sf-path"><code>sf</code> の場所がおかしい</a></td></tr>
@@ -362,7 +362,7 @@
   <div class="flow"><div class="node dev"><span class="pic">☕</span><strong>Java 17 以上を入れる</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">📍</span><strong>JAVA_HOME を設定する</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🔁</span><strong>VS Code とターミナルを開き直す</strong></div></div>
   <figcaption>Java が古いのが原因のことが多いです。</figcaption>
 </figure>
-<details><summary>直し方の手順と、拡張機能がないと止まるとき</summary>
+<details><summary>直し方の手順を、くわしく</summary>
 <p>VS Code の「出力」パネルの「Apex 言語サーバ」に <code>telemetry handler is null</code> と出て、Apex の補完や定義ジャンプが働かないときは、<strong>Java のバージョンが古い</strong>ことが多いです。Apex 拡張（Salesforce Extension Pack）の言語サーバーは、<strong>Java 17 以上</strong>が必要です（拡張 68.6.1 で確認。Java 11 では、起動の途中で失敗します。画面に出るエラーは、本当の原因（<code>UnsupportedClassVersionError</code>）を隠しています）。</p>
 <p><code>sft</code> の起動のときの準備（<code>sft doctor</code>）は、Java のバージョンを確かめ、次のときに警告を表示します（警告だけで、作業は止まりません）。管理者が使う <code>sft project create</code> は、同じ確認を最初の確認（Phase 1）で行い、<strong>足りないと、止まります</strong>（Salesforce の拡張機能が入っていない場合も、同じです。下の「拡張機能がないと止まるとき」）。</p>
 <ul>
@@ -385,11 +385,11 @@
 </ol>
 <p><strong>注意:</strong> Windows では、<code>PATH</code> の先頭に、古い Java（システム側）が残っていることがあり、<code>java -version</code> は、古い版のままかもしれません。sft と Apex 拡張は、<code>JAVA_HOME</code> を先に見るので、動作には影響しません。</p>
 <p><strong>VS Code の設定で Java を指定しているとき:</strong> VS Code の設定 <code>salesforcedx-vscode-apex.java.home</code> で Java を指していると、<code>sft</code> は、その設定を読めないため、システムの Java が古いままなら、警告が出ます。上の方法で <code>JAVA_HOME</code> を設定するのが、いちばん分かりやすい解決です。設定を残したままで、確認だけを省くときは、環境変数 <code>SF_TOOLS_SKIP_JAVA_CHECK=1</code> を設定します。なお、下限のバージョンは、環境変数 <code>SF_TOOLS_JAVA_MIN_MAJOR</code>（既定 17）で変えられます。</p>
+</details>
 <h4 id="dev-vscode-ext">拡張機能がないと止まるとき（<code>sft project create</code>）</h4>
 <p>管理者が使う <code>sft project create</code> は、最初の確認で、VS Code に Salesforce の拡張機能（Salesforce Extension Pack。ID <code>salesforce.salesforcedx-vscode</code>）が入っているかを確かめ、なければ止まります。案内に出るコマンドで、入れてください（入れたあと、VS Code を開き直します）。自動では入れません。</p>
 <pre><code>code --install-extension salesforce.salesforcedx-vscode</code></pre>
 <p>別の VS Code（Insiders など）に入れていて、この確認を省くときは、環境変数 <code>SF_TOOLS_SKIP_VSCODE_CHECK=1</code> を設定します。</p>
-</details>
 
 <h3 id="dev-npm-perm"><code>sft update-cli</code> が Salesforce CLI を更新できない</h3>
 <p>npm の入れ先（<code>npm config get prefix</code>）が、<code>C:\Program Files\nodejs</code> のように、書き込みに管理者権限が要る場所になっていることがあります。入れ先を、自分のフォルダに変えると、管理者権限なしで更新できます（最初の 1 回だけ。手順は、<a href="../guide/install.html#npm-prefix">npm の入れ先を、自分のフォルダにする</a>）。</p>

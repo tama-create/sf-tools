@@ -4,7 +4,11 @@
 > 「ここが分かりにくい」「こう変わったら使ってみたい」「うちの現場ではこうしている」など、どんな声でも歓迎します。いただいた意見をもとに育てていきたいと考えています。
 > 👉 **[意見・感想・不具合を書く](https://github.com/tama-create/sf-tools/issues/new/choose)**（GitHub のアカウントが必要です。公開の場なので、組織の名前や接続の情報は書かないでください。セキュリティの報告は [SECURITY.md](https://github.com/tama-create/sf-tools/blob/main/SECURITY.md) を見てください）
 
-> ⚠️ **動作は保証できません。** このツールは、**Salesforce の組織のメタデータを変更・削除できます**。まず **Sandbox か Developer Edition** で試し、十分に確かめてから本番で使ってください。利用は自己責任です（ライセンスは [The Unlicense](https://github.com/tama-create/sf-tools/blob/main/LICENSE)。無保証・現状のままの提供）。個人で開発しているため、返事や対応に時間がかかったり、ご要望にそえなかったりすることがあります。
+> **ご利用の前に**
+>
+> SF-TOOLS は、**Salesforce の組織のメタデータを変更・削除できる**ツールです。まずは **Sandbox か Developer Edition** でお試しいただき、動きを確かめてから本番でお使いください。
+>
+> 無料のオープンソースとして、現状のままで提供しています（ライセンスは [The Unlicense](https://github.com/tama-create/sf-tools/blob/main/LICENSE)）。本番でのご利用は、ご自身の判断でお願いします。個人で開発しているため、返事や対応に時間がかかることがあります。
 >
 > SF-TOOLS は個人が開発しているもので、**Salesforce 社の公式製品ではありません**。Salesforce は、Salesforce, Inc. の商標です。
 

@@ -191,7 +191,7 @@ $LASTEXITCODE</code></pre>
 <p>VS Code のサイドバーから、毎日の操作（Check・Dryrun・Deploy・Push &amp; PR）をボタンで動かせる拡張機能 <a href="https://marketplace.visualstudio.com/items?itemName=tama-create.sf-tools-vscode"><strong>SF-TOOLS（sft）</strong></a> があります。ターミナルだけで使う場合は入れなくてかまいません。</p>
 <p>VS Code の拡張機能の画面で「SF-TOOLS」を検索して入れるか、次のコマンドを実行します（VS Code 1.101 以上）。</p>
 <pre><code>code --install-extension tama-create.sf-tools-vscode</code></pre>
-<p>使えるのは、<code>sf-tools/package.json</code> があるプロジェクト（<code>force-XXXX</code>）を開いて、ワークスペースを信頼し、固定された版の <code>sft</code> が入っているときです。「状況」の先頭には、プロジェクトで動いている SF-TOOLS の版が出ます（拡張機能の版は、VS Code の拡張機能の画面で見られます）。サイドバーに「SF-TOOLS」が出ないときは、VS Code を開き直します。</p>
+<p>使えるのは、<code>sf-tools/package.json</code> があるプロジェクト（<code>force-XXXX</code>）を開いて、ワークスペースを信頼し、固定された版の <code>sft</code> が入っているときです。「状況」の先頭には、プロジェクトで動いている SF-TOOLS の版が出ます（拡張機能の版は、VS Code の拡張機能の画面で見られます）。複数のフォルダを開いているときは、最初の SF-TOOLS のプロジェクトを動かします。プロジェクトが 2 つ以上あると、「状況」のいちばん上に「対象のフォルダ」が出ます。サイドバーに「SF-TOOLS」が出ないときは、VS Code を開き直します。</p>
 
 <h2 id="env">動作環境</h2>
 <p>実際に動かして確かめた環境だけを書いています。</p>

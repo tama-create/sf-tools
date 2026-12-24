@@ -14,21 +14,25 @@
 <main id="doc" class="doc">
 
 <h1>✅ 動作の確認（sft project verify）</h1>
-<p class="lead"><code>sft project create</code> で作ったプロジェクトが、実際に動くことを確かめます。本物のリポジトリと、本物の Salesforce 組織を使って、リリースと削除までを、通しで試します。後半では、メタデータの種類ごとに、リリースと削除ができるかを確かめる <code>sft admin test-types</code> も説明します。</p>
+<p class="lead"><code>sft project create</code> で作ったプロジェクトが、実際に動くことを確かめます。本物のリポジトリと、本物の Salesforce 組織を使って、リリースと削除までを、通しで試します。</p>
 
-<div class="box">
-  <div class="title">安心して使うための、3 つのポイント</div>
-  <ul>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">👋</span><span class="who">試しの部品を 2 つ</span><strong>Hello World</strong><small>誰も使わない Apex</small></div><div class="arrow">→</div><div class="node warn"><span class="pic">🚀</span><span class="who">各段階に</span><strong>リリースする</strong><small>本番（main）にも</small></div><div class="arrow">→</div><div class="node warn"><span class="pic">🧹</span><span class="who">同じ順に</span><strong>削除する</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">📋</span><strong>結果が出る</strong><small>約 20 分（3 段階）</small></div></div>
+  <figcaption>本物のリポジトリと組織で確かめます。入れたものは、最後に自動で消します。</figcaption>
+</figure>
+<div class="box admin">
+  <div class="title">管理者専用です</div>
+  <p>実際のリポジトリに PR とコミットの履歴が残り、<strong>本番を含む実際の組織に、一度リリースします</strong>。始める前に 2 回確認が出ます。中断すれば、何も変わりません。</p>
+</div>
+<details><summary>入れるもの・消し方・確認の画面を、くわしく</summary>
+<ul>
     <li><strong>入るのは、誰も使わない Apex クラス 2 つだけです</strong>（<code>SfToolsE2eHello</code> と、そのテスト <code>SfToolsE2eHelloTest</code>。「Hello, World!」という文字を返すだけの、試しのクラスなので、この文書では Hello World と呼びます）。ほかのものには、触れません。</li>
     <li><strong>最後に、自動で削除します。</strong>本番の組織（main）にも、同じ手順で入れて、削除します。</li>
     <li><strong>途中で止まって残ったときも、<code>--cleanup</code> で消せます</strong>（<a href="#usage">使い方</a>）。</li>
   </ul>
-</div>
 
-<div class="box admin">
-  <div class="title">管理者専用です</div>
   <p>実際のリポジトリに、PR とコミットが残ります。実際の組織にも、リリースします。始めに、管理者向けの警告が出て、続けてよいかを聞かれます。そのあと、診断をして、実行する内容が表示されます。<strong>もう一度 <code>Y</code> を打って <code>Enter</code> を押すと始まります</strong>（<code>Enter</code> だけでは始まりません）。<code>N</code> / <code>q</code> で中断すれば、何も変更しません。本番（または、種類を判定できない）組織があるときは、質問の文面で、本番を含むことを明示します。</p>
-</div>
+</details>
 
 <h2 id="usage">使い方</h2>
 <p>どこで実行しても、管理者用のフォルダ（<code>~/sft-work/admin/force-XXXX</code>）で動きます（<a href="maintenance.html#where">実行する場所</a>）。</p>
@@ -36,6 +40,13 @@
 sft project verify --plan        # 診断と、実行内容の表示だけ（何も変更しない。確認も出ない）
 sft project verify --no-metasync # wf-metasync（Salesforce → Git の同期）の実行を、省略する
 sft project verify --cleanup     # 削除のみ（リリースの途中で止まって、組織に Hello World が残ったとき）</code></pre>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node dev"><span class="pic">👀</span><span class="who">先に見るだけ</span><strong>--plan</strong><small>何も変えない</small></div>
+    <div class="node warn"><span class="pic">🧹</span><span class="who">途中で止まって残ったら</span><strong>--cleanup</strong><small>何度でも実行できる</small></div>
+  </div>
+</figure>
+<details><summary>段階の決まり方と、ほかの呼び出し方</summary>
 <ul>
   <li><code>--cleanup</code> は、すべての段階に、削除の PR を出します。組織にすでにないものがあっても、エラーにしないので、どこまで消えているか分からなくても、何度でも実行できます。対象は、固定の名前のクラス（<code>SfToolsE2eHello</code> / <code>SfToolsE2eHelloTest</code>）だけです。</li>
   <li>対象の段階は、GitHub にその段階のブランチがあるかで決まります（<code>branches.txt</code> は見ません）。<code>remove-tier</code> で外した段階のブランチが残っていると、その段階にも PR を出しますが、ワークフローは動かないため、確認は失敗します。</li>
@@ -45,6 +56,7 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
   <li><strong>セットアップの最後（ステップ 9）:</strong> 「動作を確認しますか？ [Enter = 確認する / s = あとで]」と聞かれます。Enter なら、環境全体の確認から、リリースと削除までを、続けて実行します（⏱️ 約 20 分。3 層の場合）。ここで答えているので、確認の画面は、もう一度は出ません。確認で失敗があっても、セットアップは、完了扱いです（結果と直し方が表示されます）。</li>
   <li><strong>セットアップが完了済みのプロジェクトで、<code>sft project create</code> をもう一度実行:</strong> メニューの「[2] 動作を、確認する」を選ぶと、実行します（こちらは、実行内容の表示のあとに、確認の画面が出ます。警告は <code>sft project create</code> の始めに出ているので、もう一度は出ません）。</li>
 </ul>
+</details>
 
 <h2 id="flow">流れ</h2>
 <figure class="diagram">
@@ -61,11 +73,12 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
   </div>
   <figcaption>組織を変えるのは、⑤ と ⑥ だけです（④ の wf-metasync は、組織の変更を Git に取り込むだけで、組織は変えません）。⑤ でリリースしたものが、⑥ で削除されます。</figcaption>
 </figure>
+<figure class="photo"><img src="../assets/setup/verify-confirm.png" alt="これから行うことの一覧（段階ごとの組織、内容、目安の時間）と、検証を始めますかの質問" loading="lazy"><figcaption>実行内容と確認の画面（名前は例に置き換えています）。段階と組織の対応を確かめてから、Y を打って Enter</figcaption></figure>
+<details><summary>7 つの段階を、くわしく</summary>
 <ol class="steps">
   <li><p><strong>診断:</strong> 管理者向けの警告が出て、gh にログインしているユーザーが管理者かを確かめ、続けてよいか（Y/N/q）を聞いてから始めます（<code>--plan</code> では、警告も質問も出ません）。<a href="maintenance.html#status"><code>status</code></a> と同じ診断です（対象は、下の「対象にする段階」で決まった段階だけ）。不足があれば、ここで中断します（直し方が表示されます）。検証用と同じ名前のクラスのファイルが、どれかの段階のブランチに、すでにあるときも、中断します（<a href="#notes">注意</a>）。</p></li>
   <li><p><strong>実行内容の表示:</strong> リポジトリ・段階ごとの組織の名前と種類（本番は、赤く表示）・実行する内容・目安の時間。<code>--plan</code> は、ここで終わります。</p></li>
-  <li><p><strong>確認:</strong> 実行内容を確かめて、<code>Y</code> を打って <code>Enter</code> を押すだけです（<code>Enter</code> だけでは進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p>
-    <figure class="photo"><img src="../assets/setup/verify-confirm.png" alt="これから行うことの一覧（段階ごとの組織、内容、目安の時間）と、検証を始めますかの質問" loading="lazy"><figcaption>実行内容と確認の画面（名前は例に置き換えています）。段階と組織の対応を確かめてから、Y を打って Enter</figcaption></figure></li>
+  <li><p><strong>確認:</strong> 実行内容を確かめて、<code>Y</code> を打って <code>Enter</code> を押すだけです（<code>Enter</code> だけでは進みません）。セットアップの最後のステップから呼ばれたときは、そこで答え済みのため、聞きません。</p></li>
   <li>
     <p><strong>環境の確認</strong>（<code>--cleanup</code> 以外。リリースの前。NG があれば、リリースへ進まず、組織には、何も変更しません）。</p>
     <ul>
@@ -77,7 +90,18 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
   <li><p><strong>削除:</strong> 削除用のブランチ（<code>main</code> の先頭から作ります。<code>remove-target.txt</code> と、リポジトリのクラスのファイルの削除）から、同じ順に、各段階へ PR → <code>wf-validate</code>（<code>main</code> と <code>staging</code> は <code>wf-sequence</code> も）→ マージ → <code>wf-release</code>（リリースと同じく、同じコミットのまま上げます）。段階ごとに、リリースと同じ確認をします。組織のクラスと、リポジトリのファイルの両方が、消えます。</p></li>
   <li><p><strong>後始末と結果:</strong> 今回作った作業用のブランチを削除し、確認の成功・失敗の件数を表示します（やり直しで成功したワークフローがあれば、その件数も）。</p></li>
 </ol>
+</details>
+
 <h3 id="checks">段階ごとに確認すること</h3>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node ok"><span class="pic">🔐</span><strong>組織に入れたか</strong></div>
+    <div class="node ok"><span class="pic">🎯</span><strong>正しい組織か</strong><small>別の組織に入っていないか</small></div>
+    <div class="node ok"><span class="pic">📦</span><strong>部品が入ったか・消えたか</strong></div>
+    <div class="node auto"><span class="pic">💬</span><span class="who">参考</span><strong>Slack に届いたか</strong><small>成否には数えない</small></div>
+  </div>
+</figure>
+<details><summary>確認の内容を、くわしく</summary>
 <ul>
   <li>その段階の組織への JWT ログインが、成功した。</li>
   <li>接続ユーザー（<code>SF_USERNAME_*</code>）が登録されていて、ログの <code>SF_USERNAME</code>（実際にログインに使ったユーザー）が、その段階の接続ユーザーになっている（別の組織に入っていないことの確認です）。</li>
@@ -85,16 +109,31 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
   <li>（参考）Slack への通知が成功した。確認できなくても、注意を表示するだけで、成否には数えません。</li>
 </ul>
 <p>確認のために、組織へログインすることはありません（ワークフローの実行結果で確認します）。手元にクローンを作ったり、git を操作したりもしません（ブランチやファイルは、GitHub の上で直接作ります）。</p>
+</details>
 <figure class="photo"><img src="../assets/setup/verify-ok.png" alt="main へのリリースで、確認がすべて OK になっている画面" loading="lazy"><figcaption>確認が通っているときの表示（main へのリリース。名前は例に置き換えています）。緑の [OK] が成功、赤の [NG] が失敗です</figcaption></figure>
 <h3 id="on-failure">失敗したときの動き</h3>
+<figure class="diagram">
+  <div class="flow"><div class="node warn"><span class="pic">✗</span><strong>失敗した</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔁</span><span class="who">自動</span><strong>1 回だけ、やり直す</strong></div><div class="arrow">→</div><div class="node warn"><span class="pic">🛑</span><span class="who">それでもだめなら</span><strong>止まって、案内が出る</strong></div><div class="arrow">→</div><div class="node dev"><span class="pic">🧹</span><span class="who">残ったものは</span><strong>--cleanup で消す</strong></div></div>
+</figure>
+<details><summary>失敗したときの動きを、くわしく</summary>
 <ul>
   <li><code>wf-validate</code>・<code>wf-sequence</code>・<code>wf-release</code> が失敗したときは、ログの末尾を表示して、<strong>1 回だけ</strong>実行し直します。</li>
   <li>上の「確認すること」が失敗しても、記録して、続けます（削除まで進めて、組織を元に戻すためです）。</li>
   <li>PR の作成・ワークフローの実行・マージなど、流れそのものが失敗したときは、そこで止め、案内を表示して、終了コード 1 で終わります。リリースのあとで止まった場合は、組織に Hello World が残ることがあります。残った段階と、<code>sft project verify --cleanup</code>（削除のみ）を、表示します。</li>
   <li>ブランチ保護で、PR のマージが拒否されたとき・<code>wf-validate</code> が失敗したときは、その段階で止まり、PR が残ります。</li>
 </ul>
+</details>
 
 <h2 id="notes">注意</h2>
+<figure class="diagram">
+  <div class="tiles">
+    <div class="node warn"><span class="pic">📜</span><strong>PR とコミットの履歴が残る</strong></div>
+    <div class="node warn"><span class="pic">💬</span><strong>Slack に数通届く</strong></div>
+    <div class="node warn"><span class="pic">⏳</span><strong>組織が短時間ふさがる</strong><small>作業の少ない時間に</small></div>
+    <div class="node warn"><span class="pic">🏷️</span><strong>同じ名前のクラスがあると、動かない</strong></div>
+  </div>
+</figure>
+<details><summary>注意を、くわしく</summary>
 <ul>
   <li>リポジトリに、PR とコミット（追加と削除）の履歴が残ります。作業用ブランチ（<code>verify-hello-</code> で始まるもの。<code>--components</code> では <code>verify-comp-</code>）は、最後に、自動で削除します（PR の履歴は、PR の番号で残ります）。名前の形が違うもの・開いている PR がある（または確かめられない）ものは、削除しません。途中で止まったときは、調査のために、ブランチを残します。</li>
   <li>Slack に、段階ごとに、数通の通知が届きます。</li>
@@ -105,11 +144,14 @@ sft project verify --cleanup     # 削除のみ（リリースの途中で止ま
   <li>対象にする段階は、GitHub にあるブランチから決まります。<code>main</code> は必須です。<code>staging</code> があれば <code>staging</code> も、<code>develop</code> と <code>staging</code> の両方があれば <code>develop</code> も対象です。</li>
   <li>終了コードは、すべての確認が成功したとき（<code>--plan</code> を含む）が <code>0</code>、失敗した確認がある・途中で止めたときが <code>1</code> です。ログは <code>sf-tools/logs/project-verify.log</code> に、実行のたびに新しく書かれます。</li>
 </ul>
+</details>
 
 <h2 id="components">パターン別のサンプルの確認（<code>--components</code>）</h2>
 <pre><code>sft project verify --components                  # パターン別のサンプルを、develop の組織だけに、リリースして、削除する
 sft project verify --components --validate-only  # 検証（dry-run）だけ。マージせず、組織には、何も反映しない（オブジェクト系も含む）
 sft project verify --components --with-objects   # オブジェクト系（トリガー・Layout・オブジェクト・項目）も、リリースして、削除する</code></pre>
+<p>書き方の違う部品（LWC・Aura・権限セットなど）を、小さく 1 つずつ、<strong>develop の組織だけ</strong>で試します。</p>
+<details><summary>試すパターンの一覧</summary>
 <p>Hello World（Apex だけ）の代わりに、<strong>書き方のパターンが違うコンポーネント</strong>を、小さく 1 つずつ試します。develop の組織にリリースして、削除します。全種類を試すものではなく、「種類ごとに、ターゲットファイルの書式（<code>[files]</code> / <code>[members]</code>）・パス・名前の書き方が違っても、リリースの仕組みが動く」ことの確認です。</p>
 <table>
   <thead><tr><th>パターン</th><th>サンプル</th></tr></thead>
@@ -123,10 +165,9 @@ sft project verify --components --with-objects   # オブジェクト系（ト�
     <tr><td>親子（オブジェクト系）</td><td>CustomObject（<code>SfToolsE2eHello__c</code>）／ CustomField（<code>Note__c</code>）／ ApexTrigger ／ Layout</td></tr>
   </tbody>
 </table>
-<div class="box">
-  <div class="title">オブジェクト系について</div>
-  <p>オブジェクト系（ApexTrigger とそのテスト・Layout・CustomObject・CustomField）は、<code>--validate-only</code>（何も作らない）では、常に検証します。リリースと削除の通しには、<strong>既定では含めません</strong>（<code>--with-objects</code> で含めます）。カスタムオブジェクトは、削除しても、<strong>15 日間は、削除済みの状態で名前が予約されます</strong>。ごみ箱から消すまで、同じ API 名では作り直せません。そのため、通しをくり返すと、2 回目から失敗します。</p>
-</div>
+</details>
+<details><summary>オブジェクト系と、細かい決まり</summary>
+<p>オブジェクト系（ApexTrigger とそのテスト・Layout・CustomObject・CustomField）は、<code>--validate-only</code>（何も作らない）では、常に検証します。リリースと削除の通しには、<strong>既定では含めません</strong>（<code>--with-objects</code> で含めます）。カスタムオブジェクトは、削除しても、<strong>15 日間は、削除済みの状態で名前が予約されます</strong>。ごみ箱から消すまで、同じ API 名では作り直せません。そのため、通しをくり返すと、2 回目から失敗します。</p>
 <ul>
   <li>対象は <strong>develop の組織だけ</strong>です（develop・staging・main の 3 層の構成のみ。develop がないときは、中断します）。staging・本番の組織には、入れません（これは段階の名前で決まります。<code>develop</code> に本番の組織を誤ってつないでいる場合は止まらないので、実行前に <code>sft project status</code> で、本番の組織が <code>main</code> 以外につながっていないことを確かめてください）。</li>
   <li><code>--validate-only</code> と <code>--with-objects</code> は、<code>--components</code> と一緒でないと、エラーで終了します。<code>--validate-only</code> と <code>--cleanup</code> は、一緒に指定できません。</li>
@@ -138,19 +179,27 @@ sft project verify --components --with-objects   # オブジェクト系（ト�
   <li>名前は、すべて <code>SfToolsE2eHello</code> 系で、誰も使いません。ほかのファイルを、上書きしません（検証用と同名のファイルが、develop にすでにあるときは、実行しません）。</li>
   <li>途中で止まって、組織に残ったときは、<code>sft project verify --components --cleanup</code>（削除のみ。<code>--with-objects</code> でリリースしたときは、<code>--with-objects</code> も付けます）で消します。失敗したときの案内にも、付けるべきコマンドが表示されます。<code>--cleanup</code> は、何度実行しても通ります（組織にすでにないものがあっても、エラーにしません）。前回の検証が残した labels のファイル（サンプルのラベルだけのもの）も、サンプルのものとして、削除します。</li>
 </ul>
+</details>
 
 <h2 id="typecheck">メタデータの種類ごとの可否の確認（<code>sft admin test-types</code>）</h2>
 <div class="box admin">
   <div class="title">管理者専用（個人用の組織）</div>
   <p>実行の前に、赤い警告ボックスと確認（Y/N/q）が表示されます。組織を使うときは、接続先の名前と種類を表示してから、もう一度確認します（<code>-y</code> で確認だけを省略できます）。共有の組織・本番の組織では、実行できません（下の<a href="#typecheck-guard">安全のための拒否</a>）。</p>
 </div>
+<figure class="diagram">
+  <div class="flow"><div class="node dev"><span class="pic">🧪</span><span class="who">自分だけの組織に</span><strong>小さな見本を入れる</strong><small>種類ごとに</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">🧹</span><strong>消す</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">📋</span><strong>できた・できないの表</strong><small>sft check のもとになる</small></div></div>
+  <figcaption>共有の組織と本番では、動きません。</figcaption>
+</figure>
+<details><summary>何のための確認か</summary>
 <p>個人用の組織（自分だけが使う Developer Edition や Sandbox など）で、メタデータの種類ごとに、小さなサンプルを実際にリリースして、削除し、できたかどうかを表にします。サンプルは、パソコンの一時フォルダに作る使い捨てのプロジェクトに置くので、<code>force-*</code> の外でも実行できます（一時フォルダは、終了時に消します）。</p>
 <p>結果の表（既定は、カレントフォルダの <code>sf-test-types-result.txt</code>）は、可否の表 <code>config/metadata-capability.txt</code> の<strong>元になります</strong>（結果を人が確かめて、可否の表に反映します）。可否の表は、<code>sft check</code> が、ターゲットファイルの確認に使います（リリース・削除できないと確認済みの種類を書くと、止めます）。</p>
+</details>
 <pre><code>sft admin test-types --org ALIAS                        # リリースして、削除する
 sft admin test-types --org ALIAS --validate-only        # 検証だけ（組織には、何も反映しない）
 sft admin test-types --org ALIAS --only ApexPage,Queue  # 種類を絞る
 sft admin test-types --list                             # 確認する種類の一覧だけ（組織には接続しない）
 sft admin test-types --coverage                         # 確認の進み具合だけ（組織には接続しない）</code></pre>
+<details><summary>オプションの一覧</summary>
 <table>
   <thead><tr><th>オプション</th><th>内容</th></tr></thead>
   <tbody>
@@ -163,6 +212,7 @@ sft admin test-types --coverage                         # 確認の進み具合�
     <tr><td><code>-y</code>, <code>--yes</code></td><td>確認（Y/N）を省略します。冒頭の確認と、接続先を示した確認の両方です（警告ボックスは表示されます）</td></tr>
   </tbody>
 </table>
+</details>
 <h3 id="typecheck-result">結果の表の見方</h3>
 <p>1 行に 1 つの種類で、「種類・release・delete・備考」が、タブで区切られて並びます（見出しの行はありません）。release と delete の値は、次のどれかです。</p>
 <table>
@@ -175,6 +225,8 @@ sft admin test-types --coverage                         # 確認の進み具合�
 </table>
 <p>リリース・削除に失敗した種類（<code>ng</code>）があっても、終了コードは <code>0</code> です（警告が表示されます）。結果の表で判断してください。削除に失敗した種類のサンプルは、組織に残ります。</p>
 <h3 id="typecheck-guard">安全のための拒否</h3>
+<p>共有の組織・本番・種類の分からない組織などでは、何も実行せずに止まります。</p>
+<details><summary>止まる条件</summary>
 <p>警告と確認のあとで、次のどれかに当たると、何も実行せずに中断します。</p>
 <ul>
   <li>GitHub Actions の上（<code>--list</code> と <code>--coverage</code> は、この確認の前に終わるので、実行できます。ただし、冒頭の確認は省かないので、<code>-y</code> を付けます）</li>
@@ -184,7 +236,11 @@ sft admin test-types --coverage                         # 確認の進み具合�
   <li><code>sf</code> が動かない（npm 版の <code>sf</code> が前提です）</li>
   <li>組織の情報を読み取れない、または、組織の種類が本番、あるいは判定できない</li>
 </ul>
+</details>
+
 <h3 id="typecheck-names">作るもの・消すもの</h3>
+<p>作ったり消したりするのは、名前に <code>SfToolsE2eMin</code> を含むものだけです。</p>
+<details><summary>名前の決まりを、くわしく</summary>
 <ul>
   <li>作成・削除するのは、名前に <code>SfToolsE2eMin</code> を含むものだけです。LWC は、名前が小文字で始まる決まりがあるため、<code>sfToolsE2eMin</code> の綴りも認めます。それ以外の綴り（大文字・小文字の違い）は、認めません。</li>
   <li>標準のオブジェクトの Account に、この名前のもの（ワークフロールール・項目自動更新・メールアラート・承認プロセス・カスタムボタン・トリガー）を足して、削除します。削除するときも、この名前のものだけを指定します。</li>
@@ -193,6 +249,7 @@ sft admin test-types --coverage                         # 確認の進み具合�
   <li><code>force-*</code> の外で実行すると、比べる相手がないため、Sandbox が「個人用」か「共有」かは判定しません。個人用の組織を指定していることを確認してから、実行してください。</li>
   <li>ログのファイルは残しません。結果は、画面と結果の表で確かめます。</li>
 </ul>
+</details>
 
 </main>
 <aside id="toc"></aside>

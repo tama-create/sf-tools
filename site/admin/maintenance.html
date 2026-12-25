@@ -56,6 +56,7 @@
     <tr><td>段階（staging・develop）を足したい・外した段階を戻したい</td><td><code>sft project add-tier</code></td><td><a href="#add-tier">段階を足す</a></td></tr>
     <tr><td>段階を外したい（その組織を、別の用途に回したいなど）</td><td><code>sft project remove-tier</code></td><td><a href="#remove-tier">段階を外す</a></td></tr>
     <tr><td>接続先の Salesforce 組織を、付け替えたい</td><td><code>sft project reconnect</code></td><td><a href="#reconnect">接続先を付け替える</a></td></tr>
+    <tr><td>反映や同期を、専用のユーザーで動かしたい</td><td><code>sft project update-secret</code></td><td><a href="#release-user">専用のユーザーに切り替える</a></td></tr>
     <tr><td>秘密鍵・ユーザー名などを、登録し直したい</td><td><code>sft project update-secret</code></td><td><a href="secrets.html#update">再登録する</a></td></tr>
     <tr><td>ワークフローを、最新の雛形に合わせたい</td><td><code>sft project update-workflows</code></td><td><a href="workflows.html#sync">雛形に合わせて更新する</a></td></tr>
     <tr><td>SF-TOOLS の版を上げたい</td><td><code>sft project upgrade</code></td><td><a href="#upgrade">版を上げる</a></td></tr>
@@ -257,6 +258,31 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
     <li>登録は、<code>SF_CONSUMER_KEY_*</code> → <code>SF_USERNAME_*</code> → <code>SF_INSTANCE_URL_*</code> の順に 1 つずつ行います。途中で止まると、新しい組織の値と、前の組織の値が混ざった状態になります。<strong>もう一度 <code>reconnect</code> を実行して、そろえてください。</strong></li>
   </ul>
 </div>
+
+<h2 id="release-user">リリース専用のユーザーに切り替える（任意）</h2>
+<p>最初のセットアップは、管理者のユーザーのままで使えます。「自動の反映や同期を、個人の管理者とは別のユーザーの操作として記録したい」ときは、あとから、専用のユーザーに切り替えられます。</p>
+<figure class="diagram">
+  <div class="flow"><div class="node admin"><span class="pic">👤</span><strong>専用ユーザーを作る</strong><small>管理者と同じ構成</small></div><div class="arrow">→</div><div class="node admin"><span class="pic">⌨️</span><strong>update-secret</strong><small>3 ユーザー名</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">🔎</span><strong>差がないか確かめる</strong><small>metasync --dry-run</small></div></div>
+  <figcaption>組織（段階）ごとに行います。</figcaption>
+</figure>
+<div class="box warn">
+  <div class="title">権限は、管理者と同じにします（絞れません）</div>
+  <p>分けられるのは、<strong>操作した人の記録</strong>と<strong>接続に使うアカウント</strong>だけです。秘密鍵が漏れたときの影響は、管理者と同じです。権限を選んで足すと、取り込みが「成功」と表示されても、ファイルや中身が抜けることがあります。同期は組織の内容を <code>main</code> に写すので、抜けた分が、削除や上書きになるおそれがあります。</p>
+</div>
+<details><summary>手順を、くわしく</summary>
+<ol class="steps">
+  <li><p><strong>いまの接続のまま、同期を 1 回終わらせます。</strong><code>main</code> を、組織の最新の状態にしておきます（比べる土台です）。</p></li>
+  <li><p><strong>専用のユーザーを作ります。</strong>いま接続に使っている管理者と、<strong>同じプロファイル・権限セット・権限セットライセンス</strong>にします（権限セットグループを使っていれば、それも）。通常の Salesforce ライセンスが、組織ごとに 1 つ要ります。</p></li>
+  <li><p><strong>接続するユーザー名を変えます。</strong><a href="secrets.html#update"><code>sft project update-secret</code></a> のメニュー <code>3</code> を、段階ごとに実行します。その組織の外部クライアントアプリ（<code>SF_TOOLS_</code> で始まる名前）のコンシューマー鍵を、Salesforce の設定で確かめて入力します。プロファイルが同じなら、アプリの許可は、変える必要がありません。</p></li>
+  <li><p><strong>本番の組織（<code>main</code>）は、差がないかを確かめます。</strong>手元の <code>sf</code> で、本番の組織には<strong>専用のユーザーだけ</strong>がログインしている状態にします（<code>sf org list</code> で確かめます。管理者のログインが残っていると、そちらで実行されることがあります）。<code>sft metasync --dry-run</code> を実行して、<strong>追加・変更・削除・保留が、すべて 0 件</strong>であることを確かめます。</p></li>
+  <li><p>差が出たら、専用のユーザーの構成が、管理者と違います。そろえて、もう一度確かめます。そろわないときは、メニュー <code>3</code> で、元のユーザー名に戻してください。</p></li>
+  <li><p>切り替えたあとの、最初の自動の同期と、最初のリリースは、結果を人が確かめてください。</p></li>
+</ol>
+<ul>
+  <li><a href="#reconnect"><code>reconnect</code></a> や <code>add-tier</code> で接続し直すと、接続ユーザーは、そのときログインしたユーザーになります。</li>
+  <li>確かめた範囲: 開発用の組織（Developer Edition）で、この構成の取り込み結果が、管理者と一致することを確かめました。この構成で、切り替えの手順を最初から最後まで通すことと、ステージング・本番の組織では、まだ確かめていません。</li>
+</ul>
+</details>
 
 <h2 id="upgrade">SF-TOOLS の版を上げる（<code>upgrade</code>）</h2>
 <figure class="diagram">

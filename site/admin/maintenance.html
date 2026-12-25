@@ -274,7 +274,7 @@ sft project remove-tier develop --purge-secrets    # 外したあと（PR のマ
   <li><p><strong>いまの接続のまま、同期を 1 回終わらせます。</strong><code>main</code> を、組織の最新の状態にしておきます（比べる土台です）。</p></li>
   <li><p><strong>専用のユーザーを作ります。</strong>いま接続に使っている管理者と、<strong>同じプロファイル・権限セット・権限セットライセンス</strong>にします（権限セットグループを使っていれば、それも）。通常の Salesforce ライセンスが、組織ごとに 1 つ要ります。</p></li>
   <li><p><strong>接続するユーザー名を変えます。</strong><a href="secrets.html#update"><code>sft project update-secret</code></a> のメニュー <code>3</code> を、段階ごとに実行します。その組織の外部クライアントアプリ（<code>SF_TOOLS_</code> で始まる名前）のコンシューマー鍵を、Salesforce の設定で確かめて入力します。プロファイルが同じなら、アプリの許可は、変える必要がありません。</p></li>
-  <li><p><strong>本番の組織（<code>main</code>）は、差がないかを確かめます。</strong>手元の <code>sf</code> で、本番の組織には<strong>専用のユーザーだけ</strong>がログインしている状態にします（<code>sf org list</code> で確かめます。管理者のログインが残っていると、そちらで実行されることがあります）。<code>sft metasync --dry-run</code> を実行して、<strong>追加・変更・削除・保留が、すべて 0 件</strong>であることを確かめます。</p></li>
+  <li><p><strong>本番の組織（<code>main</code>）は、差がないかを確かめます。</strong>手元の <code>sf</code> で、本番の組織には<strong>専用のユーザーだけ</strong>がログインしている状態にします（<code>sf org list</code> で確かめます。管理者のログインが残っていると、そちらで実行されることがあります）。管理者のログインは <code>sf org logout --target-org 管理者のユーザー名</code> で外し、<code>sf org login web --instance-url ログインする URL</code> で開くブラウザに、専用のユーザーでログインします。<code>sft metasync --dry-run</code> を実行して、<strong>追加・変更・削除・保留が、すべて 0 件</strong>であることを確かめます。</p></li>
   <li><p>差が出たら、専用のユーザーの構成が、管理者と違います。そろえて、もう一度確かめます。そろわないときは、メニュー <code>3</code> で、元のユーザー名に戻してください。</p></li>
   <li><p>切り替えたあとの、最初の自動の同期と、最初のリリースは、結果を人が確かめてください。</p></li>
 </ol>

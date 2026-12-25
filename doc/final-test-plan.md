@@ -26,7 +26,7 @@
 | 3 | e2e の要否を調べる: `node tools/needs-e2e.ts <latest の gitHead> origin/main`。1 なら不要（6 へ） | — |
 | 4 | 試す版を決める: `node tools/needs-e2e.ts <next の gitHead> origin/main` が 1（出るファイルが `tests/e2e/`・`e2e.yml` だけの 0 も可）なら、今の `next`。それ以外は、`main` から試験版を公開する | 試験版の公開の指示 |
 | 5 | `gh workflow run e2e.yml --ref main -f sft_version=<試す版>` を動かし、成功を確かめる | 公開ごとの指示 |
-| 6 | 正式版を公開する（`latest`。`CLAUDE.md` 1.3.3） | その回の指示（npm のログインと承認は利用者） |
+| 6 | 正式版を公開する（`latest`。`CLAUDE.md` 1.3.3） | その回の指示（版のタグを送る。利用者の操作は要らない） |
 | 7 | VS Code 拡張機能の配布（`.vsix`・Marketplace・Open VSX。公開者のアカウントが要る） | 別の指示 |
 
 mm・rr・npm の公開・拡張機能の配布の許可は、それぞれ別です。一つの許可は、ほかを含みません。

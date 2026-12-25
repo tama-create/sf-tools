@@ -351,16 +351,29 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
       <li>ほかの項目は、そのままで、いちばん下の <strong>Create</strong> を押します（GitHub が、パスキーなどの本人確認を求めることがあります）</li>
     </ul></li>
 </ol>
-<p>これで、レビュアーのうち <strong>誰か 1 人が承認する</strong>と、PR をマージできるようになります。</p>
+<p>これで、レビュアーのうち <strong>誰か 1 人が承認する</strong>と、PR をマージできるようになります。承認が要るかどうか、何人にするかなどは、<strong>会社の方針で決めてください</strong>。ここに書いたのは、おすすめの設定です（詳しくは GitHub の説明を見てください）。</p>
+<p><strong>おすすめの運用の決まり:</strong> 管理者が <strong>Bypass list</strong> の迂回を使うのは、<strong>緊急のときだけ</strong>にします。PR を出した人が管理者でも、ほかのレビュアーの承認をもらってからマージします。</p>
 <div class="box warn">
   <div class="title">知っておくこと</div>
   <ul>
     <li><code>protect-main</code> は書き換えずに、<strong>別のルール</strong>を作ってください。<code>protect-main</code> は、<code>sft project create</code> のやり直しなどで作り直されることがあり、手で足した設定は消えます。</li>
-    <li>リポジトリの管理者は、承認がなくてもマージできます。</li>
+    <li>リポジトリの管理者は、<strong>承認がなくてもマージできます</strong>（自動の同期のために、Bypass list に入れるためです）。仕組みで管理者も止めたいときは、下の「管理者も例外にしないとき」を見てください。</li>
     <li><code>sft project upgrade</code> は、<code>main</code> の PR をマージできずに止まります。承認をもらって GitHub の画面でマージしてから、同じコマンドをもう一度実行してください。</li>
     <li><a href="verify.html"><code>sft project verify</code></a> は PR を自動でマージするため、動かすあいだは <code>review-main</code> の Enforcement status を <strong>Disabled</strong> にして、終わったら <strong>Active</strong> に戻してください。</li>
   </ul>
 </div>
+
+<details><summary>管理者も例外にしないとき（任意）</summary>
+<p>自動の同期は、Secret <code>PAT_TOKEN</code> の持ち主として <code>main</code> に送ります。同期の専用のアカウントを作り、そのアカウントだけを迂回できるようにすると、人は、管理者でも、承認がないとマージできなくなります。<strong>この形は、まだ実際には試していません。</strong>設定したあとで、同期（<code>wf-metasync</code>）が成功することを確かめてください。</p>
+<ol>
+  <li>同期の専用の GitHub アカウントを作り、組織に招待します（有料のプランでは、1 人分の料金がかかります）。</li>
+  <li>そのアカウントに、リポジトリの <strong>Admin</strong> の権限を付けます（<code>protect-main</code> の必須チェックを通らずに送るためです）。</li>
+  <li>そのアカウントだけを入れた Team を作ります。</li>
+  <li><code>review-main</code> の <strong>Bypass list</strong> を、<code>Repository admin</code> ではなく、その Team にします。</li>
+  <li>そのアカウントで Token（Classic・<code>repo</code> と <code>workflow</code>）を作り、Secret <code>PAT_TOKEN</code> に登録します。</li>
+</ol>
+<p>組織の管理者は、ルール自体を変更できます。</p>
+</details>
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
 <p>自動の処理が、パスワードなしでログインできるようにします。<strong>あなたの操作は、ログイン先を選ぶ・ログインする・確認に Y で答える、の 3 つです。</strong></p>

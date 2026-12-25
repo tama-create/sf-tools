@@ -6,14 +6,14 @@
  *   1. リポジトリ: GitHub にあるか / 段階のブランチ / ワークフロー 4 本。廃止した wf-propagate.yml が残っていれば ！
  *   2. Secrets: PAT_TOKEN / SLACK_BOT_TOKEN / SF_PRIVATE_KEY / 段階ごとの SF_CONSUMER_KEY_*
  *   3. Variables: SLACK_CHANNEL_ID / 段階ごとの SF_USERNAME_* / SF_INSTANCE_URL_*（SF_ORG_ID_* がなければ ！）
- *   4. ブランチ保護: Ruleset protect-main / protect-staging の必須チェックの名前が、requiredStatusCheckNames と過不足なく一致するか
+ *   4. ブランチ保護: Ruleset protect-main / protect-staging / protect-develop の必須チェックの名前が、requiredStatusCheckNamesFor（段階ごと）と過不足なく一致するか
  *      （Ruleset がない・読めないときは ？）
  *   5. 直近の実行: wf-metasync / wf-release / wf-validate の直近 1 回（成功 ✓、成功以外の完了 ！、未実行・実行中・確認に失敗 ？）
  * Salesforce 側（JWT 接続）は、ログインが必要なため、ここでは確かめない。表示は、すべて標準エラー（色は付けない）
  *
  * @packageDocumentation
  */
-import { requiredStatusCheckNames } from "./branches.ts";
+import { requiredStatusCheckNamesFor } from "./branches.ts";
 import type { Toolbox } from "./toolbox.ts";
 
 type State = "ok" | "ng" | "warn" | "unknown";
@@ -142,8 +142,8 @@ export async function runDiag(box: Toolbox, repo: string, tiers: readonly string
             "Ruleset の一覧を、確認できませんでした（権限がない・プランが対応していない・通信エラーのどれか）",
         );
     } else {
-        const expected = requiredStatusCheckNames();
-        for (const rs of ["protect-main", "protect-staging"]) {
+        for (const rs of ["protect-main", "protect-staging", "protect-develop"]) {
+            const expected = requiredStatusCheckNamesFor(rs.replace("protect-", ""));
             const id = rulesets.map((l) => l.split(" ")).find((f) => f[1] === rs)?.[0];
             if (id === undefined) {
                 line("unknown", `Ruleset ${rs} が、ありません（無料プランの非公開リポジトリでは、設定できません）`);

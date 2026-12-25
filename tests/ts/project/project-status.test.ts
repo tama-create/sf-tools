@@ -173,6 +173,21 @@ test("診断: 一覧を読めないときは ？ で数えない。Ruleset の�
     assert.doesNotMatch(free.err.join("\n"), /Ruleset の一覧を、確認できませんでした/);
 });
 
+test("診断: protect-develop は「デプロイ検証」だけが正しい（順序チェックがあると、develop への PR がマージできなくなる）", async () => {
+    const w = world();
+    w.rulesets["3"] = { name: "protect-develop", checks: ["デプロイ検証"] };
+    const t = setup(w);
+    await runDiag(t.box, "acme/force-x", ["main"]);
+    assert.match(
+        t.err.join("\n"),
+        /Ruleset protect-develop: 必須チェックの名前が、ワークフローのジョブ名と合っています/,
+    );
+    w.rulesets["3"] = { name: "protect-develop", checks: ["デプロイ検証", "順序チェック"] };
+    const t2 = setup(w);
+    assert.equal(await runDiag(t2.box, "acme/force-x", ["main"]), 1);
+    assert.match(t2.err.join("\n"), /Ruleset protect-develop: .*余分: 順序チェック \/ 足りない: なし/);
+});
+
 test("判定の部品: orgKindLabel・tierSwitchWfProblems", async () => {
     assert.equal(orgKindLabel("sandbox"), "Sandbox");
     assert.equal(orgKindLabel("x"), "種類を判定できません");

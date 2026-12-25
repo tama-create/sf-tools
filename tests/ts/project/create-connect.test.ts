@@ -125,6 +125,22 @@ test("Phase 8: コミットし、PAT を環境変数で渡して push し、な�
     await assert.rejects(phaseInitialCommit(n.ctx), /PAT_TOKEN_VALUE が未設定/);
 });
 
+test("Phase 9: protect-develop は、「デプロイ検証」だけを必須にする（検証が終わるまで、develop への PR もマージできない）", async () => {
+    const body = JSON.parse(rulesetBody("protect-develop", "develop"));
+    assert.deepEqual(body.conditions.ref_name.include, ["refs/heads/develop"]);
+    assert.deepEqual(
+        body.rules[2].parameters.required_status_checks.map((c: { context: string }) => c.context),
+        ["デプロイ検証"],
+    );
+    const s = makeCtx({});
+    s.t.files.set(ENV, stateText);
+    await phaseRepoRules(s.ctx);
+    const posted = s.t.calls
+        .filter((c) => c.command === "gh" && c.args.join(" ").startsWith("api --method POST"))
+        .map((c) => (JSON.parse(c.options?.input ?? "{}") as { name?: string }).name);
+    assert.deepEqual(posted, ["protect-main", "protect-staging", "protect-develop"]);
+});
+
 test("Phase 9: 同名の Ruleset を消してから作る（SF_TOOLS_BRANCH は登録しない）", async () => {
     const body = JSON.parse(rulesetBody("protect-main", "main"));
     assert.deepEqual(body.conditions.ref_name.include, ["refs/heads/main"]);

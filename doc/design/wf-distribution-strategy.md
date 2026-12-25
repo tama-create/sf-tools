@@ -46,7 +46,7 @@ force-XXXX（各プロジェクト）
 - concurrency は、どれも `cancel-in-progress: false`（実行中のものは取り消さない）。詳細は各 WF の冒頭コメント
 - sft の入れ方: 各 WF が `npm ci --prefix sf-tools --ignore-scripts` で、固定した版を入れ、環境変数 `SFT`（入口 `bin/sft.js` の絶対パス）で呼ぶ。PR の先端のコミットの確認（一方通行）は、そのコミットの `sf-tools/package.json` の版の sft も入れて動かし、組織にログインする前に終える
 - Secret `PAT_TOKEN` は、`wf-metasync` のチェックアウトと push に使う（main の Ruleset のバイパスのため）。一方通行の確認とリリースの印は、自動の `GITHUB_TOKEN`（権限: `statuses`・`actions`・`pull-requests` の読み取り、wf-release は `statuses: write`）を使う
-- 必須チェック: force-* の Ruleset（`protect-main` / `protect-staging`）に登録するのは、ジョブ名だけ（`デプロイ検証`・`順序チェック`。正本は `src/core/shared/branches.ts` の `requiredStatusCheckNames`）。`ワークフロー名 / ジョブ名` の形では、永久に満たされない。`wf-release.yml` のジョブ名 `リリース実行` は、必須チェックと重ねない。各ワークフローのジョブは 1 つ（Actions の料金はジョブごとに 1 分単位で、判定を別のジョブにすると 10 秒でも 1 分かかる）
+- 必須チェック: force-* の Ruleset（`protect-main` / `protect-staging` / `protect-develop`）に登録するのは、ジョブ名だけ（main / staging は `デプロイ検証`・`順序チェック`、develop は `デプロイ検証` だけ。正本は `src/core/shared/branches.ts` の `requiredStatusCheckNames` / `requiredStatusCheckNamesFor`）。`ワークフロー名 / ジョブ名` の形では、永久に満たされない。`wf-release.yml` のジョブ名 `リリース実行` は、必須チェックと重ねない。各ワークフローのジョブは 1 つ（Actions の料金はジョブごとに 1 分単位で、判定を別のジョブにすると 10 秒でも 1 分かかる）
 
 ---
 

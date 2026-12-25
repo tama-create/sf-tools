@@ -108,7 +108,7 @@
 <ul>
   <li>月の途中で変えると、初回の請求が、月額より少なくなることがあります。実際の金額は、<strong>Billing and licensing → Payment history</strong> で確かめられます。</li>
   <li>支払い方法を登録すると、Actions の無料の枠を超えた分が、請求されることがあります。超えたくないときは、<strong>Budgets and alerts</strong> の予算の設定を確かめます。</li>
-  <li>すでに作ったプロジェクトには、ブランチ保護は自動では付きません。GitHub の <strong>Settings → Rules → Rulesets</strong> で、<a href="#in-rules">下の内容</a>のルール（<code>protect-main</code>・<code>protect-staging</code>）を作ります。</li>
+  <li>すでに作ったプロジェクトには、ブランチ保護は自動では付きません。GitHub の <strong>Settings → Rules → Rulesets</strong> で、<a href="#in-rules">下の内容</a>のルール（<code>protect-main</code>・<code>protect-staging</code>・<code>protect-develop</code>。<code>protect-develop</code> の必須チェックは <code>デプロイ検証</code> だけ）を作ります。</li>
 </ul>
 </details>
 
@@ -312,10 +312,10 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <ul>
   <li><strong>最初のコミット:</strong> ここまでに用意したファイルを、コミットして、<code>main</code> に送ります。ステップ 4 で選んだ段階のブランチ（<code>staging</code>・<code>develop</code>）も、<code>main</code> から作って送ります。送るときは、ステップ 5 の Token を使い、送ったあとで、手元に保存していた Token の値を消します。</li>
   <li><strong>リポジトリの設定:</strong> 既定のブランチを <code>main</code> にし、PR のマージの方法（マージコミット・スカッシュ・リベース）をすべて許可し、マージしたあとのブランチの自動削除を、しない設定にします。</li>
-  <li><strong>ブランチ保護（Ruleset）:</strong> <code>main</code> と <code>staging</code> に、ルール（<code>protect-main</code>・<code>protect-staging</code>）を設定します。ブランチの構成に関係なく、両方を作ります。中身は、次のとおりです。
+  <li><strong>ブランチ保護（Ruleset）:</strong> <code>main</code>・<code>staging</code>・<code>develop</code> に、ルール（<code>protect-main</code>・<code>protect-staging</code>・<code>protect-develop</code>）を設定します。ブランチの構成に関係なく、3 つとも作ります。中身は、次のとおりです。
     <ul>
       <li>ブランチの削除と、強制プッシュ（履歴の書き換え）を禁止します。</li>
-      <li>PR をマージする前に、2 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
+      <li>PR をマージする前に、チェックが通ることを必須にします（検証が実行中のあいだも、マージできません）。<code>main</code> と <code>staging</code> は <code>デプロイ検証</code>・<code>順序チェック</code> の 2 つ、<code>develop</code> は <code>デプロイ検証</code> だけです（<code>順序チェック</code> は、<code>develop</code> への PR では動かないため）。名前は、ワークフローのジョブの名前です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>

@@ -122,3 +122,12 @@ export function isReservedOrgAlias(alias: string): boolean {
 export function requiredStatusCheckNames(): string[] {
     return ["デプロイ検証", "順序チェック"];
 }
+
+/**
+ * 段階ごとの、ブランチ保護（Ruleset）の必須ステータスチェックの名前。
+ * develop は「デプロイ検証」だけ。「順序チェック」（wf-sequence）は main / staging への PR でしか動かず、develop への PR には
+ * 結果が出ないため、必須にすると、develop への PR がマージできなくなる。main / staging は requiredStatusCheckNames の 2 つ
+ */
+export function requiredStatusCheckNamesFor(branch: string): string[] {
+    return branch === "develop" ? ["デプロイ検証"] : requiredStatusCheckNames();
+}

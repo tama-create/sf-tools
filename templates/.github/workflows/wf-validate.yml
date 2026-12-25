@@ -2,8 +2,8 @@
 # wf-validate.yml - Salesforce デプロイ前検証（sft 版。doc/design/architecture.md 4.6）
 # ==============================================================================
 # PR の作成・更新のたびに、sft release を検証モード（sf project deploy start --dry-run。組織には反映しない）で実行し、
-# 結果を PR にコメントする。検証が失敗すると、ジョブ「デプロイ検証」が失敗する（main / staging への PR では、ブランチ保護の
-# 必須チェックのため、マージできなくなる）。Actions の画面での名前は「[validate] デプロイ前検証」（最上位の name:）。
+# 結果を PR にコメントする。検証が失敗すると、ジョブ「デプロイ検証」が失敗する（main / staging / develop への PR では、ブランチ保護の
+# 必須チェックのため、検証が終わって成功するまで、マージできない）。Actions の画面での名前は「[validate] デプロイ前検証」（最上位の name:）。
 # 手順の中身は `sft ci <手順>`（src/core/ci/ci-*.ts）。sf-tools は、force-* の sf-tools/package.json の版を npm で入れる。
 #
 # 【起動の条件】
@@ -15,7 +15,7 @@
 # 【ジョブ】
 #   デプロイ検証（validate）の 1 つだけ。はじめの手順（sft ci check-branch）でデプロイの対象があるかを判定し、なければ、残りの手順を
 #   飛ばして成功で終わる。判定を別のジョブにしないのは、Actions の料金がジョブごとに 1 分単位のため。
-#   ジョブ名「デプロイ検証」は、ブランチ保護（Ruleset protect-main / protect-staging）の必須チェック
+#   ジョブ名「デプロイ検証」は、ブランチ保護（Ruleset protect-main / protect-staging / protect-develop）の必須チェック
 #   （名前の正本は sf-tools の src/core/shared/branches.ts の requiredStatusCheckNames）。ジョブ名（name:）を変えると、PR をマージできなくなる
 #
 # 【処理の流れ】

@@ -79,7 +79,7 @@
   <figcaption>どちらかが ✗ だと、マージのボタンが押せません（ブランチ保護が効いているとき）。</figcaption>
 </figure>
 <details><summary>失敗する条件と、ブランチ保護がないとき</summary>
-<p>必須チェックとは、「これが成功しないと、PR をマージできない」と、ブランチ保護（GitHub の Ruleset）に登録したチェックです。<code>sft project create</code> は、<code>main</code> と <code>staging</code> のブランチ保護（<code>protect-main</code> / <code>protect-staging</code>）に、次の 2 つを登録します。</p>
+<p>必須チェックとは、「これが成功しないと、PR をマージできない」と、ブランチ保護（GitHub の Ruleset）に登録したチェックです。<code>sft project create</code> は、<code>main</code>・<code>staging</code>・<code>develop</code> のブランチ保護（<code>protect-main</code> / <code>protect-staging</code> / <code>protect-develop</code>）に、次のチェックを登録します。<code>main</code> と <code>staging</code> は次の 2 つ、<code>develop</code> は <code>デプロイ検証</code> だけです。</p>
 <table>
   <thead><tr><th>必須チェックの名前</th><th>どのワークフローのジョブか</th><th>失敗するとき</th></tr></thead>
   <tbody>
@@ -90,7 +90,7 @@
 <ul>
   <li>必須チェックは、<strong>ジョブの名前だけ</strong>で照合されます。ワークフローの名前を付けた形（「<code>validate / デプロイ検証</code>」など）は、<strong>永久に満たされず</strong>、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください（<a href="maintenance.html#status"><code>sft project status</code></a> が、食い違いを見つけます）。</li>
   <li>デプロイの対象がない PR（ターゲットファイルが空）では、<code>デプロイ検証</code> と <code>順序チェック</code> は、中の手順を飛ばして成功で終わります（ただし、版（<code>sf-tools/package.json</code>・<code>package-lock.json</code>）やワークフロー（<code>.github/workflows/</code>）を変える PR と、環境ブランチからの PR は、<code>順序チェック</code> を行います。環境ブランチからの PR は失敗します）。飛ばしたときは成功になるので、マージは止まりません。</li>
-  <li><code>develop</code> などへの PR には、ブランチ保護がないため、検証が失敗しても、マージは止まりません（結果の表示だけです）。</li>
+  <li><code>develop</code> への PR も、<code>デプロイ検証</code> が終わって成功するまで、マージできません（実行中も止まります）。<code>順序チェック</code> は <code>main</code> / <code>staging</code> への PR でしか動かず、<code>develop</code> への PR には結果が出ないため、<code>develop</code> の必須には入れていません。</li>
   <li>ブランチ保護が作れなかったプロジェクト（無料プランの非公開リポジトリなど）では、どのチェックが失敗しても、マージは止まりません。また、リポジトリの Admin（管理者の権限を持つ人）は、ブランチ保護を迂回できます。<strong>その場合でも、一方通行の決まりを破った PR は、マージのあとの <code>wf-release</code> が、組織へ出しません</strong>（<a href="#one-way">最後の守り</a>）。</li>
 </ul>
 </details>

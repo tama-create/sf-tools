@@ -7,8 +7,8 @@
  *   8. 初回のコミット（生成物でない未コミットの変更があれば止める。--only のとき、または送っていないコミットがあるときは、コミットの前に一覧を見せて確認する）: git add -A → 差分があれば commit（pre-commit フックは動く）→ PAT で main を push → branches.txt の main 以外の
  *      ブランチを、なければ作って push → 状態ファイルから PAT_TOKEN_VALUE の行を消す（残れば止める）→ フックを入れ直す。
  *      PAT は、URL・引数・.git/config に入れない（git の認証ヘルパーを、この 1 回だけ差し替え、環境変数 SF_INIT_PUSH_TOKEN から渡す）
- *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging（同名を消してから作る。
- *      必須のチェックは、ジョブ名だけ）。無料プランの非公開リポジトリは 1 行の知らせで飛ばし、ほかの失敗は WARNING で続けるが、
+ *   9. リポジトリの設定: gh repo edit（既定のブランチ・マージの方法など）・Ruleset protect-main / protect-staging / protect-develop（同名を消してから作る。
+ *      必須のチェックは、ジョブ名だけ。develop は「デプロイ検証」だけ、main / staging は「順序チェック」も）。無料プランの非公開リポジトリは 1 行の知らせで飛ばし、ほかの失敗は WARNING で続けるが、
  *      同名の Ruleset を消したあとの作成に失敗したら、止める
  *  10. Salesforce の接続: ~/.sf-jwt/<REPO_NAME>/server.key・server.crt（あれば再利用を聞く。発行先が空なら証明書だけ作り直す。作り直すときは、新しい組ができてから置き換える）→
  *      SF_PRIVATE_KEY（base64 の 1 行。標準入力）→ 段階ごとに registerJwtSecretEca（eca.ts）。前回完了した段階は飛ばす（進捗の記録と、
@@ -17,7 +17,7 @@
  * @packageDocumentation
  */
 
-import { requiredStatusCheckNames } from "../shared/branches.ts";
+import { requiredStatusCheckNamesFor } from "../shared/branches.ts";
 import type { Toolbox } from "../shared/toolbox.ts";
 import { assertOnlyGeneratedChanges, BRANCHES_REL, nonMainBranches, repoBox } from "./create-setup.ts";
 import {
@@ -354,7 +354,10 @@ export async function phaseInitialCommit(ctx: CreateCtx): Promise<void> {
     err("[SUCCESS] 完了: 初回コミット＆プッシュ OK。");
 }
 
-/** Ruleset の本文（protect-main / protect-staging。必須のチェックは、ワークフローの「ジョブ名」だけ。integration_id 15368 = GitHub Actions） */
+/**
+ * Ruleset の本文（protect-main / protect-staging / protect-develop。必須のチェックは、ワークフローの「ジョブ名」だけ。
+ * integration_id 15368 = GitHub Actions）。必須のチェックは段階で違う（requiredStatusCheckNamesFor。develop は「デプロイ検証」だけ）
+ */
 export function rulesetBody(name: string, branch: string): string {
     return JSON.stringify(
         {
@@ -371,7 +374,7 @@ export function rulesetBody(name: string, branch: string): string {
                     parameters: {
                         strict_required_status_checks_policy: false,
                         do_not_enforce_on_create: false,
-                        required_status_checks: requiredStatusCheckNames().map((context) => ({
+                        required_status_checks: requiredStatusCheckNamesFor(branch).map((context) => ({
                             context,
                             integration_id: 15368,
                         })),
@@ -424,7 +427,7 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     const s = state(ctx, "REPO_FULL_NAME");
     const repo = s.REPO_FULL_NAME as string;
     err("[HEADER] GitHub リポジトリ設定・Ruleset の適用");
-    err("[INFO] [1/3] リポジトリ基本設定を適用中...");
+    err("[INFO] [1/4] リポジトリ基本設定を適用中...");
     const edit = await exec(box, "gh", [
         "repo",
         "edit",
@@ -446,7 +449,7 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     const probe = await exec(box, "gh", ["api", `repos/${repo}/rulesets`, "--jq", "length"]);
     if (probe !== null && probe.code !== 0 && /Upgrade to GitHub/i.test(`${probe.stdout}\n${probe.stderr}`)) {
         err(
-            "[INFO] [2/3] ブランチの保護（Ruleset）は、無料プランの非公開リポジトリでは使えないため、設定しません（想定どおりです）。",
+            "[INFO] [2/4] ブランチの保護（Ruleset）は、無料プランの非公開リポジトリでは使えないため、設定しません（想定どおりです）。",
         );
         err("[SUCCESS] 完了: GitHub リポジトリ設定 OK。");
         return;
@@ -455,9 +458,10 @@ export async function phaseRepoRules(ctx: CreateCtx): Promise<void> {
     for (const [i, branch] of [
         [2, "main"],
         [3, "staging"],
+        [4, "develop"],
     ] as const) {
         const name = `protect-${branch}`;
-        err(`[INFO] [${i}/3] Ruleset: ${name} を作成中...`);
+        err(`[INFO] [${i}/4] Ruleset: ${name} を作成中...`);
         const deleted = await deleteExistingRuleset(box, repo, name);
         const r = await exec(box, "gh", ["api", "--method", "POST", `repos/${repo}/rulesets`, "--input", "-"], {
             input: rulesetBody(name, branch),

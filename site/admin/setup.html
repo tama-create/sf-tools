@@ -108,7 +108,7 @@
 <ul>
   <li>月の途中で変えると、初回の請求が、月額より少なくなることがあります。実際の金額は、<strong>Billing and licensing → Payment history</strong> で確かめられます。</li>
   <li>支払い方法を登録すると、Actions の無料の枠を超えた分が、請求されることがあります。超えたくないときは、<strong>Budgets and alerts</strong> の予算の設定を確かめます。</li>
-  <li>すでに作ったプロジェクトには、ブランチ保護は自動では付きません。GitHub の <strong>Settings → Rules → Rulesets</strong> で、<a href="#in-rules">下の内容</a>のルール（<code>protect-main</code>・<code>protect-staging</code>）を作ります。</li>
+  <li>すでに作ったプロジェクトには、ブランチ保護は自動では付きません。GitHub の <strong>Settings → Rules → Rulesets</strong> で、<a href="#in-rules">下の内容</a>のルール（<code>protect-main</code>・<code>protect-staging</code>・<code>protect-develop</code>。<code>protect-develop</code> の必須チェックは <code>デプロイ検証</code> だけ）を作ります。</li>
 </ul>
 </details>
 
@@ -312,10 +312,10 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <ul>
   <li><strong>最初のコミット:</strong> ここまでに用意したファイルを、コミットして、<code>main</code> に送ります。ステップ 4 で選んだ段階のブランチ（<code>staging</code>・<code>develop</code>）も、<code>main</code> から作って送ります。送るときは、ステップ 5 の Token を使い、送ったあとで、手元に保存していた Token の値を消します。</li>
   <li><strong>リポジトリの設定:</strong> 既定のブランチを <code>main</code> にし、PR のマージの方法（マージコミット・スカッシュ・リベース）をすべて許可し、マージしたあとのブランチの自動削除を、しない設定にします。</li>
-  <li><strong>ブランチ保護（Ruleset）:</strong> <code>main</code> と <code>staging</code> に、ルール（<code>protect-main</code>・<code>protect-staging</code>）を設定します。ブランチの構成に関係なく、両方を作ります。中身は、次のとおりです。
+  <li><strong>ブランチ保護（Ruleset）:</strong> <code>main</code>・<code>staging</code>・<code>develop</code> に、ルール（<code>protect-main</code>・<code>protect-staging</code>・<code>protect-develop</code>）を設定します。ブランチの構成に関係なく、3 つとも作ります。中身は、次のとおりです。
     <ul>
       <li>ブランチの削除と、強制プッシュ（履歴の書き換え）を禁止します。</li>
-      <li>PR をマージする前に、2 つのチェックが通ることを必須にします。名前は、ワークフローのジョブの名前の <code>デプロイ検証</code>・<code>順序チェック</code> です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
+      <li>PR をマージする前に、チェックが通ることを必須にします（検証が実行中のあいだも、マージできません）。<code>main</code> と <code>staging</code> は <code>デプロイ検証</code>・<code>順序チェック</code> の 2 つ、<code>develop</code> は <code>デプロイ検証</code> だけです（<code>順序チェック</code> は、<code>develop</code> への PR では動かないため）。名前は、ワークフローのジョブの名前です（ワークフローの名前は含めません。含めると、チェックが永久に満たされず、PR をマージできなくなります。そう登録されているプロジェクトは、<a href="troubleshooting.html#required-checks">トラブルシューティング</a>を見てください）。</li>
       <li>リポジトリの管理者（Admin）は、このルールを越えられます（メタデータの同期などで、ワークフローが、管理者の Token で <code>main</code> に送るためです）。</li>
     </ul>
   </li>
@@ -351,16 +351,29 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
       <li>ほかの項目は、そのままで、いちばん下の <strong>Create</strong> を押します（GitHub が、パスキーなどの本人確認を求めることがあります）</li>
     </ul></li>
 </ol>
-<p>これで、レビュアーのうち <strong>誰か 1 人が承認する</strong>と、PR をマージできるようになります。</p>
+<p>これで、レビュアーのうち <strong>誰か 1 人が承認する</strong>と、PR をマージできるようになります。承認が要るかどうか、何人にするかなどは、<strong>会社の方針で決めてください</strong>。ここに書いたのは、おすすめの設定です（詳しくは GitHub の説明を見てください）。</p>
+<p><strong>おすすめの運用の決まり:</strong> 管理者が <strong>Bypass list</strong> の迂回を使うのは、<strong>緊急のときだけ</strong>にします。PR を出した人が管理者でも、ほかのレビュアーの承認をもらってからマージします。</p>
 <div class="box warn">
   <div class="title">知っておくこと</div>
   <ul>
     <li><code>protect-main</code> は書き換えずに、<strong>別のルール</strong>を作ってください。<code>protect-main</code> は、<code>sft project create</code> のやり直しなどで作り直されることがあり、手で足した設定は消えます。</li>
-    <li>リポジトリの管理者は、承認がなくてもマージできます。</li>
+    <li>リポジトリの管理者は、<strong>承認がなくてもマージできます</strong>（自動の同期のために、Bypass list に入れるためです）。仕組みで管理者も止めたいときは、下の「管理者も例外にしないとき」を見てください。</li>
     <li><code>sft project upgrade</code> は、<code>main</code> の PR をマージできずに止まります。承認をもらって GitHub の画面でマージしてから、同じコマンドをもう一度実行してください。</li>
     <li><a href="verify.html"><code>sft project verify</code></a> は PR を自動でマージするため、動かすあいだは <code>review-main</code> の Enforcement status を <strong>Disabled</strong> にして、終わったら <strong>Active</strong> に戻してください。</li>
   </ul>
 </div>
+
+<details><summary>管理者も例外にしないとき（任意）</summary>
+<p>自動の同期は、Secret <code>PAT_TOKEN</code> の持ち主として <code>main</code> に送ります。同期の専用のアカウントを作り、そのアカウントだけを迂回できるようにすると、人は、管理者でも、承認がないとマージできなくなります。<strong>この形は、まだ実際には試していません。</strong>設定したあとで、同期（<code>wf-metasync</code>）が成功することを確かめてください。</p>
+<ol>
+  <li>同期の専用の GitHub アカウントを作り、組織に招待します（有料のプランでは、1 人分の料金がかかります）。</li>
+  <li>そのアカウントに、リポジトリの <strong>Admin</strong> の権限を付けます（<code>protect-main</code> の必須チェックを通らずに送るためです）。</li>
+  <li>そのアカウントだけを入れた Team を作ります。</li>
+  <li><code>review-main</code> の <strong>Bypass list</strong> を、<code>Repository admin</code> ではなく、その Team にします。</li>
+  <li>そのアカウントで Token（Classic・<code>repo</code> と <code>workflow</code>）を作り、Secret <code>PAT_TOKEN</code> に登録します。</li>
+</ol>
+<p>組織の管理者は、ルール自体を変更できます。</p>
+</details>
 
 <h3 id="in-sf">Salesforce の接続（JWT 認証）</h3>
 <p>自動の処理が、パスワードなしでログインできるようにします。<strong>あなたの操作は、ログイン先を選ぶ・ログインする・確認に Y で答える、の 3 つです。</strong></p>
@@ -385,7 +398,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
       [2] https://test.salesforce.com    Sandbox   ← 安全なおすすめ（本番に影響しません）
       [3] 組織の URL を入力する   My Domain（例: https://会社名.my.salesforce.com）</code></pre>
     <p>Enter だけなら 2 番です。<code>main</code> 以外の段階では、1 番の説明が「Developer Edition・Trial など（※ Salesforce の本番は、main のみ）」になります。</p></li>
-  <li><p><strong>ブラウザで、Salesforce にログインします。</strong>接続するユーザーは、システム管理者のユーザーです。ブラウザでのログインは、<strong>約 2 分で時間切れ</strong>になります。ブラウザが開いたら、すぐにログインしてください（時間切れ・ブラウザを閉じたときは、止まります。もう一度実行すると、このステップから再開できます）。</p></li>
+  <li><p><strong>ブラウザで、Salesforce にログインします。</strong>接続するユーザーは、システム管理者のユーザーです。（あとから、<a href="maintenance.html#release-user">リリース専用のユーザー</a>に切り替えられます。）ブラウザでのログインは、<strong>約 2 分で時間切れ</strong>になります。ブラウザが開いたら、すぐにログインしてください（時間切れ・ブラウザを閉じたときは、止まります。もう一度実行すると、このステップから再開できます）。</p></li>
   <li><p><strong>組織の種類を確かめます（自動）。</strong>組織から、ID・名前・種類（本番 / Sandbox / Developer Edition / Trial）を読み取ります。<strong>本番の組織は、<code>main</code> にしかつなげません。</strong>種類を判定できない組織も、<code>main</code> 以外にはつなげません。<code>staging</code> や <code>develop</code> に、本番の組織でログインすると、アプリを作る前に止まります。</p></li>
   <li><p><strong>確認に答えると、アプリを作って、接続を確かめます。</strong>組織・接続ユーザー・アプリの名前を表示して、「このまま反映してよろしいですか？」と聞きます。組織に、別のリポジトリをつないだ跡があれば、ここで警告も出ます（<a href="#one-repo">リポジトリは、本番の組織 1 つにつき 1 つ</a>）。合っていれば <code>Y</code> を押します（<strong>答えるまで、先に進みません</strong>。<code>N</code> / <code>q</code> で中断）。あなたの操作は、ふつうはここまでです。このあと、外部クライアントアプリ（名前は <code>SF_TOOLS_</code> で始まります）の作成・証明書の登録・ポリシーとプロファイルの設定・コンシューマー鍵の取得を行います。組織に設定が反映されるまで時間がかかるので、JWT での接続のテストを、30 秒おきに、最大 20 回（約 10 分）くり返します。それでも成功しないときは、「接続テストをスキップして GitHub Secrets への登録のみ行いますか？」と聞かれます（<code>Y</code> で登録して先へ、<code>N</code> / <code>q</code> で中断。アプリは、組織に作られたまま残ります）。</p>
     <figure class="photo"><img src="../assets/setup/sf-login.png" alt="ログイン先の選択、ログインの成功、上書きの確認、deploy の表示が出たターミナル" loading="lazy"><figcaption>main の組織の接続（同じ名前のアプリが残っていると、「上書きします」と出ます。新しい版では「メタデータを deploy しています」の代わりに「接続用のアプリを、組織に登録しています」と出ます。ダウンロードではありません）</figcaption></figure></li>

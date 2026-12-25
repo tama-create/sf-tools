@@ -6,6 +6,7 @@ import {
     isProtectedBranch,
     isReservedOrgAlias,
     requiredStatusCheckNames,
+    requiredStatusCheckNamesFor,
     tierList,
 } from "../../../src/core/shared/branches.ts";
 import { normalizeProjectName, parseGithubRemote } from "../../../src/core/shared/identity.ts";
@@ -36,6 +37,12 @@ test("予約名: prod / staging / develop / main だけ（大文字小文字を�
 
 test("必須チェックの名前", () => {
     assert.deepEqual(requiredStatusCheckNames(), ["デプロイ検証", "順序チェック"]);
+});
+
+test("必須チェックの名前（段階ごと）: develop は「デプロイ検証」だけ（順序チェックは develop への PR で動かない）。main / staging は 2 つ", () => {
+    assert.deepEqual(requiredStatusCheckNamesFor("develop"), ["デプロイ検証"]);
+    assert.deepEqual(requiredStatusCheckNamesFor("staging"), ["デプロイ検証", "順序チェック"]);
+    assert.deepEqual(requiredStatusCheckNamesFor("main"), ["デプロイ検証", "順序チェック"]);
 });
 
 function tiers(text: string | null, strict = false): string {

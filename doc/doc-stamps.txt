@@ -96,7 +96,7 @@ site/reference/commands-auto.html | src/core/shared/update-cli.ts | ddedf2ebb8a2
 site/reference/commands-auto.html | src/core/daily/metasync.ts | ae95b52eb5c7 | c1b0875
 site/admin/setup.html | src/core/project/project-create.ts | 762c838945ff | c1b0875
 site/admin/setup.html | src/core/project/create-setup.ts | 70a792c2fd2b | c1b0875
-site/admin/setup.html | src/core/project/create-connect.ts | 20e1c4c35cdd | c1b0875
+site/admin/setup.html | src/core/project/create-connect.ts | a4554e5873f4 | 66edc50
 site/admin/setup.html | src/core/project/eca.ts | 00dfecac4ee0 | c1b0875
 site/admin/maintenance.html | src/core/project/project-status.ts | acacf7c2a01f | c1b0875
 site/admin/maintenance.html | src/core/project/project-reconnect.ts | 94c754e77f63 | c1b0875
@@ -123,7 +123,7 @@ doc/dev-reference.md | src/core/daily/promote.ts | 1c0b3479489a | 8cc0ce5
 doc/dev-guide.md | tests/e2e/run.ts | ac34457e3ce6 | 8cc0ce5
 doc/dev-guide.md | tools/needs-e2e.ts | fa2d91881fe5 | 8cc0ce5
 vscode/README.md | vscode/src/extension.ts | 786f9f2fd0b2 | eccfc4b
-site/admin/workflows.html | templates/.github/workflows/wf-validate.yml | 8d9782f3d85b | c2fe1f3
+site/admin/workflows.html | templates/.github/workflows/wf-validate.yml | 60da0fe149d2 | 66edc50
 site/admin/workflows.html | templates/.github/workflows/wf-release.yml | 4a17d2e8f5ac | c2fe1f3
 site/admin/workflows.html | templates/.github/workflows/wf-sequence.yml | 94834da36678 | c2fe1f3
 site/admin/workflows.html | templates/.github/workflows/wf-metasync.yml | 726435e6f5e9 | c2fe1f3

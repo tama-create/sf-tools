@@ -119,7 +119,7 @@ JOB-xxx ──→ main      （本番組織へリリース）
 - develop → main
 - staging → main
 
-実際にマージを止めるのは、`sft project create` が作る Ruleset（`protect-main` / `protect-staging`）の必須チェック（4.2）。Ruleset を作れなかった場合（無料プランの Private リポジトリなど）は、失敗の表示だけで、マージは止まらない（レビュアーが却下する）。リポジトリの Admin は、Ruleset をバイパスできる。
+実際にマージを止めるのは、`sft project create` が作る Ruleset（`protect-main` / `protect-staging` / `protect-develop`）の必須チェック（4.2）。Ruleset を作れなかった場合（無料プランの Private リポジトリなど）は、失敗の表示だけで、マージは止まらない（レビュアーが却下する）。リポジトリの Admin は、Ruleset をバイパスできる。
 
 **環境ブランチへの直接プッシュの禁止:** ローカルでは、pre-push フック（3.5）が、保護ブランチ（branches.txt のブランチ。ファイルがない・空なら main）の上からのプッシュと、保護ブランチへのプッシュ（`git push origin feature:main`・削除を含む）を拒否する。`sft push`・`sft pr` も、保護ブランチの上では実行できない。サーバー側では、Ruleset の必須チェックを満たさない main / staging への push が拒否される（そのため、wf-metasync は `PAT_TOKEN` でバイパスする）。
 
@@ -179,7 +179,7 @@ templates/.github/workflows/  ─project create→   .github/workflows/
 | **wf-release**（`[release] デプロイ`） | PR のマージで、一方通行の決まり（R0〜R3）を確かめ直し、対応組織へリリース → リリースの印 → Slack 通知 | マージは止められないが、破っていれば組織へ出さない（最後の守り） |
 | **wf-metasync**（`[metasync] メタ同期`） | 本番組織のメタデータを main へ定期同期 | — |
 
-**必須チェック:** Ruleset（`protect-main` / `protect-staging`）に登録するのは、ワークフローの**ジョブ名だけ**（`デプロイ検証`・`順序チェック`。正本は `src/core/shared/branches.ts` の `requiredStatusCheckNames`）。`ワークフロー名 / ジョブ名` の形では永久に満たされず、PR がマージできなくなる。ジョブ名を変えるときは、既存の force-* の Ruleset も直す（食い違いは `sft project status` が検出する）。デプロイ対象のない PR は、ジョブは残りの手順を飛ばして成功で終わる（判定を別のジョブにしないのは、Actions の料金がジョブごとに 1 分単位のため）。
+**必須チェック:** Ruleset（`protect-main` / `protect-staging` / `protect-develop`）に登録するのは、ワークフローの**ジョブ名だけ**（main / staging は `デプロイ検証`・`順序チェック`、develop は `デプロイ検証` だけ。`順序チェック`（wf-sequence）は main / staging への PR でしか動かず、develop への PR には結果が出ないため。正本は `src/core/shared/branches.ts` の `requiredStatusCheckNames` / `requiredStatusCheckNamesFor`）。`ワークフロー名 / ジョブ名` の形では永久に満たされず、PR がマージできなくなる。ジョブ名を変えるときは、既存の force-* の Ruleset も直す（食い違いは `sft project status` が検出する）。デプロイ対象のない PR は、ジョブは残りの手順を飛ばして成功で終わる（判定を別のジョブにしないのは、Actions の料金がジョブごとに 1 分単位のため）。
 
 ### 4.3 Slack 通知
 
@@ -331,7 +331,7 @@ PAT の作成は、Note・Scopes・Expiration を入力済みの作成ページ�
 
 `sft project create` が自動で設定する（どれが失敗しても WARNING で続行する）。
 - **基本設定（`gh repo edit`）:** 既定のブランチ main・マージの方法をすべて許可・マージ後のブランチの自動削除を無効 など
-- **Ruleset `protect-main` / `protect-staging`:** 削除の禁止・強制プッシュの禁止・必須のステータスチェック 2 つ（ジョブ名だけ: `デプロイ検証`・`順序チェック`。4.2）。バイパスはリポジトリの Admin。ブランチ構成に関係なく両方を作る。無料プランの Private リポジトリなど、Ruleset が使えない場合は、マージは止まらない
+- **Ruleset `protect-main` / `protect-staging` / `protect-develop`:** 削除の禁止・強制プッシュの禁止・必須のステータスチェック（ジョブ名だけ: main / staging は `デプロイ検証`・`順序チェック`、develop は `デプロイ検証` だけ。4.2）。バイパスはリポジトリの Admin。ブランチ構成に関係なく 3 つを作る。無料プランの Private リポジトリなど、Ruleset が使えない場合は、マージは止まらない
 - **ブランチ構成:** `sf-tools/config/branches.txt` に記載されたブランチが存在すること
 
 ### 7.3 ローカル環境

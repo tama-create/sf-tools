@@ -85,7 +85,7 @@
     ほかの AI も、「コマンド <code>node</code>、引数 <code>sf-tools/node_modules/@tama-create/sf-tools/bin/sft.js mcp</code>、作業フォルダ <code>force-*</code>」で登録できます（設定の書き方は、それぞれの AI の説明を見てください）。</li>
   <li>固定した版が入っていないと、起動は止まります（質問はしません）。<code>sf-tools</code> フォルダで <code>npm ci --ignore-scripts</code> を実行してから、もう一度起動してください。</li>
 </ul>
-<p>確かめた範囲: Claude Code から、読むだけの道具が動き、書き込みの道具が確認の質問で止まることは、Windows と Mac で確かめました。VS Code の拡張機能による自動登録と、確認待ちの通知（Copilot）は、Windows で確かめました。Mac の VS Code の Copilot からは、まだ確かめていません。</p>
+<p>確かめた範囲: Claude Code から、読むだけの道具が動き、書き込みの道具が確認の質問で止まることは、Windows と Mac で確かめました。VS Code の Copilot からも、読むだけの道具が動き、<code>sft push</code> にあたる道具が確認待ちで止まることを、Windows と Mac で確かめました。拡張機能が出す確認待ちの通知と「画面で実行」は、Windows で確かめました（Mac では、まだです）。</p>
 </details>
 
 <h2 id="launcher">ランチャーで進める（おすすめ）</h2>

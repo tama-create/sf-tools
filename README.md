@@ -1,4 +1,6 @@
-# <img src="https://raw.githubusercontent.com/tama-create/sf-tools/main/site/assets/icon.png" alt="" width="40" height="40" align="top"> SF-TOOLS（sft） — Salesforce 開発自動化ツール
+# <img src="https://raw.githubusercontent.com/tama-create/sf-tools/main/site/assets/icon.png" alt="" width="40" height="40" align="top"> SF-TOOLS（sft）
+
+**Salesforce の開発から本番へのリリースまでを、GitHub を使って自動でつなぐツールです。**
 
 > **使ってみて、ご意見をください。** Salesforce の開発を、もっと楽で安全にしたくて作っています。以前の仕事で 4〜5 年ほど使っていた仕組みの経験をもとに、一から作り直したツールです。SF-TOOLS としては公開したばかりで、業務での利用はこれからです。
 > 「ここが分かりにくい」「こう変わったら使ってみたい」「うちの現場ではこうしている」など、どんな声でも歓迎します。いただいた意見をもとに育てていきたいと考えています。
@@ -42,7 +44,7 @@ SF-TOOLS は、**ソースコードを Git で管理する普通の開発の流�
 
 ```
   変更セット・本番での直接の修正
-        :   （sf-tools を通らない変更）
+        :   （SF-TOOLS を通らない変更）
         ↓
   本番の組織
         ↓ 取り込み（平日 1 日 4 回が目安）   ↑ リリース（PR のマージ）
@@ -111,7 +113,7 @@ AI でコードを作る開発でも、手元で作って、Git で管理し、G
 | 環境 | 使う場面 | 確認した内容 |
 |---|---|---|
 | **Windows 11** | 手元のパソコン（開発者・管理者） | ✅ 実際の GitHub と Salesforce で、プロジェクトの作成からリリースと削除まで、通しで動かして確認しました |
-| **macOS**（GitHub Actions の `macos-latest`・実機） | 手元のパソコン | ✅ 手元側の操作を、自動の通し検証（`macos-latest`）で確認しました。実機では、起動・毎日の操作・VS Code 拡張を確認しました（2026-12-13。通し検証は、実機では実行していません） |
+| **macOS**（GitHub Actions の `macos-latest`・実機） | 手元のパソコン | ✅ 手元側の操作を、自動の通し検証（`macos-latest`）で確認しました。実機では、起動・毎日の操作・VS Code 拡張（2026-12-13）と、Copilot から SF-TOOLS を呼ぶこと（2026-12-24。読む道具と、push の確認待ちまで）を確認しました（通し検証は、実機では実行していません） |
 | **Linux**（GitHub Actions のサーバー） | 自動で動く部分（人は触りません）: 変更の検証・リリース・メタデータの同期 | ✅ 実際の Salesforce に対して、検証・リリース・同期が成功することを確認しました |
 
 - 自動テストは、変更を反映する前に、Windows・macOS・Linux の 3 つで実行しています。

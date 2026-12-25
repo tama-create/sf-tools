@@ -91,6 +91,7 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
 
 - 「記憶して」と言われたら、`memory/` と `CLAUDE.md` の両方に保存する
 - 「ドキュメントを最新化して」と言われたら、リポジトリの `*.md` と文書サイト（`site/`）を更新する
+- **説明の正本は、このリポジトリ。説明を変えたら、配っている所すべてを、同じ作業の中で合わせる**（頼まれるのを待たない）: `README.md`（npm のページ）・`package.json` の説明・`site/`・`vscode/README.md` と `vscode/package.json` の説明（Marketplace）・GitHub のリポジトリの説明とトピック・`.github/ISSUE_TEMPLATE/`・`SECURITY.md`・`templates/` の文書・ブログ。npm と Marketplace は、新しい版を公開するまで変わらない
 - `*.md` の見出しには項目番号を付ける（`1`・`1.1`・`1.1.1`。階層と番号の深さを合わせ、連番）。`site/` の HTML の見出しの番号は `assets/site.js` が自動で付けるので手で書かない
 - 対話・解説・要約はすべて日本語
 - `CLAUDE.md` を更新するときは、重複・番号ずれを見直して軽く保つ

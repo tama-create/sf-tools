@@ -10,7 +10,7 @@ SF-TOOLS は、公開して間もないツールです（[README](README.md) を
 ## 2. 報告に含めてほしいこと
 
 - 何が起きるか（影響）と、再現の手順
-- 使った OS・SF-TOOLS のコミット（`git -C ~/sf-tools rev-parse --short HEAD`）
+- 使った OS と、SF-TOOLS の版（`sft -v` で分かります）
 - Token・秘密鍵・認証 URL などの**実際の値は、書かないでください**（伏せてください）
 
 ## 3. 対応について

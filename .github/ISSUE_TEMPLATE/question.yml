@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: 版と環境（分かれば）
-      description: "例: sft 1.4.9 / Windows 11"
+      description: "例: SF-TOOLS 1.5.3 / Windows 11"
   - type: textarea
     id: log
     attributes:

@@ -1,6 +1,6 @@
 # <img src="https://raw.githubusercontent.com/tama-create/sf-tools/main/site/assets/icon.png" alt="" width="40" height="40" align="top"> SF-TOOLS（sft） — Salesforce 開発自動化ツール
 
-> **使ってみて、ご意見をください。** Salesforce の開発を、もっと楽で安全にしたくて作っているツールです。公開したばかりで、実際の業務での利用実績はまだありません。
+> **使ってみて、ご意見をください。** Salesforce の開発を、もっと楽で安全にしたくて作っています。以前の仕事で 4〜5 年ほど使っていた仕組みの経験をもとに、一から作り直したツールです。SF-TOOLS としては公開したばかりで、業務での利用はこれからです。
 > 「ここが分かりにくい」「こう変わったら使ってみたい」「うちの現場ではこうしている」など、どんな声でも歓迎します。いただいた意見をもとに育てていきたいと考えています。
 > 👉 **[意見・感想・不具合を書く](https://github.com/tama-create/sf-tools/issues/new/choose)**（GitHub のアカウントが必要です。公開の場なので、組織の名前や接続の情報は書かないでください。セキュリティの報告は [SECURITY.md](https://github.com/tama-create/sf-tools/blob/main/SECURITY.md) を見てください）
 

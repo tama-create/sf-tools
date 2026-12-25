@@ -1,10 +1,10 @@
 # SF-TOOLS（sft）
 
-**Salesforce の開発とリリースを、ボタンで安全に進める VS Code の拡張機能です。**
+**Salesforce の開発から本番へのリリースまでを、GitHub を使って自動でつなぐ SF-TOOLS を、ボタンで使える VS Code の拡張機能です。**
 
 > Develop and release Salesforce changes safely with buttons: tracked in Git, validated before release, promoted develop → staging → main. UI in Japanese.
 
-組織への変更を Git で記録し、本番の前に自動で検証して、develop → staging → main（本番）の順にリリースします。git や sf のコマンドは、覚えなくて使えます。
+組織への変更を Git で記録し、本番の前に自動で検証して、develop → staging → main（本番）の順にリリースします。Git の考え方（変更を記録する・見比べる・戻す）は知っている前提ですが、git や sf のコマンドは打たなくても使えます。
 
 ## 使ってみて、ご意見をください
 
@@ -15,7 +15,7 @@
 ## こんな困りごとに
 
 - 誰が、いつ、何を変えたのかが、あとから分からない
-- 本番に出す直前まで、エラーに気づけない
+- 部品を 1 つ入れ忘れただけで、変更セットを作り直すことになる
 - リリースの手順が人によって違い、順番を飛ばしてしまう
 - git や Salesforce CLI のコマンドが難しい
 
@@ -39,14 +39,14 @@
 | SwitchOrg | 接続する自分用の組織（Sandbox・Developer Edition など）を切り替える。本番や、チームで共有している組織（staging・develop）にはつなげません（共有の組織かどうかを GitHub で確かめられないときは、警告が出ます） |
 
 - 「状況」の欄で、プロジェクトで動いている SF-TOOLS の版・いまのブランチ・接続中の組織・変更の数・リリースがどの段階まで進んだかが分かります
-- 確認や入力はダイアログで聞きます。Dryrun と Deploy は、実行の前に確認します
+- 確認や入力はダイアログで聞きます。Dryrun・Deploy・SwitchOrg は、実行の前に確認します
 - AI（Copilot など）に同じ操作を頼めます。確認が要る操作は、あなたが確認するまで進みません
 
 ## 始める前に必要なもの
 
 - **SF-TOOLS で作ったプロジェクト**: 管理者が `sft project create` で作ります（GitHub・Salesforce の接続・自動リリースの設定まで、対話で案内します）
-- Git・Node.js・Salesforce CLI
-- プロジェクトの `sf-tools` フォルダで `npm ci` を実行してあること
+- Git・Node.js（24 以上）・Salesforce CLI（npm 版）・GitHub CLI
+- `sft job` で作業を始めてあること（使う SF-TOOLS の版は、このとき自動で入ります）
 - VS Code でワークスペースを「信頼」していること
 
 手順は、[文書サイト](https://tama-create.github.io/sf-tools/)を見てください。

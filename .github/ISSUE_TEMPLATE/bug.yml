@@ -18,7 +18,7 @@ body:
     id: version
     attributes:
       label: 版と環境
-      description: "例: sft 1.4.4 / Windows 11 / VS Code の拡張機能 1.4.6"
+      description: "例: SF-TOOLS 1.5.3 / Windows 11 / VS Code の拡張機能 1.5.2"
   - type: textarea
     id: log
     attributes:

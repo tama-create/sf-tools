@@ -324,13 +324,13 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 </details>
 
 <h3 id="review-required">PR のレビュー承認を必須にする（おすすめ）</h3>
-<p>本番に反映する前に、必ず人の目が入るようにします。自動では設定しないので、GitHub の画面で行います。</p>
+<p>どの段階（<code>develop</code>・<code>staging</code>・<code>main</code>）でも、反映する前に、必ず人の目が入るようにします。自動では設定しないので、GitHub の画面で行います。</p>
 <figure class="diagram">
-  <div class="flow"><div class="node dev"><span class="pic">📝</span><span class="who">開発者</span><strong>PR を出す</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔍</span><span class="who">自動</span><strong>検査</strong></div><div class="arrow">→</div><div class="node warn"><span class="pic">👀</span><span class="who">レビュアー（2 人以上のうち）</span><strong>1 人が承認</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🚀</span><strong>main へマージ</strong></div></div>
-  <figcaption>PR を作った本人は、承認できません。</figcaption>
+  <div class="flow"><div class="node dev"><span class="pic">📝</span><span class="who">開発者</span><strong>PR を出す</strong></div><div class="arrow">→</div><div class="node auto"><span class="pic">🔍</span><span class="who">自動</span><strong>検査</strong></div><div class="arrow">→</div><div class="node warn"><span class="pic">👀</span><span class="who">レビュアー（2 人以上のうち）</span><strong>1 人が承認</strong></div><div class="arrow">→</div><div class="node ok"><span class="pic">🚀</span><strong>マージ</strong><small>その段階の組織へ反映</small></div><div class="arrow">→</div><div class="node dev"><span class="pic">✅</span><strong>動作を確かめる</strong><small>よければ、次の段階へ</small></div></div>
+  <figcaption>どの段階でも同じです。PR を作った本人は、承認できません。</figcaption>
 </figure>
 <details><summary>この設定の考え方</summary>
-<p>自動で設定する保護は、チェックが通ることまでです。さらに、決めた人が承認するまで <code>main</code>（本番）へマージできないようにすると、本番に反映する前に、必ず人の目が入ります。会社ごとにやり方が違うので、自動では設定しません。GitHub の画面で設定してください（プロジェクトを作ったあと、いつでも設定・変更できます）。<code>sft project create</code> の最後にも、この節を案内して、ブラウザで開くかを聞きます。</p>
+<p>自動で設定する保護は、チェックが通ることまでです。さらに、決めた人が承認するまでマージできないようにすると、反映する前に、必ず人の目が入ります。同じコミットを上げていっても、組織ごとに設定やデータは違うので、前の段階で動いたものが、次の段階でも動くとは限りません。そのため、使っている段階のすべてで承認を必須にし、反映したあとに動作を確かめてから次の段階へ進むことを、原則としておすすめします。段階が多いと感じるときは、<a href="maintenance.html#remove-tier">段階を減らす</a>こともできます。会社ごとにやり方が違うので、自動では設定しません。GitHub の画面で設定してください（プロジェクトを作ったあと、いつでも設定・変更できます）。<code>sft project create</code> の最後にも、この節を案内して、ブラウザで開くかを聞きます。</p>
 </details>
 <p><strong>必要なもの:</strong></p>
 <ul>
@@ -340,13 +340,14 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <p><strong>手順:</strong></p>
 <ol>
   <li><strong>レビュアーを決める:</strong> GitHub の <code>main</code> ブランチで <strong>Add file → Create new file</strong> を開き、<code>.github/CODEOWNERS</code> という名前で、次の 1 行を書きます。<strong>Commit changes...</strong> を押したら、<strong>Commit directly to the main branch</strong> を選んで（最初は、別のブランチを作るほうが選ばれています）、<strong>Bypass rules and commit changes</strong> を押します（リポジトリの管理者が行います）。
-    <pre><code>* @レビュアー1のユーザー名 @レビュアー2のユーザー名</code></pre></li>
+    <pre><code>* @レビュアー1のユーザー名 @レビュアー2のユーザー名</code></pre>
+    <p>GitHub は、PR の<strong>マージ先のブランチ</strong>にある <code>CODEOWNERS</code> を見ます。使っている段階のブランチ（<code>staging</code>・<code>develop</code>）にも、同じ手順で、<strong>同じ内容</strong>のファイルを作ってください。</p></li>
   <li><strong>ルールを足す:</strong> <strong>Settings → Rules → Rulesets → New ruleset → New branch ruleset</strong> を開き、次のように設定して、作成します。
     <ul>
-      <li><strong>Ruleset Name:</strong> <code>review-main</code></li>
+      <li><strong>Ruleset Name:</strong> <code>review-required</code></li>
       <li><strong>Enforcement status:</strong> Active</li>
       <li><strong>Bypass list:</strong> <code>Repository admin</code> を必ず足します（足さないと、メタデータの自動の同期が <code>main</code> に送れなくなります）</li>
-      <li><strong>Target branches:</strong> <strong>Add target → Include default branch</strong>（<code>main</code> が対象になります）</li>
+      <li><strong>Target branches:</strong> <strong>Add target → Include default branch</strong>（<code>main</code> が対象になります）。続けて <strong>Add target → Include by pattern</strong> で、使っている段階のブランチの名前（<code>staging</code>・<code>develop</code>）を、1 つずつ足します</li>
       <li><strong>Require a pull request before merging</strong> にチェックを入れ、<strong>Required approvals</strong> を <code>1</code> にして、<strong>Require review from Code Owners</strong> にもチェックを入れます</li>
       <li>ほかの項目は、そのままで、いちばん下の <strong>Create</strong> を押します（GitHub が、パスキーなどの本人確認を求めることがあります）</li>
     </ul></li>
@@ -356,10 +357,11 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
 <div class="box warn">
   <div class="title">知っておくこと</div>
   <ul>
-    <li><code>protect-main</code> は書き換えずに、<strong>別のルール</strong>を作ってください。<code>protect-main</code> は、<code>sft project create</code> のやり直しなどで作り直されることがあり、手で足した設定は消えます。</li>
+    <li>自動で作られるルール（<code>protect-main</code>・<code>protect-staging</code>・<code>protect-develop</code>）は書き換えずに、<strong>別のルール</strong>を作ってください。自動で作られるルールは、<code>sft project create</code> のやり直しなどで作り直されることがあり、手で足した設定は消えます。</li>
     <li>リポジトリの管理者は、<strong>承認がなくてもマージできます</strong>（自動の同期のために、Bypass list に入れるためです）。仕組みで管理者も止めたいときは、下の「管理者も例外にしないとき」を見てください。</li>
-    <li><code>sft project upgrade</code> は、<code>main</code> の PR をマージできずに止まります。承認をもらって GitHub の画面でマージしてから、同じコマンドをもう一度実行してください。</li>
-    <li><a href="verify.html"><code>sft project verify</code></a> は PR を自動でマージするため、動かすあいだは <code>review-main</code> の Enforcement status を <strong>Disabled</strong> にして、終わったら <strong>Active</strong> に戻してください。</li>
+    <li>以前の手順で、<code>main</code> だけを対象にした <code>review-main</code> を作ってあるときは、そのルールの <strong>Target branches</strong> に、ほかの段階のブランチを足せば、同じ設定になります（この下の <code>review-required</code> は、<code>review-main</code> と読み替えてください）。</li>
+    <li><code>sft project upgrade</code> は、承認を必須にした段階ごとに、PR をマージできずに止まります。承認をもらって GitHub の画面でマージしてから、同じコマンドをもう一度実行してください。</li>
+    <li><a href="verify.html"><code>sft project verify</code></a> は PR を自動でマージするため、動かすあいだは <code>review-required</code> の Enforcement status を <strong>Disabled</strong> にして、終わったら <strong>Active</strong> に戻してください。</li>
   </ul>
 </div>
 
@@ -369,7 +371,7 @@ sft project create --owner my-org --project acme       # オーナーと XXXX �
   <li>同期の専用の GitHub アカウントを作り、組織に招待します（有料のプランでは、1 人分の料金がかかります）。</li>
   <li>そのアカウントに、リポジトリの <strong>Admin</strong> の権限を付けます（<code>protect-main</code> の必須チェックを通らずに送るためです）。</li>
   <li>そのアカウントだけを入れた Team を作ります。</li>
-  <li><code>review-main</code> の <strong>Bypass list</strong> を、<code>Repository admin</code> ではなく、その Team にします。</li>
+  <li><code>review-required</code> の <strong>Bypass list</strong> を、<code>Repository admin</code> ではなく、その Team にします。</li>
   <li>そのアカウントで Token（Classic・<code>repo</code> と <code>workflow</code>）を作り、Secret <code>PAT_TOKEN</code> に登録します。</li>
 </ol>
 <p>組織の管理者は、ルール自体を変更できます。</p>

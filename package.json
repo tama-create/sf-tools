@@ -1,7 +1,7 @@
 {
   "name": "@tama-create/sf-tools",
   "version": "0.0.0-dev.0",
-  "description": "Salesforce 開発の環境構築と毎日の作業を自動化する",
+  "description": "Salesforce の開発から本番へのリリースまでを、GitHub を使って自動でつなぐツール",
   "license": "Unlicense",
   "repository": {
     "type": "git",

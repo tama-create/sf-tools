@@ -120,8 +120,8 @@ doc/ai-dev-loop.md | src/commands/log.ts | a5a1fdce13bf | 8cc0ce5
 doc/dev-reference.md | src/core/shared/mask.ts | 79112b02d307 | 8cc0ce5
 doc/dev-reference.md | src/core/shared/branches.ts | b247e72ab138 | 8cc0ce5
 doc/dev-reference.md | src/core/daily/promote.ts | 1c0b3479489a | 8cc0ce5
-doc/dev-guide.md | tests/e2e/run.ts | ac34457e3ce6 | 8cc0ce5
-doc/dev-guide.md | tools/needs-e2e.ts | fa2d91881fe5 | 8cc0ce5
+doc/dev-guide.md | tests/e2e/run.ts | ac34457e3ce6 | 62cb4fc
+doc/dev-guide.md | tools/needs-e2e.ts | 623132fa50e2 | 62cb4fc
 vscode/README.md | vscode/src/extension.ts | 786f9f2fd0b2 | eccfc4b
 site/admin/workflows.html | templates/.github/workflows/wf-validate.yml | 60da0fe149d2 | 66edc50
 site/admin/workflows.html | templates/.github/workflows/wf-release.yml | 4a17d2e8f5ac | c2fe1f3

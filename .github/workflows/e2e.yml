@@ -17,7 +17,8 @@ name: e2e（実環境の通し検証）
 #     （pull・upgrade のシナリオを足す前の実測で、1 回約 55 分、テスト用の組織（非公開のリポジトリ）の Actions の無料枠（月 2,000 分）を約 40 分ぶん。足したあとは未実測で、これより増える）。
 #     公開していない src/ や templates/ の変更は、この e2e では確かめられない（入れるのは npm の版。今のブランチから使うのは tests/e2e だけ）。
 #     重い変更（リリース・削除の流れ・sft project create）を早めに確かめたいときは、試験版を公開して、同じ手動の実行を使う。
-#   ・月 1 回（毎月 2 日 03:00 日本時間。schedule。main に対して）。公開済みの sft（既定 next）で、利用者が受け取るものを見張る。
+#   ・月 1 回（毎月 2 日 03:00 日本時間。schedule。main に対して）。公開済みの安定版（latest）で、利用者が受け取るものを見張る。
+#     直近の手動の実行が 14 日以内に成功していれば、その月は飛ばす（gate ジョブ。無料枠を使わないため）。確かめられないときは、飛ばさずに動かす。
 #   ・動かす版は、--ref で指定したブランチの e2e.yml（手動の実行は、既定のブランチ（main）に e2e.yml があれば、どのブランチでも起動できる）。
 #
 # 【必要な設定】（リポジトリの Settings → Environments → e2e。doc/design/dev-guide.md 4 章）
@@ -35,7 +36,7 @@ name: e2e（実環境の通し検証）
 # 伏せる（tests/e2e/report.ts の maskLine）。組織の ID・ユーザー名・My Domain の URL は、Secret に登録した値ではないため、tests/e2e/ci-mask.ts が、
 # e2e の実行の前に調べて、「::add-mask::」で伏せる。組織の ID・ユーザー名・メールアドレスなどを、画面に出す処理を足すときは、これが効くか確認すること。
 # 実行の名前に、試した版を残す（安定版の公開の前に、どの版で成功したかを確かめる。CLAUDE.md 1.3.3）
-run-name: e2e ${{ inputs.sft_version || 'next' }}
+run-name: e2e ${{ inputs.sft_version || 'latest' }}
 
 on:
   workflow_dispatch:
@@ -46,7 +47,8 @@ on:
         default: 'next'
   # 月 1 回、main（利用者が実際に受け取るもの）に対して動かす。コードを変えていない間の、外側の変化
   # （sf の新しい版・Salesforce のリリース・Actions のイメージの更新・認証の期限切れ）の見張り。
-  # 毎月 2 日の 03:00（日本時間。UTC では 1 日の 18:00）。schedule は、既定のブランチ（main）のワークフローで動く。失敗したら Slack に通知する（下の notify）
+  # 毎月 2 日の 03:00（日本時間。UTC では 1 日の 18:00）。schedule は、既定のブランチ（main）のワークフローで動く。失敗したら Slack に通知する（下の notify）。
+  # 直近の手動の実行が 14 日以内に成功していれば、飛ばす（下の gate）
   schedule:
     - cron: '0 18 1 * *'
 
@@ -59,8 +61,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 定期の実行を、飛ばしてよいかを決める。手動の実行は、いつも飛ばさない（skip=false）。
+  # このジョブを if で省くと、後ろの macOS のジョブまで省かれるので、手動のときも動かす
+  gate:
+    name: 定期の実行が要るか
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      skip: ${{ steps.recent.outputs.skip }}
+    steps:
+      - name: 直近の手動の実行が、14 日以内に成功しているか
+        id: recent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          skip=false
+          if [ "$EVENT" = schedule ]; then
+              # 見るのは、終わった手動の実行の、最新の 1 件だけ（そのあとに失敗していれば、飛ばさない。飛ばした定期の実行は、成功に数えない）
+              last=$(gh api "repos/${REPOSITORY}/actions/workflows/e2e.yml/runs?branch=main&event=workflow_dispatch&status=completed&per_page=1" \
+                  --jq '.workflow_runs[0] | select(.conclusion == "success") | .created_at') || last=""
+              since=$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
+              if [[ "$last" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T ]] && [[ "$last" > "$since" ]]; then
+                  skip=true
+                  echo "::notice::e2e は ${last} に成功しているため、今月の定期の実行は飛ばします"
+              fi
+          fi
+          echo "skip=${skip}" >> "$GITHUB_OUTPUT"
+
   windows:
     name: e2e（Windows・全部）
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: windows-latest
     timeout-minutes: 180
     environment: e2e
@@ -97,7 +132,7 @@ jobs:
 
       - name: sft を入れる
         env:
-          SFT_VERSION: ${{ inputs.sft_version || 'next' }}
+          SFT_VERSION: ${{ inputs.sft_version || 'latest' }}
         run: |
           # npm の版（例 1.4.0-dev.17）か、タグ（next・latest）だけ受け付ける。URL・ファイル・git の指定は、npm 以外から
           # コードを入れて、この環境の秘密（E2E_*）の下で動かせてしまうため断る（2026-12-07 のレビューの指摘）
@@ -203,7 +238,7 @@ jobs:
 
       - name: sft を入れる
         env:
-          SFT_VERSION: ${{ inputs.sft_version || 'next' }}
+          SFT_VERSION: ${{ inputs.sft_version || 'latest' }}
         run: |
           if ! [[ "$SFT_VERSION" =~ ^(next|latest|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
             echo "::error::sft_version は、next・latest・版（例 1.4.0-dev.17）だけ指定できます"

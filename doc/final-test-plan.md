@@ -23,7 +23,7 @@
 |---|---|---|
 | 1 | 配布物（`src/` `bin/sft.js` `lib/` `templates/` `config/`）の変更を、先にまとめて凍結する。レビューと実機の確認（4・5 章）は、この前後に、凍結する中身で済ませる | mm |
 | 2 | rr（`development` → `main`。`CLAUDE.md` 1.3.2）。`main` の CI が緑になることを確かめる | rr |
-| 3 | e2e の要否を調べる: `node tools/needs-e2e.ts <latest の gitHead> origin/main`。1 なら不要（6 へ） | — |
+| 3 | e2e の要否を調べる: `node tools/needs-e2e.ts <latest の gitHead> origin/main`。1 か、出るファイルが `tests/e2e/`・`e2e.yml` だけなら不要（6 へ） | — |
 | 4 | 試す版を決める: `node tools/needs-e2e.ts <next の gitHead> origin/main` が 1（出るファイルが `tests/e2e/`・`e2e.yml` だけの 0 も可）なら、今の `next`。それ以外は、`main` から試験版を公開する | 試験版の公開の指示 |
 | 5 | `gh workflow run e2e.yml --ref main -f sft_version=<試す版>` を動かし、成功を確かめる | 公開ごとの指示 |
 | 6 | 正式版を公開する（`latest`。`CLAUDE.md` 1.3.3） | その回の指示（版のタグを送る。利用者の操作は要らない） |
@@ -35,7 +35,7 @@ mm・rr・npm の公開・拡張機能の配布の許可は、それぞれ別で
 
 e2e は、テスト用の組織の Actions の無料枠（月 2,000 分）を使います（`pull`・`upgrade` のシナリオを足す前の実測で、1 回約 55 分・約 40 分ぶん。足したあとは未実測で、これより増えます）。**回数を減らし、動かすなら 1 回で通す。**
 
-1. **全部の e2e は、安定版の公開の前に 1 回だけ**動かす（ほかは、月 1 回の定期の実行）。そのあとに対象のパス（`tools/needs-e2e.ts`）を変えたら、やり直し。
+1. **全部の e2e は、安定版の公開の前に 1 回だけ**動かす（ほかは、月 1 回の定期の実行。直近の手動の実行が 14 日以内に成功していれば、飛ばす）。そのあとに対象のパス（`tools/needs-e2e.ts`）を変えたら、やり直し。
 2. **動かす前に、手元で、安く確かめる**: `npm run check`（e2e の部品の単体テストを含む）。e2e の検査が実物（雛形・設定）を読むものは、実物に対する単体テストを先に足す（例: `tests/ts/e2e-scn-tier.test.ts`）。
 3. **失敗したら、全部を動かし直さない。** 原因を直したあと、失敗した場面だけを、残したリポジトリで `node tests/e2e/scenario.ts` で確かめる。全部の再実行は、配布物を直したときだけ。
 4. **同じものを重ねて動かさない。** Actions の e2e（Windows・全部）と実機の通しは、同じ `run.ts`。実機は、手元の環境だけの失敗を疑うときだけ（`doc/dev-guide.md` 4.2）。

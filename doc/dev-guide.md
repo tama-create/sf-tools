@@ -38,7 +38,7 @@
 
 ### 4.1 どこで動かすか
 
-通常は GitHub Actions の `e2e.yml`（Windows の通しとシナリオ → macOS のクライアント側。月 1 回、`main` にも動く）で、その結果が正です。
+通常は GitHub Actions の `e2e.yml`（Windows の通しとシナリオ → macOS のクライアント側。月 1 回、`main` にも動く。直近の手動の実行が 14 日以内に成功していれば、飛ばす）で、その結果が正です。
 
 ```powershell
 gh workflow run e2e.yml --ref main -f sft_version=<試験版の番号>

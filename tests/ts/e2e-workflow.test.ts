@@ -16,7 +16,7 @@ test("e2e.yml: 安全の前提（専用の Environment・実行を一列に・pu
     for (const bad of ["  push:", "pull_request", "pull_request_target", "secrets: inherit", "vars."])
         assert.ok(!has(bad), `${bad} がない`);
     assert.ok(has("  workflow_dispatch:") && has("  schedule:") && has("cron: '0 18 1 * *'"));
-    assert.match(wf, /^run-name: e2e \$\{\{ inputs\.sft_version \|\| 'next' \}\}$/m, "実行の名前に、試した版が残る");
+    assert.match(wf, /^run-name: e2e \$\{\{ inputs\.sft_version \|\| 'latest' \}\}$/m, "実行の名前に、試した版が残る");
     for (const n of ["E2E_OWNER", "E2E_GH_USER", "E2E_SLACK_CHANNEL_ID"])
         assert.ok(has(`secrets.${n} }}`), `${n} は Secrets から`);
 });
@@ -73,4 +73,18 @@ test("e2e.yml: macOS は Windows のあと・cross-os は macOS の run.ts（開
     const run = wf.indexOf("--no-actions --no-add-tier --cleanup");
     assert.ok(cross > 0 && run > cross);
     assert.ok(has("needs: [windows, macos]"));
+});
+
+test("e2e.yml: 定期の実行は、直近の手動の実行が 14 日以内に成功していれば飛ばす。手動は飛ばさない", () => {
+    const gate = wf.slice(wf.indexOf("  gate:"), wf.indexOf("  windows:"));
+    assert.ok(gate.includes('if [ "$EVENT" = schedule ]'), "手動の実行では、いつも skip=false");
+    assert.ok(
+        gate.includes("event=workflow_dispatch&status=completed&per_page=1"),
+        "飛ばした定期の実行を、成功に数えない",
+    );
+    assert.ok(gate.includes('select(.conclusion == "success")') && gate.includes("14 days ago"));
+    assert.ok(gate.includes('|| last=""'), "確かめられないときは、飛ばさずに動かす");
+    assert.ok(!/^ {4}if:/m.test(gate), "gate 自身を省かない（省くと、macOS のジョブまで省かれる）");
+    assert.ok(!gate.includes("environment:") && !gate.includes("secrets."), "e2e の秘密を渡さない");
+    assert.ok(has("needs: gate\n    if: needs.gate.outputs.skip != 'true'"));
 });

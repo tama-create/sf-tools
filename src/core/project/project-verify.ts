@@ -206,7 +206,7 @@ async function prFlow(
     if (!check(r, `${label}: PR をマージした`, await r.g.prMerge(pr, head))) {
         err(
             r,
-            "[INFO]   PR のレビュー承認を必須にしていると、ここではマージできません。そのルール（手順書の review-main）の Enforcement status を Disabled にして、sft project verify をもう一度実行し、終わったら Active に戻してください。",
+            "[INFO]   PR のレビュー承認を必須にしていると、ここではマージできません。そのルール（手順書の review-required。以前の手順では review-main）の Enforcement status を Disabled にして、sft project verify をもう一度実行し、終わったら Active に戻してください。",
         );
         return null;
     }

@@ -11,8 +11,8 @@
 - **mm（開発反映）と rr（リリース）は、それぞれの言葉が明示されるまで絶対に実行しないこと。作業完了・テスト PASS・確認取得などいかなる状況でも、明示なしにコミット・プッシュ・PR 作成・マージを行うことは絶対禁止**（ユーザーが期間と範囲を決めて「GO と mm は Claude の判断」と任せたときは、その範囲に限る。rr・ダウンロード・削除・公開は含まない）
 - **SF-TOOLS の `main` へのマージは「rr」のときだけ。「mm」では `main` に触れない**
 - `force-*` 側の `main` へのマージは、明示的な指示なしで行わないこと
-- **npm への公開（`npm publish`・`npm stage publish`・`npm dist-tag`・`npm unpublish`）と、公開のワークフローの起動は、その回の明示的な指示なしで行わないこと**（公開は取り消しにくく、同じ版の番号は二度と使えない。「mm」や GO を任されていても含まない。npm へのログインと 2 段階認証の承認はユーザーの操作）。`package.json` の `private` を外すのも、公開の直前に指示を受けてから
-- **公開するときの手順の正本は、1.3.3。** （手順はここに書き写さない。認証はブラウザで TAMAさんが承認する）
+- **npm への公開（`npm publish`・`npm stage publish`・`npm dist-tag`・`npm unpublish`）と、公開のワークフローの起動は、その回の明示的な指示なしで行わないこと**（公開は取り消しにくく、同じ版の番号は二度と使えない。「mm」や GO を任されていても含まない。版のタグ `v*` を送ることは、公開そのもの。npm の設定の変更はユーザーの操作）。`package.json` の `private` を外すのも、公開の直前に指示を受けてから
+- **公開するときの手順の正本は、1.3.3。** （手順はここに書き写さない）
 - 思い込みで実行しないこと。必ずコード・文脈・既存仕様を確認してから実行すること
 - **ファイル変更は、ユーザーが「GO」を出してから始めること。変更前に方針・内容を提示して確認を取ること**
 - ユーザーの指示は疑うこと。確定的な指示でも、まずコードや文脈を調べて本当に正しいか確認してから実行すること
@@ -67,7 +67,7 @@ git checkout development && git pull origin main
 
 #### 1.3.3 公開（npm）
 
-rr（`main` へのマージ）では公開されない。**公開は、TAMAさんが「リリースして」と指示した回だけ、Claude が Git Bash から `npm publish` して行う**（TAMAさんは、コマンドを打たない。ブラウザで、npm の承認を 1 回行うだけ）。
+rr（`main` へのマージ）では公開されない。**公開は、TAMAさんが「リリースして」と指示した回だけ、Claude が版のタグを送って行う**。GitHub の `.github/workflows/publish.yml` が公開する（Trusted Publishing）。**Mac だけでも Windows だけでもできる。TAMAさんの操作は、何も要らない**（npm のログインも承認も要らない）。
 
 「リリースして」と言われたら、次の順に進める（どれかが満たされなければ、止めて理由を報告する）:
 
@@ -78,14 +78,14 @@ rr（`main` へのマージ）では公開されない。**公開は、TAMAさ�
     2. 試す版: `node tools/needs-e2e.ts <next の gitHead> origin/main` が 1（出るファイルが `tests/e2e/`・`e2e.yml` だけの 0 も可）なら、今の `next`。それ以外は、`main` から試験版を公開する（番号は、安定版の番号と一緒に確認を取る）
     3. `gh workflow run e2e.yml --ref main -f sft_version=<試す版の番号>` を動かし、`gh run watch <実行ID> --exit-status` で待つ。**版は番号で指定する**（実行の名前が `e2e <版>` になり、何を試したかが残る）
     4. 公開してよいのは、名前が `e2e <その版>` の成功した実行があり、`node tools/needs-e2e.ts <その実行の headSha> origin/main` が 1 のとき。赤なら、直して mm・rr からやり直す
-4. 作業ツリーだけで `package.json` の `version`（公開する版）と `private`（false）を書き換える（コミットしない）。**Git Bash から** `npm publish --tag <next または latest>`（`publishConfig.tag` の既定は `next` なので、安定版は `--tag latest` を明示する。PowerShell だと PATH に `sh` がなく、公開前の検査が落ちる）。ターミナルのタブに流し、検査（約 15 分）のあと、npm の承認の画面（ブラウザ）が出たら、TAMAさんに知らせる
-5. 公開後、`.tgz` が 200 になり `npm view @tama-create/sf-tools dist-tags` が変わるのを待ち、`package.json` を元に戻し（`git checkout package.json`）、結果を報告する
+4. `git tag v<版> <公開するコミット>` を打ち、そのタグを push する（安定版は `origin/main`。ほかのブランチのコミットは、ワークフローが断る）。版の番号はタグから決まるので、`package.json` は書き換えない。ワークフローは、公開の前に `npm run check` を通す
+5. `gh run watch <実行ID> --exit-status` で待ち、`.tgz` が 200 になり `npm view @tama-create/sf-tools dist-tags` が変わるのを確かめて、結果を報告する
 
 - 印のある版（`1.4.0-dev.20`）は `next`、印のない版（`1.4.0`）は `latest`。**`latest` に載るのは、安定版の正式公開だけ**（使う人が増える。慎重に）
-- npm にログインしていないと、公開は 404（`PUT` の `E404`）で失敗する。その場合は `npm login --auth-type=web` を、ターミナルのタブで始め、TAMAさんにブラウザでの承認を頼む。**ログインは `npm whoami` の監視で自動で検知し、確認を待たずに公開をやり直す**（TAMAさんに「ログインした」と言わせない）
-- 公開に失敗したときは、原因を直す。npm に載っていない版の番号は、使い直せる（`npm view` で確かめてから）
+- 公開に失敗したときは、原因を直す。npm に載っていない版の番号は、使い直せる（`npm view` で確かめてから。同じ名前のタグを打ち直すには、タグの削除の指示が要る）
 - VS Code の拡張機能の配布は、別（`.vsix`・Marketplace）
-- **`.github/workflows/publish.yml`（版のタグで公開する仕組み）は、今は使わない**。npm の Trusted Publisher の登録に、物理のセキュリティキーが要る（TAMAさんは持っていない）。キーかパスキーを npm に登録できたら、`npm trust github @tama-create/sf-tools --file publish.yml --repo tama-create/sf-tools --env npm-publish`（登録のとき、`npm publish` の許可が要る）で登録して、タグで公開できる（タグを打つ = 公開のワークフローの起動。1.1）。それまでタグ `v*` は打たない（打つと、失敗するだけ）
+- npm 側の登録（パッケージの Settings → Trusted Publisher）: `tama-create` / `sf-tools` / `publish.yml` / Environment `npm-publish` / `npm publish` を許可。2026-12-25 に登録した。登録の作り直しには、npm のパスキーが要る（今あるのは TAMAさんの Windows の PC だけ）
+- 手元の `npm publish` は、使わない（パスキーのある PC でしか承認できない）
 
 ### 1.4 メモリ・ドキュメント管理
 

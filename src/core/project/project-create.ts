@@ -889,7 +889,7 @@ async function finish(ctx: CreateCtx, a: Args, start: number, end: number, fullS
 export async function recommendReview(box: Toolbox, deps: CreateDeps): Promise<void> {
     banner(box, "★ おすすめの GitHub の設定: PR のレビュー承認を必須にする");
     out(box, [
-        "  決めた人が承認するまで、本番（main）へマージできないようにできます。",
+        "  決めた人が承認するまで、どの段階（develop・staging・main）へもマージできないようにできます。",
         "  会社のやり方に合わせて、GitHub の画面で設定してください。手順書:",
         `    ${REVIEW_GUIDE_URL}`,
         "",
